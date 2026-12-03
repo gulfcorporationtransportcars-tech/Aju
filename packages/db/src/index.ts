@@ -1,3 +1,3 @@
 export { PrismaClient, Prisma } from "@prisma/client";
 export * from "@prisma/client";
-export { seedCore, COMPANY_PROFILE, CHART_OF_ACCOUNTS } from "./seed-core";
+export { seedCore, seedMarketing, COMPANY_PROFILE, CHART_OF_ACCOUNTS, MARKETING_SEASONS, SERVICE_PACKAGES, AD_SLOTS } from "./seed-core";

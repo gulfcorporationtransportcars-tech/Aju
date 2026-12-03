@@ -309,6 +309,10 @@ export class SalesService {
       });
 
       await this.createCommission(tx, order.salespersonId, order.id, toAed(net, rate), issueDate);
+      // The campaign that brought this order gets the credit (net revenue, excluding VAT)
+      if (order.campaignId) {
+        await tx.campaignAttribution.create({ data: { campaignId: order.campaignId, kind: "ORDER", refId: order.id, customerId: c.id, revenueAed: toAed(net, rate).toString(), touchpoint: order.utmSource ? "utm" : "order" } });
+      }
       await this.audit.log({ userId: me.id, action: "CREATE", entityType: "Invoice", entityId: invoice.id, after: invoice }, tx);
       return invoice;
     });

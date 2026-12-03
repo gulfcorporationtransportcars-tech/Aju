@@ -219,7 +219,89 @@ export async function seedCore(prisma: PrismaClient, opts: SeedCoreOptions) {
     },
   });
 
+  await seedMarketing(prisma);
+
+  // The SHAMS trade licence goes into the document vault so expiry alerts run from day one.
+  const licence = await prisma.document.findFirst({ where: { type: "TRADE_LICENCE", number: COMPANY_PROFILE.licenceNumber } });
+  if (!licence) {
+    await prisma.document.create({
+      data: {
+        type: "TRADE_LICENCE",
+        title: "SHAMS trade licence",
+        number: COMPANY_PROFILE.licenceNumber,
+        issuer: "SHAMS",
+        issuedOn: new Date(COMPANY_PROFILE.licenceIssuedOn),
+        expiresOn: new Date(COMPANY_PROFILE.licenceExpiresOn),
+        fileUrl: "pending-upload",
+        isCompanyDoc: true,
+        uploadedById: manager.id,
+      },
+    });
+  }
+
   return { managerId: manager.id };
+}
+
+/**
+ * UAE marketing seasons. Islamic dates follow the moon and are estimates:
+ * confirm them each year once the official announcement is made.
+ */
+export const MARKETING_SEASONS: { key: string; nameEn: string; nameAr: string; startDate: string; endDate: string; year: number }[] = [
+  { key: "VALENTINES", nameEn: "Valentine's Day", nameAr: "عيد الحب", startDate: "2026-02-01", endDate: "2026-02-14", year: 2026 },
+  { key: "RAMADAN", nameEn: "Ramadan", nameAr: "رمضان", startDate: "2026-02-18", endDate: "2026-03-19", year: 2026 },
+  { key: "EID_AL_FITR", nameEn: "Eid Al Fitr", nameAr: "عيد الفطر", startDate: "2026-03-20", endDate: "2026-03-22", year: 2026 },
+  { key: "MOTHERS_DAY", nameEn: "Mother's Day (UAE)", nameAr: "عيد الأم", startDate: "2026-03-10", endDate: "2026-03-21", year: 2026 },
+  { key: "EID_AL_ADHA", nameEn: "Eid Al Adha", nameAr: "عيد الأضحى", startDate: "2026-05-26", endDate: "2026-05-29", year: 2026 },
+  { key: "BACK_TO_SCHOOL", nameEn: "Back to school", nameAr: "العودة إلى المدارس", startDate: "2026-08-17", endDate: "2026-09-01", year: 2026 },
+  { key: "WHITE_FRIDAY", nameEn: "White Friday", nameAr: "الجمعة البيضاء", startDate: "2026-11-20", endDate: "2026-11-30", year: 2026 },
+  { key: "NATIONAL_DAY", nameEn: "UAE National Day (Eid Al Etihad)", nameAr: "عيد الاتحاد", startDate: "2026-11-25", endDate: "2026-12-03", year: 2026 },
+  { key: "DSF", nameEn: "Dubai Shopping Festival", nameAr: "مهرجان دبي للتسوق", startDate: "2026-12-04", endDate: "2027-01-17", year: 2026 },
+  { key: "VALENTINES", nameEn: "Valentine's Day", nameAr: "عيد الحب", startDate: "2027-02-01", endDate: "2027-02-14", year: 2027 },
+  { key: "RAMADAN", nameEn: "Ramadan", nameAr: "رمضان", startDate: "2027-02-08", endDate: "2027-03-09", year: 2027 },
+  { key: "EID_AL_FITR", nameEn: "Eid Al Fitr", nameAr: "عيد الفطر", startDate: "2027-03-10", endDate: "2027-03-12", year: 2027 },
+  { key: "MOTHERS_DAY", nameEn: "Mother's Day (UAE)", nameAr: "عيد الأم", startDate: "2027-03-10", endDate: "2027-03-21", year: 2027 },
+  { key: "EID_AL_ADHA", nameEn: "Eid Al Adha", nameAr: "عيد الأضحى", startDate: "2027-05-16", endDate: "2027-05-19", year: 2027 },
+  { key: "WHITE_FRIDAY", nameEn: "White Friday", nameAr: "الجمعة البيضاء", startDate: "2027-11-19", endDate: "2027-11-29", year: 2027 },
+  { key: "NATIONAL_DAY", nameEn: "UAE National Day (Eid Al Etihad)", nameAr: "عيد الاتحاد", startDate: "2027-11-25", endDate: "2027-12-03", year: 2027 },
+];
+
+/** Starting price list for agency services. Prices are placeholders for the Manager to set. */
+export const SERVICE_PACKAGES = [
+  { key: "SMM_BASIC", nameEn: "Social media management: Basic", nameAr: "إدارة وسائل التواصل: الأساسية", billingModel: "MONTHLY_RETAINER", priceAed: "3500", inclusions: { posts: 12, stories: 12, reports: 1 } },
+  { key: "SMM_PRO", nameEn: "Social media management: Pro", nameAr: "إدارة وسائل التواصل: الاحترافية", billingModel: "MONTHLY_RETAINER", priceAed: "7500", inclusions: { posts: 20, reels: 4, stories: 30, adCampaigns: 1, reports: 1 } },
+  { key: "PAID_ADS_MGMT", nameEn: "Paid ads management (Meta, Google, TikTok)", nameAr: "إدارة الإعلانات المدفوعة", billingModel: "PERCENT_OF_SPEND", priceAed: "1500", percentOfSpend: "15" },
+  { key: "CONTENT_CREATION", nameEn: "Content creation (photo & video)", nameAr: "إنتاج المحتوى", billingModel: "PER_DELIVERABLE", priceAed: "450" },
+  { key: "INFLUENCER_CAMPAIGN", nameEn: "Influencer campaign management", nameAr: "إدارة حملات المؤثرين", billingModel: "PER_CAMPAIGN", priceAed: "5000" },
+  { key: "BANNER_PLACEMENT", nameEn: "Banner placement on LUXORA channels", nameAr: "إعلان على منصات لوكسورا", billingModel: "PER_CAMPAIGN", priceAed: "1200" },
+] as const;
+
+/** LUXORA's own media space that can be sold to agency clients. */
+export const AD_SLOTS = [
+  { type: "STOREFRONT_HERO_BANNER", name: "Storefront home hero banner", placement: "home.hero", widthPx: 1920, heightPx: 640, pricing: "PER_WEEK", priceAed: "2500", maxConcurrent: 3 },
+  { type: "STOREFRONT_CATEGORY_BANNER", name: "Category page banner", placement: "category.top", widthPx: 1200, heightPx: 300, pricing: "PER_WEEK", priceAed: "1200", maxConcurrent: 2 },
+  { type: "STOREFRONT_SIDEBAR", name: "Brand page sidebar", placement: "brand.sidebar", widthPx: 300, heightPx: 600, pricing: "PER_WEEK", priceAed: "600", maxConcurrent: 1 },
+  { type: "NEWSLETTER_SPONSOR", name: "Newsletter sponsor block", placement: "newsletter.sponsor", widthPx: 600, heightPx: 200, pricing: "PER_SEND", priceAed: "900", maxConcurrent: 1 },
+  { type: "WHATSAPP_BROADCAST", name: "WhatsApp broadcast mention", placement: "whatsapp.broadcast", widthPx: null, heightPx: null, pricing: "PER_SEND", priceAed: "750", maxConcurrent: 1 },
+  { type: "B2B_PORTAL_BANNER", name: "B2B portal dashboard banner", placement: "b2b.dashboard", widthPx: 1200, heightPx: 250, pricing: "PER_WEEK", priceAed: "1500", maxConcurrent: 1 },
+] as const;
+
+export const LEAD_SOURCES = ["Instagram", "TikTok", "Facebook", "Google", "WhatsApp", "Landing page", "Referral", "Walk-in", "Exhibition", "Influencer", "Email"];
+
+export async function seedMarketing(prisma: PrismaClient) {
+  for (const s of MARKETING_SEASONS) {
+    const data = { ...s, startDate: new Date(s.startDate), endDate: new Date(s.endDate) };
+    await prisma.marketingSeason.upsert({ where: { key_year: { key: s.key, year: s.year } }, update: {}, create: data });
+  }
+  for (const p of SERVICE_PACKAGES) {
+    await prisma.servicePackage.upsert({ where: { key: p.key }, update: {}, create: { ...p } });
+  }
+  for (const s of AD_SLOTS) {
+    const exists = await prisma.adSlot.findFirst({ where: { placement: s.placement } });
+    if (!exists) await prisma.adSlot.create({ data: { ...s } });
+  }
+  for (const name of LEAD_SOURCES) {
+    await prisma.leadSource.upsert({ where: { name }, update: {}, create: { name } });
+  }
 }
 
 // CLI: `pnpm --filter @luxora/db seed`

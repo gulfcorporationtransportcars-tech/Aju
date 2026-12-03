@@ -1328,6 +1328,7 @@ model Invoice {
   retailCustomerId String?
   salesOrderId     String?
   adContractId     String?
+  servicePeriod    String? // agency invoices: the month billed, e.g. "2026-11"
   issueDate        DateTime      @default(now())
   supplyDate       DateTime?
   dueDate          DateTime?
@@ -1362,6 +1363,7 @@ model Invoice {
   @@index([status, dueDate])
   @@index([customerId])
   @@index([adClientId])
+  @@index([adContractId, servicePeriod])
 }
 
 enum VatCategory {
@@ -2749,6 +2751,7 @@ model AdClient {
   phone            String?
   whatsapp         String?
   address          String?
+  emirate          String? // for the VAT return (box 1a-1g)
   status           AdClientStatus @default(PROSPECT)
   accountManagerId String?
   notes            String?
@@ -2995,6 +2998,7 @@ model AdSlotBooking {
   impressions Int           @default(0)
   clicks      Int           @default(0)
   targetUrl   String?
+  invoiceId   String? // the agency invoice that billed this booking
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 

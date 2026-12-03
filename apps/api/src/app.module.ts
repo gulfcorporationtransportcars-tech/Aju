@@ -20,6 +20,9 @@ import { FinanceModule } from "./finance/finance.module";
 import { LedgerModule } from "./finance/ledger/ledger.service";
 import { PurchasingModule } from "./purchasing/purchasing.module";
 import { SalesModule } from "./sales/sales.module";
+import { AdvertisingModule } from "./advertising/advertising.module";
+import { AgencyModule } from "./agency/agency.module";
+import { CompanyModule } from "./company/company.module";
 
 @Controller("health")
 class HealthController {
@@ -56,6 +59,11 @@ class HealthController {
     PurchasingModule,
     SalesModule,
     FinanceModule,
+    // advertising (8A, 8B, 8C)
+    AdvertisingModule,
+    AgencyModule,
+    // company
+    CompanyModule,
   ],
   controllers: [HealthController],
   providers: [
