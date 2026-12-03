@@ -1,0 +1,13 @@
+{
+  "name": "@luxora/i18n",
+  "version": "0.1.0",
+  "private": true,
+  "description": "English and Arabic text for the LUXORA apps",
+  "exports": {
+    "./admin/en.json": "./admin/en.json",
+    "./admin/ar.json": "./admin/ar.json"
+  },
+  "scripts": {
+    "test": "node check-keys.mjs"
+  }
+}
