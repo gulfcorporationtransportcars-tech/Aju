@@ -23,6 +23,7 @@ import { SalesModule } from "./sales/sales.module";
 import { AdvertisingModule } from "./advertising/advertising.module";
 import { AgencyModule } from "./agency/agency.module";
 import { CompanyModule } from "./company/company.module";
+import { DashboardModule } from "./dashboard/dashboard.controller";
 
 @Controller("health")
 class HealthController {
@@ -64,6 +65,7 @@ class HealthController {
     AgencyModule,
     // company
     CompanyModule,
+    DashboardModule,
   ],
   controllers: [HealthController],
   providers: [

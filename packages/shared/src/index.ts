@@ -10,3 +10,4 @@ export * from "./ads";
 export * from "./dates";
 export * from "./marketing";
 export * from "./hr";
+export * from "./company";

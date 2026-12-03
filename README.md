@@ -9,5 +9,8 @@ Business management and advertising software for **LUXORA Perfume & Cosmetics Tr
   - `02-database.md`: database design (125 tables)
   - `03a-backend-foundation.md`: login, permissions, approvals, catalogue, inventory API
   - `03b-purchasing-sales-finance.md`: purchasing, sales & CRM, finance & UAE VAT
+  - `03c-advertising-company.md`: advertising (8A, 8B, 8C), influencers, shipping, documents & HR
+  - `04a-admin-shell.md`: the staff panel: sign-in, English/Arabic layout, Manager dashboard, approvals
 
-Quick start: see `docs/03a-backend-foundation.md` → "Running it".
+Quick start: see `docs/03a-backend-foundation.md` → "Running it" for the API, and
+`docs/04a-admin-shell.md` → "Running it" for the staff panel.

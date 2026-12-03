@@ -4,6 +4,7 @@
  */
 export const PERMISSIONS = {
   // core
+  DASHBOARD_MANAGER: "dashboard:manager", // the Manager's one-screen daily view (profit, cash, approvals)
   USER_READ: "user:read",
   USER_MANAGE: "user:manage",
   SETTINGS_MANAGE: "settings:manage",

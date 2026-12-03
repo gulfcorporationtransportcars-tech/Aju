@@ -3,13 +3,15 @@
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "build": "pnpm --filter @luxora/shared build && pnpm --filter @luxora/db generate && pnpm --filter @luxora/db build && pnpm --filter @luxora/api build",
-    "test": "pnpm --filter @luxora/shared test && pnpm --filter @luxora/api test",
-    "typecheck": "pnpm --filter @luxora/shared typecheck && pnpm --filter @luxora/api typecheck",
+    "build": "pnpm --filter @luxora/shared build && pnpm --filter @luxora/db generate && pnpm --filter @luxora/db build && pnpm --filter @luxora/api build && pnpm --filter @luxora/admin build",
+    "test": "pnpm --filter @luxora/shared test && pnpm --filter @luxora/i18n test && pnpm --filter @luxora/api test && pnpm --filter @luxora/admin test",
+    "typecheck": "pnpm --filter @luxora/shared typecheck && pnpm --filter @luxora/api typecheck && pnpm --filter @luxora/admin typecheck",
     "dev:api": "pnpm --filter @luxora/api dev",
     "db:validate": "pnpm --filter @luxora/db validate",
     "db:generate": "pnpm --filter @luxora/db generate",
     "db:migrate": "pnpm --filter @luxora/db migrate",
-    "db:seed": "pnpm --filter @luxora/db seed"
+    "db:seed": "pnpm --filter @luxora/db seed",
+    "dev:admin": "pnpm --filter @luxora/admin dev",
+    "e2e": "pnpm --filter @luxora/admin e2e"
   }
 }
