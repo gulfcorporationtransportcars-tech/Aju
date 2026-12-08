@@ -24,19 +24,19 @@ export const NAV: NavGroup[] = [
   {
     key: "groupTrading",
     items: [
-      { key: "catalogue", href: "/catalogue", permission: P.CATALOGUE_READ, step: "Step 4B" },
-      { key: "inventory", href: "/inventory", permission: P.INVENTORY_READ, step: "Step 4B" },
-      { key: "purchasing", href: "/purchasing", permission: P.PURCHASING_READ, step: "Step 4B" },
-      { key: "sales", href: "/sales", permission: P.SALES_READ, step: "Step 4B" },
-      { key: "crm", href: "/crm", permission: P.CRM_READ, step: "Step 4B" },
+      { key: "catalogue", href: "/catalogue", permission: P.CATALOGUE_READ },
+      { key: "inventory", href: "/inventory", permission: P.INVENTORY_READ },
+      { key: "purchasing", href: "/purchasing", permission: P.PURCHASING_READ },
+      { key: "sales", href: "/sales", permission: P.SALES_READ },
+      { key: "crm", href: "/crm", permission: P.CRM_READ },
     ],
   },
   {
     key: "groupMoney",
     items: [
-      { key: "finance", href: "/finance", permission: P.FINANCE_READ, step: "Step 4B" },
-      { key: "vat", href: "/vat", permission: P.VAT_MANAGE, step: "Step 4B" },
-      { key: "reports", href: "/reports", permission: P.REPORT_FINANCE, step: "Step 4B" },
+      { key: "finance", href: "/finance", permission: P.FINANCE_READ },
+      { key: "vat", href: "/vat", permission: P.VAT_MANAGE },
+      { key: "reports", href: "/reports", permission: P.REPORT_FINANCE },
     ],
   },
   {
@@ -51,10 +51,10 @@ export const NAV: NavGroup[] = [
   {
     key: "groupCompany",
     items: [
-      { key: "documents", href: "/company/documents", permission: P.DOCUMENT_READ, step: "Step 4B" },
-      { key: "shipping", href: "/shipping", permission: P.SHIPPING_MANAGE, step: "Step 4B" },
-      { key: "hr", href: "/hr", permission: P.HR_READ, step: "Step 4B" },
-      { key: "settings", href: "/settings", permission: P.SETTINGS_MANAGE, step: "Step 4B" },
+      { key: "documents", href: "/company/documents", permission: P.DOCUMENT_READ },
+      { key: "shipping", href: "/shipping", permission: P.SHIPPING_MANAGE },
+      { key: "hr", href: "/hr", permission: P.HR_READ },
+      { key: "settings", href: "/settings", permission: P.SETTINGS_MANAGE },
     ],
   },
 ];

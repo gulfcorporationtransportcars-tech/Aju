@@ -61,9 +61,9 @@ test.describe("the Manager dashboard", () => {
   });
 
   test("screens of later parts say when they arrive", async ({ page }) => {
-    await page.goto("/en/catalogue");
+    await page.goto("/en/marketing/campaigns");
     await expect(page.getByText("Coming in the next part")).toBeVisible();
-    await expect(page.getByText(/built in Step 4B/)).toBeVisible();
+    await expect(page.getByText(/built in Step 5/)).toBeVisible();
   });
 });
 

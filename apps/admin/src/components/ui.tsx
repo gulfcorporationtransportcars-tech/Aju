@@ -66,7 +66,8 @@ export function StatusPill({ tone, label }: { tone: "good" | "warning" | "danger
   const icon = tone === "good" ? "✓" : tone === "danger" ? "!" : tone === "warning" ? "◷" : "•";
   return (
     <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium ${TONES[tone]}`}>
-      <span aria-hidden>{icon}</span>
+      {/* Drawn with CSS so the pill's text is only the word (search, copy and tests see "Paid", not "✓ Paid") */}
+      <span aria-hidden data-icon={icon} className="before:content-[attr(data-icon)]" />
       {label}
     </span>
   );

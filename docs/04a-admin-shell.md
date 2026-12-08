@@ -3,7 +3,7 @@
 | Part | Contents | Status |
 |---|---|---|
 | **4A** | **App shell: sign-in, English/Arabic layout, Manager dashboard, approvals inbox, delegation, notifications** | ✅ Done (this document) |
-| 4B | Module screens: catalogue, inventory, purchasing, sales & CRM, finance & VAT, reports, documents, shipping, HR, settings | Next |
+| 4B | Module screens: catalogue, inventory, purchasing, sales & CRM, finance & VAT, reports, documents, shipping, HR, settings | ✅ Done (docs/04b) |
 
 The advertising screens (campaigns, creatives, influencers, agency, client portal) are Step 5.
 
