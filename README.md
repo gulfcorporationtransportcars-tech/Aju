@@ -13,6 +13,8 @@ Business management and advertising software for **LUXORA Perfume & Cosmetics Tr
   - `04a-admin-shell.md`: the staff panel: sign-in, English/Arabic layout, Manager dashboard, approvals
   - `04b-module-screens.md`: the screens for every trading, finance and company module
   - `05a-advertising-screens.md`: campaigns with the UAE compliance check, creatives and AI copy, calendar, messages, offers, landing pages, influencers
+  - `06-store-and-portals.md`: the online shop, the B2B ordering portal, the ad-client portal and campaign pages (`apps/web`)
 
 Quick start: see `docs/03a-backend-foundation.md` → "Running it" for the API, and
-`docs/04a-admin-shell.md` → "Running it" for the staff panel.
+`docs/04a-admin-shell.md` → "Running it" for the staff panel, and
+`docs/06-store-and-portals.md` → "Running it" for the shop and portals.

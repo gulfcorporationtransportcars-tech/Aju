@@ -92,9 +92,9 @@ export default async function Home({ params }: { params: Promise<{ locale: strin
         <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6">
           <h2 className="font-heading text-3xl font-semibold sm:text-4xl">{t("housesTitle")}</h2>
           <p className="mt-2 text-sm text-muted">{t("housesText")}</p>
-          <ul className="mt-8 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-3 lg:grid-cols-4">
+          <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {brands.slice(0, 12).map((b) => (
-              <li key={b.slug} className="bg-paper">
+              <li key={b.slug} className="border border-line bg-paper">
                 <Link href={`/brands/${b.slug}`} className="flex h-full flex-col items-center justify-center gap-1 px-3 py-8 text-center transition hover:bg-ivory">
                   <span className="font-heading text-xl tracking-wide">{b.name}</span>
                   <span className="text-[0.7rem] uppercase tracking-[0.2em] text-muted">{tb(b.category)}</span>

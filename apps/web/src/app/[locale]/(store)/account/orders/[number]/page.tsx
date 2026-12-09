@@ -21,7 +21,7 @@ export default async function AccountOrder({ params }: { params: Promise<{ local
   return (
     <div className="mx-auto max-w-2xl px-4 pt-10 sm:px-6">
       <Link href="/account" className="text-sm text-muted hover:underline">
-        ← {tc("back")}
+        <span aria-hidden className="inline-block rtl:rotate-180">←</span> {tc("back")}
       </Link>
       <div className="mt-3">
         <PageTitle title={t("order", { number: order.number })} />

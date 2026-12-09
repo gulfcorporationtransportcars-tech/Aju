@@ -126,9 +126,9 @@ export default async function Catalogue({ params, searchParams }: { params: Prom
       )}
       {pages > 1 && (
         <nav className="mt-6 flex justify-center gap-3 text-sm">
-          {page > 1 && <Link href={pageHref(page - 1)} className={btn.small}>←</Link>}
+          {page > 1 && <Link href={pageHref(page - 1)} className={btn.small}><span aria-hidden className="inline-block rtl:rotate-180">←</span></Link>}
           <span className="py-2 text-muted">{page} / {pages}</span>
-          {page < pages && <Link href={pageHref(page + 1)} className={btn.small}>→</Link>}
+          {page < pages && <Link href={pageHref(page + 1)} className={btn.small}><span aria-hidden className="inline-block rtl:rotate-180">→</span></Link>}
         </nav>
       )}
     </>

@@ -65,7 +65,7 @@ export default async function ClientHome({ params }: { params: Promise<{ locale:
             <Card key={c.id} title={c.name} action={<StatusPill tone={toneOf(c.status)} label={te.has(c.status) ? te(c.status) : c.status} />}>
               <p className="mb-3 text-sm text-muted">{t("period", { start: date(c.startDate, locale), end: date(c.endDate, locale) })}</p>
               {c.performance && <KpiGrid k={c.performance} compact />}
-              <Link href={`/client/campaigns/${c.id}`} className={`${btn.quiet} mt-2`}>{t("byChannel")} →</Link>
+              <Link href={`/client/campaigns/${c.id}`} className={`${btn.quiet} mt-2`}>{t("byChannel")} <span aria-hidden className="inline-block rtl:rotate-180">→</span></Link>
             </Card>
           ))}
         </div>
