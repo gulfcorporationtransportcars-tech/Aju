@@ -36,6 +36,7 @@ export interface SchedulerOptions {
 export class Scheduler {
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly running = new Set<string>();
+  private readonly announced = new Map<string, number>();
   private heartbeatTimer?: NodeJS.Timeout;
   private stopped = true;
   private readonly now: () => Date;
@@ -102,6 +103,10 @@ export class Scheduler {
     if (this.stopped) return;
     const due = nextRun(job.schedule, this.now());
     const wait = Math.max(0, due.getTime() - this.now().getTime());
+    if (this.announced.get(job.name) !== due.getTime()) {
+      this.announced.set(job.name, due.getTime());
+      this.opts.logger.info("job scheduled", { job: job.name, at: `${formatDubai(due)} Dubai` });
+    }
     const MAX_WAIT = 60 * 60_000;
     if (wait > MAX_WAIT) {
       // Too far ahead: check again in an hour and re-work out the due time then.
@@ -114,7 +119,6 @@ export class Scheduler {
         void this.runNow(job.name).finally(() => this.arm(job));
       }, wait),
     );
-    this.opts.logger.info("job scheduled", { job: job.name, at: `${formatDubai(due)} Dubai` });
   }
 }
 
