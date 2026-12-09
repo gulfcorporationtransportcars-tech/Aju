@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { IntlMessageFormat } from "intl-messageformat";
 
 const flat = (o, p = "") => Object.entries(o).flatMap(([k, v]) => (v && typeof v === "object" ? flat(v, `${p}${k}.`) : [[`${p}${k}`, v]]));
-let failed = false;
-for (const app of ["admin"]) {
+let anyFailed = false;
+for (const app of ["admin", "web"]) {
+  let failed = false;
   const files = Object.fromEntries(["en", "ar"].map((l) => [l, new Map(flat(JSON.parse(readFileSync(new URL(`./${app}/${l}.json`, import.meta.url)))))]));
   const missingAr = [...files.en.keys()].filter((k) => !files.ar.has(k));
   const missingEn = [...files.ar.keys()].filter((k) => !files.en.has(k));
@@ -24,5 +25,6 @@ for (const app of ["admin"]) {
     }
   }
   if (!failed) console.log(`${app}: ${files.en.size} keys match in English and Arabic, and every message parses`);
+  anyFailed ||= failed;
 }
-process.exit(failed ? 1 : 0);
+process.exit(anyFailed ? 1 : 0);

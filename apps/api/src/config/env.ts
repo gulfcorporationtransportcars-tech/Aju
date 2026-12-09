@@ -10,6 +10,9 @@ const EnvSchema = z.object({
   CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001"),
   // Shared secret the worker (apps/worker) sends to run scheduled jobs. Leave empty to turn the job routes off.
   WORKER_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32, "WORKER_TOKEN must be at least 32 characters").optional()),
+  // Online shop card payments: only the test gateway ("mock") exists until Step 8
+  PAYMENT_PROVIDER: z.enum(["mock"]).default("mock"),
+  ALLOW_MOCK_PAYMENTS: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

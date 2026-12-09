@@ -227,7 +227,7 @@ export class SalesController implements OnModuleInit {
   async order(@CurrentUser() me: AuthUser, @Param("id") id: string) {
     const o = await this.prisma.salesOrder.findUnique({
       where: { id },
-      include: { customer: CUSTOMER_LABEL, lines: LINE_VARIANT, deliveryNotes: { include: { lines: true } }, invoices: { select: { id: true, number: true, status: true, totalAed: true } }, salesperson: { select: { fullName: true } } },
+      include: { customer: CUSTOMER_LABEL, lines: LINE_VARIANT, deliveryNotes: { include: { lines: true } }, invoices: { select: { id: true, number: true, status: true, totalAed: true } }, salesperson: { select: { fullName: true } }, retailCustomer: { select: { firstName: true, lastName: true, email: true, phone: true } } },
     });
     if (!o) throw new NotFoundException();
     if (hasPermission(me.permissions, PERMISSIONS.PRICE_READ_COST)) return o;

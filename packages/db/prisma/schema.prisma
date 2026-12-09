@@ -1553,6 +1553,7 @@ enum PaymentGateway {
   PAYTABS
   NETWORK_INTERNATIONAL
   CASH_ON_DELIVERY
+  MOCK // test gateway used until a real one is connected (never in production)
 }
 
 enum OnlinePaymentStatus {

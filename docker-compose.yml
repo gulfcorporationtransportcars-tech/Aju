@@ -91,6 +91,7 @@ services:
     environment:
       API_URL: http://api:4000
       SITE_URL: https://${SITE_DOMAIN:-luxora.ae}
+      ADMIN_URL: https://${ADMIN_DOMAIN:-admin.luxora.ae}
     ports:
       - "127.0.0.1:3000:3000"
 

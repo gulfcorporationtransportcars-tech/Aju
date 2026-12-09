@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Customer, Prisma, SalesOrder, SalesOrderLine } from "@luxora/db";
-import { BatchPick, d, hasPermission, round2, sum, toAed } from "@luxora/shared";
+import { BatchPick, d, hasPermission, round2, sum, toAed, vatPerLine } from "@luxora/shared";
 import { AuthUser } from "../common/auth/auth-user";
 import { PrismaService, Tx } from "../common/prisma/prisma.service";
 import { ApprovalsService } from "../core/approvals/approvals.service";
@@ -176,7 +176,7 @@ export class SalesService {
         }
         if (need > 0) throw new BadRequestException(`Not enough reserved stock on line ${line.id}`);
 
-        const mvs = await this.stock.issue(tx, { variantId: line.variantId, picks: take, type: "SALE_DELIVERY", fromReserved: true, refType: "SalesOrder", refId: order.id, userId: me.id });
+        const mvs = await this.stock.issue(tx, { variantId: line.variantId, picks: take, type: order.channel === "WEB_STORE" ? "WEB_ORDER_DELIVERY" : "SALE_DELIVERY", fromReserved: true, refType: "SalesOrder", refId: order.id, userId: me.id });
         movements.push(...mvs);
         take.forEach((t) => dnLines.push({ variantId: line.variantId, batchId: t.batchId, quantity: t.quantity }));
         dnWarehouseId ??= take[0]?.warehouseId;
@@ -220,17 +220,25 @@ export class SalesService {
   /**
    * Tax invoice for a delivered order. UAE customers: 5% VAT (tax invoice);
    * customers abroad: zero-rated export invoice. Posts receivables, sales by brand and output VAT.
+   *
+   * Online shop orders get a simplified tax invoice (B2C). Their prices include VAT, so the
+   * invoice keeps the order's exact total and VAT, spread over the lines. An order already paid
+   * online is settled from the customer's advance at once.
    */
   async invoiceOrder(me: AuthUser, orderId: string) {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.salesOrder.findUniqueOrThrow({
         where: { id: orderId },
-        include: { lines: { include: { variant: { include: { product: { include: { brand: true } } } } } }, customer: true, invoices: true },
+        include: { lines: { include: { variant: { include: { product: { include: { brand: true } } } } } }, customer: true, retailCustomer: true, invoices: true },
       });
       if (order.status !== "DELIVERED") throw new BadRequestException("Deliver the full order before invoicing it");
       if (order.invoices.some((i) => i.status !== "VOID")) throw new ConflictException("This order is already invoiced");
-      const c = order.customer!;
-      const isExport = isExportCustomer(c);
+      const c = order.customer;
+      const shopper = order.retailCustomer;
+      if (!c && !shopper) throw new BadRequestException("This order has no customer");
+      const isWeb = order.channel === "WEB_STORE";
+      const isExport = c ? isExportCustomer(c) : false;
+      const prepaid = isWeb && order.paymentStatus === "PAID";
       const signatory = await tx.user.findFirst({ where: { isSignatory: true, status: "ACTIVE" }, orderBy: { createdAt: "asc" } });
       const issueDate = new Date();
       const rate = order.exchangeRate.toString();
@@ -256,20 +264,28 @@ export class SalesService {
         const vat = isExport ? d(0) : round2(shipping.times(5).dividedBy(100));
         invLines.push({ variantId: null as unknown as string, description: "Delivery charge", quantity: "1", unitPrice: shipping.toString(), discountPct: "0", vatCategory: isExport ? "ZERO_RATED" : "STANDARD", vatRate: isExport ? "0" : "5", vatAmount: vat.toString(), lineTotal: shipping.toString(), brandId: null as unknown as string });
       }
+      if (isWeb) {
+        // VAT-inclusive prices: the VAT on the order is what the shopper paid; spread it over the lines
+        const vats = vatPerLine(invLines.map((l) => l.lineTotal), order.vatAmount.toString());
+        invLines.forEach((l, i) => (l.vatAmount = vats[i].toString()));
+      }
 
       const net = sum(invLines.map((l) => l.lineTotal));
       const vat = sum(invLines.map((l) => l.vatAmount));
       const total = net.plus(vat);
+      const address = (order.shippingAddress ?? {}) as Record<string, string | null | undefined>;
+      const partyName = c ? c.companyName : `${shopper!.firstName} ${shopper!.lastName ?? ""}`.trim();
       const invoice = await tx.invoice.create({
         data: {
           number: await this.numbering.next("INV", tx, issueDate),
-          type: isExport ? "EXPORT_INVOICE" : "TAX_INVOICE",
-          status: "ISSUED",
-          customerId: c.id,
+          type: isWeb ? "SIMPLIFIED_TAX_INVOICE" : isExport ? "EXPORT_INVOICE" : "TAX_INVOICE",
+          status: prepaid ? "PAID" : "ISSUED",
+          customerId: c?.id,
+          retailCustomerId: shopper?.id,
           salesOrderId: order.id,
           issueDate,
           supplyDate: issueDate,
-          dueDate: new Date(issueDate.getTime() + c.paymentTermsDays * 86_400_000),
+          dueDate: new Date(issueDate.getTime() + (c?.paymentTermsDays ?? 0) * 86_400_000),
           currencyCode: order.currencyCode,
           exchangeRate: rate,
           subtotal: net.toString(),
@@ -278,8 +294,11 @@ export class SalesService {
           total: total.toString(),
           vatAmountAed: toAed(vat, rate).toString(),
           totalAed: toAed(total, rate).toString(),
-          customerTrn: c.trn,
-          billToSnapshot: { companyName: c.companyName, address: c.address, city: c.city, emirate: c.emirate, countryCode: c.countryCode, trn: c.trn, tradeLicenceNo: c.tradeLicenceNo },
+          amountPaid: prepaid ? total.toString() : "0",
+          customerTrn: c?.trn,
+          billToSnapshot: c
+            ? { companyName: c.companyName, address: c.address, city: c.city, emirate: c.emirate, countryCode: c.countryCode, trn: c.trn, tradeLicenceNo: c.tradeLicenceNo }
+            : { name: partyName, email: shopper!.email, phone: shopper!.phone, address: address.line1, area: address.area, city: address.city, emirate: address.emirate, countryCode: "AE" },
           signatoryName: signatory?.fullName,
           signatoryTitle: signatory?.title,
           lines: { create: invLines.map(({ brandId: _b, ...l }) => ({ ...l, variantId: l.variantId ?? undefined })) },
@@ -288,13 +307,14 @@ export class SalesService {
       });
       await tx.salesOrder.update({ where: { id: order.id }, data: { status: "INVOICED" } });
 
-      // Journal: Dr receivables / Cr sales (split by brand for profit reports) / Cr output VAT
-      const salesAccount = isExport ? ACC.SALES_EXPORT : order.channel === "WEB_STORE" ? ACC.SALES_ONLINE : ACC.SALES_WHOLESALE;
+      // Journal: Dr receivables (or the online prepayment) / Cr sales (split by brand for profit reports) / Cr output VAT
+      const salesAccount = isExport ? ACC.SALES_EXPORT : isWeb ? ACC.SALES_ONLINE : ACC.SALES_WHOLESALE;
       const byBrand = new Map<string | null, ReturnType<typeof d>>();
       invLines.forEach((l) => byBrand.set(l.brandId ?? null, (byBrand.get(l.brandId ?? null) ?? d(0)).plus(l.lineTotal)));
       const totalAed = toAed(total, rate);
       const vatAed = toAed(vat, rate);
-      const salesLines: PostingLine[] = [...byBrand.entries()].map(([brandId, amount]) => ({ account: salesAccount, credit: toAed(amount, rate), brandId, customerId: c.id }));
+      const customerId = c?.id ?? null;
+      const salesLines: PostingLine[] = [...byBrand.entries()].map(([brandId, amount]) => ({ account: salesAccount, credit: toAed(amount, rate), brandId, customerId }));
       // keep the entry balanced after per-brand rounding
       const diff = totalAed.minus(vatAed).minus(sum(salesLines.map((l) => l.credit!)));
       if (!diff.isZero()) salesLines[0].credit = d(salesLines[0].credit!).plus(diff);
@@ -303,15 +323,15 @@ export class SalesService {
         source: "SALES_INVOICE",
         refType: "Invoice",
         refId: invoice.id,
-        memo: `${invoice.number} ${c.companyName}`,
+        memo: `${invoice.number} ${partyName}`,
         userId: me.id,
-        lines: [{ account: ACC.RECEIVABLES, debit: totalAed, customerId: c.id }, ...salesLines, { account: ACC.VAT_OUTPUT, credit: vatAed, customerId: c.id }],
+        lines: [{ account: prepaid ? ACC.CUSTOMER_ADVANCES : ACC.RECEIVABLES, debit: totalAed, customerId }, ...salesLines, { account: ACC.VAT_OUTPUT, credit: vatAed, customerId }],
       });
 
       await this.createCommission(tx, order.salespersonId, order.id, toAed(net, rate), issueDate);
       // The campaign that brought this order gets the credit (net revenue, excluding VAT)
       if (order.campaignId) {
-        await tx.campaignAttribution.create({ data: { campaignId: order.campaignId, kind: "ORDER", refId: order.id, customerId: c.id, revenueAed: toAed(net, rate).toString(), touchpoint: order.utmSource ? "utm" : "order" } });
+        await tx.campaignAttribution.create({ data: { campaignId: order.campaignId, kind: "ORDER", refId: order.id, customerId, revenueAed: toAed(net, rate).toString(), touchpoint: order.utmSource ? "utm" : "order" } });
       }
       await this.audit.log({ userId: me.id, action: "CREATE", entityType: "Invoice", entityId: invoice.id, after: invoice }, tx);
       return invoice;
