@@ -60,10 +60,9 @@ test.describe("the Manager dashboard", () => {
     expect(nav!.x).toBeGreaterThan(page.viewportSize()!.width / 2);
   });
 
-  test("screens of later parts say when they arrive", async ({ page }) => {
-    await page.goto("/en/agency");
-    await expect(page.getByText("Coming in the next part")).toBeVisible();
-    await expect(page.getByText(/built in Step 5B/)).toBeVisible();
+  test("an unknown address shows the not-found page", async ({ page }) => {
+    const res = await page.goto("/en/no-such-screen");
+    expect(res!.status()).toBe(404);
   });
 });
 

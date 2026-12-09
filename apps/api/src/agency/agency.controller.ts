@@ -351,7 +351,7 @@ export class AgencyController implements OnModuleInit {
       const payment = await tx.payment.create({
         data: { number: await this.numbering.next("PAY", tx, date), direction: "RECEIVED", method: body.method, date, amount: amount.toString(), amountAed: amount.toString(), adClientId: b.adClientId, bankAccountId: bank?.id, reference: body.reference, notes: `Media budget top-up: ${b.name}` },
       });
-      const topUp = await tx.mediaBudgetTopUp.create({ data: { mediaBudgetId: id, amountAed: amount.toString(), paymentId: payment.id, note: body.note } });
+      const topUp = await tx.mediaBudgetTopUp.create({ data: { mediaBudgetId: id, amountAed: amount.toString(), paymentId: payment.id, note: body.note ?? body.reference } });
       const updated = await tx.mediaBudget.update({ where: { id }, data: { toppedUpAed: { increment: amount.toString() } } });
       await this.ledger.post(tx, {
         date,

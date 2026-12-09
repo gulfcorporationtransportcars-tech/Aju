@@ -29,7 +29,7 @@ export default defineConfig({
     {
       command: `npx next start -p ${ADMIN_PORT}`,
       url: `http://localhost:${ADMIN_PORT}/en/login`,
-      env: { API_URL: `http://localhost:${API_PORT}` },
+      env: { API_URL: `http://localhost:${API_PORT}`, ADMIN_INTERNAL_URL: `http://localhost:${ADMIN_PORT}` },
       reuseExistingServer: !!process.env.E2E_REUSE, // set E2E_REUSE=1 to test against servers you already started
       timeout: 60_000,
     },

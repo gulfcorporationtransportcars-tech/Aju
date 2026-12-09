@@ -8,6 +8,8 @@ const config: NextConfig = {
   output: "standalone", // small Docker image (Step 8)
   outputFileTracingRoot: path.join(__dirname, "../.."),
   poweredByHeader: false,
+  // The PDF renderer drives a headless browser; it must stay a plain Node package
+  serverExternalPackages: ["playwright-core"],
   async headers() {
     return [
       {

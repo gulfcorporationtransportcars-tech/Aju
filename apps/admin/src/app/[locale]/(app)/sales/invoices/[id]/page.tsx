@@ -58,7 +58,12 @@ export default async function InvoicePage({ params }: { params: Promise<{ locale
       <PageTitle
         title={`${locale === "ar" ? inv.title.ar : inv.title.en} ${inv.number}`}
         subtitle={inv.customer?.companyName}
-        actions={overdue ? <StatusPill tone="danger" label={te("OVERDUE")} /> : <Status value={inv.status} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {overdue ? <StatusPill tone="danger" label={te("OVERDUE")} /> : <Status value={inv.status} />}
+            <a href={`/api/files/pdf/invoice/${inv.id}?lang=${locale}`} className="rounded-md border border-line bg-paper px-3 py-2 text-sm hover:border-gold-deep">PDF</a>
+          </div>
+        }
       />
       <Card>
         <Details

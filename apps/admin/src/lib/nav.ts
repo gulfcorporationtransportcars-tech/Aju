@@ -50,7 +50,7 @@ export const NAV: NavGroup[] = [
       { key: "landingPages", href: "/marketing/landing-pages", permission: P.MARKETING_READ },
       { key: "influencers", href: "/marketing/influencers", permission: P.MARKETING_READ },
       { key: "marketingAnalytics", href: "/marketing/analytics", permission: P.MARKETING_READ },
-      { key: "agency", href: "/agency", permission: P.AGENCY_READ, step: "Step 5B" },
+      { key: "agency", href: "/agency", permission: P.AGENCY_READ },
     ],
   },
   {

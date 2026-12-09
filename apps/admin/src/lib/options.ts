@@ -98,3 +98,8 @@ export const socialAccounts = () => safe(async () => (await api<{ id: string; ch
 export const segments = () => safe(async () => (await api<{ id: string; name: string }[]>("/marketing/segments")).map((s) => ({ value: s.id, label: s.name })), [] as Option[]);
 
 export const templates = () => safe(async () => (await api<{ id: string; name: string; channel: string; locale: string }[]>("/marketing/templates")).map((t) => ({ value: t.id, label: `${t.name} · ${t.channel.toLowerCase()} · ${t.locale}` })), [] as Option[]);
+
+// ---------- Agency ----------
+export const adClients = () => safe(async () => items(await api<Page<{ id: string; code: string; companyName: string }>>("/agency/clients", { query: { pageSize: 200 } })).map((c) => ({ value: c.id, label: `${c.companyName} · ${c.code}` })), [] as Option[]);
+export const servicePackages = () => safe(async () => (await api<{ id: string; nameEn: string; priceAed: string; billingModel: string; isActive: boolean }[]>("/agency/packages")).filter((p) => p.isActive).map((p) => ({ value: p.id, label: `${p.nameEn} · AED ${Number(p.priceAed).toFixed(0)}` })), [] as Option[]);
+export const adSlots = () => safe(async () => (await api<{ id: string; name: string; pricing: string; priceAed: string; isActive: boolean }[]>("/agency/slots")).filter((s) => s.isActive).map((s) => ({ value: s.id, label: `${s.name} · AED ${Number(s.priceAed).toFixed(0)} ${s.pricing.toLowerCase().replace(/_/g, " ")}` })), [] as Option[]);

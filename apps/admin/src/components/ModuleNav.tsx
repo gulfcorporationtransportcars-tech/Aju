@@ -44,6 +44,14 @@ const MODULES = {
     ["shipments", "/shipping"],
     ["exportEvidence", "/shipping/export-evidence"],
   ],
+  agency: [
+    ["agencyClients", "/agency"],
+    ["proposals", "/agency/proposals"],
+    ["adSpace", "/agency/ad-space"],
+    ["clientReports", "/agency/reports"],
+    ["work", "/agency/work"],
+    ["packages", "/agency/packages"],
+  ],
   messages: [
     ["broadcasts", "/marketing/broadcasts"],
     ["audiences", "/marketing/broadcasts/audiences"],

@@ -48,6 +48,7 @@ export default async function QuotationPage({ params }: { params: Promise<{ loca
         actions={
           <div className="flex flex-wrap items-start gap-2">
             <Status value={qt.status} />
+            <a href={`/api/files/pdf/quotation/${qt.id}?lang=${locale}`} className="rounded-md border border-line bg-paper px-3 py-2 text-sm hover:border-gold-deep">PDF</a>
             {manage && qt.status === "DRAFT" && <ActionButton action="quotationSend" id={qt.id} />}
             {manage && qt.status === "SENT" && <ActionButton action="quotationAccept" id={qt.id} />}
             {canConvert && <ActionButton action="quotationConvert" id={qt.id} options={{ warehouses: await warehouses() }} />}
