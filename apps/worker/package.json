@@ -1,0 +1,19 @@
+{
+  "name": "@luxora/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Background jobs for LUXORA Hub: document expiry alerts and cheque reminders",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "dev": "tsc -p tsconfig.json && node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}
