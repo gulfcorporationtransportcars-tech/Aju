@@ -29,7 +29,9 @@ interface OrderDetail {
   totalAed: string;
   notes: string | null;
   quotationId: string | null;
-  customer: CustomerLabel;
+  customer: CustomerLabel | null;
+  // online shop orders have a shopper instead of a business customer
+  retailCustomer: { firstName: string; lastName: string | null; email: string; phone: string | null } | null;
   salesperson: { fullName: string } | null;
   lines: DocLine[];
   deliveryNotes: { id: string; number: string; deliveredOn: string; receivedBy: string | null; lines: { quantity: number }[] }[];
@@ -52,7 +54,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
       <BackLink href="/sales" />
       <PageTitle
         title={o.number}
-        subtitle={o.customer.companyName}
+        subtitle={o.customer?.companyName ?? (o.retailCustomer ? `${o.retailCustomer.firstName} ${o.retailCustomer.lastName ?? ""}`.trim() : undefined)}
         actions={
           <div className="flex flex-wrap items-start gap-2">
             <Status value={o.status} />
@@ -69,7 +71,7 @@ export default async function OrderPage({ params }: { params: Promise<{ locale: 
         <Details
           columns={4}
           items={[
-            ["customerId", <Link key="c" href={`/crm/${o.customer.id}`} className="text-gold-ink hover:underline">{o.customer.companyName}</Link>],
+            ["customerId", o.customer ? <Link key="c" href={`/crm/${o.customer.id}`} className="text-gold-ink hover:underline">{o.customer.companyName}</Link> : o.retailCustomer ? <span key="c">{`${o.retailCustomer.firstName} ${o.retailCustomer.lastName ?? ""}`.trim()} · <span dir="ltr">{o.retailCustomer.email}</span></span> : null],
             ["orderDate", date(o.orderDate, locale)],
             ["requiredBy", o.requiredBy ? date(o.requiredBy, locale) : null],
             ["channel", <EnumText key="ch" value={o.channel} />],

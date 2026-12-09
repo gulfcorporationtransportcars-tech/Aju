@@ -24,6 +24,8 @@ import { AdvertisingModule } from "./advertising/advertising.module";
 import { AgencyModule } from "./agency/agency.module";
 import { CompanyModule } from "./company/company.module";
 import { DashboardModule } from "./dashboard/dashboard.controller";
+import { StoreModule } from "./store/store.module";
+import { B2bPortalModule } from "./b2b-portal/b2b-portal.controller";
 
 @Controller("health")
 class HealthController {
@@ -66,6 +68,9 @@ class HealthController {
     // company
     CompanyModule,
     DashboardModule,
+    // outside users: online shop and B2B portal (the ad-client portal is in AgencyModule)
+    StoreModule,
+    B2bPortalModule,
   ],
   controllers: [HealthController],
   providers: [

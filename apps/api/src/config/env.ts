@@ -8,6 +8,9 @@ const EnvSchema = z.object({
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().default(900), // 15 minutes
   REFRESH_TTL_DAYS: z.coerce.number().default(30),
   CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001"),
+  // Online shop card payments: only the test gateway ("mock") exists until Step 8
+  PAYMENT_PROVIDER: z.enum(["mock"]).default("mock"),
+  ALLOW_MOCK_PAYMENTS: z.enum(["true", "false"]).default("false").transform((v) => v === "true"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

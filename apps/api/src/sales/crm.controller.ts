@@ -99,6 +99,28 @@ export async function customerExposureAed(tx: Tx | PrismaService, customerId: st
   return { outstanding, openOrders: d(openOrders._sum.totalAed?.toString() ?? 0), exposure: outstanding.plus(openOrders._sum.totalAed?.toString() ?? 0) };
 }
 
+/** Statement of account for one customer (also used by the B2B portal for the customer's own statement). */
+export async function customerStatement(db: PrismaService, id: string, q: { from?: Date; to?: Date }) {
+  const customer = await db.customer.findUniqueOrThrow({ where: { id }, select: { id: true, code: true, companyName: true, trn: true } });
+  const range = { gte: q.from, lte: q.to };
+  const [invoices, credits, payments] = await Promise.all([
+    db.invoice.findMany({ where: { customerId: id, status: { not: "VOID" }, issueDate: range } }),
+    db.creditNote.findMany({ where: { customerId: id, status: { in: ["ISSUED", "APPLIED"] }, issueDate: range }, include: { invoice: true } }),
+    db.payment.findMany({ where: { customerId: id, direction: "RECEIVED", date: range } }),
+  ]);
+  const rows = [
+    ...invoices.map((i) => ({ date: i.issueDate, type: "INVOICE", number: i.number, debit: i.totalAed.toString(), credit: "0", dueDate: i.dueDate })),
+    ...credits.map((c) => ({ date: c.issueDate, type: "CREDIT_NOTE", number: c.number, debit: "0", credit: d(c.total.toString()).times(c.invoice.exchangeRate.toString()).toFixed(2), dueDate: null })),
+    ...payments.map((p) => ({ date: p.date, type: "PAYMENT", number: p.number, debit: "0", credit: p.amountAed.toString(), dueDate: null })),
+  ].sort((a, b) => a.date.getTime() - b.date.getTime());
+  let balance = d(0);
+  const lines = rows.map((r) => {
+    balance = balance.plus(r.debit).minus(r.credit);
+    return { ...r, balance: balance.toFixed(2) };
+  });
+  return { customer, lines, closingBalanceAed: balance.toFixed(2) };
+}
+
 @Controller("crm")
 export class CrmController implements OnModuleInit {
   constructor(
@@ -213,25 +235,8 @@ export class CrmController implements OnModuleInit {
   /** Statement of account: invoices, credit notes and payments with a running balance (AED). */
   @Get("customers/:id/statement")
   @RequirePermissions(PERMISSIONS.CRM_READ)
-  async statement(@Param("id") id: string, @Query(zod(z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }))) q: { from?: Date; to?: Date }) {
-    const customer = await this.prisma.customer.findUniqueOrThrow({ where: { id }, select: { id: true, code: true, companyName: true, trn: true } });
-    const range = { gte: q.from, lte: q.to };
-    const [invoices, credits, payments] = await Promise.all([
-      this.prisma.invoice.findMany({ where: { customerId: id, status: { not: "VOID" }, issueDate: range } }),
-      this.prisma.creditNote.findMany({ where: { customerId: id, status: { in: ["ISSUED", "APPLIED"] }, issueDate: range }, include: { invoice: true } }),
-      this.prisma.payment.findMany({ where: { customerId: id, direction: "RECEIVED", date: range } }),
-    ]);
-    const rows = [
-      ...invoices.map((i) => ({ date: i.issueDate, type: "INVOICE", number: i.number, debit: i.totalAed.toString(), credit: "0", dueDate: i.dueDate })),
-      ...credits.map((c) => ({ date: c.issueDate, type: "CREDIT_NOTE", number: c.number, debit: "0", credit: d(c.total.toString()).times(c.invoice.exchangeRate.toString()).toFixed(2), dueDate: null })),
-      ...payments.map((p) => ({ date: p.date, type: "PAYMENT", number: p.number, debit: "0", credit: p.amountAed.toString(), dueDate: null })),
-    ].sort((a, b) => a.date.getTime() - b.date.getTime());
-    let balance = d(0);
-    const lines = rows.map((r) => {
-      balance = balance.plus(r.debit).minus(r.credit);
-      return { ...r, balance: balance.toFixed(2) };
-    });
-    return { customer, lines, closingBalanceAed: balance.toFixed(2) };
+  statement(@Param("id") id: string, @Query(zod(z.object({ from: z.coerce.date().optional(), to: z.coerce.date().optional() }))) q: { from?: Date; to?: Date }) {
+    return customerStatement(this.prisma, id, q);
   }
 
   @Post("customers/:id/contacts")
