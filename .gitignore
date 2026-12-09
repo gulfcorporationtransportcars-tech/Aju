@@ -3,3 +3,6 @@ node_modules/
 dist/
 .next/
 .turbo/
+
+# Local agent worktrees
+.claude/worktrees/
