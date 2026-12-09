@@ -54,7 +54,12 @@
     "documents": "الوثائق والتراخيص",
     "shipping": "الشحن",
     "hr": "الموارد البشرية والرواتب",
-    "settings": "الإعدادات"
+    "settings": "الإعدادات",
+    "calendar": "تقويم المحتوى",
+    "broadcasts": "الرسائل",
+    "promotions": "العروض والقسائم",
+    "landingPages": "صفحات الهبوط",
+    "marketingAnalytics": "نتائج الإعلانات"
   },
   "dashboard": {
     "greeting": "يومك سعيد، {name}",

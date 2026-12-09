@@ -54,7 +54,12 @@
     "documents": "Documents & licences",
     "shipping": "Shipping",
     "hr": "HR & payroll",
-    "settings": "Settings"
+    "settings": "Settings",
+    "calendar": "Content calendar",
+    "broadcasts": "Messages",
+    "promotions": "Offers & coupons",
+    "landingPages": "Landing pages",
+    "marketingAnalytics": "Ad results"
   },
   "dashboard": {
     "greeting": "Good day, {name}",
