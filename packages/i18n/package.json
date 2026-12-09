@@ -5,7 +5,9 @@
   "description": "English and Arabic text for the LUXORA apps",
   "exports": {
     "./admin/en.json": "./admin/en.json",
-    "./admin/ar.json": "./admin/ar.json"
+    "./admin/ar.json": "./admin/ar.json",
+    "./web/en.json": "./web/en.json",
+    "./web/ar.json": "./web/ar.json"
   },
   "scripts": {
     "test": "node check-keys.mjs"
