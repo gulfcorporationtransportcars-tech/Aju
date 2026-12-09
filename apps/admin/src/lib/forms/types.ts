@@ -18,6 +18,7 @@ export type FieldType =
   | "datetime" // date and time, typed and shown in Dubai time
   | "textarea"
   | "select"
+  | "multiselect" // several choices (checkboxes) → string[]
   | "checkbox"
   | "tags" // comma-separated → string[]
   | "lines" // repeating rows (order lines, receipt lines…)

@@ -124,6 +124,23 @@ export function FieldInput({ field: f, name, value, options, error, bare = false
     case "checkbox":
       control = <input {...common} type="checkbox" defaultChecked={value === true} className="size-4 accent-[var(--color-gold-deep)]" />;
       break;
+    case "multiselect": {
+      const opts: Option[] = f.optionsFrom ? (options[f.optionsFrom] ?? []) : (f.options ?? []).map((v) => ({ value: v, label: optionLabel(v) }));
+      // After a failed save the ticked values come back joined with a separator
+      const picked = new Set(Array.isArray(value) ? value.map(String) : typeof value === "string" ? value.split("\u001f") : []);
+      control = (
+        <div role="group" aria-labelledby={`${id}-label`} className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-line bg-paper p-2">
+          {opts.length === 0 && <p className="text-xs text-muted">—</p>}
+          {opts.map((o) => (
+            <label key={o.value} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" name={name} value={o.value} defaultChecked={picked.has(o.value)} className="size-4 accent-[var(--color-gold-deep)]" />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      );
+      break;
+    }
     case "select": {
       const opts: Option[] = f.optionsFrom ? (options[f.optionsFrom] ?? []) : (f.options ?? []).map((v) => ({ value: v, label: optionLabel(v) }));
       control = (
@@ -159,7 +176,7 @@ export function FieldInput({ field: f, name, value, options, error, bare = false
     <div className={f.wide || f.type === "textarea" || f.type === "json" ? "sm:col-span-full" : ""}>
       {/* The star and unit sit outside <label> so the field's name is just its label */}
       <div className={`mb-1 flex items-center gap-1 text-sm font-medium ${f.type === "checkbox" ? "flex-row-reverse justify-end" : ""}`}>
-        <label htmlFor={id}>{label(f)}</label>
+        {f.type === "multiselect" ? <span id={`${id}-label`}>{label(f)}</span> : <label htmlFor={id}>{label(f)}</label>}
         {f.required && <span aria-hidden className="text-danger">*</span>}
         {f.type === "money" && <span aria-hidden className="text-xs font-normal text-muted">(AED)</span>}
         {f.type === "percent" && <span aria-hidden className="text-xs font-normal text-muted">(%)</span>}
@@ -214,14 +231,14 @@ function Lines({ field, defaults, options, errors }: { field: Field; defaults: V
                 {subs
                   .filter((s) => s.type === "hidden")
                   .map((s) => (
-                    <input key={s.name} type="hidden" name={`${field.name}.${r}.${s.name}`} value={asText(defaults[idx]?.[s.name], s)} />
+                    <input key={s.name} type="hidden" name={`${field.name}.${r}.${s.name}`} value={asText(get(defaults[idx], s.name), s)} />
                   ))}
                 {subs
                   .filter((s) => s.type !== "const" && s.type !== "hidden")
                   .map((s) => (
                     <td key={s.name} className="p-1">
                       <span className="sr-only">{label(s)}</span>
-                      <FieldInput bare field={s} name={`${field.name}.${r}.${s.name}`} value={defaults[idx]?.[s.name]} options={options} error={errors[`${field.name}.${r}.${s.name}`]} />
+                      <FieldInput bare field={s} name={`${field.name}.${r}.${s.name}`} value={get(defaults[idx], s.name)} options={options} error={errors[`${field.name}.${r}.${s.name}`]} />
                     </td>
                   ))}
                 <td className="p-1">

@@ -44,6 +44,12 @@ const MODULES = {
     ["shipments", "/shipping"],
     ["exportEvidence", "/shipping/export-evidence"],
   ],
+  messages: [
+    ["broadcasts", "/marketing/broadcasts"],
+    ["audiences", "/marketing/broadcasts/audiences"],
+    ["templates", "/marketing/broadcasts/templates"],
+    ["optOuts", "/marketing/broadcasts/opt-outs"],
+  ],
   settings: [
     ["users", "/settings/users"],
     ["companySettings", "/settings"],

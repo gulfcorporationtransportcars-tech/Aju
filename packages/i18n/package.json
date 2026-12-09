@@ -9,5 +9,8 @@
   },
   "scripts": {
     "test": "node check-keys.mjs"
+  },
+  "devDependencies": {
+    "intl-messageformat": "12.2.1"
   }
 }

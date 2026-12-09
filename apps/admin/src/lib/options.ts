@@ -72,3 +72,29 @@ export const shippableOrders = () =>
   }, [] as Option[]);
 
 export const staffRoles = () => safe(async () => (await api<{ key: string; name: string }[]>("/roles")).filter((r) => !["AD_CLIENT", "B2B_CUSTOMER", "RETAIL_CUSTOMER"].includes(r.key)).map((r) => ({ value: r.key, label: r.name })), [] as Option[]);
+
+// ---------- Advertising ----------
+type CampaignRow = { id: string; code: string; name: string; status: string; ownerType: string };
+const campaignRows = () => api<Page<CampaignRow>>("/marketing/campaigns", { query: { pageSize: 200 } });
+export const campaigns = () => safe(async () => (await campaignRows()).items.filter((c) => c.status !== "CANCELLED" && c.status !== "COMPLETED").map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })), [] as Option[]);
+/** Campaigns that may go out (posts, broadcasts): approved or live. */
+export const liveCampaigns = () => safe(async () => (await campaignRows()).items.filter((c) => c.status === "APPROVED" || c.status === "LIVE").map((c) => ({ value: c.id, label: `${c.code} · ${c.name}` })), [] as Option[]);
+
+export const products = () =>
+  safe(async () => {
+    const out: Option[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const res = await api<Page<{ id: string; nameEn: string; concentration: string | null; brand: { name: string } }>>("/catalogue/products", { query: { page, pageSize: 200, active: "true" } });
+      out.push(...res.items.map((p) => ({ value: p.id, label: `${p.brand.name} ${p.nameEn}${p.concentration ? ` ${p.concentration}` : ""}` })));
+      if (page * res.pageSize >= res.total) break;
+    }
+    return out;
+  }, [] as Option[]);
+
+export const approvedCreatives = () => safe(async () => items(await api<Page<{ id: string; title: string; status: string; version: number }>>("/marketing/creatives", { query: { pageSize: 200 } })).filter((c) => c.status === "APPROVED" || c.status === "LIVE").map((c) => ({ value: c.id, label: `${c.title} (v${c.version})` })), [] as Option[]);
+
+export const socialAccounts = () => safe(async () => (await api<{ id: string; channel: string; name: string; isActive: boolean; adClientId: string | null }[]>("/marketing/social-accounts")).filter((a) => a.isActive).map((a) => ({ value: a.id, label: `${a.name} · ${a.channel.toLowerCase()}` })), [] as Option[]);
+
+export const segments = () => safe(async () => (await api<{ id: string; name: string }[]>("/marketing/segments")).map((s) => ({ value: s.id, label: s.name })), [] as Option[]);
+
+export const templates = () => safe(async () => (await api<{ id: string; name: string; channel: string; locale: string }[]>("/marketing/templates")).map((t) => ({ value: t.id, label: `${t.name} · ${t.channel.toLowerCase()} · ${t.locale}` })), [] as Option[]);

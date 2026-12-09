@@ -22,6 +22,7 @@ export function setPath(target: Record<string, unknown>, path: string, value: un
 export function convert(field: Field, raw: string | undefined, clearEmpty = false): unknown {
   if (field.type === "const") return field.value;
   if (field.type === "display") return undefined;
+  if (field.type === "multiselect" && (raw ?? "") === "") return [];
   if (field.type === "checkbox") return raw === "on" || raw === "true";
   const v = (raw ?? "").trim();
   if (v === "") return clearEmpty ? null : undefined;
@@ -42,6 +43,8 @@ export function convert(field: Field, raw: string | undefined, clearEmpty = fals
       return Number.isFinite(Number(v)) ? Number(v) : v;
     case "money":
       return v.replace(/,/g, ""); // API accepts "1234.50"
+    case "multiselect":
+      return v.split("\u001f").filter(Boolean);
     case "tags":
       return v
         .split(",")

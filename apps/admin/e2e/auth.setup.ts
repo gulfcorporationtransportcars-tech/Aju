@@ -1,8 +1,6 @@
 import { expect, request, test as setup } from "@playwright/test";
 
-export const API = "http://localhost:4100/api/v1";
-export const MANAGER = { email: "althaf@luxora.ae", password: "Manager-Pass-2026" };
-export const SALES = { email: "sales@luxora.ae", password: "Staff-Pass-2026!" };
+import { API, MANAGER, SALES } from "./constants";
 
 /** Sample business data, entered through the API: one sale and one request for the Manager. */
 setup("sample data", async () => {

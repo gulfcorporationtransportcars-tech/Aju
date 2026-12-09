@@ -93,3 +93,10 @@ describe("date and time fields", () => {
     expect(buildBody([{ name: "scheduledAt", type: "datetime" }], data({ scheduledAt: "2026-12-10T14:00" }))).toEqual({ scheduledAt: "2026-12-10T14:00:00+04:00" });
   });
 });
+
+describe("multi-choice fields", () => {
+  it("sends ticked values as a list, and an empty list when nothing is ticked", () => {
+    expect(buildBody([{ name: "brandIds", type: "multiselect" }], data({ brandIds: "b1\u001fb2" }))).toEqual({ brandIds: ["b1", "b2"] });
+    expect(buildBody([{ name: "brandIds", type: "multiselect" }], data({}))).toEqual({ brandIds: [] });
+  });
+});

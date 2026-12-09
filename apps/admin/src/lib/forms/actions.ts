@@ -10,16 +10,18 @@ import type { ActionSpec, FormSpec, FormState } from "./types";
 const fill = (template: string, id: string | null, rid?: string | null) =>
   template.replace(":id", id ?? "").replace(":rid", rid ?? "");
 
+/** Repeated keys (several ticked boxes of one multi-choice field) are kept, joined with a separator. */
+const MULTI_SEP = "\u001f";
 function toMap(form: FormData) {
   const m = new Map<string, string>();
-  for (const [k, v] of form.entries()) if (typeof v === "string") m.set(k, v);
+  for (const [k, v] of form.entries()) if (typeof v === "string") m.set(k, m.has(k) ? `${m.get(k)}${MULTI_SEP}${v}` : v);
   return m;
 }
 
 /** What the person typed (never passwords or the form's own hidden keys), to put back after a failed save. */
 function typed(form: FormData, passwords: string[]) {
   const out: Record<string, string> = {};
-  for (const [k, v] of form.entries()) if (typeof v === "string" && !k.startsWith("__") && !k.startsWith("$ACTION") && !passwords.includes(k)) out[k] = v;
+  for (const [k, v] of form.entries()) if (typeof v === "string" && !k.startsWith("__") && !k.startsWith("$ACTION") && !passwords.includes(k)) out[k] = k in out ? `${out[k]}${MULTI_SEP}${v}` : v;
   return out;
 }
 
