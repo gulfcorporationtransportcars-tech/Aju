@@ -15,6 +15,7 @@ export type FieldType =
   | "money" // AED amount
   | "percent"
   | "date"
+  | "datetime" // date and time, typed and shown in Dubai time
   | "textarea"
   | "select"
   | "checkbox"

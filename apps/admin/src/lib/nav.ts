@@ -5,7 +5,7 @@ export interface NavItem {
   key: string; // message key under "nav"
   href: string; // without the locale
   permission?: string;
-  step?: "Step 4B" | "Step 5";
+  step?: "Step 5B";
 }
 
 export interface NavGroup {
@@ -42,10 +42,15 @@ export const NAV: NavGroup[] = [
   {
     key: "groupAdvertising",
     items: [
-      { key: "campaigns", href: "/marketing/campaigns", permission: P.MARKETING_READ, step: "Step 5" },
-      { key: "creatives", href: "/marketing/creatives", permission: P.MARKETING_READ, step: "Step 5" },
-      { key: "influencers", href: "/marketing/influencers", permission: P.MARKETING_READ, step: "Step 5" },
-      { key: "agency", href: "/agency", permission: P.AGENCY_READ, step: "Step 5" },
+      { key: "campaigns", href: "/marketing/campaigns", permission: P.MARKETING_READ },
+      { key: "creatives", href: "/marketing/creatives", permission: P.MARKETING_READ },
+      { key: "calendar", href: "/marketing/calendar", permission: P.MARKETING_READ },
+      { key: "broadcasts", href: "/marketing/broadcasts", permission: P.MARKETING_READ },
+      { key: "promotions", href: "/marketing/promotions", permission: P.MARKETING_READ },
+      { key: "landingPages", href: "/marketing/landing-pages", permission: P.MARKETING_READ },
+      { key: "influencers", href: "/marketing/influencers", permission: P.MARKETING_READ },
+      { key: "marketingAnalytics", href: "/marketing/analytics", permission: P.MARKETING_READ },
+      { key: "agency", href: "/agency", permission: P.AGENCY_READ, step: "Step 5B" },
     ],
   },
   {

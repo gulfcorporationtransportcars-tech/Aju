@@ -1058,5 +1058,35 @@
     "report_profit-by-brand_help": "Which brands earn the most, after cost.",
     "report_sales-summary": "Sales summary",
     "report_sales-summary_help": "Sales by channel, customer type and country."
+  },
+  "compliance": {
+    "notChecked": "Not checked yet. Run the check before sending the campaign for approval.",
+    "passed": "Passed",
+    "needsFixing": "Needs fixing",
+    "toFix": "To fix before approval:",
+    "brandPermissionOk": {
+      "title": "Brand logo permission",
+      "rule": "Every brand in the campaign has allowed LUXORA to use its logo in ads."
+    },
+    "authenticityProofOk": {
+      "title": "Proof the products are original",
+      "rule": "Every product has a batch with the supplier's invoice on file."
+    },
+    "pricingNotMisleading": {
+      "title": "Honest prices and offers",
+      "rule": "Discounts are real (0–90%) and the prices shown are confirmed correct."
+    },
+    "arabicCopyReviewed": {
+      "title": "Arabic copy",
+      "rule": "Every design with English text also has Arabic text, and the Arabic has been checked."
+    },
+    "influencerPermitsOk": {
+      "title": "Influencer permits",
+      "rule": "Every influencer booked has a UAE Media Council permit valid until the campaign ends."
+    },
+    "companyMediaLicenceOk": {
+      "title": "LUXORA's media licence",
+      "rule": "LUXORA's own UAE Media Council licence is on file and valid until the campaign ends."
+    }
   }
 }

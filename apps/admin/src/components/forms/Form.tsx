@@ -29,6 +29,8 @@ const get = (values: Values | undefined, path: string): unknown =>
 const asText = (v: unknown, f: Field): string => {
   if (v === null || v === undefined) return f.type === "const" ? "" : "";
   if (f.type === "date" && typeof v === "string") return v.slice(0, 10);
+  // Stored times are UTC; the input shows them in Dubai time (UTC+4)
+  if (f.type === "datetime" && typeof v === "string" && v.endsWith("Z")) return new Date(new Date(v).getTime() + 4 * 3_600_000).toISOString().slice(0, 16);
   if (f.type === "tags" && Array.isArray(v)) return v.join(", ");
   return String(v);
 };
@@ -137,7 +139,7 @@ export function FieldInput({ field: f, name, value, options, error, bare = false
       break;
     }
     default: {
-      const type = f.type === "money" || f.type === "decimal" || f.type === "percent" ? "text" : f.type === "number" ? "number" : f.type === "tags" ? "text" : f.type;
+      const type = f.type === "money" || f.type === "decimal" || f.type === "percent" ? "text" : f.type === "number" ? "number" : f.type === "tags" ? "text" : f.type === "datetime" ? "datetime-local" : f.type;
       const inputMode = f.type === "money" || f.type === "decimal" || f.type === "percent" ? "decimal" : f.type === "number" ? "numeric" : undefined;
       control = <input {...common} type={type} inputMode={inputMode} defaultValue={text} min={f.min} max={f.max} placeholder={f.placeholder} autoComplete="off" className={`${inputCls} ${inputMode ? "tabular-nums" : ""}`} />;
     }

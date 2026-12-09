@@ -87,3 +87,9 @@ describe("the form registry", () => {
     expect(userCreate.fields.find((f) => f.name === "type")).toMatchObject({ type: "const", value: "STAFF" });
   });
 });
+
+describe("date and time fields", () => {
+  it("sends a typed time as Dubai time", () => {
+    expect(buildBody([{ name: "scheduledAt", type: "datetime" }], data({ scheduledAt: "2026-12-10T14:00" }))).toEqual({ scheduledAt: "2026-12-10T14:00:00+04:00" });
+  });
+});

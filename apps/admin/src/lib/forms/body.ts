@@ -32,6 +32,9 @@ export function convert(field: Field, raw: string | undefined, clearEmpty = fals
       } catch {
         return v; // the API rejects it with a clear message
       }
+    case "datetime":
+      // "2026-12-10T14:00" typed in the panel means Dubai time
+      return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? `${v}:00+04:00` : v;
     case "number":
       return Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : v;
     case "decimal":
