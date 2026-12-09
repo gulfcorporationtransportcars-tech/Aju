@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build, unit and API tests, browser tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/luxora_test
+      E2E_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/luxora_e2e
+      NEXT_TELEMETRY_DISABLED: "1"
+      CHECKPOINT_DISABLE: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4 # version comes from "packageManager" in package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the database schema
+        run: pnpm db:validate
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Build (shared rules, Prisma client, API, staff panel, worker)
+        run: pnpm build
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Create the test database and apply migrations
+        run: |
+          psql postgresql://postgres:postgres@localhost:5432/postgres -c "CREATE DATABASE luxora_test"
+          pnpm --filter @luxora/db exec prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+
+      - name: Unit and API tests (shared, i18n, worker, API incl. the demo seed, admin)
+        run: pnpm test
+
+      - name: Install Chromium for the browser tests
+        run: pnpm --filter @luxora/admin exec playwright install --with-deps chromium
+
+      - name: Browser tests (staff panel against the real API)
+        run: pnpm e2e
+
+      - name: Keep the browser test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: apps/admin/test-results
+          retention-days: 7
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Check docker-compose.yml
+        run: docker compose config --quiet
+        env:
+          POSTGRES_PASSWORD: ci
+          JWT_ACCESS_SECRET: ci-only-secret-ci-only-secret-ci-only
+          WORKER_TOKEN: ci-only-worker-token-ci-only-worker-token
+      - name: Build the images (not pushed)
+        run: |
+          for app in api worker admin web; do
+            if [ "$app" = web ] && [ ! -d apps/web ]; then echo "apps/web not present: skipping"; continue; fi
+            echo "::group::$app"
+            docker buildx build --load -f "infra/docker/$app.Dockerfile" -t "luxora/$app:ci" .
+            echo "::endgroup::"
+          done
+      - name: Smoke test the API image (migrations run on start)
+        run: |
+          docker network create luxora-ci
+          docker run -d --name db --network luxora-ci -e POSTGRES_USER=luxora -e POSTGRES_PASSWORD=ci -e POSTGRES_DB=luxora_hub postgres:16-alpine
+          for i in $(seq 1 30); do docker exec db pg_isready -U luxora -d luxora_hub && break; sleep 2; done
+          docker run -d --name api --network luxora-ci \
+            -e DATABASE_URL=postgresql://luxora:ci@db:5432/luxora_hub \
+            -e JWT_ACCESS_SECRET=ci-only-secret-ci-only-secret-ci-only \
+            -e WORKER_TOKEN=ci-only-worker-token-ci-only-worker-token \
+            luxora/api:ci
+          for i in $(seq 1 30); do
+            if [ "$(docker inspect --format '{{.State.Health.Status}}' api)" = healthy ]; then echo "API healthy"; exit 0; fi
+            sleep 3
+          done
+          docker logs api
+          exit 1

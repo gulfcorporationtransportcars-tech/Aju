@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/* LUXORA palette: black, gold and ivory. Text always uses the ink tokens, never gold on ivory
+   (gold #C9A646 is too light for text on light surfaces; gold-deep passes 3:1 for marks). */
+@theme {
+  --color-noir: #0b0b0b;
+  --color-noir-soft: #1c1a17;
+  --color-gold: #c9a646;
+  --color-gold-deep: #a8862f;
+  --color-gold-ink: #6f5718;
+  --color-ivory: #faf7f0;
+  --color-paper: #ffffff;
+  --color-line: #e7e1d3;
+  --color-ink: #1a1814;
+  --color-muted: #6b6457;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-warning: #93370d;
+  --color-warning-bg: #fffaeb;
+  --color-good: #067647;
+  --color-good-bg: #ecfdf3;
+}
+
+@theme inline {
+  --font-heading: var(--lx-heading), "Times New Roman", serif;
+  --font-sans: var(--lx-body), system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-gold-deep);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  .bar-fill {
+    background: CanvasText !important;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "luxora-hub",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "build": "pnpm --filter @luxora/shared build && pnpm --filter @luxora/db generate && pnpm --filter @luxora/db build && pnpm --filter @luxora/api build && pnpm --filter @luxora/admin build && pnpm --filter @luxora/web build && pnpm --filter @luxora/worker build",
+    "test": "pnpm --filter @luxora/shared test && pnpm --filter @luxora/i18n test && pnpm --filter @luxora/worker test && pnpm --filter @luxora/api test && pnpm --filter @luxora/admin test && pnpm --filter @luxora/web test",
+    "typecheck": "pnpm --filter @luxora/shared typecheck && pnpm --filter @luxora/api typecheck && pnpm --filter @luxora/admin typecheck && pnpm --filter @luxora/web typecheck && pnpm --filter @luxora/worker typecheck",
+    "dev:api": "pnpm --filter @luxora/api dev",
+    "db:validate": "pnpm --filter @luxora/db validate",
+    "db:generate": "pnpm --filter @luxora/db generate",
+    "db:migrate": "pnpm --filter @luxora/db migrate",
+    "db:seed": "pnpm --filter @luxora/db seed",
+    "db:seed:demo": "pnpm --filter @luxora/db seed:demo",
+    "dev:admin": "pnpm --filter @luxora/admin dev",
+    "dev:worker": "pnpm --filter @luxora/worker dev",
+    "dev:web": "pnpm --filter @luxora/web dev",
+    "e2e": "pnpm --filter @luxora/admin e2e",
+    "e2e:web": "pnpm --filter @luxora/web e2e"
+  }
+}

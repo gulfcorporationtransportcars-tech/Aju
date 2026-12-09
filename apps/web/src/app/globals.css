@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* LUXORA palette: black, gold and ivory (same tokens as the staff panel). Text always uses the
+   ink tokens, never gold on ivory (gold #C9A646 is too light for text on light surfaces). Gold
+   text is only used on black. */
+@theme {
+  --color-noir: #0b0b0b;
+  --color-noir-soft: #1c1a17;
+  --color-gold: #c9a646;
+  --color-gold-deep: #a8862f;
+  --color-gold-ink: #6f5718;
+  --color-ivory: #faf7f0;
+  --color-sand: #f1ebdd;
+  --color-paper: #ffffff;
+  --color-line: #e7e1d3;
+  --color-ink: #1a1814;
+  --color-muted: #6b6457;
+  --color-mist: #d9d2c3;
+  --color-danger: #b42318;
+  --color-danger-bg: #fef3f2;
+  --color-warning: #93370d;
+  --color-warning-bg: #fffaeb;
+  --color-good: #067647;
+  --color-good-bg: #ecfdf3;
+}
+
+@theme inline {
+  --font-heading: var(--lx-heading), "Times New Roman", serif;
+  --font-sans: var(--lx-body), system-ui, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  overflow-x: clip;
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-gold-deep);
+  outline-offset: 2px;
+}
+
+/* The phone menu uses <details>: hide the default marker */
+summary::-webkit-details-marker {
+  display: none;
+}
+summary {
+  list-style: none;
+}
+
+/* Thin gold rule used under section titles */
+.lx-rule {
+  display: block;
+  width: 3rem;
+  height: 1px;
+  background: var(--color-gold-deep);
+}
+
+@media print {
+  header,
+  footer,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}
+
+/* Lining figures for prices and totals in the serif headings */
+.font-heading {
+  font-variant-numeric: lining-nums;
+}

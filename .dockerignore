@@ -1,0 +1,17 @@
+# Keep the Docker build context small and free of secrets.
+# Hidden files and folders at the top level: git, CI, editor and tool folders, .env files
+.*
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/test-results
+**/playwright-report
+**/coverage
+**/*.log
+.env
+**/.env
+**/.env.*
+backups
+docs
+infra/backup
