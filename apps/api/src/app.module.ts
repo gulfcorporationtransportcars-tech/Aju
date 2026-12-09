@@ -24,6 +24,7 @@ import { AdvertisingModule } from "./advertising/advertising.module";
 import { AgencyModule } from "./agency/agency.module";
 import { CompanyModule } from "./company/company.module";
 import { DashboardModule } from "./dashboard/dashboard.controller";
+import { JobsModule } from "./jobs/jobs.module";
 
 @Controller("health")
 class HealthController {
@@ -66,6 +67,8 @@ class HealthController {
     // company
     CompanyModule,
     DashboardModule,
+    // scheduled jobs run by the worker
+    JobsModule,
   ],
   controllers: [HealthController],
   providers: [

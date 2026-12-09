@@ -8,6 +8,8 @@ const EnvSchema = z.object({
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().default(900), // 15 minutes
   REFRESH_TTL_DAYS: z.coerce.number().default(30),
   CORS_ORIGINS: z.string().default("http://localhost:3000,http://localhost:3001"),
+  // Shared secret the worker (apps/worker) sends to run scheduled jobs. Leave empty to turn the job routes off.
+  WORKER_TOKEN: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(32, "WORKER_TOKEN must be at least 32 characters").optional()),
 });
 
 export type Env = z.infer<typeof EnvSchema>;
