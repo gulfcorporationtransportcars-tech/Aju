@@ -11,7 +11,8 @@
     "deploy": "prisma migrate deploy",
     "studio": "prisma studio",
     "build": "tsc -p tsconfig.json",
-    "seed": "node dist/seed-core.js"
+    "seed": "node dist/seed-core.js",
+    "seed:demo": "node dist/seed-demo.js"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

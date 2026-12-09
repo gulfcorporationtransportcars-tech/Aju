@@ -11,6 +11,7 @@
     "db:generate": "pnpm --filter @luxora/db generate",
     "db:migrate": "pnpm --filter @luxora/db migrate",
     "db:seed": "pnpm --filter @luxora/db seed",
+    "db:seed:demo": "pnpm --filter @luxora/db seed:demo",
     "dev:admin": "pnpm --filter @luxora/admin dev",
     "e2e": "pnpm --filter @luxora/admin e2e"
   }
