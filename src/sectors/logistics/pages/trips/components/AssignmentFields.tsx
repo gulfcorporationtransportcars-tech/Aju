@@ -15,11 +15,11 @@ import {
   assignmentIssues,
   currentTripByResource,
   defaultDriverAllowance,
-  licenseClass,
   payloadCapacityTons,
   terms,
   useLogistics,
   useLogisticsQuery,
+  vehicleStatus,
   type AssignmentCandidate,
   type Cargo,
   type DispatchIssue,
@@ -111,10 +111,15 @@ export function AssignmentFields({ shipment, value, onChange, showMissing = fals
   const { truck, trailer, driver, needsTrailer } = check;
 
   const separator = lang === 'ar' ? '، ' : ', ';
-  const tagsOf = (candidate: AssignmentCandidate<{ id: string }>): string[] =>
+  /** Why a candidate is not a clean pick: the waybill it is out on, its workshop / out-of-service status, or the document problem. */
+  const tagsOf = (candidate: AssignmentCandidate<{ id: string; status?: string }>): string[] =>
     candidate.issues.map((issue) => {
-      const trip = BUSY_CODES.has(issue.code) ? busyOn.get(candidate.record.id) : undefined;
-      return trip ? tr(m.busyOnWaybill, { waybill: trip.waybillNo }) : tr(issueTag[issue.code]);
+      if (!BUSY_CODES.has(issue.code)) return tr(issueTag[issue.code]);
+      const trip = busyOn.get(candidate.record.id);
+      // Word joiners keep the waybill number on one line when the option wraps.
+      if (trip) return tr(m.busyOnWaybill, { waybill: trip.waybillNo.replace(/-/g, '-\u2060') });
+      const status = candidate.record.status;
+      return status === 'in_workshop' || status === 'out_of_service' ? tr(vehicleStatus[status]) : tr(issueTag[issue.code]);
     });
 
   const offered = <T extends { id: string }>(list: AssignmentCandidate<T>[], selectedId: string | null) =>
@@ -124,22 +129,22 @@ export function AssignmentFields({ shipment, value, onChange, showMissing = fals
   const trailerChoices = offered(candidates.trailers, value.trailerId);
   const driverChoices = offered(candidates.drivers, value.driverId);
 
+  // The pick-list keeps its hint column short (the capacity); problems go into the label, which is free to wrap.
+  const withProblems = (label: string, tags: string[]) => (tags.length ? `${label} (${tags.join(separator)})` : label);
   const vehicleOption = (candidate: AssignmentCandidate<Vehicle>): ComboOption => {
     const vehicle = candidate.record;
-    const capacity =
-      vehicle.type === 'tractor_head'
-        ? tr(m.towsTons, { n: formatQuantity(vehicle.capacityTons) })
-        : tr(m.capacityTons, { n: formatQuantity(vehicle.capacityTons) });
     return {
       value: vehicle.id,
-      label: `${vehicle.code}  ${L(vehicle, 'plate')}  ${L(vehicle)}`,
-      hint: [capacity, ...tagsOf(candidate)].join(separator),
+      label: withProblems(`${vehicle.code}  ${L(vehicle, 'plate')}  ${L(vehicle)}`, tagsOf(candidate)),
+      hint:
+        vehicle.type === 'tractor_head'
+          ? tr(m.towsTons, { n: formatQuantity(vehicle.capacityTons) })
+          : tr(m.weightTons, { n: formatQuantity(vehicle.capacityTons) }),
     };
   };
   const driverOption = (candidate: AssignmentCandidate<Driver>): ComboOption => ({
     value: candidate.record.id,
-    label: `${candidate.record.code}  ${L(candidate.record)}`,
-    hint: [tr(licenseClass[candidate.record.licenseClass]), ...tagsOf(candidate)].join(separator),
+    label: withProblems(`${candidate.record.code}  ${L(candidate.record)}`, tagsOf(candidate)),
   });
 
   const allowanceFor = (driverId: string | null): Baisa | null => {

@@ -306,6 +306,22 @@ export function submitIpc(tx: Tx, ipcId: string): Result<Ipc, 'forbidden' | 'not
   return ok(next);
 }
 
+/** Take a submitted certificate back to draft (submitted by mistake, or returned by the client's engineer for changes). */
+export function withdrawIpc(tx: Tx, ipcId: string): Result<Ipc, 'forbidden' | 'not_found' | 'invalid_status'> {
+  if (!tx.can(CAN.billing)) return err('forbidden');
+  const current = tx.find('ipcs', ipcId);
+  if (!current) return err('not_found');
+  if (current.status !== 'submitted') return err('invalid_status');
+  const { submittedAt: _submitted, ...rest } = current;
+  const next: Ipc = { ...rest, status: 'draft' };
+  tx.put('ipcs', next);
+  tx.log('status', 'ipc', next.number, {
+    en: `Withdrew ${next.number} back to draft`,
+    ar: `سحب المستخلص ${next.number} وإعادته إلى مسودة`,
+  });
+  return ok(next);
+}
+
 export function discardIpcDraft(tx: Tx, ipcId: string): Result<true, 'forbidden' | 'not_found' | 'invalid_status'> {
   if (!tx.can(CAN.billing)) return err('forbidden');
   const current = tx.find('ipcs', ipcId);

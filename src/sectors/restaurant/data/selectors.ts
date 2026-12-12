@@ -28,7 +28,7 @@ import {
 } from './pricing';
 import { cellKeyParts, datesOf, dayOf, daysIn, lastDays, salesIndex, todayPeriod, totalsOfDay, totalsOfDays, type DayTotals } from './sales';
 import { computeShiftTotals } from './shiftcalc';
-import { addUsage, costLookup, findRecipe, portionUsage, stockRow, type Usage } from './stock';
+import { addUsage, costLookup, findRecipe, portionUsage, shortOf, stockRow, type Usage } from './stock';
 import {
   INGREDIENT_CATEGORIES,
   ORDER_MODES,
@@ -730,7 +730,10 @@ export function menuEngineering(
 export type StockStatus = 'out' | 'low' | 'ok';
 
 export interface InventoryRow extends Ingredient {
+  /** On the shelf (never negative). */
   stockQty: number;
+  /** Sold or used beyond the records since the last delivery or count — a stock count is due while it is above 0. */
+  shortQty: number;
   minQty: number;
   costMilli: number;
   batches: StockBatch[];
@@ -755,10 +758,11 @@ function inventoryRow(ingredient: Ingredient, stock: StockItem, today: ISODate):
   const row: InventoryRow = {
     ...ingredient,
     stockQty: stock.stockQty,
+    shortQty: shortOf(stock),
     minQty: stock.minQty,
     costMilli: stock.costMilli,
     batches: stock.batches,
-    value: ingredientCost(Math.max(0, stock.stockQty), stock.costMilli),
+    value: ingredientCost(stock.stockQty, stock.costMilli),
     status: stock.stockQty <= 0 ? 'out' : stock.stockQty <= stock.minQty ? 'low' : 'ok',
     expiredQty: roundQty(expiredQty),
   };
@@ -829,7 +833,7 @@ export function stockValue(data: RestaurantData, branchId: string = data.activeB
     if (stock.branchId !== branchId) continue;
     const ingredient = findIngredient(data, stock.ingredientId);
     if (!ingredient) continue;
-    const value = ingredientCost(Math.max(0, stock.stockQty), stock.costMilli);
+    const value = ingredientCost(stock.stockQty, stock.costMilli);
     byCategory[ingredient.category] += value;
     total += value;
   }

@@ -8,8 +8,10 @@
  * ```
  *
  *  - `store`       `useConstruction` (the data set) and every business action — the only writers.
- *  - `selectors`   pure derived figures: KPIs, aging, budget vs actual, IPC history, retention …
- *  - `calc`        the shared arithmetic behind the rules (credit exposure, IPC computation, labour cost …).
+ *  - `selectors`   pure derived figures: KPIs, aging, budget vs actual, IPC history, retention … and the
+ *                  `preview…` functions that show what an action would produce (priced lines, totals with VAT,
+ *                  stock cover, credit position) so a form never does arithmetic of its own.
+ *  - `calc`        the shared arithmetic behind the rules (line pricing, credit exposure, IPC computation, labour cost …).
  *  - `units`       multi-unit conversion and barcode helpers.
  *  - `messages`    sector vocabulary, status labels and the bilingual text of every error code.
  *  - `permissions` which roles may perform which action (`CAN`).

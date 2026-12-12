@@ -14,14 +14,18 @@ import { RouteLabel } from './TripBits';
 
 const FORM_ID = 'trip-advance-form';
 
-/** Where the truck most likely is for this step: the next gated or border stop ahead, or where it was last recorded. */
+/**
+ * Where the truck most likely is for this step. Leaving: where it was last recorded (the origin for a
+ * fresh dispatch). Stopping: the next port, free zone or border ahead on the route; a route without one
+ * starts empty, because a roadside stop could be anywhere.
+ */
 function defaultLocation(trip: Trip, target: 'in_transit' | 'at_checkpoint', path: readonly string[]): string | null {
   const lastRecorded = [...trip.statusHistory].reverse().find((event) => event.locationId)?.locationId ?? null;
   if (target === 'in_transit') return lastRecorded ?? trip.originId;
   const lastIndex = lastRecorded ? path.indexOf(lastRecorded) : 0;
   const ahead = path.slice(Math.max(lastIndex, 0) + 1);
-  const stops = LOCATIONS.filter((location) => location.kind !== 'city').map((location) => location.id);
-  return ahead.find((id) => stops.includes(id)) ?? ahead[0] ?? null;
+  const stops = new Set(LOCATIONS.filter((location) => location.kind !== 'city').map((location) => location.id));
+  return ahead.find((id) => stops.has(id)) ?? null;
 }
 
 export function AdvanceDialog({

@@ -422,6 +422,10 @@ export const RESTAURANT_ERRORS: Record<RestaurantError, Msg> = {
   invalid_target: { en: 'Choose either an ingredient or a menu item.', ar: 'اختر مادة خام أو صنفاً من القائمة.' },
   no_recipe: { en: 'This item has no recipe yet. Add its recipe or log the ingredients.', ar: 'لا توجد وصفة لهذا الصنف بعد. أضف الوصفة أو سجّل المواد الخام مباشرة.' },
   invalid_reason: { en: 'Choose a wastage reason.', ar: 'اختر سبب الهدر.' },
+  insufficient_stock: {
+    en: 'That is more than the stock on record. Check the quantity, or ask the manager to run a stock count first.',
+    ar: 'الكمية أكبر من المخزون المسجّل. راجع الكمية أو اطلب من المدير جرد المادة أولاً.',
+  },
 
   document_not_found: { en: 'This document does not exist.', ar: 'هذا المستند غير موجود.' },
   invalid_type: { en: 'Choose a document type.', ar: 'اختر نوع المستند.' },

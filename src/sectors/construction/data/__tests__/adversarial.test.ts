@@ -1303,10 +1303,15 @@ describe('H. the API screens are built on', () => {
     const first = d.projects.find((p) => p.status === 'active')!;
     const order = d.salesOrders[0]!;
     const timings: [string, number][] = [];
+    // Best of five runs, so a stall of the test machine cannot fail the check.
     const time = (name: string, run: () => unknown) => {
-      const started = performance.now();
-      for (let i = 0; i < 5; i++) run();
-      timings.push([name, (performance.now() - started) / 5]);
+      let best = Infinity;
+      for (let i = 0; i < 5; i++) {
+        const started = performance.now();
+        run();
+        best = Math.min(best, performance.now() - started);
+      }
+      timings.push([name, best]);
     };
     time('divisionDashboard', () => api.divisionDashboard(d));
     time('stockValuation', () => api.stockValuation(d));
@@ -1348,8 +1353,8 @@ describe('H. the API screens are built on', () => {
     expect(entries.length).toBeGreaterThan(20);
     time('divisionPnl', () => api.divisionPnl(entries));
     expect(JSON.stringify(d)).toBe(snapshot);
-    // Generous ceiling (CI machines vary): each call well under one frame's worth of work on ~1,500 records.
-    const slow = timings.filter(([, ms]) => ms > 40);
+    // Generous ceiling (they measure well under 1 ms): every selector fits many times over in one frame.
+    const slow = timings.filter(([, ms]) => ms > 25);
     expect(slow).toEqual([]);
   });
 

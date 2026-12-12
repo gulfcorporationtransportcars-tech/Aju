@@ -154,7 +154,8 @@ export type WastageError =
   | 'size_not_found'
   | 'no_recipe'
   | 'invalid_qty'
-  | 'invalid_reason';
+  | 'invalid_reason'
+  | 'insufficient_stock';
 /** `adjustIngredientStock` */
 export type StockAdjustError = AccessError | 'ingredient_not_found' | 'invalid_qty';
 /** `discardExpiredBatches` */

@@ -70,6 +70,11 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFra
   const railCollapsed = useRailPrefs((state) => state.collapsed);
   const toggleRail = useRailPrefs((state) => state.toggleCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  /**
+   * Address of a page that was still on its way when the menu was opened. While a page loads,
+   * the address bar is already ahead of the screen: its arrival must not close the menu again.
+   */
+  const arriving = useRef<string | null>(null);
   const mainRef = useRef<HTMLElement>(null);
 
   const { role } = user;
@@ -86,14 +91,24 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFra
     [meta, home],
   );
 
-  const currentRoute = findRoute(routeObjects, relative);
-  const currentNav = activeNavItem(visibleNav, relative);
+  // At the workspace root of a role whose home is another page, the user is on the way there:
+  // the chrome already shows that page as current while it loads.
+  const heading = relative === '' && home ? home : relative;
+  const currentRoute = findRoute(routeObjects, heading);
+  const currentNav = activeNavItem(visibleNav, heading);
   // A fullscreen route the user may not open shows "access denied" inside the normal chrome.
   const fullscreen = Boolean(currentRoute?.fullscreen) && hasRole(user, currentRoute?.roles);
   const railDocked = desktop && !fullscreen;
 
-  // The drawer closes when the page changes, and when the rail docks beside the content.
-  useEffect(() => setDrawerOpen(false), [pathname, railDocked]);
+  // The drawer closes when the rail docks beside the content …
+  useEffect(() => setDrawerOpen(false), [railDocked]);
+  // … and when the page changes (a link in it, the browser's Back) — except when the "change" is only
+  // the page that was already loading when the menu was opened finally showing up.
+  useEffect(() => {
+    const expected = arriving.current;
+    arriving.current = null;
+    if (expected !== pathname) setDrawerOpen(false);
+  }, [pathname]);
   // Each page starts at its top.
   useLayoutEffect(() => {
     if (mainRef.current) mainRef.current.scrollTop = 0;
@@ -102,11 +117,16 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFra
   const department = workspaceLabel(meta, lang);
   const pageTitle = currentNav && normalizeRelative(currentNav.to) !== '' ? tr(currentNav.label) : department;
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  const openDrawer = useCallback(() => {
+    const address = window.location.pathname;
+    arriving.current = address === pathname ? null : address;
+    setDrawerOpen(true);
+  }, [pathname]);
 
   const guard = (route: WorkspaceRoute): ReactNode => (hasRole(user, route.roles) ? route.element : <AccessDenied />);
   const homeRoute = routes.find((route) => normalizeRelative(route.path) === '');
   const indexElement =
-    home === null ? <AccessDenied /> : home !== '' ? <Navigate to={joinPath(meta.basePath, home)} replace /> : homeRoute ? guard(homeRoute) : <ShellNotFound />;
+    home === null ? <AccessDenied /> : home !== '' ? <RedirectHome to={joinPath(meta.basePath, home)} /> : homeRoute ? guard(homeRoute) : <ShellNotFound />;
 
   return (
     <OverlaySectorContext.Provider value={meta.id}>
@@ -135,6 +155,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFra
                 active={currentNav}
                 user={user}
                 homePath={context.homePath}
+                onNavigate={closeDrawer}
                 headerAction={
                   <button
                     type="button"
@@ -166,7 +187,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFra
               drawerOpen={drawerOpen}
               slim={fullscreen}
               onToggleRail={toggleRail}
-              onOpenDrawer={() => setDrawerOpen(true)}
+              onOpenDrawer={openDrawer}
               onSignOut={onSignOut}
             />
             <DocumentTitle title={pageTitle} />
@@ -195,6 +216,20 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFra
         </div>
       </ShellContext.Provider>
     </OverlaySectorContext.Provider>
+  );
+}
+
+/**
+ * The workspace root of a role whose home is another page. While that page is
+ * still loading, the router keeps this one on screen: show that something is
+ * on its way rather than an empty page.
+ */
+function RedirectHome({ to }: { to: string }) {
+  return (
+    <>
+      <Navigate to={to} replace />
+      <PageLoader />
+    </>
   );
 }
 

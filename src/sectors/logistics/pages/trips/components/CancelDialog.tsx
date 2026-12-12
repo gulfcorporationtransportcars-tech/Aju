@@ -12,7 +12,8 @@ export function CancelDialog({ trip, open, onClose }: { trip: Trip; open: boolea
   const { tr } = useI18n();
   const toast = useToast();
   const [reason, setReason] = useState('');
-  const [touched, setTouched] = useState(false);
+  /** A reason was typed (and perhaps cleared again): only then is an empty reason called out. */
+  const [edited, setEdited] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const missing = reason.trim() === '';
@@ -20,7 +21,7 @@ export function CancelDialog({ trip, open, onClose }: { trip: Trip; open: boolea
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setTouched(true);
+    setEdited(true);
     if (!missing) setConfirming(true);
   };
 
@@ -63,12 +64,14 @@ export function CancelDialog({ trip, open, onClose }: { trip: Trip; open: boolea
             label={tr(m.cancelReason)}
             required
             hint={tr(m.cancelReasonHint)}
-            error={touched && missing ? tr(errorMessage('reason_required')) : undefined}
+            error={edited && missing ? tr(errorMessage('reason_required')) : undefined}
           >
             <Textarea
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
-              onBlur={() => setTouched(true)}
+              onChange={(event) => {
+                setReason(event.target.value);
+                setEdited(true);
+              }}
               rows={3}
               maxLength={300}
               dir="auto"

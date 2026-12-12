@@ -49,6 +49,10 @@ export {
   usageCost,
   consumeStock,
   receiveStock,
+  returnStock,
+  countStock,
+  bookQty,
+  shortOf,
   expiredLots,
   type Usage,
 } from './stock';

@@ -20,6 +20,7 @@ import {
 import type { Role } from '@/core/auth';
 import { defineMessages } from '@/core/i18n';
 import { WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '@/core/layout';
+import '@/sectors/logistics/data';
 import { routes as billingRoutes } from './pages/billing/routes';
 import { routes as dashboardRoutes } from './pages/dashboard/routes';
 import { routes as fleetRoutes } from './pages/fleet/routes';

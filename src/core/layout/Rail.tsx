@@ -37,9 +37,11 @@ export interface RailProps {
   headerAction?: ReactNode;
   /** Extra controls above the user block (the drawer's language and theme toggles). */
   tools?: ReactNode;
+  /** Called when a link of the rail is followed (the drawer closes at once, before the page has loaded). */
+  onNavigate?: () => void;
 }
 
-export function Rail({ meta, items, active, user, homePath, collapsed = false, headerAction, tools }: RailProps) {
+export function Rail({ meta, items, active, user, homePath, collapsed = false, headerAction, tools, onNavigate }: RailProps) {
   const { tr, L, lang } = useI18n();
   const sectionId = useId();
   const DepartmentIcon = meta.icon;
@@ -51,7 +53,7 @@ export function Rail({ meta, items, active, user, homePath, collapsed = false, h
   return (
     <div className="flex h-full min-h-0 flex-col bg-rail text-rail-ink">
       <div className={cn('flex h-14 shrink-0 items-center gap-2 border-b border-rail-line', collapsed ? 'justify-center px-2' : 'ps-4 pe-2')}>
-        <Link to={homePath} aria-label={L(COMPANY)} title={collapsed ? L(COMPANY) : undefined} className={cn('flex min-w-0 flex-1 items-center rounded-md', collapsed && 'flex-none', RAIL_FOCUS)}>
+        <Link to={homePath} onClick={onNavigate} aria-label={L(COMPANY)} title={collapsed ? L(COMPANY) : undefined} className={cn('flex min-w-0 flex-1 items-center rounded-md', collapsed && 'flex-none', RAIL_FOCUS)}>
           {collapsed ? <BrandMark size={28} /> : <CompanyWordmark compact className="text-rail-ink" />}
         </Link>
         {headerAction}
@@ -91,7 +93,7 @@ export function Rail({ meta, items, active, user, homePath, collapsed = false, h
               {group.section && collapsed && index > 0 ? <div className="mx-2 my-2 h-px bg-rail-line" aria-hidden="true" /> : null}
               <ul className={collapsed ? 'space-y-1.5' : 'space-y-0.5'}>
                 {group.items.map((item) => (
-                  <RailItem key={item.to} item={item} to={joinPath(meta.basePath, item.to)} active={item === active} collapsed={collapsed} />
+                  <RailItem key={item.to} item={item} to={joinPath(meta.basePath, item.to)} active={item === active} collapsed={collapsed} onNavigate={onNavigate} />
                 ))}
               </ul>
             </div>
@@ -119,7 +121,7 @@ export function Rail({ meta, items, active, user, homePath, collapsed = false, h
   );
 }
 
-function RailItem({ item, to, active, collapsed }: { item: WorkspaceNavItem; to: string; active: boolean; collapsed: boolean }) {
+function RailItem({ item, to, active, collapsed, onNavigate }: { item: WorkspaceNavItem; to: string; active: boolean; collapsed: boolean; onNavigate?: () => void }) {
   const { tr } = useI18n();
   const label = tr(item.label);
   const Icon = item.icon;
@@ -127,6 +129,7 @@ function RailItem({ item, to, active, collapsed }: { item: WorkspaceNavItem; to:
     <li>
       <Link
         to={to}
+        onClick={onNavigate}
         aria-current={active ? 'page' : undefined}
         title={collapsed ? label : undefined}
         className={cn(

@@ -356,15 +356,13 @@ function AssignmentPanel({ trip, permissions, actions }: { trip: Trip; permissio
       title={tr(m.assignmentPanel)}
       subtitle={booked ? tr(m.assignmentSubtitleBooked) : undefined}
       actions={
-        canChange ? (
+        canChange && assigned ? (
           <>
-            {assigned ? (
-              <Button size="sm" variant="ghost" onClick={() => actions.run('unassign', trip)} data-testid="assignment-remove">
-                {tr(m.removeAssignment)}
-              </Button>
-            ) : null}
+            <Button size="sm" variant="ghost" onClick={() => actions.run('unassign', trip)} data-testid="assignment-remove">
+              {tr(m.removeAssignment)}
+            </Button>
             <Button size="sm" icon={TRIP_ACTION_ICON.assign} onClick={() => actions.run('assign', trip)} data-testid="assignment-change">
-              {tr(assigned ? m.changeAssignment : tripAction.assign)}
+              {tr(m.changeAssignment)}
             </Button>
           </>
         ) : undefined

@@ -12,7 +12,7 @@ import type {
 } from '../errors';
 import { LEDGER, REF_TYPES } from '../ledger';
 import { costMilliFromPack, ingredientCost, movingAverageCostMilli, resolveSize, roundQty } from '../pricing';
-import { consumeStock, expiredLots, portionUsage, receiveStock, type Usage } from '../stock';
+import { bookQty, countStock, expiredLots, portionUsage, receiveStock, type Usage } from '../stock';
 import type { Tx } from '../tx';
 import {
   INGREDIENT_CATEGORIES,
@@ -320,6 +320,11 @@ function recordWastage(
  * portions — exploded through its recipe). Stock is deducted
  * first-expiry-first-out, the cost is computed at the current cost rates and
  * posted to wastage.
+ *
+ * An ingredient cannot be written off beyond what the records hold
+ * (`insufficient_stock` — run a stock count first). A prepared dish is never
+ * refused: it was cooked, so like a sale it carries any shortfall on the
+ * stock rows until the next delivery or count.
  */
 export function logWastage(tx: Tx, input: WastageInput): Result<WastageEntry, WastageError> {
   if (!tx.can('wastage')) return err('forbidden');
@@ -333,6 +338,8 @@ export function logWastage(tx: Tx, input: WastageInput): Result<WastageEntry, Wa
   if (input.ingredientId) {
     const ingredient = tx.data.ingredients.find((i) => i.id === input.ingredientId);
     if (!ingredient) return err('ingredient_not_found');
+    // A keyed quantity cannot be more than the records hold (a slipped digit would empty the shelf): count first.
+    if (qty > tx.stock(branchId, ingredient.id).stockQty) return err('insufficient_stock');
     const { cost, components } = writeOffUsage(tx, branchId, new Map([[ingredient.id, qty]]));
     return ok(
       recordWastage(
@@ -376,7 +383,8 @@ export function discardExpiredBatches(tx: Tx): Result<WastageEntry[], DiscardErr
     if (!ingredient) continue;
     const qty = roundQty(expired.reduce((sum, lot) => sum + lot.qty, 0));
     const gone = new Set(expired.map((lot) => lot.id));
-    tx.putStock({ ...row, stockQty: roundQty(row.stockQty - qty), batches: row.batches.filter((lot) => !gone.has(lot.id)) });
+    const kept = row.batches.filter((lot) => !gone.has(lot.id));
+    tx.putStock({ ...row, stockQty: roundQty(kept.reduce((sum, lot) => sum + lot.qty, 0)), batches: kept });
     const cost = ingredientCost(qty, row.costMilli);
     const components: WastageComponent[] = [{ ingredientId: ingredient.id, qty, cost }];
     entries.push(
@@ -395,8 +403,9 @@ export function discardExpiredBatches(tx: Tx): Result<WastageEntry[], DiscardErr
 /**
  * Correct an ingredient's stock in the active branch to the quantity
  * physically counted. A shortfall is written off the oldest lots, a surplus
- * becomes a new undated lot; the difference is valued at the current cost
- * rate and posted as stock count variance.
+ * becomes a new undated lot; the difference between the count and the books
+ * (the shelf minus anything already used beyond the records) is valued at the
+ * current cost rate and posted as stock count variance.
  */
 export function adjustIngredientStock(tx: Tx, ingredientId: string, input: StockAdjustmentInput): Result<StockItem, StockAdjustError> {
   if (!tx.can('inventory')) return err('forbidden');
@@ -405,20 +414,11 @@ export function adjustIngredientStock(tx: Tx, ingredientId: string, input: Stock
   if (!isNonNegative(input.countedQty)) return err('invalid_qty');
   const counted = roundQty(input.countedQty);
   const row = tx.stock(tx.data.activeBranchId, ingredientId);
-  const diff = roundQty(counted - row.stockQty);
+  const before = bookQty(row);
+  const diff = roundQty(counted - before);
   if (diff === 0) return ok(row);
 
-  const onShelf = roundQty(row.batches.reduce((sum, lot) => sum + lot.qty, 0));
-  let next: StockItem;
-  if (counted < onShelf) {
-    next = { ...consumeStock({ ...row, stockQty: onShelf }, roundQty(onShelf - counted), tx.today, 'writeoff').item, stockQty: counted };
-  } else if (counted > onShelf) {
-    next = {
-      ...row,
-      stockQty: counted,
-      batches: [...row.batches, { id: tx.id('bat'), qty: roundQty(counted - onShelf), receivedAt: tx.today }],
-    };
-  } else next = { ...row, stockQty: counted };
+  const next = countStock(row, counted, tx.today, tx.id('bat'));
   tx.putStock(next);
 
   const value = ingredientCost(Math.abs(diff), row.costMilli);
@@ -428,8 +428,8 @@ export function adjustIngredientStock(tx: Tx, ingredientId: string, input: Stock
     amount: diff < 0 ? value : -value,
     refType: REF_TYPES.stockCount,
     dimension: next.branchId,
-    memo_en: `Stock count of ${ingredient.name_en}: ${row.stockQty} corrected to ${counted} ${UNIT_TEXT[ingredient.unit].en}`,
-    memo_ar: `جرد ${ingredient.name_ar}: تصحيح ${row.stockQty} إلى ${counted} ${UNIT_TEXT[ingredient.unit].ar}`,
+    memo_en: `Stock count of ${ingredient.name_en}: ${before} corrected to ${counted} ${UNIT_TEXT[ingredient.unit].en}`,
+    memo_ar: `جرد ${ingredient.name_ar}: تصحيح ${before} إلى ${counted} ${UNIT_TEXT[ingredient.unit].ar}`,
   });
   tx.audit(
     'stock',
@@ -437,11 +437,11 @@ export function adjustIngredientStock(tx: Tx, ingredientId: string, input: Stock
     ingredient.id,
     summary('Stock count of {name}: {before} corrected to {after} ({value})', 'جرد {name}: تصحيح {before} إلى {after} ({value})', {
       name: nameOf(ingredient),
-      before: qtyText(row.stockQty, ingredient),
+      before: qtyText(before, ingredient),
       after: qtyText(counted, ingredient),
       value: moneyText(diff < 0 ? -value : value),
     }),
-    { before: row.stockQty, after: counted, value: diff < 0 ? -value : value, ...(note ? { note } : {}) },
+    { before, after: counted, value: diff < 0 ? -value : value, ...(note ? { note } : {}) },
   );
   return ok(next);
 }

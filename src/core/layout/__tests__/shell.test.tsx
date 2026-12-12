@@ -1,10 +1,11 @@
 // Matcher types for the sector tsconfigs, which do not include src/test-setup.ts.
 import '@testing-library/jest-dom/vitest';
-import { act, render, screen, within } from '@testing-library/react';
+import { lazy } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ClipboardList, LayoutDashboard, MonitorSmartphone, Truck, Wallet } from 'lucide-react';
-import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useAudit } from '../../audit';
 import { login, useAuth } from '../../auth';
 import { useSettings } from '../../settings';
@@ -202,6 +203,25 @@ describe('WorkspaceShell — home', () => {
     expect(screen.getByRole('heading', { name: 'Dashboard page' })).toBeInTheDocument();
   });
 
+  it('shows a loader, with the role home already marked current, while that page is still loading', () => {
+    // A page whose code never arrives: the router keeps the workspace root on screen meanwhile.
+    const NeverLoaded = lazy(() => new Promise<never>(() => {}));
+    asDispatcher();
+    renderApp('/logistics', {
+      routes: [
+        { path: '', element: <h1>Dashboard page</h1> },
+        { path: 'trips', element: <NeverLoaded /> },
+      ],
+      homeByRole: { dispatcher: 'trips' },
+    });
+    expect(screen.queryByRole('heading', { name: 'Dashboard page' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('status')).toBeInTheDocument();
+    const navigation = screen.getByRole('navigation', { name: 'Logistics navigation' });
+    expect(within(navigation).getByRole('link', { name: /Trips/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(navigation).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
+    expect(document.title).toBe('Trips | Darwas Al Hadithah');
+  });
+
   it('points "Back to home" at the role home', () => {
     asDispatcher();
     renderApp('/logistics/fleet', { homeByRole: { dispatcher: 'trips' } });
@@ -370,6 +390,65 @@ describe('WorkspaceShell — chrome', () => {
     expect(within(drawer).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
     await user.click(within(drawer).getByRole('button', { name: 'Close navigation menu' }));
     expect(screen.getByTestId('nav-menu-button')).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+/* ---------------------------- drawer and navigation ------------------------ */
+
+describe('WorkspaceShell — navigation drawer and page changes', () => {
+  /** A page that moves on by itself, the way a redirect or a slow page arriving does. */
+  function MoveOn({ to }: { to: string }) {
+    const navigate = useNavigate();
+    return (
+      <button type="button" onClick={() => navigate(to)}>
+        Move on
+      </button>
+    );
+  }
+  const movingRoutes: WorkspaceRoute[] = [
+    { path: '', element: <MoveOn to="/logistics/trips" /> },
+    { path: 'trips', element: <h1>Trips page</h1> },
+  ];
+  const movingNav: WorkspaceNavItem[] = [
+    { to: '', label: { en: 'Dashboard', ar: 'لوحة التحكم' }, icon: LayoutDashboard },
+    { to: 'trips', label: { en: 'Trips', ar: 'الرحلات' }, icon: Truck },
+  ];
+
+  beforeEach(() => setViewport('phone'));
+  afterEach(() => window.history.replaceState(null, '', '/'));
+
+  it('closes the drawer as soon as one of its links is followed, even the link to the page already open', async () => {
+    const user = userEvent.setup();
+    asDispatcher();
+    renderApp('/logistics', { nav: movingNav, routes: movingRoutes });
+    await user.click(screen.getByTestId('nav-menu-button'));
+    await user.click(within(screen.getByRole('dialog')).getByRole('link', { name: 'Dashboard' }));
+    expect(screen.getByTestId('nav-menu-button')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes the drawer when the page changes underneath it', async () => {
+    const user = userEvent.setup();
+    asDispatcher();
+    renderApp('/logistics', { nav: movingNav, routes: movingRoutes });
+    await user.click(screen.getByTestId('nav-menu-button'));
+    expect(screen.getByTestId('nav-menu-button')).toHaveAttribute('aria-expanded', 'true');
+    // The page behind the drawer is inert for a person; the test reaches it directly, as the browser's Back would.
+    fireEvent.click(screen.getByRole('button', { name: 'Move on' }));
+    expect(screen.getByRole('heading', { name: 'Trips page' })).toBeInTheDocument();
+    expect(screen.getByTestId('nav-menu-button')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('keeps the drawer open when the page that arrives is the one that was already loading as it was opened', async () => {
+    const user = userEvent.setup();
+    asDispatcher();
+    renderApp('/logistics', { nav: movingNav, routes: movingRoutes });
+    // The address bar is already on the next page while the screen still shows this one.
+    window.history.replaceState(null, '', '/logistics/trips');
+    await user.click(screen.getByTestId('nav-menu-button'));
+    fireEvent.click(screen.getByRole('button', { name: 'Move on' }));
+    expect(screen.getByRole('heading', { name: 'Trips page' })).toBeInTheDocument();
+    expect(screen.getByTestId('nav-menu-button')).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('dialog')).getByRole('link', { name: 'Trips' })).toHaveAttribute('aria-current', 'page');
   });
 });
 

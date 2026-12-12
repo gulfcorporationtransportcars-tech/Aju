@@ -137,6 +137,19 @@ export function validateModifiers(
 /*  Order totals                                                              */
 /* -------------------------------------------------------------------------- */
 
+/** A line that reached the kitchen and was not voided: it was (or is being) made. */
+export const isFiredLine = (line: Pick<OrderLine, 'status'>): boolean => line.status !== 'draft' && line.status !== 'void';
+
+/**
+ * Does voiding this order need a reason and manager approval? A paid order
+ * (a refund) and an open order with anything fired to the kitchen do; an open
+ * order that holds nothing but unsent or already voided lines is simply
+ * discarded — `voidOrder(order.id, { reason: '' })`.
+ */
+export function orderNeedsVoidApproval(order: Pick<Order, 'status' | 'lines'>): boolean {
+  return order.status === 'paid' || order.lines.some(isFiredLine);
+}
+
 /** A line counts towards the bill unless it was voided. */
 export const isActiveLine = (line: Pick<OrderLine, 'status'>): boolean => line.status !== 'void';
 
@@ -231,15 +244,18 @@ const isPositiveBaisa = (value: unknown): value is Baisa => typeof value === 'nu
  * Apply tenders to a bill total. Card and delivery-app tenders are charged at
  * face value and may not exceed what is still due; cash may exceed it and the
  * difference is the change. Non-cash tenders are applied first, whatever the
- * order they were keyed in. Use it to preview balance and change while the
- * cashier keys tenders — `payOrder` applies the same rules and additionally
- * requires `balance === 0`.
+ * order they were keyed in. A cash tender with a `share` (a guest's part of an
+ * even split) settles at most that share and the rest of the cash is that
+ * guest's change. Use it to preview balance and change while the cashier keys
+ * tenders — `payOrder` applies the same rules and additionally requires
+ * `balance === 0`.
  */
 export function applyTenders(total: Baisa, tenders: readonly PaymentInput[]): Result<TenderSummary, Exclude<TenderError, 'underpaid'>> {
   let balance = Math.max(0, total);
   const applied = new Map<number, Omit<OrderPayment, 'id'>>();
   for (const [index, tender] of tenders.entries()) {
-    if (!isPositiveBaisa(tender.amount) || !['cash', 'card', 'delivery_app'].includes(tender.method)) return err('invalid_payment');
+    if (!tender || !isPositiveBaisa(tender.amount) || !['cash', 'card', 'delivery_app'].includes(tender.method)) return err('invalid_payment');
+    if (tender.share !== undefined && !isPositiveBaisa(tender.share)) return err('invalid_payment');
     if (tender.method === 'cash') continue;
     if (tender.amount > balance) return err('tender_exceeds_balance');
     balance -= tender.amount;
@@ -250,7 +266,7 @@ export function applyTenders(total: Baisa, tenders: readonly PaymentInput[]): Re
     if (tender.method !== 'cash') continue;
     // Cash on a bill that is already settled would only be handed straight back.
     if (balance <= 0) return err('tender_exceeds_balance');
-    const used = Math.min(tender.amount, balance);
+    const used = Math.min(tender.amount, balance, tender.share ?? balance);
     balance -= used;
     change += tender.amount - used;
     applied.set(index, withExtras({ method: 'cash', amount: used, tendered: tender.amount, change: tender.amount - used }, tender));

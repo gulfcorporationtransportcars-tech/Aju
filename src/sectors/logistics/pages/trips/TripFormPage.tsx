@@ -699,15 +699,15 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
                   hint={tr(m.oneLanguageHint)}
                 />
               </div>
-              <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label={tr(m.cargoTypeLabel)} required>
+              <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-12">
+                <Field label={tr(m.cargoTypeLabel)} required className="lg:col-span-3">
                   <Select
                     value={state.cargoType}
                     onChange={(value) => patch({ cargoType: value as CargoType })}
                     options={CARGO_TYPES.map((value) => ({ value, label: tr(cargoType[value]) }))}
                   />
                 </Field>
-                <Field label={tr(terms.weight)} required error={shown('weight')}>
+                <Field label={tr(terms.weight)} required error={shown('weight')} className="lg:col-span-2">
                   <div onBlur={() => touch('weight')}>
                     <NumberInput
                       value={state.weightTons}
@@ -721,10 +721,10 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
                     />
                   </div>
                 </Field>
-                <Field label={tr(terms.volume)}>
+                <Field label={tr(terms.volume)} className="lg:col-span-2">
                   <NumberInput value={state.volumeCbm} onChange={(volumeCbm) => patch({ volumeCbm })} min={0} max={500} step={1} decimals={1} suffix={tr(terms.cubicMetres)} />
                 </Field>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 lg:col-span-5">
                   <Field label={tr(terms.packages)}>
                     <NumberInput value={state.packages} onChange={(packages) => patch({ packages })} min={0} max={100000} step={1} />
                   </Field>

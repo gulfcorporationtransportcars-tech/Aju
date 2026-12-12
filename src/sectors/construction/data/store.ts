@@ -679,6 +679,12 @@ export const recalculateIpc = action(billing.recalculateIpc);
 /** Submit a draft certificate to the client's engineer. Errors: `forbidden` · `not_found` · `invalid_status`. */
 export const submitIpc = action(billing.submitIpc);
 
+/**
+ * Take a SUBMITTED certificate back to draft — submitted by mistake, or returned by the client's engineer for
+ * changes. It can then be recalculated, re-submitted or discarded. Errors: `forbidden` · `not_found` · `invalid_status`.
+ */
+export const withdrawIpc = action(billing.withdrawIpc);
+
 /** Delete a certificate that is still a draft. Errors: `forbidden` · `not_found` · `invalid_status`. */
 export const discardIpcDraft = action(billing.discardIpcDraft);
 

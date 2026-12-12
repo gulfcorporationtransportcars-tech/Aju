@@ -1,0 +1,519 @@
+/**
+ * Executive overview — the consolidated P&L summary of the group: KPI tiles,
+ * the sector comparison, the monthly trend, the expense structure and the VAT
+ * position, all computed from the group ledger for the chosen period.
+ */
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowUpRight, CalendarCheck, CalendarClock, FileText, HandCoins, Percent, Scale, TrendingUp, Wallet } from 'lucide-react';
+import {
+  BarChart,
+  ChartCard,
+  LineChart,
+  ShareBar,
+  chartTable,
+  formatAxisOMR,
+  pinSeriesColors,
+  type ChartDatum,
+  type ChartSeries,
+} from '@/core/charts';
+import { arabicDays, daysBetween, fiscalMonths, fiscalYearRange } from '@/core/date';
+import { useI18n } from '@/core/i18n';
+import { useWorkspace } from '@/core/layout';
+import { sectorCodesLabel } from '@/core/layout/messages';
+import { useDocumentTitle } from '@/core/lib/hooks';
+import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
+import type { SectorId } from '@/core/types';
+import {
+  Alert,
+  Badge,
+  DataTable,
+  EmptyState,
+  KeyValue,
+  LinkButton,
+  Money,
+  PageHeader,
+  Panel,
+  Select,
+  StatTile,
+  type Column,
+} from '@/core/ui';
+import { Delta } from './components/Delta';
+import { PeriodControls } from './components/PeriodControls';
+import { SectorChip } from './components/SectorChip';
+import { ledgerQuery, withQuery } from './lib/links';
+import { comparisonLabel, fiscalYearShort, periodLabel } from './lib/period';
+import { categoryLabel, entriesInRange, expenseStructure, groupPnl, monthlyTrend, pctChange, type SectorPnl } from './lib/pnl';
+import { usePeriod } from './lib/usePeriod';
+import { fm } from './messages';
+
+const isSector = (value: string): value is SectorId => SECTOR_IDS.some((id) => id === value);
+
+export default function OverviewPage() {
+  const { tr, lang, money, month, pct, date, num } = useI18n();
+  useDocumentTitle(tr(fm.overviewTitle));
+  const { path } = useWorkspace();
+  const navigate = useNavigate();
+  const period = usePeriod({ allowCustom: false });
+  const { entries, today, selection, range, compare, hasComparison, query } = period;
+  const [expenseSector, setExpenseSector] = useState<SectorId | ''>('');
+
+  /* ------------------------------- the period ------------------------------ */
+  const slice = useMemo(() => entriesInRange(entries, range), [entries, range]);
+  const current = useMemo(() => groupPnl(slice), [slice]);
+  const previous = useMemo(() => groupPnl(entriesInRange(entries, compare)), [entries, compare]);
+  const { group } = current;
+  const before = previous.group;
+
+  const periodText = periodLabel(selection, range, lang);
+  const compareText = comparisonLabel(selection, compare, lang);
+  const versus = tr(fm.versus, { period: compareText });
+  const noComparison = tr(fm.noComparison, { period: compareText });
+  const delta = (now: number, then: number, goodWhen: 'up' | 'down' = 'up') => {
+    const change = hasComparison ? pctChange(now, then) : null;
+    return change === null ? undefined : { pct: change, goodWhen, label: versus };
+  };
+  const marginChange = hasComparison && before.revenue ? group.netMarginPct - before.netMarginPct : null;
+
+  /* ---------------------------- fiscal-year close -------------------------- */
+  const fyEnd = fiscalYearRange(selection.fy).end;
+  const daysLeft = daysBetween(today, fyEnd);
+  const fyOpen = daysLeft >= 0 && today >= fiscalYearRange(selection.fy).start;
+  const daysText = lang === 'ar' ? arabicDays(daysLeft) : daysLeft === 1 ? '1 day' : `${num(daysLeft)} days`;
+
+  /* ------------------------------ sector series ---------------------------- */
+  // One colour per sector on every chart of the page: pinned once, on the full list.
+  const sectorSeries = useMemo(
+    () => pinSeriesColors<ChartSeries>(SECTOR_IDS.map((id) => ({ id, label: tr(WORKSPACES[id].shortName) }))),
+    [tr],
+  );
+  const sectorValues = (pick: (row: SectorPnl) => number) => Object.fromEntries(current.sectors.map((row) => [row.sector, pick(row)]));
+  const measureData: ChartDatum[] = [
+    { key: 'revenue', label: tr(fm.revenue), values: sectorValues((row) => row.pnl.revenue) },
+    { key: 'expenses', label: tr(fm.expenses), values: sectorValues((row) => row.pnl.expenses) },
+    { key: 'net', label: tr(fm.netProfit), values: sectorValues((row) => row.pnl.netProfit) },
+  ];
+  const shareSegments = current.sectors.map((row, index) => ({
+    id: row.sector,
+    label: tr(WORKSPACES[row.sector].shortName),
+    value: Math.max(0, row.pnl.revenue),
+    color: sectorSeries[index]!.color,
+  }));
+
+  /* ------------------------------ monthly trend ---------------------------- */
+  const months = useMemo(() => fiscalMonths(selection.fy), [selection.fy]);
+  const previousMonths = useMemo(() => fiscalMonths(selection.fy - 1), [selection.fy]);
+  const trend = useMemo(() => monthlyTrend(entries, months), [entries, months]);
+  const previousTrend = useMemo(() => monthlyTrend(entries, previousMonths), [entries, previousMonths]);
+  const previousYearHasData = previousTrend.some((point) => point.hasData);
+  const fyShort = fiscalYearShort(selection.fy, lang);
+  const previousFyShort = fiscalYearShort(selection.fy - 1, lang);
+  // A month with no posting is "no value", not a zero: the year in progress stops at the current month.
+  const revenueByMonth: ChartDatum[] = trend.map((point) => ({
+    key: point.month,
+    label: month(point.month, 'narrow'),
+    values: point.hasData ? { ...point.revenueBySector } : {},
+  }));
+  const netSeries: ChartSeries[] = [
+    { id: 'current', label: fyShort, color: 'accent' },
+    ...(previousYearHasData ? [{ id: 'previous', label: previousFyShort, color: 'neutral' as const }] : []),
+  ];
+  const netByMonth: ChartDatum[] = trend.map((point, index) => {
+    const then = previousTrend[index]!;
+    return {
+      key: point.month,
+      label: month(point.month, 'narrow'),
+      values: { ...(point.hasData ? { current: point.netProfit } : {}), ...(then.hasData ? { previous: then.netProfit } : {}) },
+    };
+  });
+
+  /* ----------------------------- expense structure ------------------------- */
+  const expenseLines = useMemo(() => expenseStructure(slice, expenseSector || undefined), [slice, expenseSector]);
+  const expenseSeries = sectorSeries.filter((series) => (expenseSector ? series.id === expenseSector : true));
+  const expenseData: ChartDatum[] = expenseLines.map((line) => ({
+    key: line.code,
+    label: categoryLabel(line.code, lang, line.sectors),
+    values: Object.fromEntries(expenseSeries.filter((series) => line.bySector[series.id as SectorId] !== 0).map((series) => [series.id, line.bySector[series.id as SectorId]])),
+  }));
+
+  /* ------------------------------ sector table ----------------------------- */
+  const statementPath = (sector: SectorId) => withQuery(path('pnl'), `sector=${sector}&${query}`);
+  const columns: Column<SectorPnl>[] = [
+    {
+      key: 'sector',
+      header: tr(fm.sector),
+      cell: (row) => <SectorChip sector={row.sector} label="full" caption={sectorCodesLabel(WORKSPACES[row.sector], lang)} className="min-w-52" />,
+      sortValue: (row) => tr(WORKSPACES[row.sector].name),
+      footer: <SectorChip sector="group" label="full" />,
+    },
+    {
+      key: 'revenue',
+      header: tr(fm.revenue),
+      align: 'end',
+      cell: (row) => <Money value={row.pnl.revenue} plain />,
+      sortValue: (row) => row.pnl.revenue,
+      footer: <Money value={group.revenue} plain />,
+    },
+    {
+      key: 'directCost',
+      header: tr(fm.directCosts),
+      align: 'end',
+      cell: (row) => <Money value={row.pnl.directCost} plain />,
+      sortValue: (row) => row.pnl.directCost,
+      footer: <Money value={group.directCost} plain />,
+    },
+    {
+      key: 'grossProfit',
+      header: tr(fm.grossProfit),
+      align: 'end',
+      cell: (row) => <Money value={row.pnl.grossProfit} plain />,
+      sortValue: (row) => row.pnl.grossProfit,
+      footer: <Money value={group.grossProfit} plain />,
+    },
+    {
+      key: 'overhead',
+      header: tr(fm.overheads),
+      align: 'end',
+      cell: (row) => <Money value={row.pnl.overhead} plain />,
+      sortValue: (row) => row.pnl.overhead,
+      footer: <Money value={group.overhead} plain />,
+    },
+    {
+      key: 'expenses',
+      header: tr(fm.totalExpenses),
+      align: 'end',
+      cell: (row) => <Money value={row.pnl.expenses} plain />,
+      sortValue: (row) => row.pnl.expenses,
+      footer: <Money value={group.expenses} plain />,
+    },
+    {
+      key: 'netProfit',
+      header: tr(fm.netProfit),
+      align: 'end',
+      cell: (row) => <Money value={row.pnl.netProfit} plain strong />,
+      sortValue: (row) => row.pnl.netProfit,
+      footer: <Money value={group.netProfit} plain />,
+    },
+    {
+      key: 'netMargin',
+      header: tr(fm.netMargin),
+      align: 'end',
+      cell: (row) => (row.pnl.revenue ? <span className="num">{pct(row.pnl.netMarginPct)}</span> : <span className="text-ink-3">—</span>),
+      sortValue: (row) => (row.pnl.revenue ? row.pnl.netMarginPct : null),
+      footer: group.revenue ? <span className="num">{pct(group.netMarginPct)}</span> : '—',
+    },
+    {
+      key: 'share',
+      header: tr(fm.shareOfRevenue),
+      align: 'end',
+      cell: (row) => (row.revenueSharePct === null ? <span className="text-ink-3">—</span> : <span className="num">{pct(row.revenueSharePct)}</span>),
+      sortValue: (row) => row.revenueSharePct,
+      footer: group.revenue ? <span className="num">{pct(100)}</span> : '—',
+    },
+    {
+      key: 'actions',
+      header: tr(fm.openWorkspace),
+      cell: (row) => {
+        const name = tr(WORKSPACES[row.sector].shortName);
+        return (
+          <span className="flex items-center gap-1.5">
+            <LinkButton to={statementPath(row.sector)} size="sm" icon={FileText} aria-label={tr(fm.viewStatementOf, { sector: name })}>
+              {tr(fm.viewStatement)}
+            </LinkButton>
+            <LinkButton
+              to={WORKSPACES[row.sector].basePath}
+              size="sm"
+              variant="ghost"
+              iconEnd={ArrowUpRight}
+              flipIcon
+              aria-label={tr(fm.openWorkspaceOf, { sector: name })}
+            >
+              {tr(fm.openWorkspace)}
+            </LinkButton>
+          </span>
+        );
+      },
+    },
+  ];
+
+  const netVat = group.netVatPayable;
+  const ledgerPath = withQuery(path('ledger'), ledgerQuery({ range }));
+
+  return (
+    <>
+      <PageHeader
+        title={tr(fm.overviewTitle)}
+        subtitle={tr(fm.overviewSubtitle)}
+        meta={
+          fyOpen ? (
+            <>
+              <Badge tone="accent" icon={CalendarClock}>
+                {tr(fm.fyCloses, { date: date(fyEnd, 'long') })}
+              </Badge>
+              <span>{daysLeft === 0 ? tr(fm.fyClosesToday) : tr(fm.fyDaysLeft, { days: daysText })}</span>
+            </>
+          ) : (
+            <Badge icon={CalendarCheck}>{tr(fm.fyClosed, { date: date(fyEnd, 'long') })}</Badge>
+          )
+        }
+        actions={
+          <LinkButton to={withQuery(path('pnl'), query)} variant="primary" icon={FileText}>
+            {tr(fm.fullStatement)}
+          </LinkButton>
+        }
+      />
+
+      <PeriodControls period={period} className="mb-4" />
+
+      <section aria-label={tr(fm.figuresFor, { period: periodText })} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <StatTile
+          label={tr(fm.revenue)}
+          icon={TrendingUp}
+          value={<Money value={group.revenue} />}
+          delta={delta(group.revenue, before.revenue)}
+          hint={hasComparison ? undefined : noComparison}
+        />
+        <StatTile
+          label={tr(fm.expenses)}
+          icon={Wallet}
+          value={<Money value={group.expenses} />}
+          delta={delta(group.expenses, before.expenses, 'down')}
+          hint={hasComparison ? undefined : noComparison}
+          footer={
+            <KeyValue
+              columns={1}
+              dense
+              className="-my-1.5"
+              items={[
+                { label: tr(fm.directCosts), value: <Money value={group.directCost} plain /> },
+                { label: tr(fm.overheads), value: <Money value={group.overhead} plain /> },
+              ]}
+            />
+          }
+        />
+        <StatTile
+          label={tr(group.netProfit < 0 ? fm.netLoss : fm.netProfit)}
+          icon={HandCoins}
+          tone={group.netProfit < 0 ? 'bad' : 'accent'}
+          value={<Money value={group.netProfit} />}
+          delta={delta(group.netProfit, before.netProfit)}
+          hint={hasComparison ? undefined : noComparison}
+        />
+        <StatTile
+          label={tr(fm.netMargin)}
+          icon={Percent}
+          value={group.revenue ? pct(group.netMarginPct) : '—'}
+          hint={
+            marginChange === null ? (
+              noComparison
+            ) : (
+              <span className="inline-flex flex-wrap items-center gap-x-1.5">
+                <Delta value={marginChange} unit="pts" />
+                <span>{versus}</span>
+              </span>
+            )
+          }
+        />
+      </section>
+
+      {current.count === 0 ? (
+        <Panel className="mt-4">
+          <EmptyState
+            title={tr(fm.emptyLedgerTitle)}
+            description={tr(fm.emptyLedgerHint)}
+            action={
+              <LinkButton to={path('ledger')} icon={FileText}>
+                {tr(fm.ledgerTitle)}
+              </LinkButton>
+            }
+          />
+        </Panel>
+      ) : (
+        <>
+          <Panel
+            className="mt-4"
+            padding="none"
+            title={tr(fm.sectorComparison)}
+            subtitle={`${periodText}. ${tr(fm.amountsInOmr)}. ${tr(fm.sectorComparisonHint)}`}
+          >
+            <DataTable
+              bare
+              caption={tr(fm.sectorComparison)}
+              columns={columns}
+              rows={current.sectors}
+              rowKey={(row) => row.sector}
+              pageSize={0}
+              onRowClick={(row) => navigate(statementPath(row.sector))}
+            />
+          </Panel>
+
+          <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <ChartCard
+              title={tr(fm.bySectorChart)}
+              subtitle={periodText}
+              legend={sectorSeries}
+              table={chartTable(measureData, sectorSeries, { categoryHeader: tr(fm.measure), format: money, total: tr(fm.groupTotal) })}
+            >
+              <BarChart
+                data={measureData}
+                series={sectorSeries}
+                valueFormat={formatAxisOMR}
+                tooltipFormat={money}
+                ariaLabel={tr(fm.bySectorAria)}
+                height={280}
+              />
+            </ChartCard>
+            <ChartCard
+              title={tr(fm.revenueShareTitle)}
+              subtitle={periodText}
+              table={{
+                headers: [tr(fm.sector), tr(fm.revenue), tr(fm.shareShort)],
+                rows: [
+                  ...current.sectors.map((row) => [
+                    tr(WORKSPACES[row.sector].shortName),
+                    money(row.pnl.revenue),
+                    row.revenueSharePct === null ? '—' : pct(row.revenueSharePct),
+                  ]),
+                  [tr(fm.groupTotal), money(group.revenue), group.revenue ? pct(100) : '—'],
+                ],
+              }}
+              footer={
+                <KeyValue
+                  columns={1}
+                  dense
+                  className="-my-1.5"
+                  items={[{ label: tr(fm.groupTotal), value: <Money value={group.revenue} strong /> }]}
+                />
+              }
+            >
+              {group.revenue > 0 ? (
+                <ShareBar segments={shareSegments} valueFormat={money} height={24} ariaLabel={tr(fm.revenueShareAria)} />
+              ) : (
+                <p className="py-6 text-sm text-ink-2">{tr(fm.noRevenue)}</p>
+              )}
+            </ChartCard>
+          </div>
+        </>
+      )}
+
+      <section className="mt-6" aria-labelledby="overview-trend">
+        <header className="mb-3">
+          <h2 id="overview-trend" className="text-base font-semibold text-ink">
+            {tr(fm.monthlyTrend, { fy: fyShort })}
+          </h2>
+          <p className="mt-0.5 text-[13px] text-ink-2">{tr(fm.trendScope)}</p>
+        </header>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <ChartCard
+            title={tr(fm.revenueByMonth)}
+            legend={sectorSeries}
+            table={chartTable(revenueByMonth, sectorSeries, { categoryHeader: tr(fm.month), format: money, total: tr(fm.groupTotal) })}
+          >
+            <BarChart
+              data={revenueByMonth}
+              series={sectorSeries}
+              mode="stacked"
+              valueFormat={formatAxisOMR}
+              tooltipFormat={money}
+              ariaLabel={tr(fm.revenueByMonthAria, { fy: fyShort })}
+            />
+          </ChartCard>
+          <ChartCard
+            title={tr(fm.netByMonth)}
+            subtitle={previousYearHasData ? tr(fm.comparedWith, { period: previousFyShort }) : undefined}
+            legend={netSeries.length > 1 ? netSeries : undefined}
+            table={chartTable(netByMonth, netSeries, { categoryHeader: tr(fm.month), format: money })}
+          >
+            <LineChart
+              data={netByMonth}
+              series={netSeries}
+              area={netSeries.length === 1}
+              valueFormat={formatAxisOMR}
+              tooltipFormat={money}
+              ariaLabel={tr(fm.netByMonthAria, { fy: fyShort, previous: previousFyShort })}
+            />
+          </ChartCard>
+        </div>
+      </section>
+
+      {current.count > 0 ? (
+        <section className="mt-6" aria-labelledby="overview-expenses">
+          <header className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+            <div className="min-w-0">
+              <h2 id="overview-expenses" className="text-base font-semibold text-ink">
+                {tr(fm.expenseStructure)}
+              </h2>
+              <p className="mt-0.5 text-[13px] text-ink-2">{`${tr(fm.expenseStructureHint)}, ${periodText}`}</p>
+            </div>
+            <Select
+              className="no-print w-full sm:w-64"
+              aria-label={tr(fm.expenseSectorFilter)}
+              value={expenseSector}
+              onChange={(value) => setExpenseSector(isSector(value) ? value : '')}
+              options={[{ value: '', label: tr(fm.allSectors) }, ...SECTOR_IDS.map((id) => ({ value: id, label: tr(WORKSPACES[id].shortName) }))]}
+            />
+          </header>
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <ChartCard
+              title={tr(fm.topExpenses)}
+              legend={expenseSeries.length > 1 ? expenseSeries : undefined}
+              table={chartTable(expenseData, expenseSeries, {
+                categoryHeader: tr(fm.expenseCategory),
+                format: money,
+                ...(expenseSeries.length > 1 ? { total: tr(fm.groupTotal) } : {}),
+              })}
+            >
+              {expenseData.length > 0 ? (
+                <BarChart
+                  data={expenseData}
+                  series={expenseSeries}
+                  mode="stacked"
+                  orientation="horizontal"
+                  maxBars={8}
+                  showValues
+                  valueFormat={formatAxisOMR}
+                  tooltipFormat={money}
+                  ariaLabel={tr(fm.topExpensesAria)}
+                />
+              ) : (
+                <p className="py-6 text-sm text-ink-2">{tr(fm.noExpenses)}</p>
+              )}
+            </ChartCard>
+
+            <Panel
+              title={tr(fm.vatPosition)}
+              subtitle={`${tr(fm.vatPositionHint)}: ${periodText}`}
+              actions={
+                <LinkButton to={withQuery(path('vat'), `fy=${selection.fy}`)} size="sm" icon={Scale}>
+                  {tr(fm.vatSummaryLink)}
+                </LinkButton>
+              }
+            >
+              <KeyValue
+                columns={1}
+                className="-my-2.5"
+                items={[
+                  { label: tr(fm.outputVat), value: <Money value={group.outputVat} /> },
+                  { label: tr(fm.inputVat), value: <Money value={group.inputVat} /> },
+                  {
+                    label: tr(netVat < 0 ? fm.netVatRefundable : fm.netVatPayable),
+                    value: <Money value={Math.abs(netVat)} strong tone="none" />,
+                  },
+                ]}
+              />
+            </Panel>
+          </div>
+        </section>
+      ) : null}
+
+      <Alert tone="neutral" className="mt-6" title={tr(fm.sourceNoteTitle)} action={
+        <LinkButton to={ledgerPath} size="sm">
+          {tr(fm.openLedger)}
+        </LinkButton>
+      }>
+        <p>{tr(fm.sourceNote)}</p>
+        <p className="mt-1">{tr(fm.postingsCount, { n: num(current.count) })}</p>
+      </Alert>
+    </>
+  );
+}

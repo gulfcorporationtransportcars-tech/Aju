@@ -32,7 +32,8 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
   const [condition, setCondition] = useState<PodCondition>('good');
   const [remarks, setRemarks] = useState('');
   const [signature, setSignature] = useState<string | null>(null);
-  const [touched, setTouched] = useState<{ name?: boolean; remarks?: boolean }>({});
+  /** The name was typed in (and perhaps cleared again): only then is an empty name called out. */
+  const [nameEdited, setNameEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +48,7 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setTouched({ name: true, remarks: true });
+    setNameEdited(true);
     if (invalid || saving) return;
     setSaving(true);
     try {
@@ -100,11 +101,13 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
       <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-4">
         {error ? <Alert tone="bad">{error}</Alert> : null}
         <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
-          <Field label={tr(m.receiverName)} required error={touched.name && nameMissing ? tr(errorMessage('receiver_required')) : undefined}>
+          <Field label={tr(m.receiverName)} required error={nameEdited && nameMissing ? tr(errorMessage('receiver_required')) : undefined}>
             <Input
               value={receiverName}
-              onChange={(event) => setReceiverName(event.target.value)}
-              onBlur={() => setTouched((current) => ({ ...current, name: true }))}
+              onChange={(event) => {
+                setReceiverName(event.target.value);
+                setNameEdited(true);
+              }}
               maxLength={80}
               dir="auto"
               autoComplete="off"
@@ -163,12 +166,11 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
           label={tr(m.remarks)}
           required={condition !== 'good'}
           hint={condition === 'good' ? tr(m.remarksHint) : undefined}
-          error={touched.remarks && remarksMissing ? tr(m.remarksRequired) : undefined}
+          error={remarksMissing ? tr(m.remarksRequired) : undefined}
         >
           <Textarea
             value={remarks}
             onChange={(event) => setRemarks(event.target.value)}
-            onBlur={() => setTouched((current) => ({ ...current, remarks: true }))}
             rows={2}
             maxLength={300}
             dir="auto"

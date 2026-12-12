@@ -1,33 +1,38 @@
-/** Stock movements shared by the rules: deduct a usage map, return it, receive a lot. */
+/** Stock movements shared by the rules: deduct a usage map, write it off, return it. */
 import type { Baisa } from '@/core/types';
-import { roundQty } from '../pricing';
-import { consumeStock, costLookup, usageCost, type Usage } from '../stock';
+import { ingredientCost } from '../pricing';
+import { consumeStock, costLookup, returnStock, usageCost, type Usage } from '../stock';
 import type { Tx } from '../tx';
 import type { StockItem, WastageComponent } from '../types';
-import { ingredientCost } from '../pricing';
 
-/**
- * Deduct a usage map from a branch's stock, first-expiry-first-out, and
- * return its cost at the current cost rates. Ingredients the branch has never
- * stocked get a (negative) row so the shortfall is visible.
- */
-export function deductUsage(tx: Tx, branchId: string, usage: Usage, mode: 'sale' | 'writeoff'): Baisa {
-  if (usage.size === 0) return 0;
-  const cost = usageCost(usage, costLookup(tx.data, branchId));
-  const today = tx.today;
+/** Apply a change to the stock rows a usage map touches (rows the branch has never held are created). */
+function applyUsage(tx: Tx, branchId: string, usage: Usage, change: (row: StockItem, qty: number) => StockItem): void {
   const pending = new Map(usage);
   const next: StockItem[] = tx.data.stock.map((row) => {
     if (row.branchId !== branchId) return row;
     const qty = pending.get(row.ingredientId);
     if (qty === undefined) return row;
     pending.delete(row.ingredientId);
-    return consumeStock(row, qty, today, mode).item;
+    return change(row, qty);
   });
   for (const [ingredientId, qty] of pending) {
     if (!tx.data.ingredients.some((i) => i.id === ingredientId)) continue;
-    next.push(consumeStock(tx.stock(branchId, ingredientId), qty, today, mode).item);
+    next.push(change(tx.stock(branchId, ingredientId), qty));
   }
   tx.set('stock', next);
+}
+
+/**
+ * Deduct a usage map from a branch's stock, first-expiry-first-out, and
+ * return its cost at the current cost rates. The shelf never goes negative:
+ * what the records cannot cover is carried on the row as `shortQty` until the
+ * next delivery or stock count.
+ */
+export function deductUsage(tx: Tx, branchId: string, usage: Usage, mode: 'sale' | 'writeoff'): Baisa {
+  if (usage.size === 0) return 0;
+  const cost = usageCost(usage, costLookup(tx.data, branchId));
+  const today = tx.today;
+  applyUsage(tx, branchId, usage, (row, qty) => consumeStock(row, qty, today, mode).item);
   return cost;
 }
 
@@ -47,36 +52,12 @@ export function writeOffUsage(tx: Tx, branchId: string, usage: Usage): { cost: B
 }
 
 /**
- * Return a usage map to stock (refund of unopened items): each quantity goes
- * back into the lot that expires first, or a new undated lot.
+ * Return a usage map to stock (refund of unopened items): a shortfall carried
+ * by a row swallows the returned quantity first; the rest goes back into the
+ * lot that expires first, or a new undated lot.
  */
 export function returnUsage(tx: Tx, branchId: string, usage: Usage): void {
   if (usage.size === 0) return;
   const today = tx.today;
-  const pending = new Map(usage);
-  const restore = (row: StockItem, qty: number): StockItem => {
-    const stockQty = roundQty(row.stockQty + qty);
-    // A deficit swallows the returned quantity first.
-    const toShelf = row.stockQty < 0 ? Math.max(0, stockQty) : qty;
-    if (toShelf <= 0) return { ...row, stockQty };
-    const target = [...row.batches]
-      .filter((b) => !b.expiryDate || b.expiryDate >= today)
-      .sort((a, b) => (a.expiryDate ?? '9999').localeCompare(b.expiryDate ?? '9999') || a.receivedAt.localeCompare(b.receivedAt))[0];
-    const batches = target
-      ? row.batches.map((b) => (b.id === target.id ? { ...b, qty: roundQty(b.qty + toShelf) } : b))
-      : [...row.batches, { id: tx.id('bat'), qty: roundQty(toShelf), receivedAt: today }];
-    return { ...row, stockQty, batches };
-  };
-  const next: StockItem[] = tx.data.stock.map((row) => {
-    if (row.branchId !== branchId) return row;
-    const qty = pending.get(row.ingredientId);
-    if (qty === undefined) return row;
-    pending.delete(row.ingredientId);
-    return restore(row, qty);
-  });
-  for (const [ingredientId, qty] of pending) {
-    if (!tx.data.ingredients.some((i) => i.id === ingredientId)) continue;
-    next.push(restore(tx.stock(branchId, ingredientId), qty));
-  }
-  tx.set('stock', next);
+  applyUsage(tx, branchId, usage, (row, qty) => returnStock(row, qty, today, tx.id('bat')));
 }

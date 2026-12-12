@@ -268,7 +268,14 @@ export interface PaymentInput {
   /** Cash: the amount handed over (may exceed the balance — change is computed). Card / delivery app: the amount charged. */
   amount: Baisa;
   reference?: string;
+  /** Guest number when the bill is split evenly (1-based). */
   part?: number;
+  /**
+   * Cash only: the part of the bill this tender is meant to settle (a guest's share of an even split). Cash handed
+   * over above it is that guest's change, so the next guest can still pay theirs. Without it, cash settles as much
+   * of the balance as it can.
+   */
+  share?: Baisa;
 }
 
 /** Totals of an order: the standard document totals plus the figures at menu prices. */
@@ -577,8 +584,13 @@ export interface StockBatch {
 export interface StockItem {
   branchId: string;
   ingredientId: string;
-  /** On hand, in base units. Negative when more was sold than the records say was there (count needed). */
+  /** On the shelf, in base units: never negative, always the sum of `batches`. */
   stockQty: number;
+  /**
+   * Quantity sold or used beyond what the records held (the POS never blocks a sale for stock). Absent when the
+   * records cover everything; absorbed by the next delivery, cleared by a stock count — a count is due while it is set.
+   */
+  shortQty?: number;
   /** Reorder point. */
   minQty: number;
   /** Moving-average cost per base unit. */

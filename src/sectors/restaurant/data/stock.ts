@@ -2,10 +2,11 @@
  * Pure stock arithmetic: recipes exploded into ingredient usage, first-expiry-
  * first-out batch consumption, receipts.
  *
- * Invariant kept by every function here: the batches of a stock row add up to
- * `max(0, stockQty)`. A negative `stockQty` means more was sold than the
- * records say was on the shelf — the POS never blocks a sale for it; the next
- * delivery or stock count absorbs the deficit.
+ * Invariants kept by every function here:
+ *  - `stockQty` is never negative and always equals the sum of the row's lots;
+ *  - the POS never blocks a sale for stock: what the records could not cover
+ *    is carried in `shortQty` (a positive quantity) until the next delivery
+ *    or stock count absorbs it.
  */
 import { roundBaisa } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
@@ -77,6 +78,16 @@ export function addUsage(target: Usage, source: Usage, factor = 1): Usage {
   return target;
 }
 
+/** Quantity sold or used beyond what the records held (0 when the records cover everything). */
+export const shortOf = (item: Pick<StockItem, 'shortQty'>): number => item.shortQty ?? 0;
+
+/** A stock row with its shortfall set (the field is dropped when there is none). */
+function withShort(item: StockItem, shortQty: number): StockItem {
+  const { shortQty: _previous, ...rest } = item;
+  const short = roundQty(Math.max(0, shortQty));
+  return short > 0 ? { ...rest, shortQty: short } : rest;
+}
+
 /** Stock row of an ingredient in a branch — a zero row when the branch has never held it. */
 export function stockRow(data: Pick<RestaurantData, 'stock'>, branchId: string, ingredientId: string): StockItem {
   return (
@@ -125,22 +136,24 @@ function fefo(a: StockBatch, b: StockBatch): number {
  *  - `sale`: lots that are already expired are left for last — they are waiting to be discarded, not cooked;
  *  - `writeoff` (wastage, discard, count correction): expired lots go first.
  *
- * Returns the new row and the lots that were drawn from.
+ * The shelf never goes below zero: whatever the lots could not cover is
+ * returned as `short` and added to the row's `shortQty`. Returns the new row
+ * and the lots that were drawn from.
  */
 export function consumeStock(
   item: StockItem,
   qty: number,
   today: ISODate,
   mode: 'sale' | 'writeoff' = 'sale',
-): { item: StockItem; taken: { batchId: string; qty: number }[] } {
-  if (!(qty > 0)) return { item, taken: [] };
+): { item: StockItem; taken: { batchId: string; qty: number }[]; short: number } {
+  if (!(qty > 0)) return { item, taken: [], short: 0 };
   const ordered = [...item.batches].sort((a, b) => {
     const ea = isExpired(a, today);
     const eb = isExpired(b, today);
     if (ea !== eb) return mode === 'sale' ? (ea ? 1 : -1) : ea ? -1 : 1;
     return fefo(a, b);
   });
-  let remaining = qty;
+  let remaining = roundQty(qty);
   const left = new Map<string, number>();
   const taken: { batchId: string; qty: number }[] = [];
   for (const batch of ordered) {
@@ -154,16 +167,66 @@ export function consumeStock(
   const batches = item.batches
     .map((batch) => (left.has(batch.id) ? { ...batch, qty: left.get(batch.id)! } : batch))
     .filter((batch) => batch.qty > 0);
-  return { item: { ...item, stockQty: roundQty(item.stockQty - qty), batches }, taken };
+  const short = Math.max(0, remaining);
+  const next = withShort({ ...item, stockQty: onShelf(batches), batches }, shortOf(item) + short);
+  return { item: next, taken, short };
 }
 
-/** Put a delivery lot on the shelf. A deficit (negative stock) is absorbed by the new lot. */
+/** Sum of a row's lots. */
+function onShelf(batches: readonly StockBatch[]): number {
+  let total = 0;
+  for (const batch of batches) total += batch.qty;
+  return roundQty(total);
+}
+
+/**
+ * Put a quantity on the shelf as a lot. A shortfall carried by the row (sales
+ * the records could not cover) swallows the quantity first; only the rest
+ * becomes a lot.
+ */
 export function receiveStock(item: StockItem, batch: StockBatch): StockItem {
   if (!(batch.qty > 0)) return item;
-  const stockQty = roundQty(item.stockQty + batch.qty);
-  const lotQty = item.stockQty < 0 ? Math.max(0, stockQty) : batch.qty;
-  return { ...item, stockQty, batches: lotQty > 0 ? [...item.batches, { ...batch, qty: roundQty(lotQty) }] : item.batches };
+  const absorbed = Math.min(shortOf(item), batch.qty);
+  const lotQty = roundQty(batch.qty - absorbed);
+  const batches = lotQty > 0 ? [...item.batches, { ...batch, qty: lotQty }] : item.batches;
+  return withShort({ ...item, stockQty: onShelf(batches), batches }, shortOf(item) - absorbed);
 }
+
+/**
+ * Set a row to a physically counted quantity: a shortfall on the shelf is
+ * written off the lots (expired first), a surplus becomes a new undated lot,
+ * and any carried shortfall is cleared — the count is the truth.
+ */
+export function countStock(item: StockItem, counted: number, today: ISODate, newLotId: string): StockItem {
+  const target = roundQty(Math.max(0, counted));
+  const current = onShelf(item.batches);
+  let batches = item.batches;
+  if (target < current) batches = consumeStock({ ...item, stockQty: current }, roundQty(current - target), today, 'writeoff').item.batches;
+  else if (target > current) batches = [...item.batches, { id: newLotId, qty: roundQty(target - current), receivedAt: today }];
+  return withShort({ ...item, stockQty: onShelf(batches), batches }, 0);
+}
+
+/**
+ * Put returned goods back on the shelf (refund of unopened items): a carried
+ * shortfall swallows them first; the rest tops up the lot that expires first,
+ * or becomes a new undated lot.
+ */
+export function returnStock(item: StockItem, qty: number, today: ISODate, newLotId: string): StockItem {
+  if (!(qty > 0)) return item;
+  const absorbed = Math.min(shortOf(item), qty);
+  const back = roundQty(qty - absorbed);
+  let batches = item.batches;
+  if (back > 0) {
+    const target = batches.filter((batch) => !isExpired(batch, today)).sort(fefo)[0];
+    batches = target
+      ? batches.map((batch) => (batch.id === target.id ? { ...batch, qty: roundQty(batch.qty + back) } : batch))
+      : [...batches, { id: newLotId, qty: back, receivedAt: today }];
+  }
+  return withShort({ ...item, stockQty: onShelf(batches), batches }, shortOf(item) - absorbed);
+}
+
+/** What the books say is there: the shelf minus what was already used beyond the records (may be negative). */
+export const bookQty = (item: Pick<StockItem, 'stockQty' | 'shortQty'>): number => roundQty(item.stockQty - shortOf(item));
 
 /** Lots of a stock row whose expiry date has passed. */
 export function expiredLots(item: StockItem, today: ISODate): StockBatch[] {

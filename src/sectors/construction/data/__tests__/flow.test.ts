@@ -183,6 +183,8 @@ describe('end-to-end: one working month through every action', () => {
     must(api.discardIpcDraft(draft.id));
     const ipcDraft = must(api.draftIpc(project.id));
     must(api.submitIpc(ipcDraft.id));
+    must(api.withdrawIpc(ipcDraft.id));
+    must(api.submitIpc(ipcDraft.id));
     const ipc = must(api.certifyIpc(ipcDraft.id));
     must(api.recordIpcPayment(ipc.id, { amount: omr(10000), method: 'bank_transfer' }));
     as('mgr');

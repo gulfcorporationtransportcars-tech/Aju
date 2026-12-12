@@ -210,6 +210,33 @@ describe('J3. smaller defects', () => {
     expect(api.revisedContractValue(data(), made.project)).toBe(0);
   });
 
+  it('a submitted certificate can be withdrawn, so a mistaken submission never blocks the project', () => {
+    const made = project([['W1', 1, 10000, 3000, 2000]]);
+    as('qs');
+    ok(api.setBoqProgress(made.items[0]!.id, 40));
+    const draft = ok(api.draftIpc(made.project.id));
+    expect(errorOf(api.withdrawIpc(draft.id))).toBe('invalid_status'); // still a draft
+    ok(api.submitIpc(draft.id));
+    // The surveyed progress is corrected downwards below what was submitted: nothing left to recalculate to …
+    ok(api.setBoqProgress(made.items[0]!.id, 0));
+    expect(errorOf(api.recalculateIpc(draft.id))).toBe('nothing_to_certify');
+    expect(errorOf(api.discardIpcDraft(draft.id))).toBe('invalid_status');
+    expect(errorOf(api.draftIpc(made.project.id))).toBe('ipc_in_progress');
+    as('site');
+    expect(errorOf(api.withdrawIpc(draft.id))).toBe('forbidden');
+    // … so it is withdrawn and discarded, and the project can be billed again later.
+    as('qs');
+    const audits = auditCount();
+    const withdrawn = ok(api.withdrawIpc(draft.id));
+    expect(withdrawn).toMatchObject({ status: 'draft', number: draft.number });
+    expect(withdrawn.submittedAt).toBeUndefined();
+    expect(auditCount()).toBe(audits + 1);
+    expect(ledger()).toHaveLength(0);
+    ok(api.discardIpcDraft(draft.id));
+    ok(api.setBoqProgress(made.items[0]!.id, 25));
+    expect(ok(api.draftIpc(made.project.id))).toMatchObject({ seq: 1, thisGross: 2500000 });
+  });
+
   it('a discontinued SKU cannot be put on a purchase order (as it cannot be sold or requisitioned)', () => {
     as('mgr');
     ok(api.updateSku(f.sand.id, { active: false }));
@@ -308,6 +335,13 @@ describe('K. previews are what the action then stores', () => {
     expect(walkIn.credit).toBeUndefined();
     expect(walkIn.totals).toMatchObject({ taxable: 2900, vat: 0, total: 2900, ratePct: 0 });
     expect(api.previewSale(data(), { lines: [] }, VAT5).lineError).toBe('invalid_lines');
+    // The customer problems the actions refuse are flagged too.
+    expect(api.previewSale(data(), { customerId: 'nobody', lines: input.lines }, VAT5)).toMatchObject({ customerError: 'not_found', tier: 'retail' });
+    as('mgr');
+    ok(api.updateCustomer(f.cashCustomer.id, { active: false }));
+    expect(api.previewSale(data(), { customerId: f.cashCustomer.id, lines: input.lines }, VAT5).customerError).toBe('customer_inactive');
+    expect(errorOf(api.createQuotation({ customerId: f.cashCustomer.id, validUntil: today(), lines: input.lines }))).toBe('customer_inactive');
+    expect(preview.customerError).toBeUndefined();
   });
 
   it('previewSale and the sales actions never disagree, whatever is typed', () => {
@@ -618,5 +652,79 @@ describe('I. selector boundaries', () => {
     expect(api.divisionDashboard(data()).requisitions).toEqual({ awaitingApproval: 1, awaitingIssue: 2 });
     // Estimate of the part-issued one: 6 bags still to issue at 1.270.
     expect(api.requisitionEstimate(data(), data().requisitions.find((r) => r.id === b.id)!)).toMatchObject({ estimatedCost: 7620, issuedCost: 5080, totalCost: 12700, inStock: true });
+  });
+});
+
+/* -------------------------------------------------------------------------- */
+/*  L. Calendar edges                                                         */
+/* -------------------------------------------------------------------------- */
+
+describe('L. the Oman calendar day and the fiscal year', () => {
+  it('dates documents by Oman time, restarts numbers on 1 January and keeps month-to-date figures to the month', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 31 December 2027, 19:59 UTC is 23:59 in Oman; a minute later it is 1 January 2028 there (still 31 December in UTC).
+    vi.setSystemTime(new Date('2027-12-31T19:59:00Z'));
+    resetAll();
+    f = fixture();
+    const made = project([['Y1', 1, 10000, 3000, 2000]], { startDate: '2027-06-01' });
+    expect(made.project.code).toBe('PRJ-2027-001');
+    const line = [{ skuId: f.cement.id, unit: 'bag' as const, qty: 10 }];
+    as('sales');
+    const first = ok(api.counterSale({ lines: line, payment: { method: 'cash' } }));
+    const second = ok(api.counterSale({ lines: line, payment: { method: 'cash' } }));
+    expect([first.date, first.number, second.number]).toEqual(['2027-12-31', 'SINV-2027-00001', 'SINV-2027-00002']);
+    const quote = ok(api.createQuotation({ customerId: f.cashCustomer.id, validUntil: '2027-12-31', lines: line }));
+    const order = ok(api.createSalesOrder({ customerId: f.creditCustomer.id, lpoNumber: 'L', lines: line }));
+    ok(api.createDeliveryChallan(order.id, [{ lineId: order.lines[0]!.id, qty: 10 }], { vehiclePlate: 'A', driverName: 'B', receiverName: 'C' }));
+    const credit = ok(api.createInvoiceFromOrder(order.id, { paymentType: 'credit' }));
+    expect(credit).toMatchObject({ number: 'SINV-2027-00003', dueDate: '2028-01-30' });
+    expect(errorOf(api.recordCustomerPayment(credit.id, { amount: 1000, method: 'cash', date: '2028-01-01' }))).toBe('future_date');
+    as('site');
+    const log = ok(api.addSiteLog({ projectId: made.project.id, weather: 'clear', progress_en: 'Night pour', progress_ar: 'صب ليلي', manpower: [{ trade: 'mason', count: 2, hours: 8, dailyRate: 9000 }] }));
+    expect(log).toMatchObject({ date: '2027-12-31', number: 'DSR-2027-001-20271231' });
+    as('mgr');
+    const machine = ok(api.addEquipment({ code: 'EQ-Y', name_en: 'Light', name_ar: 'برج إنارة', type: 'lighting', ownership: 'owned', dailyRate: 5000 }));
+    const allocation = ok(api.allocateEquipment({ equipmentId: machine.id, projectId: made.project.id }));
+
+    vi.setSystemTime(new Date('2027-12-31T20:00:30Z'));
+    expect(todayISO()).toBe('2028-01-01');
+    as('sales');
+    const third = ok(api.counterSale({ lines: line, payment: { method: 'cash' } }));
+    expect([third.date, third.number]).toEqual(['2028-01-01', 'SINV-2028-00001']);
+    // Yesterday's quotation has expired; yesterday's invoice can now take a payment dated today.
+    expect(api.quotationStatus(quote)).toBe('expired');
+    expect(errorOf(api.sendQuotation(quote.id))).toBe('quotation_expired');
+    expect(errorOf(api.acceptQuotation(quote.id, {}))).toBe('quotation_expired');
+    ok(api.recordCustomerPayment(credit.id, { amount: 1000, method: 'cash', date: '2028-01-01' }));
+    expect(api.isInvoiceOverdue(data().invoices.find((i) => i.id === credit.id)!)).toBe(false);
+    // One site report per calendar day: a new day takes a new report.
+    as('site');
+    const next = ok(api.addSiteLog({ projectId: made.project.id, weather: 'clear', progress_en: 'Curing', progress_ar: 'معالجة', manpower: [] }));
+    expect(next.number).toBe('DSR-2027-001-20280101');
+    expect(errorOf(api.addSiteLog({ projectId: made.project.id, weather: 'clear', progress_en: 'Again', progress_ar: 'مكرر', manpower: [] }))).toBe('duplicate_site_log');
+    // The machine was on site on both days.
+    expect(ok(api.releaseEquipment(allocation.id)).cost).toBe(10000);
+    // A certificate drafted in the new year still carries the project's own number.
+    as('qs');
+    ok(api.setBoqProgress(made.items[0]!.id, 10));
+    const ipc = ok(api.draftIpc(made.project.id));
+    expect(ipc).toMatchObject({ number: 'IPC-2027-001-01', date: '2028-01-01' });
+    ok(api.submitIpc(ipc.id));
+    ok(api.certifyIpc(ipc.id));
+    // A project registered now is the first of 2028.
+    as('mgr');
+    expect(ok(api.createProject({ ...made.project, status: 'planning' })).code).toBe('PRJ-2028-001');
+
+    // Month to date (January) holds only today's documents; December keeps its own.
+    const january = api.divisionPnl(ledger());
+    expect([january.from, january.to]).toEqual(['2028-01-01', '2028-01-01']);
+    // 10 bags × 1.450 = 14.500 of sales today + the 1,000.000 certified; cost 12.700 + the light tower's two days (2 × 5.000), posted on release.
+    expect(january).toMatchObject({ revenue: 14500 + 1000000, directCost: 12700 + 10000 });
+    const december = api.divisionPnl(ledger(), { from: '2027-12-01', to: '2027-12-31' });
+    // Two counter sales (14.500 each) + the wholesale invoice (10 × 1.380 = 13.800); costs 3 × 12.700 + labour 18.000.
+    expect(december).toMatchObject({ revenue: 14500 * 2 + 13800, directCost: 12700 * 3 + 18000 });
+    // The daily-sales strip shows both days.
+    expect(api.dailySales(data(), 2).map((d) => [d.date, d.counter, d.wholesale])).toEqual([['2027-12-31', 29000, 13800], ['2028-01-01', 14500, 0]]);
+    expect(api.todaySales(data())).toMatchObject({ counter: 14500, counterCount: 1 });
   });
 });

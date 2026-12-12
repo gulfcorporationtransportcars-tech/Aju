@@ -110,7 +110,7 @@ export const m = defineMessages({
     ar: 'رأس القاطرة يسحب مقطورة، والحمولة المعتمدة هي الأقل بين الاثنين.',
   },
   capacityTons: { en: '{n} t payload', ar: 'حمولة {n} طن' },
-  towsTons: { en: 'tows up to {n} t', ar: 'يسحب حتى {n} طن' },
+  towsTons: { en: 'tows {n} t', ar: 'يسحب {n} طن' },
   busyOnWaybill: { en: 'on {waybill}', ar: 'في الرحلة {waybill}' },
   allowanceRule: {
     en: 'Driver’s rule: {perTrip} per trip plus {perKm} per km over {km} km.',

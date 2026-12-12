@@ -83,6 +83,7 @@ export const vocab = defineMessages({
   invoices: { en: 'Invoices', ar: 'الفواتير' },
   counterSale: { en: 'Counter sale', ar: 'بيع نقدي من المعرض' },
   walkInCustomer: { en: 'Walk-in customer', ar: 'عميل نقدي' },
+  refunded: { en: 'Refunded', ar: 'المبلغ المردود' },
   creditLimit: { en: 'Credit limit', ar: 'الحد الائتماني' },
   creditUsed: { en: 'Credit used', ar: 'الائتمان المستخدم' },
   creditAvailable: { en: 'Available credit', ar: 'الائتمان المتاح' },

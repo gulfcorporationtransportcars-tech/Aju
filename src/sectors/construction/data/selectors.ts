@@ -1929,6 +1929,8 @@ export interface SalePreviewLine {
 export interface SalePreview {
   /** The customer the document is priced for (the walk-in customer when none is given). */
   customer?: Customer;
+  /** The sales actions would refuse this customer: unknown id, or an inactive account. */
+  customerError?: 'not_found' | 'customer_inactive';
   tier: PriceTier;
   lines: SalePreviewLine[];
   /** Totals of the valid lines at the VAT configuration given. */
@@ -1987,8 +1989,10 @@ export function previewSale(
     stockError ??= `insufficient_stock:${row.line.skuCode}`;
   }
   const totals = documentTotals(lines.flatMap((row) => (row.line ? [row.line] : [])), vat);
+  const customerError = !customer ? 'not_found' : !customer.active ? 'customer_inactive' : undefined;
   return {
     ...(customer ? { customer } : {}),
+    ...(customerError ? { customerError } : {}),
     tier,
     lines,
     totals,

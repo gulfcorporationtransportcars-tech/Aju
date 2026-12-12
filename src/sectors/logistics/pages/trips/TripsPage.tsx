@@ -80,19 +80,17 @@ export default function TripsPage() {
   // History (delivered, cancelled) lives in the list; everything else opens on the board.
   const view: View = params.get('view') === 'list' || params.get('view') === 'board' ? (params.get('view') as View) : filters.status === 'delivered' || filters.status === 'cancelled' ? 'list' : 'board';
 
+  // Built from the live address rather than from this render's params, so two changes made
+  // before the next render (a toggle and a select in quick succession) both survive.
   const setParam = useCallback(
-    (patch: Record<string, string>) =>
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          for (const [key, value] of Object.entries(patch)) {
-            if (value) next.set(key, value);
-            else next.delete(key);
-          }
-          return next;
-        },
-        { replace: true },
-      ),
+    (patch: Record<string, string>) => {
+      const next = new URLSearchParams(window.location.search);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      setParams(next, { replace: true });
+    },
     [setParams],
   );
   const clearFilters = () => setParams(view === 'list' ? { view: 'list' } : {}, { replace: true });
@@ -114,10 +112,14 @@ export default function TripsPage() {
         key: 'waybill',
         header: tr(terms.waybillNo),
         cell: ({ trip, client }) => (
-          <span className="flex max-w-56 min-w-0 flex-col">
+          <span className="flex max-w-48 min-w-0 flex-col">
             <span className="num font-medium text-accent-ink">{trip.waybillNo}</span>
             <span className="truncate text-[13px] text-ink-2" title={client ? L(client) : undefined}>
               {client ? L(client) : '—'}
+            </span>
+            {/* On a phone the status column is off-screen, so the status rides along with the waybill number. */}
+            <span className="mt-1 sm:hidden">
+              <TripStatusBadge status={trip.status} size="sm" />
             </span>
           </span>
         ),
@@ -127,7 +129,7 @@ export default function TripsPage() {
         key: 'route',
         header: tr(m.route),
         cell: ({ trip }) => (
-          <span className="flex max-w-64 min-w-0 flex-col">
+          <span className="flex max-w-52 min-w-0 flex-col">
             <RouteLabel originId={trip.originId} destinationId={trip.destinationId} short className="font-medium" />
             <span className="truncate text-[13px] text-ink-2" title={L(trip.cargo, 'description')}>
               {L(trip.cargo, 'description')}
@@ -150,7 +152,7 @@ export default function TripsPage() {
         header: tr(m.truckAndDriver),
         cell: ({ truck, driver }) =>
           truck || driver ? (
-            <span className="flex max-w-44 min-w-0 flex-col">
+            <span className="flex max-w-40 min-w-0 flex-col">
               {truck ? (
                 <span className="whitespace-nowrap">
                   <span className="num">{truck.code}</span> <Plate vehicle={truck} className="text-ink-2" />
@@ -188,6 +190,7 @@ export default function TripsPage() {
           </span>
         ),
         sortValue: ({ trip }) => TRIP_STATUSES.indexOf(trip.status),
+        hideBelow: 'sm',
       },
       {
         key: 'actions',
