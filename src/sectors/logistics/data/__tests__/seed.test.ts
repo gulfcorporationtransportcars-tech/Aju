@@ -132,10 +132,11 @@ describe('buildLogisticsSeed', () => {
     expect(count('vehicle', 'ok')).toBeGreaterThanOrEqual(15);
     const licences = documents.filter((d) => d.docType === 'driving_license');
     expect(licences).toHaveLength(data.drivers.length);
+    // Licences are spread the same way as the vehicle documents: one expired, two within 7 days, three within 30.
     expect(licences.filter((d) => d.expiryStatus === 'expired')).toHaveLength(1);
-    expect(licences.filter((d) => d.expiryStatus === 'critical').length).toBeGreaterThanOrEqual(1);
-    expect(licences.filter((d) => d.expiryStatus === 'warning').length).toBeGreaterThanOrEqual(2);
-    expect(licences.filter((d) => d.expiryStatus === 'ok').length).toBeGreaterThanOrEqual(6);
+    expect(licences.filter((d) => d.expiryStatus === 'critical')).toHaveLength(2);
+    expect(licences.filter((d) => d.expiryStatus === 'warning')).toHaveLength(3);
+    expect(licences.filter((d) => d.expiryStatus === 'ok').length).toBeGreaterThanOrEqual(5);
     // The alert list is one flat list, soonest expiry first.
     const alerts = expiringDocuments(data, 30, today);
     expect(alerts.map((a) => a.expiryDate)).toEqual([...alerts.map((a) => a.expiryDate)].sort());

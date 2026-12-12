@@ -63,6 +63,43 @@ export function pendingWaybills(data: LogisticsData): Trip[] {
   return data.trips.filter(isOpenTrip).sort((a, b) => a.pickupAt.localeCompare(b.pickupAt));
 }
 
+/** A step a user can take on a trip from its current status (see `tripNextActions`). */
+export type TripAction = 'assign' | 'unassign' | 'dispatch' | 'depart' | 'checkpoint' | 'deliver' | 'cancel';
+
+/**
+ * The legal next steps of a trip, the primary one first — the single source
+ * for the buttons on a trip card or the trip detail header:
+ *
+ * | Action       | Store call                                   | Offered when                          |
+ * | ------------ | -------------------------------------------- | ------------------------------------- |
+ * | `assign`     | `assignTrip`                                 | booked                                |
+ * | `unassign`   | `unassignTrip`                               | booked with a truck or driver         |
+ * | `dispatch`   | `dispatchTrip`                               | booked with a truck and a driver      |
+ * | `depart`     | `advanceTrip(id, 'in_transit')`              | dispatched, or waiting at a checkpoint |
+ * | `checkpoint` | `advanceTrip(id, 'at_checkpoint')`           | in transit                            |
+ * | `deliver`    | `recordPod`                                  | in transit or at a checkpoint         |
+ * | `cancel`     | `cancelTrip`                                 | any time before delivery              |
+ *
+ * A delivered or cancelled trip has none. Role checks are separate
+ * (`LOGISTICS_ROLES.trips`), and `dispatch` can still be refused by the
+ * pre-dispatch checklist (`dispatchReadiness`).
+ */
+export function tripNextActions(trip: Pick<Trip, 'status' | 'truckId' | 'driverId'>): TripAction[] {
+  switch (trip.status) {
+    case 'booked':
+      if (trip.truckId && trip.driverId) return ['dispatch', 'assign', 'unassign', 'cancel'];
+      return trip.truckId || trip.driverId ? ['assign', 'unassign', 'cancel'] : ['assign', 'cancel'];
+    case 'dispatched':
+      return ['depart', 'cancel'];
+    case 'in_transit':
+      return ['deliver', 'checkpoint', 'cancel'];
+    case 'at_checkpoint':
+      return ['depart', 'deliver', 'cancel'];
+    default:
+      return [];
+  }
+}
+
 /** A delivered waybill that can go on a freight invoice: not invoiced, not under a contract, with a charge. */
 export function isInvoiceable(trip: Trip): boolean {
   return trip.status === 'delivered' && !trip.invoiceId && !trip.contractId && trip.freightCharge > 0;
@@ -73,6 +110,35 @@ export function uninvoicedDeliveredTrips(data: LogisticsData, clientId?: string)
   return data.trips
     .filter((trip) => isInvoiceable(trip) && (!clientId || trip.clientId === clientId))
     .sort((a, b) => (a.deliveredAt ?? '').localeCompare(b.deliveredAt ?? ''));
+}
+
+/** A client's delivered waybills that are waiting for an invoice. */
+export interface UninvoicedClient {
+  clientId: string;
+  code: string;
+  name_ar: string;
+  name_en: string;
+  /** Oldest delivery first. */
+  trips: Trip[];
+  /** Net freight of those waybills. */
+  amount: Baisa;
+}
+
+/** Clients with delivered, un-invoiced waybills — the pick-list of "create invoice from waybills" — largest amount first. */
+export function uninvoicedByClient(data: LogisticsData): UninvoicedClient[] {
+  const clients = indexById(data.clients);
+  const rows = new Map<string, UninvoicedClient>();
+  for (const trip of uninvoicedDeliveredTrips(data)) {
+    let row = rows.get(trip.clientId);
+    if (!row) {
+      const client = clients.get(trip.clientId);
+      row = { clientId: trip.clientId, code: client?.code ?? '', name_ar: client?.name_ar ?? '', name_en: client?.name_en ?? '', trips: [], amount: 0 };
+      rows.set(trip.clientId, row);
+    }
+    row.trips.push(trip);
+    row.amount += trip.freightCharge;
+  }
+  return Array.from(rows.values()).sort((a, b) => b.amount - a.amount || a.code.localeCompare(b.code));
 }
 
 /** Minutes past the promised delivery time: for an open trip as of `now`, for a delivered trip at delivery. 0 when on time. */
@@ -120,6 +186,43 @@ export function onTimeDeliveryRate(data: LogisticsData, period: Period): OnTimeR
   }
   const onTime = delivered - late;
   return { delivered, onTime, late, ratePct: delivered ? (onTime / delivered) * 100 : null };
+}
+
+/** Delivery record of one driver over a period (see `driverStats`). */
+export interface DriverStats {
+  driverId: string;
+  /** Trips the driver delivered in the period. */
+  trips: number;
+  onTime: number;
+  late: number;
+  /** On-time share in percent; `null` when the driver delivered nothing in the period. */
+  onTimePct: number | null;
+  distanceKm: number;
+  /** Delivery time of the driver's latest delivered trip in the period. */
+  lastDeliveredAt: ISODateTime | null;
+}
+
+/**
+ * Trips delivered, on-time share and distance per driver for the trips
+ * delivered in `period` (Oman delivery date). Every driver has an entry, also
+ * one who delivered nothing.
+ */
+export function driverStats(data: LogisticsData, period: Period): Map<string, DriverStats> {
+  const stats = new Map<string, DriverStats>(
+    data.drivers.map((driver) => [driver.id, { driverId: driver.id, trips: 0, onTime: 0, late: 0, onTimePct: null, distanceKm: 0, lastDeliveredAt: null }]),
+  );
+  for (const trip of data.trips) {
+    if (trip.status !== 'delivered' || !trip.deliveredAt || !trip.driverId || !inPeriod(toOmanDate(trip.deliveredAt), period)) continue;
+    const row = stats.get(trip.driverId);
+    if (!row) continue;
+    row.trips += 1;
+    if (wasDeliveredLate(trip)) row.late += 1;
+    else row.onTime += 1;
+    row.distanceKm = Math.round((row.distanceKm + trip.distanceKm) * 10) / 10;
+    if (!row.lastDeliveredAt || trip.deliveredAt > row.lastDeliveredAt) row.lastDeliveredAt = trip.deliveredAt;
+  }
+  for (const row of stats.values()) row.onTimePct = row.trips ? (row.onTime / row.trips) * 100 : null;
+  return stats;
 }
 
 /* ------------------------------ fleet utilisation -------------------------- */
@@ -310,6 +413,70 @@ export function dispatchReadiness(data: LogisticsData, trip: Trip, today: ISODat
   return { issues, blocking, overridable, ready: issues.length === 0, readyWithOverride: blocking.length === 0 };
 }
 
+/** A truck, trailer or driver offered for a trip, with what would stop it (see `assignmentCandidates`). */
+export interface AssignmentCandidate<T> {
+  record: T;
+  /** Issues about this candidate alone (availability, documents, payload, gate passes). */
+  issues: DispatchIssue[];
+  /** `true` when an issue nobody can override rules the candidate out. */
+  blocked: boolean;
+}
+
+/** The pick-lists of an assignment dialog (see `assignmentCandidates`). */
+export interface AssignmentCandidates {
+  trucks: AssignmentCandidate<Vehicle>[];
+  trailers: AssignmentCandidate<Vehicle>[];
+  drivers: AssignmentCandidate<Driver>[];
+}
+
+/**
+ * Every truck, trailer and driver as a candidate for `trip`, each with the
+ * issues that concern it alone — so an assignment dialog can offer the usable
+ * ones first and say why the others are not: not available, Mulkiya /
+ * insurance / licence expired, cargo too heavy, gate pass missing. Usable
+ * candidates come first, then by fleet / staff number.
+ *
+ * The combined check (a tractor head with its trailer, the payload of the
+ * pair) is still `assignmentIssues` with the final selection. Works for a
+ * shipment that is not saved yet: pass its route and cargo.
+ */
+export function assignmentCandidates(
+  data: LogisticsData,
+  trip: Pick<Trip, 'originId' | 'destinationId' | 'cargo'>,
+  today: ISODate = todayISO(),
+): AssignmentCandidates {
+  const none: TripAssignment = { truckId: null, trailerId: null, driverId: null };
+  const order = <T extends { code: string }>(a: AssignmentCandidate<T>, b: AssignmentCandidate<T>) =>
+    Number(a.blocked) - Number(b.blocked) || a.record.code.localeCompare(b.record.code, undefined, { numeric: true });
+  const candidate = <T>(record: T, issues: DispatchIssue[]): AssignmentCandidate<T> => ({
+    record,
+    issues,
+    blocked: issues.some((issue) => !issue.overridable),
+  });
+
+  const trucks: AssignmentCandidate<Vehicle>[] = [];
+  const trailers: AssignmentCandidate<Vehicle>[] = [];
+  for (const vehicle of data.vehicles) {
+    if (vehicle.kind === 'truck') {
+      // A tractor head is offered without its trailer here, so "needs a trailer" is not held against it.
+      const issues = assignmentIssues(data, trip, { ...none, truckId: vehicle.id }, today).filter(
+        (issue) => issue.subject === 'truck' && issue.code !== 'trailer_required',
+      );
+      trucks.push(candidate(vehicle, issues));
+    } else {
+      const issues = assignmentIssues(data, trip, { ...none, trailerId: vehicle.id }, today).filter((issue) => issue.subject === 'trailer');
+      if (trip.cargo.weightTons > vehicle.capacityTons) {
+        issues.push({ code: 'overweight', subject: 'trailer', overridable: false, detail: { capacityTons: vehicle.capacityTons, weightTons: trip.cargo.weightTons } });
+      }
+      trailers.push(candidate(vehicle, issues));
+    }
+  }
+  const drivers = data.drivers.map((driver) =>
+    candidate(driver, assignmentIssues(data, trip, { ...none, driverId: driver.id }, today).filter((issue) => issue.subject === 'driver')),
+  );
+  return { trucks: trucks.sort(order), trailers: trailers.sort(order), drivers: drivers.sort(order) };
+}
+
 /* --------------------------------- tracking ------------------------------- */
 
 /** Path of the public tracking page for a waybill — the content of the QR code on the printed waybill. */
@@ -427,6 +594,8 @@ export interface PublicTrackingView {
   /** Estimated time of arrival: the promised delivery time. */
   eta: ISODateTime;
   deliveredAt: ISODateTime | null;
+  /** Name of the person who signed for the goods, once delivered — the name only, never an ID, a phone number or the signature. */
+  receivedBy: { name_ar: string; name_en: string } | null;
   /** Still on the way after the promised time. */
   delayed: boolean;
   progressPct: number;
@@ -443,9 +612,10 @@ function publicPlace(id: string | null | undefined): PublicPlace | null {
 
 /**
  * The publicly safe projection of a trip for `/track/<code>`: waybill number,
- * status steps with places and times, origin, destination and ETA. It carries
- * no prices, no client or party details, no cargo, no staff names, no notes
- * and no vehicle or driver identity.
+ * status steps with places and times, origin, destination, ETA and — once
+ * delivered — the name of the person who signed for the goods. It carries no
+ * prices, no client or party details, no cargo, no staff names, no notes, no
+ * receiver ID / phone / signature and no vehicle or driver identity.
  */
 export function publicTrackingView(trip: Trip, now: number = Date.now()): PublicTrackingView {
   const progress = tripProgress(trip, now);
@@ -461,6 +631,7 @@ export function publicTrackingView(trip: Trip, now: number = Date.now()): Public
     pickupAt: trip.pickupAt,
     eta: trip.promisedDeliveryAt,
     deliveredAt: trip.deliveredAt,
+    receivedBy: trip.status === 'delivered' && trip.pod ? { name_ar: trip.pod.receiverName_ar, name_en: trip.pod.receiverName_en } : null,
     delayed: isTripDelayed(trip, now),
     progressPct: progress.pct,
     position: progress.position,
