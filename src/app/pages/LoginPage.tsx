@@ -3,48 +3,32 @@
  * every department, plus the fast PIN pad where the department enables it
  * (the restaurant). In demo mode the department's demo accounts sit beside it.
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Grid3x3, KeyRound, LogIn } from 'lucide-react';
-import { canAccessWorkspace, DEMO_MODE, login, loginWithPin, useCurrentUser, type DemoAccount } from '@/core/auth';
+import { canAccessWorkspace, DEMO_MODE, login, loginWithPin, pinLockSecondsRemaining, useCurrentUser, type DemoAccount } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { m as shell, sectorCodesLabel, workspaceLabel } from '@/core/layout/messages';
 import { useDocumentTitle, useMediaQuery } from '@/core/lib/hooks';
 import { workspaceFromSlug, type WorkspaceMeta } from '@/core/sectors';
-import { Button, cn, Field, Input, LinkButton, PinPad, Tabs, type TabItem } from '@/core/ui';
+import { ADORNMENT_BUTTON, Button, cn, Field, Input, LinkButton, PinPad, Tabs, type TabItem } from '@/core/ui';
 import { GatewayHeader } from '../components/GatewayHeader';
 import { SignedInNotice } from '../components/SignedInNotice';
 import { DemoAccounts } from './login/DemoAccounts';
 import { LoginFailure, type Failure } from './login/LoginFailure';
 import { m } from './login/messages';
+import { returnPath } from './login/returnPath';
 import NotFoundPage from './NotFoundPage';
 
 type Mode = 'pin' | 'password';
 
-/** The identifier `core/auth` keys the PIN pad's failed-attempt lock on. */
-const PIN_LOCK_ID = 'pin-pad';
-
 const sameIdentifier = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/**
- * The kit `Tabs` do not take test ids, and the sign-in tabs need stable ones
- * for end-to-end tests: tag the rendered tabs, in order, after each render.
- */
-function useTabTestIds(container: RefObject<HTMLElement | null>, ids: readonly string[]): void {
-  useLayoutEffect(() => {
-    container.current?.querySelectorAll('[role="tab"]').forEach((tab, index) => {
-      const id = ids[index];
-      if (id) tab.setAttribute('data-testid', id);
-    });
-  });
-}
-
-const TAB_TEST_IDS = ['login-tab-pin', 'login-tab-password'] as const;
 
 export default function LoginPage() {
   const { sector } = useParams();
-  const workspace = workspaceFromSlug(sector);
+  // Addresses are matched without regard to case everywhere else in the router; the department slug follows suit.
+  const workspace = workspaceFromSlug(sector?.toLowerCase());
   if (!workspace) return <NotFoundPage />;
   return <LoginScreen key={workspace.id} workspace={workspace} />;
 }
@@ -60,12 +44,14 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [missing, setMissing] = useState({ identifier: false, password: false });
-  const [failure, setFailure] = useState<Failure | null>(null);
+  // A PIN-pad lock is still running when someone leaves this screen and comes back to it.
+  const [failure, setFailure] = useState<Failure | null>(() =>
+    workspace.pinLogin && pinLockSecondsRemaining(workspace.id) > 0 ? { code: 'locked', via: 'pin', identifier: '', attempt: 0 } : null,
+  );
   const [pinResetKey, setPinResetKey] = useState(0);
 
   const attempts = useRef(0);
   const focusSubmitNext = useRef(false);
-  const tabsRef = useRef<HTMLDivElement>(null);
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -74,7 +60,6 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
 
   const signInLabel = tr(m.signInTo, { department: workspace.id === 'group' ? tr(m.executivePortal) : workspaceLabel(workspace, lang) });
   useDocumentTitle(signInLabel);
-  useTabTestIds(tabsRef, TAB_TEST_IDS);
 
   // After "Use this account" the form is filled: move to the button that signs in.
   useEffect(() => {
@@ -87,14 +72,12 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
 
   // Signed in (just now, or already) with access to this department: go in.
   if (user && canAccessWorkspace(user, workspace.id)) {
-    const from = (location.state as { from?: unknown } | null)?.from;
-    const inside = typeof from === 'string' && (from === workspace.basePath || from.startsWith(`${workspace.basePath}/`));
-    return <Navigate to={inside ? from : workspace.basePath} replace />;
+    return <Navigate to={returnPath(location.state, workspace.basePath)} replace />;
   }
 
-  const fail = (code: Failure['code'], via: Mode, lockId: string) => {
+  const fail = (code: Failure['code'], via: Mode, attemptedWith: string) => {
     attempts.current += 1;
-    setFailure({ code, via, lockId, attempt: attempts.current });
+    setFailure({ code, via, identifier: attemptedWith, attempt: attempts.current });
   };
 
   const submitPassword = (event: FormEvent<HTMLFormElement>) => {
@@ -112,14 +95,16 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
   const submitPin = (pin: string) => {
     const result = loginWithPin(workspace.id, pin);
     if (result.ok) return;
-    fail(result.error, 'pin', PIN_LOCK_ID);
+    fail(result.error, 'pin', '');
     setPinResetKey((key) => key + 1);
   };
 
   const changeMode = (next: Mode) => {
     setMode(next);
-    setFailure(null);
     setMissing({ identifier: false, password: false });
+    // The pad's lock does not end because the other tab was opened in between.
+    if (next === 'pin' && pinLockSecondsRemaining(workspace.id) > 0) fail('locked', 'pin', '');
+    else setFailure(null);
   };
 
   const fillFromDemoAccount = (account: DemoAccount) => {
@@ -132,30 +117,39 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
   };
 
   const locked = failure?.code === 'locked';
-  const passwordLocked = locked && failure.via === 'password' && sameIdentifier(failure.lockId, identifier);
+  const passwordLocked = locked && failure.via === 'password' && sameIdentifier(failure.identifier, identifier);
   const pinLocked = locked && failure.via === 'pin';
   const failureNotice = failure ? <LoginFailure key={failure.attempt} failure={failure} workspace={workspace.id} onUnlock={clearFailure} /> : null;
 
   const Icon = workspace.icon;
   const codes = sectorCodesLabel(workspace, lang);
   const tabs: TabItem<Mode>[] = [
-    { id: 'pin', label: tr(m.tabPin), icon: Grid3x3 },
-    { id: 'password', label: tr(m.tabPassword), icon: KeyRound },
+    { id: 'pin', label: tr(m.tabPin), icon: Grid3x3, testId: 'login-tab-pin' },
+    { id: 'password', label: tr(m.tabPassword), icon: KeyRound, testId: 'login-tab-password' },
   ];
 
   return (
     <div data-sector={workspace.id} className="flex min-h-dvh flex-col bg-canvas text-ink">
       <GatewayHeader linkHome />
       {user ? <SignedInNotice /> : null}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-3 pb-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-3 pb-10 sm:px-6 lg:px-8">
         <LinkButton to="/" variant="ghost" icon={ArrowLeft} flipIcon className="-ms-2.5">
           {tr(shell.backToSectors)}
         </LinkButton>
 
-        <div className={cn('mt-3 grid items-start gap-5', DEMO_MODE ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-6' : 'mx-auto max-w-md')}>
-          <section aria-labelledby={titleId} className="overflow-hidden rounded-lg border border-line bg-surface">
+        <div
+          className={cn(
+            'mt-3 grid items-start gap-5',
+            DEMO_MODE ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] xl:gap-8' : 'mx-auto max-w-md',
+          )}
+        >
+          {/* Beside a long list of demo accounts the form stays in view (where the screen is tall enough to hold it). */}
+          <section
+            aria-labelledby={titleId}
+            className="overflow-hidden rounded-lg border border-line bg-surface lg:[@media(min-height:820px)]:sticky lg:[@media(min-height:820px)]:top-6"
+          >
             {/* The department's own sign — the shopfront chosen under the company signboard. */}
-            <header className="bg-accent px-5 py-4 text-accent-fg sm:px-6 dark:bg-accent-soft dark:text-accent-ink">
+            <header className="bg-accent px-5 py-4 text-accent-fg sm:px-6 sm:py-5 dark:bg-accent-soft dark:text-accent-ink">
               <div className="flex items-start gap-3.5">
                 <Icon className="mt-1 size-7 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
@@ -168,20 +162,26 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
               <p className="mt-2 text-sm">{tr(workspace.subtitle)}</p>
             </header>
 
-            <div className="px-5 pt-4 pb-5 sm:px-6">
+            <div className="px-5 pt-4 pb-5 sm:px-6 sm:pt-5 sm:pb-6">
               {workspace.pinLogin ? (
-                <div ref={tabsRef} className="mb-3">
-                  <Tabs variant="pills" size="touch" label={tr(m.method)} tabs={tabs} value={mode} onChange={changeMode} panelId={panelId} className="w-full [&>button]:flex-1" />
-                </div>
+                <Tabs variant="pills" size="touch" label={tr(m.method)} tabs={tabs} value={mode} onChange={changeMode} panelId={panelId} className="mb-3 w-full [&>button]:flex-1" />
               ) : null}
 
               {mode === 'pin' ? (
                 <div id={panelId} role="tabpanel" aria-label={tr(m.tabPin)}>
                   {/* One reserved line above the pad: the prompt, or why the last PIN was refused. */}
-                  <div className="flex min-h-[4.5rem] items-center justify-center">
+                  <div className="flex min-h-16 items-center justify-center">
                     {failureNotice ?? <p className="text-center text-base font-medium text-ink">{tr(m.pinPrompt)}</p>}
                   </div>
-                  <PinPad onComplete={submitPin} resetKey={pinResetKey} disabled={pinLocked} size={tallScreen ? 'lg' : 'md'} autoFocus className="mt-2" />
+                  {/* Wider than the kit default: on the counter tablet the keys are the whole point of this screen. */}
+                  <PinPad
+                    onComplete={submitPin}
+                    resetKey={pinResetKey}
+                    disabled={pinLocked}
+                    size={tallScreen ? 'lg' : 'md'}
+                    autoFocus
+                    className={cn('mt-1', tallScreen ? 'max-w-[24rem]' : 'max-w-[21rem]')}
+                  />
                 </div>
               ) : (
                 <form
@@ -236,7 +236,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
                           aria-label={tr(showPassword ? m.hidePassword : m.showPassword)}
                           title={tr(showPassword ? m.hidePassword : m.showPassword)}
                           onClick={() => setShowPassword((shown) => !shown)}
-                          className="-me-1.5 grid size-8 place-items-center rounded-md text-ink-3 transition-colors hover:bg-sunken hover:text-ink"
+                          className={cn('grid shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-sunken hover:text-ink', ADORNMENT_BUTTON.lg)}
                         >
                           {showPassword ? <EyeOff className="size-[18px]" aria-hidden="true" /> : <Eye className="size-[18px]" aria-hidden="true" />}
                         </button>

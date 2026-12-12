@@ -8,27 +8,39 @@ import { resetDemoData } from '../lib/persist';
 import { Avatar, buttonClasses, cn, ConfirmDialog, DropdownMenu, type MenuItem } from '../ui';
 import { m } from './messages';
 
-const noop = () => {};
-
 export interface UserMenuProps {
   user: User;
   onSignOut: () => void;
+  /**
+   * Show the name and role beside the avatar on wide screens. Off while the
+   * docked rail already shows them, so the same name is not on screen twice.
+   */
+  showIdentity?: boolean;
 }
 
-export function UserMenu({ user, onSignOut }: UserMenuProps) {
+export function UserMenu({ user, onSignOut, showIdentity = true }: UserMenuProps) {
   const { tr, L } = useI18n();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const name = L(user);
   const role = tr(ROLES[user.role].label);
 
-  // The first three rows identify the account; they are read-only.
   const items: MenuItem[] = [
-    { id: 'name', label: name, disabled: true, onSelect: noop },
-    { id: 'role', label: role, disabled: true, onSelect: noop },
-    { id: 'employee-id', label: tr(m.employeeId), hint: user.employeeId, disabled: true, onSelect: noop },
+    {
+      id: 'identity',
+      header: (
+        <div data-testid="user-menu-identity" className="min-w-48">
+          <p className="text-sm font-semibold text-ink">{name}</p>
+          <p className="text-[13px] text-ink-2">{role}</p>
+          <p className="mt-1.5 flex items-baseline justify-between gap-4 text-[13px] text-ink-2">
+            <span>{tr(m.employeeId)}</span>
+            <span className="num font-medium text-ink">{user.employeeId}</span>
+          </p>
+        </div>
+      ),
+    },
     { separator: true },
-    { id: 'reset-demo', label: tr(m.resetDemo), icon: RotateCcw, hidden: !DEMO_MODE, onSelect: () => setConfirmingReset(true) },
-    { id: 'sign-out', label: tr(common.signOut), icon: LogOut, onSelect: onSignOut },
+    { id: 'reset-demo', label: tr(m.resetDemo), icon: RotateCcw, hidden: !DEMO_MODE, testId: 'user-menu-reset-demo', onSelect: () => setConfirmingReset(true) },
+    { id: 'sign-out', label: tr(common.signOut), icon: LogOut, flipIcon: true, testId: 'user-menu-sign-out', onSelect: onSignOut },
   ];
 
   return (
@@ -44,11 +56,14 @@ export function UserMenu({ user, onSignOut }: UserMenuProps) {
             className={cn(buttonClasses({ variant: 'ghost' }), 'h-10 shrink-0 gap-2 px-1.5')}
           >
             <Avatar name={name} size="sm" />
-            <span className="hidden min-w-0 text-start xl:block">
-              <span className="block max-w-44 truncate text-[13px] leading-4 font-medium text-ink">{name}</span>
-              <span className="block max-w-44 truncate text-xs leading-4 text-ink-3">{role}</span>
-            </span>
-            <ChevronDown className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+            {showIdentity ? (
+              <span className="hidden min-w-0 text-start xl:block">
+                <span className="block max-w-44 truncate text-[13px] leading-4 font-medium text-ink">{name}</span>
+                <span className="block max-w-44 truncate text-xs leading-4 text-ink-3">{role}</span>
+              </span>
+            ) : null}
+            {/* On a phone the avatar alone is the button: the bar needs the room for the department name. */}
+            <ChevronDown className="size-4 shrink-0 text-ink-3 max-sm:hidden" aria-hidden="true" />
           </button>
         }
         items={items}

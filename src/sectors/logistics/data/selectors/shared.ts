@@ -28,6 +28,11 @@ export function inPeriod(date: ISODate | null | undefined, period: Period): bool
   return !!date && date >= period.from && date <= period.to;
 }
 
+/** Trim float noise from a summed quantity (km, litres): `645.9000000000001` → `645.9`. Not for money — money is integer baisa. */
+export function roundQuantity(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
 /** Records keyed by id. */
 export function indexById<T extends { id: string }>(items: readonly T[]): Map<string, T> {
   return new Map(items.map((item) => [item.id, item]));

@@ -120,7 +120,11 @@ export interface FuelLogInput {
   odometerKm: number;
   /** Defaults to `true`. */
   fullTank?: boolean;
-  /** Link the fill to a trip of the same truck so the trip's margin uses the real fuel cost. */
+  /**
+   * Link the fill to a trip of the same truck so the trip's margin uses the
+   * real fuel cost. The trip must be on the road or delivered
+   * (`trip_not_dispatched` otherwise): a booked trip can still change trucks.
+   */
   tripId?: string | null;
 }
 
@@ -234,6 +238,9 @@ export function addVehicle(input: VehicleInput): Result<Vehicle, VehicleError> {
   if (defaultDriverId && !data.drivers.some((d) => d.id === defaultDriverId)) return err('driver_not_found');
   const documents: VehicleDocument[] = [];
   for (const documentInput of input.documents ?? []) {
+    // Same rules as `addVehicleDocument`: one document per type, each with its number.
+    if (documents.some((document) => document.type === documentInput?.type)) return err('duplicate_document');
+    if (!(documentInput?.number ?? '').trim()) return err('number_required');
     const document = toDocument(documentInput);
     if (!document) return err('invalid_dates');
     documents.push(document);
@@ -631,7 +638,8 @@ export function renewDriverPortPass(driverId: string, renewal: { expiryDate: ISO
  * one). The pump amount is split into net cost + input VAT at the configured
  * rate and posted to FUEL; the vehicle odometer moves up to the reading. The
  * result carries the km/L this fill measures (against the previous full
- * fill) and whether it raises an efficiency alert.
+ * fill) and whether it raises an efficiency alert. A fill can be linked to a
+ * trip of the same truck once that trip has been dispatched.
  */
 export function addFuelLog(input: FuelLogInput): Result<FuelLogResult, FuelLogError> {
   if (!can('fleet')) return err('forbidden');

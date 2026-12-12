@@ -47,7 +47,9 @@ export function WorkspaceShell({ workspace, nav, routes, homeByRole }: Workspace
   }, []);
 
   if (!user || !session) {
-    return <Navigate to={meta.loginPath} replace state={signedOutHere.current ? null : { from: location.pathname }} />;
+    // The whole address is remembered, so a link to a filtered list or a section of a page survives the sign-in.
+    const from = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={meta.loginPath} replace state={signedOutHere.current ? null : { from }} />;
   }
   if (!mayEnter) {
     return <Navigate to={WORKSPACES[user.workspace].basePath} replace />;

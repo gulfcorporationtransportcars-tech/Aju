@@ -6,7 +6,8 @@
  *
  * The current page is marked with the accent's soft / ink pair
  * (`bg-accent-soft text-accent-ink`), which stays legible on the indigo in
- * both themes and for every department, the group's own indigo included.
+ * both themes and for every department, the group's own indigo included,
+ * plus a solid accent marker on the item's leading edge.
  */
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -132,7 +133,10 @@ function RailItem({ item, to, active, collapsed }: { item: WorkspaceNavItem; to:
           'relative flex items-center rounded-md text-sm transition-colors',
           RAIL_FOCUS,
           collapsed ? 'mx-auto size-10 justify-center' : 'min-h-10 gap-3 px-3 py-2',
-          active ? 'bg-accent-soft font-semibold text-accent-ink' : 'text-rail-ink-2 hover:bg-rail-raised hover:text-rail-ink',
+          active
+            ? // The tint alone is faint on the dark-theme rail, so the current page also carries a solid accent marker on its leading edge.
+              'bg-accent-soft font-semibold text-accent-ink before:absolute before:inset-y-2 before:start-0 before:w-[3px] before:rounded-full before:bg-accent'
+            : 'text-rail-ink-2 hover:bg-rail-raised hover:text-rail-ink',
         )}
       >
         <Icon className="size-[18px] shrink-0" aria-hidden="true" />

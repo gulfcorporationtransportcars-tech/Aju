@@ -32,7 +32,7 @@ export default function LandingPage() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-6 pb-10 sm:px-6 sm:pt-8 lg:px-8 lg:pb-12">
         <Signboard />
         <section aria-labelledby="choose-department" className="mt-8 lg:mt-10">
-          <h2 id="choose-department" className="text-lg font-semibold text-ink">
+          <h2 id="choose-department" className="text-lg font-semibold text-ink sm:text-xl">
             {tr(m.choose)}
           </h2>
           <ul className="mt-4 grid gap-4 md:grid-cols-3 lg:gap-5">

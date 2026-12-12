@@ -41,8 +41,11 @@ export interface TxEnv {
   vat(): VatMode;
   /** New record id. */
   id(prefix: string): string;
-  /** Issue the next document number of a prefix; `floor` is the highest sequence already present in the data. */
-  nextNumber(prefix: DocPrefix, floor: number): string;
+  /**
+   * Issue the next document number of a prefix in a fiscal year; `floor` is
+   * the highest sequence of that year already present in the data.
+   */
+  nextNumber(prefix: DocPrefix, floor: number, year: number): string;
   /** Manager PIN check for on-the-spot approvals; `null` when the PIN is not a manager's. */
   verifyManagerPin(pin: string): Actor | null;
 }
@@ -222,7 +225,7 @@ export class Tx {
     else if (prefix === 'SHF') this.data.shifts.forEach((s) => consider(s.number));
     else if (prefix === 'RST') this.data.restocks.forEach((r) => consider(r.number));
     else if (prefix === 'WST') this.data.wastage.forEach((w) => consider(w.number));
-    return this.env.nextNumber(prefix, floor);
+    return this.env.nextNumber(prefix, floor, year);
   }
 }
 

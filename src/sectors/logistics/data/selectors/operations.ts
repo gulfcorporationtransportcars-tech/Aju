@@ -21,7 +21,7 @@ import {
   type TripStatus,
   type Vehicle,
 } from '../types';
-import { currentDocument, daysLeftOn, inPeriod, indexById } from './shared';
+import { currentDocument, daysLeftOn, inPeriod, indexById, roundQuantity } from './shared';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -218,7 +218,7 @@ export function driverStats(data: LogisticsData, period: Period): Map<string, Dr
     row.trips += 1;
     if (wasDeliveredLate(trip)) row.late += 1;
     else row.onTime += 1;
-    row.distanceKm = Math.round((row.distanceKm + trip.distanceKm) * 10) / 10;
+    row.distanceKm = roundQuantity(row.distanceKm + trip.distanceKm);
     if (!row.lastDeliveredAt || trip.deliveredAt > row.lastDeliveredAt) row.lastDeliveredAt = trip.deliveredAt;
   }
   for (const row of stats.values()) row.onTimePct = row.trips ? (row.onTime / row.trips) * 100 : null;
@@ -676,6 +676,17 @@ export function tripsOf(data: LogisticsData, by: { clientId?: string; vehicleId?
         (!by.vehicleId || trip.truckId === by.vehicleId || trip.trailerId === by.vehicleId) &&
         (!by.driverId || trip.driverId === by.driverId),
     )
+    .sort((a, b) => b.pickupAt.localeCompare(a.pickupAt));
+}
+
+/**
+ * Trips a fuel fill of this truck can be linked to (`addFuelLog({ tripId })`):
+ * the truck's trips that are on the road or delivered, newest pickup first.
+ * Booked and cancelled trips are left out — `addFuelLog` refuses them.
+ */
+export function fuelLinkableTrips(data: LogisticsData, vehicleId: string): Trip[] {
+  return data.trips
+    .filter((trip) => trip.truckId === vehicleId && (isActiveTrip(trip) || trip.status === 'delivered'))
     .sort((a, b) => b.pickupAt.localeCompare(a.pickupAt));
 }
 

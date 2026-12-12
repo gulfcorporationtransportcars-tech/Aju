@@ -12,6 +12,9 @@ export const m = defineMessages({
   expandNav: { en: 'Expand sidebar', ar: 'توسيع الشريط الجانبي' },
   signedInAs: { en: 'Signed in as {name}, {role}', ar: 'تسجيل الدخول باسم {name}، {role}' },
 
+  /** The group portal's name where the full one does not fit (phone top bar). */
+  portalShort: { en: 'Executive portal', ar: 'الإدارة التنفيذية' },
+
   sectorOne: { en: 'Sector {a}', ar: 'القطاع {a}' },
   sectorTwo: { en: 'Sectors {a} & {b}', ar: 'القطاعان {a} و {b}' },
 

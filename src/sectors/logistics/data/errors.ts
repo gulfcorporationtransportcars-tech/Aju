@@ -25,6 +25,8 @@ export type VehicleError =
   | 'invalid_odometer'
   | 'invalid_service_interval'
   | 'invalid_dates'
+  | 'duplicate_document'
+  | 'number_required'
   | 'driver_not_found';
 
 /** `setVehicleStatus` */

@@ -23,7 +23,7 @@ import {
 } from '../types';
 import { fuelSeries, maintenanceCostPerKm } from './fleet';
 import { defaultDriverAllowance, isInvoiceable } from './operations';
-import { fiscalYearPeriod, inPeriod, indexById } from './shared';
+import { fiscalYearPeriod, inPeriod, indexById, roundQuantity } from './shared';
 
 /* --------------------------------- invoices -------------------------------- */
 
@@ -752,6 +752,7 @@ const emptyFigures = (): ProfitabilityFigures => ({
 });
 
 function closeFigures<T extends ProfitabilityFigures>(figures: T): T {
+  figures.distanceKm = roundQuantity(figures.distanceKm);
   figures.margin = figures.revenue + figures.contractRevenue - figures.totalCost;
   const income = figures.revenue + figures.contractRevenue;
   figures.marginPct = income ? (figures.margin / income) * 100 : null;

@@ -119,6 +119,7 @@ export function validateLogisticsData(data: LogisticsData): string[] {
     for (const document of vehicle.documents) {
       if (document.issueDate > document.expiryDate) fail(`${label}: document ${document.type} expires before it was issued`);
     }
+    for (const type of duplicates(vehicle.documents.map((document) => document.type))) fail(`${label}: more than one ${type} document`);
     const active = activeTripsOf.get(vehicle.id) ?? 0;
     if (vehicle.status === 'on_trip' && active !== 1) fail(`${label}: on trip but has ${active} active trips`);
     if (vehicle.status !== 'on_trip' && active > 0) fail(`${label}: has an active trip but status is ${vehicle.status}`);

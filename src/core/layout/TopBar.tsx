@@ -31,7 +31,11 @@ export interface TopBarProps {
 export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOpen, slim, onToggleRail, onOpenDrawer, onSignOut }: TopBarProps) {
   const { tr, L, lang } = useI18n();
   const roomy = useMediaQuery('(min-width: 1280px)');
+  const phone = !useMediaQuery('(min-width: 640px)');
   const DepartmentIcon = meta.icon;
+  const department = workspaceLabel(meta, lang);
+  // The portal's full name does not fit a phone bar beside the sector switcher: it goes by its short form there.
+  const label = phone && meta.id === 'group' ? tr(m.portalShort) : department;
   return (
     <header className={cn('no-print flex shrink-0 items-center gap-1 border-b border-line bg-surface px-2 sm:gap-2 sm:px-4', slim ? 'h-12' : 'h-14')}>
       {railDocked ? (
@@ -50,15 +54,18 @@ export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOp
 
       <div className="flex min-w-0 flex-1 items-center gap-2 ps-1">
         <DepartmentIcon className="size-[18px] shrink-0 text-accent-ink" aria-hidden="true" />
-        <p className="truncate text-[15px] font-semibold text-ink">{workspaceLabel(meta, lang)}</p>
+        <p data-testid="topbar-department" title={department} className="truncate text-[15px] font-semibold text-ink">
+          {label}
+        </p>
       </div>
 
       {isSuperAdmin(user) ? <SectorSwitcher current={meta.id} userName={L(user)} /> : null}
-      <LiveClock showDate={roomy} dateVariant="medium" className="mx-1.5 sm:mx-2" />
+      <LiveClock showDate={roomy} dateVariant="medium" className="mx-1 sm:mx-2" />
       {/* Under 640px the two toggles live at the foot of the navigation drawer. */}
       <LanguageToggle className="max-sm:hidden" />
       <ThemeToggle className="max-sm:hidden" />
-      <UserMenu user={user} onSignOut={onSignOut} />
+      {/* The expanded rail already names the user at its foot. */}
+      <UserMenu user={user} onSignOut={onSignOut} showIdentity={!railDocked || railCollapsed} />
     </header>
   );
 }

@@ -12,6 +12,12 @@ const m = defineMessages({
   executivePortal: { en: 'Group executive portal', ar: 'بوابة الإدارة التنفيذية' },
 });
 
+/**
+ * "Head Office — Sur" → "Head Office": the address under the heading already
+ * names the place, so the heading keeps only what kind of premises it is.
+ */
+const premisesName = (branchName: string) => branchName.split(/\s+[—–]\s+/)[0] ?? branchName;
+
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2">
@@ -43,7 +49,7 @@ export function CompanyFooter() {
 
           {BRANCHES.map((branch) => (
             <section key={branch.id}>
-              <h3 className="font-semibold text-pretty text-ink">{L(branch)}</h3>
+              <h3 className="font-semibold text-pretty text-ink">{premisesName(L(branch))}</h3>
               <p className="mt-1 text-balance">{L(branch, 'address')}</p>
               {branch.license ? (
                 <dl className="mt-1">

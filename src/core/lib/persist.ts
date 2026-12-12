@@ -6,9 +6,74 @@
  * backend — swap `storage` here to move the data layer to IndexedDB, a
  * desktop (Electron/Tauri) file store or a remote API cache.
  */
-import { createJSONStorage, type PersistOptions } from 'zustand/middleware';
+import { useSyncExternalStore } from 'react';
+import { createJSONStorage, type PersistOptions, type StateStorage } from 'zustand/middleware';
 
 export const STORAGE_PREFIX = 'darwas:v1:';
+
+/* ------------------------------ storage health ---------------------------- */
+
+/**
+ * `full`: the browser refused a write (quota exceeded), so recent changes are
+ * held in memory only. `unavailable`: storage is disabled (private mode), so
+ * nothing survives a reload.
+ */
+export type StorageProblem = 'full' | 'unavailable';
+
+let problem: StorageProblem | null = null;
+const problemListeners = new Set<() => void>();
+
+function reportProblem(next: StorageProblem | null): void {
+  if (problem === next) return;
+  problem = next;
+  problemListeners.forEach((listener) => listener());
+}
+
+/** The current storage problem, or `null` when writes are reaching the device. */
+export function storageProblem(): StorageProblem | null {
+  return problem;
+}
+
+export function subscribeStorageProblem(listener: () => void): () => void {
+  problemListeners.add(listener);
+  return () => problemListeners.delete(listener);
+}
+
+/** React hook over {@link storageProblem}; the shell shows a warning while it is set. */
+export function useStorageProblem(): StorageProblem | null {
+  return useSyncExternalStore(subscribeStorageProblem, storageProblem, () => null);
+}
+
+/**
+ * Wrap a `Storage` so a refused write never throws into the middle of a store
+ * action: the in-memory state stays authoritative and the problem is reported.
+ */
+function guardStorage(storage: Storage): StateStorage {
+  return {
+    getItem: (key) => {
+      try {
+        return storage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    setItem: (key, value) => {
+      try {
+        storage.setItem(key, value);
+        if (problem === 'full') reportProblem(null);
+      } catch {
+        reportProblem('full');
+      }
+    },
+    removeItem: (key) => {
+      try {
+        storage.removeItem(key);
+      } catch {
+        /* nothing to remove from an unavailable store */
+      }
+    },
+  };
+}
 
 const memoryStore = new Map<string, string>();
 const memoryStorage: Storage = {
@@ -23,17 +88,25 @@ const memoryStorage: Storage = {
 };
 
 function resolveStorage(): Storage {
+  let local: Storage | null = null;
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      const probe = `${STORAGE_PREFIX}__probe`;
-      window.localStorage.setItem(probe, '1');
-      window.localStorage.removeItem(probe);
-      return window.localStorage;
-    }
+    if (typeof window !== 'undefined' && window.localStorage) local = window.localStorage;
   } catch {
     /* private mode / storage disabled → fall back to memory */
   }
-  return memoryStorage;
+  if (!local) {
+    if (typeof window !== 'undefined') reportProblem('unavailable');
+    return memoryStorage;
+  }
+  try {
+    const probe = `${STORAGE_PREFIX}__probe`;
+    local.setItem(probe, '1');
+    local.removeItem(probe);
+  } catch {
+    // Readable but full: keep reading what is saved; refused writes are reported by the guard.
+    reportProblem('full');
+  }
+  return local;
 }
 
 /**
@@ -60,7 +133,7 @@ export function persistConfig<S, P = S>(
   const config: PersistOptions<S, P> = {
     name: `${STORAGE_PREFIX}${name}`,
     version,
-    storage: createJSONStorage<P>(resolveStorage),
+    storage: createJSONStorage<P>(() => guardStorage(resolveStorage())),
   };
   if (partialize) config.partialize = partialize;
   config.migrate =

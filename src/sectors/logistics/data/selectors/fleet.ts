@@ -20,7 +20,7 @@ import {
   type Period,
   type Vehicle,
 } from '../types';
-import { currentDocument, daysLeftOn, expiryStatusOn, inPeriod, isExpiredOn, lastDays } from './shared';
+import { currentDocument, daysLeftOn, expiryStatusOn, inPeriod, isExpiredOn, lastDays, roundQuantity } from './shared';
 
 /* -------------------------------- compliance ------------------------------ */
 
@@ -319,7 +319,7 @@ function summariseFuel(vehicleId: string, fills: FuelFill[]): FuelEfficiency {
     fills,
     averageKmPerLitre: measuredLitres > 0 ? km / measuredLitres : null,
     averageCostPerLitre: totalLitres > 0 ? totalCost / totalLitres : null,
-    totalLitres,
+    totalLitres: roundQuantity(totalLitres),
     totalCost,
     totalGross,
     alerts: fills.filter((fill) => fill.alert),
@@ -384,7 +384,7 @@ export function fleetFuelEfficiency(data: LogisticsData, period?: Period): Fleet
     vehicles,
     averageKmPerLitre: measuredLitres > 0 ? km / measuredLitres : null,
     averageCostPerLitre: totalLitres > 0 ? totalCost / totalLitres : null,
-    totalLitres,
+    totalLitres: roundQuantity(totalLitres),
     totalCost,
     totalGross,
     alertVehicleIds: vehicles.filter((v) => v.hasActiveAlert).map((v) => v.vehicleId),
@@ -499,13 +499,13 @@ export function vehicleCostSummary(
     }
   }
   const odometerKm = vehicle ? odometerKmInPeriod(vehicle, odometerReadings(data).get(vehicleId) ?? [], period, today) : 0;
-  const km = Math.max(odometerKm, tripKm);
+  const km = roundQuantity(Math.max(odometerKm, tripKm));
   const runningCost = fuelCost + maintenanceCost;
   return {
     vehicleId,
     period,
     fuelCost,
-    fuelLitres,
+    fuelLitres: roundQuantity(fuelLitres),
     maintenanceCost,
     runningCost,
     km,
@@ -545,6 +545,8 @@ export function fleetCostSummary(data: LogisticsData, period: Period, today: ISO
     totals.runningCost += row.runningCost;
     if (kinds.get(row.vehicleId) === 'truck') totals.km += row.km;
   }
+  totals.fuelLitres = roundQuantity(totals.fuelLitres);
+  totals.km = roundQuantity(totals.km);
   totals.costPerKm = totals.km > 0 ? totals.runningCost / totals.km : null;
   rows.sort((a, b) => b.runningCost - a.runningCost || a.vehicleId.localeCompare(b.vehicleId));
   return { period, rows, totals };
@@ -583,6 +585,7 @@ export function maintenanceCostPerKm(
     if (vehicle.kind !== 'truck') continue;
     km += Math.max(odometerKmInPeriod(vehicle, readings.get(vehicle.id) ?? [], period, today), tripKm.get(vehicle.id) ?? 0);
   }
+  km = roundQuantity(km);
   return { period, cost, km, perKm: km > 0 ? cost / km : 0 };
 }
 
