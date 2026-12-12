@@ -3,8 +3,8 @@
  * Each rule is a function of a `Tx`; `store.ts` exposes them as live actions.
  */
 import { formatAmount, formatOMR, roundBaisa } from '@/core/money';
-import { err, ok, type Baisa, type ISODate, type Result } from '@/core/types';
-import { creditExposure, dueDateFrom, lineAmount, quotationStatus } from '../calc';
+import { err, ok, type ISODate, type Result } from '@/core/types';
+import { creditExposure, dueDateFrom, invoiceLinesFor, quotationStatus } from '../calc';
 import { LEDGER } from '../ledger';
 import { CAN } from '../permissions';
 import { WALK_IN_CUSTOMER_ID } from '../state';
@@ -875,39 +875,7 @@ export function createInvoiceFromOrder(
   }
   if (challans.length === 0) return err('nothing_to_invoice');
 
-  const delivered = new Map<string, { qty: number; baseQty: number; cost: Baisa }>();
-  for (const challan of challans) {
-    for (const cl of challan.lines) {
-      const sum = delivered.get(cl.orderLineId) ?? { qty: 0, baseQty: 0, cost: 0 };
-      delivered.set(cl.orderLineId, {
-        qty: roundQty(sum.qty + cl.qty),
-        baseQty: roundQty(sum.baseQty + cl.baseQty),
-        cost: sum.cost + cl.cost,
-      });
-    }
-  }
-  const lines: InvoiceLine[] = [];
-  for (const ol of order.lines) {
-    const d = delivered.get(ol.id);
-    if (!d) continue;
-    lines.push({
-      id: tx.id('ln'),
-      skuId: ol.skuId,
-      skuCode: ol.skuCode,
-      name_ar: ol.name_ar,
-      name_en: ol.name_en,
-      unit: ol.unit,
-      factor: ol.factor,
-      qty: d.qty,
-      baseQty: d.baseQty,
-      unitPrice: ol.unitPrice,
-      discountPct: ol.discountPct,
-      amount: lineAmount(ol.unitPrice, d.qty, ol.discountPct),
-      vatable: ol.vatable,
-      cost: d.cost,
-      orderLineId: ol.id,
-    });
-  }
+  const lines: InvoiceLine[] = invoiceLinesFor(order, challans).map((line) => ({ id: tx.id('ln'), ...line }));
   const totals = totalsOf(lines, tx.vat);
   const id = tx.id('inv');
   const number = tx.number('SINV');
@@ -945,8 +913,8 @@ export function createInvoiceFromOrder(
   tx.add('invoices', invoice);
   for (const challan of challans) tx.put('challans', { ...challan, invoiceId: id });
   const orderLines = order.lines.map((l) => {
-    const d = delivered.get(l.id);
-    return d ? { ...l, invoicedQty: roundQty(l.invoicedQty + d.qty) } : l;
+    const billed = lines.find((line) => line.orderLineId === l.id);
+    return billed ? { ...l, invoicedQty: roundQty(l.invoicedQty + billed.qty) } : l;
   });
   const status = order.status === 'closed' ? 'closed' : orderStatusOf(orderLines);
   tx.put('salesOrders', { ...order, lines: orderLines, status, ...(status === 'closed' ? { closedAt: tx.now } : {}) });
@@ -1121,6 +1089,8 @@ export function voidInvoice(
     voidedAt: tx.now,
     voidedBy: tx.userId,
     voidReason: clean(reason),
+    // A paid cash invoice is refunded: the receipts stay on file, the amount handed back is recorded.
+    ...(invoice.paidAmount > 0 ? { refundedAmount: invoice.paidAmount } : {}),
   };
   tx.put('invoices', next);
   tx.reverse(invoice.number, { en: `Void of ${invoice.number}`, ar: `إلغاء الفاتورة ${invoice.number}` }, [
@@ -1141,7 +1111,7 @@ export function voidInvoice(
       en: `Voided tax invoice ${invoice.number} (${formatOMR(invoice.totals.total, 'en')}) — ${clean(reason)}`,
       ar: `إلغاء الفاتورة الضريبية ${invoice.number} (${formatOMR(invoice.totals.total, 'ar')}) — ${clean(reason)}`,
     },
-    { total: invoice.totals.total, kind: invoice.kind, stockReturned: invoice.kind === 'counter' },
+    { total: invoice.totals.total, kind: invoice.kind, stockReturned: invoice.kind === 'counter', refunded: invoice.paidAmount },
   );
   return ok(next);
 }

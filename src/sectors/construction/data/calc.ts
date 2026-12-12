@@ -3,24 +3,37 @@
  * so a figure on a screen is always the figure the business rule enforced.
  */
 import { addDays, addMonths, daysBetween, todayISO } from '@/core/date';
-import { lineTotal, percentOf, roundBaisa } from '@/core/money';
-import type { Baisa, ISODate } from '@/core/types';
+import { computeTotals, lineTotal, percentOf, roundBaisa, type DocumentTotals } from '@/core/money';
+import { err, ok, type Baisa, type ISODate, type Result } from '@/core/types';
 import type {
   ConstructionData,
   CostBudget,
+  DeliveryChallan,
   EquipmentAllocation,
   Ipc,
   IpcComputation,
   IpcItem,
+  LineError,
   ManpowerRow,
+  PricedInvoiceLine,
+  PricedPurchaseLine,
+  PricedSalesLine,
+  PriceTier,
   Project,
+  PurchaseLineInput,
   Quotation,
   QuotationStatus,
+  RequisitionLineInput,
   SalesInvoice,
+  SalesLineInput,
   SalesOrder,
   SettlementStatus,
+  Sku,
   SubcontractOrder,
+  VatSetting,
 } from './types';
+import { roundQty, unitFactor, unitPriceFor } from './units';
+import { isMoney, isPct, isQty } from './validate';
 
 /* --------------------------------- trading -------------------------------- */
 
@@ -28,6 +41,151 @@ import type {
 export function lineAmount(unitPrice: Baisa, qty: number, discountPct = 0): Baisa {
   const gross = lineTotal(unitPrice, qty);
   return gross - percentOf(gross, discountPct);
+}
+
+/**
+ * THE pricing rule of a quotation / order / counter-sale line: resolves the unit, defaults the price to the
+ * customer's tier price for that unit, applies the line discount and rounds to the baisa. The store actions and
+ * the previews both call this, so a preview is always what the action will store.
+ * Errors: `not_found` (no such SKU) · `sku_inactive` · `invalid_unit` · `invalid_lines` (quantity, price or discount).
+ */
+export function priceSalesLine(sku: Sku | undefined, input: SalesLineInput, tier: PriceTier): Result<PricedSalesLine, LineError> {
+  if (!sku || !input) return err('not_found');
+  if (!sku.active) return err('sku_inactive');
+  const factor = unitFactor(sku, input.unit);
+  if (factor === undefined) return err('invalid_unit');
+  const discountPct = input.discountPct ?? 0;
+  const unitPrice = input.unitPrice ?? unitPriceFor(sku, input.unit, tier);
+  if (!isQty(input.qty) || !isPct(discountPct) || !isMoney(unitPrice)) return err('invalid_lines');
+  const qty = roundQty(input.qty);
+  if (qty <= 0) return err('invalid_lines');
+  return ok({
+    skuId: sku.id,
+    skuCode: sku.code,
+    name_ar: sku.name_ar,
+    name_en: sku.name_en,
+    unit: input.unit,
+    factor,
+    qty,
+    baseQty: roundQty(qty * factor),
+    unitPrice,
+    discountPct,
+    amount: lineAmount(unitPrice, qty, discountPct),
+    vatable: sku.vatable,
+  });
+}
+
+/** Totals of a sales document at a VAT configuration (prices are net of VAT; zero-rated lines stay out of the taxable amount). */
+export function documentTotals(lines: readonly { amount: Baisa; vatable: boolean }[], vat: VatSetting): DocumentTotals {
+  return computeTotals(
+    lines.map((l) => ({ amount: l.amount, vatable: l.vatable })),
+    { vatEnabled: vat.vatEnabled, ratePct: vat.ratePct },
+  );
+}
+
+/** Stock quantities are compared with this tolerance (well below the 4-decimal resolution of a quantity). */
+export const STOCK_EPSILON = 1e-6;
+
+/** Whether `onHand` base units cover `required` base units. */
+export const coversStock = (onHand: number, required: number): boolean => onHand + STOCK_EPSILON >= required;
+
+/**
+ * The lines a tax invoice for these delivery challans carries: per order line, the delivered quantity at the
+ * ordered price and discount, with the cost the goods left the warehouse at. Lines follow the order's sequence.
+ */
+export function invoiceLinesFor(order: Pick<SalesOrder, 'lines'>, challans: readonly Pick<DeliveryChallan, 'lines'>[]): PricedInvoiceLine[] {
+  const delivered = new Map<string, { qty: number; baseQty: number; cost: Baisa }>();
+  for (const challan of challans) {
+    for (const cl of challan.lines) {
+      const sum = delivered.get(cl.orderLineId) ?? { qty: 0, baseQty: 0, cost: 0 };
+      delivered.set(cl.orderLineId, { qty: roundQty(sum.qty + cl.qty), baseQty: roundQty(sum.baseQty + cl.baseQty), cost: sum.cost + cl.cost });
+    }
+  }
+  const lines: PricedInvoiceLine[] = [];
+  for (const ol of order.lines) {
+    const d = delivered.get(ol.id);
+    if (!d) continue;
+    lines.push({
+      skuId: ol.skuId,
+      skuCode: ol.skuCode,
+      name_ar: ol.name_ar,
+      name_en: ol.name_en,
+      unit: ol.unit,
+      factor: ol.factor,
+      qty: d.qty,
+      baseQty: d.baseQty,
+      unitPrice: ol.unitPrice,
+      discountPct: ol.discountPct,
+      amount: lineAmount(ol.unitPrice, d.qty, ol.discountPct),
+      vatable: ol.vatable,
+      cost: d.cost,
+      orderLineId: ol.id,
+    });
+  }
+  return lines;
+}
+
+/**
+ * Base-unit quantity a requisition line asks for (`unit` defaults to the SKU's base unit).
+ * Errors: `not_found` · `sku_inactive` · `invalid_unit` · `invalid_lines`.
+ */
+export function requisitionBaseQty(sku: Sku | undefined, input: RequisitionLineInput): Result<number, LineError> {
+  if (!sku || !input) return err('not_found');
+  if (!sku.active) return err('sku_inactive');
+  const factor = unitFactor(sku, input.unit ?? sku.baseUnit);
+  if (factor === undefined) return err('invalid_unit');
+  if (!isQty(input.qty)) return err('invalid_lines');
+  const qty = roundQty(input.qty * factor);
+  return qty > 0 ? ok(qty) : err('invalid_lines');
+}
+
+/* ------------------------------- procurement ------------------------------ */
+
+export type PurchaseLineError = LineError;
+
+/**
+ * THE pricing rule of a purchase-order line: cost defaults to the supplier's list price for the unit
+ * (`listedUnitCost`, per BASE unit), else the SKU's last purchase cost, else its average cost.
+ * Errors: `not_found` · `sku_inactive` · `invalid_unit` · `invalid_lines`.
+ */
+export function pricePurchaseLine(
+  sku: Sku | undefined,
+  input: PurchaseLineInput,
+  listedUnitCost: Baisa | undefined,
+): Result<PricedPurchaseLine, PurchaseLineError> {
+  if (!sku || !input) return err('not_found');
+  if (!sku.active) return err('sku_inactive');
+  const factor = unitFactor(sku, input.unit);
+  if (factor === undefined) return err('invalid_unit');
+  const basePrice = listedUnitCost ?? sku.lastPurchaseCost ?? sku.avgCost;
+  const unitCost = input.unitCost ?? roundBaisa(basePrice * factor);
+  if (!isQty(input.qty) || !isMoney(unitCost)) return err('invalid_lines');
+  const qty = roundQty(input.qty);
+  if (qty <= 0) return err('invalid_lines');
+  return ok({
+    skuId: sku.id,
+    skuCode: sku.code,
+    name_ar: sku.name_ar,
+    name_en: sku.name_en,
+    unit: input.unit,
+    factor,
+    qty,
+    baseQty: roundQty(qty * factor),
+    unitCost,
+    amount: lineTotal(unitCost, qty),
+  });
+}
+
+/** Net, input VAT (only when the supplier charges VAT) and total of purchase lines / a goods receipt. */
+export function purchaseTotals(
+  lines: readonly { amount: Baisa }[],
+  supplierVatRegistered: boolean,
+  vat: VatSetting,
+): { subtotal: Baisa; vat: Baisa; total: Baisa } {
+  let subtotal = 0;
+  for (const line of lines) subtotal += line.amount;
+  const inputVat = supplierVatRegistered ? percentOf(subtotal, vat.ratePct) : 0;
+  return { subtotal, vat: inputVat, total: subtotal + inputVat };
 }
 
 /** `unpaid` / `partially_paid` / `paid` from a total and the amount settled. */
@@ -338,6 +496,32 @@ export interface SubcontractTotals {
   /** `payable − paid` — certified but not yet paid. */
   balance: Baisa;
   certificates: number;
+}
+
+export interface SubcontractCertificateAmounts {
+  /** Value of work certified, net of VAT. */
+  gross: Baisa;
+  /** `gross × retention %`. */
+  retention: Baisa;
+  /** `gross − retention`. */
+  net: Baisa;
+  /** Input VAT on `gross` for a VAT-registered subcontractor. */
+  vat: Baisa;
+  /** `net + vat` — paid to the subcontractor now. */
+  payable: Baisa;
+}
+
+/** The arithmetic of a subcontract payment certificate. */
+export function subcontractCertificateAmounts(
+  gross: Baisa,
+  retentionPct: number,
+  vatRegistered: boolean,
+  vatRatePct: number,
+): SubcontractCertificateAmounts {
+  const retention = percentOf(gross, retentionPct);
+  const net = gross - retention;
+  const vat = vatRegistered ? percentOf(gross, vatRatePct) : 0;
+  return { gross, retention, net, vat, payable: net + vat };
 }
 
 /** Value, certified, retention and payment totals of a subcontract work order. */

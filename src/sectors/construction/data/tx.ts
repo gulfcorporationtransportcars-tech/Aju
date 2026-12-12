@@ -22,7 +22,7 @@ import type { LedgerInput } from '@/core/ledger';
 import { formatDocNumber } from '@/core/numbering';
 import type { ISODate, ISODateTime, Msg } from '@/core/types';
 import { SECTOR } from './ledger';
-import type { CollectionKey, ConstructionData } from './types';
+import type { CollectionKey, ConstructionData, VatSetting } from './types';
 
 /** Who is acting: the signed-in user (live) or a demo user (seed). `id` is the employee id. */
 export interface Actor {
@@ -32,11 +32,8 @@ export interface Actor {
   name_ar: string;
 }
 
-export interface VatConfig {
-  vatEnabled: boolean;
-  /** 0 when VAT is disabled. */
-  ratePct: number;
-}
+/** The VAT configuration in force for a transaction (`ratePct` is 0 when VAT is disabled). */
+export type VatConfig = VatSetting;
 
 /** The outside world as seen by a transaction. */
 export interface TxEnv {

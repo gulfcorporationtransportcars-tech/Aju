@@ -33,6 +33,7 @@ export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOp
   const roomy = useMediaQuery('(min-width: 1280px)');
   const phone = !useMediaQuery('(min-width: 640px)');
   const DepartmentIcon = meta.icon;
+  const superAdmin = isSuperAdmin(user);
   const department = workspaceLabel(meta, lang);
   // The portal's full name does not fit a phone bar beside the sector switcher: it goes by its short form there.
   const label = phone && meta.id === 'group' ? tr(m.portalShort) : department;
@@ -53,13 +54,14 @@ export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOp
       )}
 
       <div className="flex min-w-0 flex-1 items-center gap-2 ps-1">
-        <DepartmentIcon className="size-[18px] shrink-0 text-accent-ink" aria-hidden="true" />
+        {/* On a phone the sector switcher takes the icon's room, so the department name is not cut short. */}
+        <DepartmentIcon className={cn('size-[18px] shrink-0 text-accent-ink', superAdmin && 'max-sm:hidden')} aria-hidden="true" />
         <p data-testid="topbar-department" title={department} className="truncate text-[15px] font-semibold text-ink">
           {label}
         </p>
       </div>
 
-      {isSuperAdmin(user) ? <SectorSwitcher current={meta.id} userName={L(user)} /> : null}
+      {superAdmin ? <SectorSwitcher current={meta.id} userName={L(user)} /> : null}
       <LiveClock showDate={roomy} dateVariant="medium" className="mx-1 sm:mx-2" />
       {/* Under 640px the two toggles live at the foot of the navigation drawer. */}
       <LanguageToggle className="max-sm:hidden" />

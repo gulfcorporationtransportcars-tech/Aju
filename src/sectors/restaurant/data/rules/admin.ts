@@ -266,7 +266,7 @@ export function updateBranch(tx: Tx, id: string, patch: BranchPatch): Result<Bra
     if (tx.data.orders.some((o) => o.status === 'open' && o.branchId === id && o.tableId && !kept.has(o.tableId))) return err('table_occupied');
     tables = patch.tables.map((t) => ({ ...t, label: clean(t.label, 8) }));
   }
-  if (patch.active === false && tx.data.orders.some((o) => o.status === 'open' && o.branchId === id)) return err('table_occupied');
+  if (patch.active === false && tx.data.orders.some((o) => o.status === 'open' && o.branchId === id)) return err('branch_has_open_orders');
   const address = pair(patch.address_ar ?? current.address_ar, patch.address_en ?? current.address_en, 160);
   const footer = pair(patch.receiptFooter_ar ?? current.receiptFooter_ar, patch.receiptFooter_en ?? current.receiptFooter_en, 160);
   const next: BranchConfig = {

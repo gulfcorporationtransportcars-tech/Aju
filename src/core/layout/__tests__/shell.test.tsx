@@ -114,6 +114,11 @@ describe('WorkspaceShell — guards', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('login /login/logistics from=/logistics/trips/42');
   });
 
+  it('remembers the query and the fragment of the address as well', () => {
+    renderApp('/logistics/trips?status=late#costs');
+    expect(screen.getByTestId('probe')).toHaveTextContent('login /login/logistics from=/logistics/trips?status=late#costs');
+  });
+
   it('sends staff of another department back to their own workspace', () => {
     signIn('construction', 'CN-2002', 'Sales@2026');
     renderApp('/logistics/trips');
@@ -274,7 +279,13 @@ describe('WorkspaceShell — chrome', () => {
     renderApp('/logistics/trips');
     await user.click(screen.getByTestId('user-menu'));
     const menu = screen.getByRole('menu', { name: 'Account menu' });
-    expect(within(menu).getByText('LG-1002')).toBeInTheDocument();
+    // Who is signed in is information, not a choice: it is not offered as menu items.
+    const identity = within(menu).getByTestId('user-menu-identity');
+    expect(identity).toHaveTextContent('Nasser bin Ali Al Alawi');
+    expect(identity).toHaveTextContent('Dispatcher');
+    expect(identity).toHaveTextContent('LG-1002');
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Reset demo data', 'Sign out']);
+    expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toHaveAttribute('data-testid', 'user-menu-sign-out');
     await user.click(within(menu).getByRole('menuitem', { name: 'Sign out' }));
     expect(screen.getByTestId('probe')).toHaveTextContent('login /login/logistics from=none');
     expect(useAuth.getState().session).toBeNull();
@@ -292,6 +303,46 @@ describe('WorkspaceShell — chrome', () => {
     expect(JSON.parse(localStorage.getItem('darwas:v1:ui-rail') ?? '{}').state).toEqual({ collapsed: true });
     // Icons keep their accessible names.
     expect(within(screen.getByRole('navigation', { name: 'Logistics navigation' })).getByRole('link', { name: 'Invoices' })).toBeInTheDocument();
+  });
+
+  it('names the user once: in the rail while it is expanded, beside the avatar once it is collapsed', async () => {
+    const user = userEvent.setup();
+    asManager();
+    renderApp('/logistics');
+    const name = 'Khalid bin Said Al Mukhaini';
+    expect(screen.getByTestId('user-menu')).toHaveAccessibleName(`Account menu: ${name}`);
+    expect(within(screen.getByTestId('user-menu')).queryByText(name)).not.toBeInTheDocument();
+    expect(screen.getAllByText(name)).toHaveLength(1);
+    await user.click(screen.getByTestId('rail-toggle'));
+    expect(within(screen.getByTestId('user-menu')).getByText(name)).toBeInTheDocument();
+    expect(within(screen.getByTestId('user-menu')).getByText('Logistics Manager')).toBeInTheDocument();
+  });
+
+  it('marks exactly one navigation item as the current page', () => {
+    asManager();
+    renderApp('/logistics/fleet');
+    const navigation = screen.getByRole('navigation', { name: 'Logistics navigation' });
+    const current = within(navigation)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page');
+    expect(current.map((link) => link.textContent)).toEqual(['Fleet']);
+  });
+
+  it('gives the group portal its short name on a phone, where the full one does not fit the bar', () => {
+    asOwner('group');
+    const desktop = renderApp('/group');
+    expect(screen.getByTestId('topbar-department')).toHaveTextContent('Group Executive Portal');
+    desktop.unmount();
+
+    setViewport('phone');
+    const phone = renderApp('/group');
+    expect(screen.getByTestId('topbar-department')).toHaveTextContent('Executive portal');
+    expect(screen.getByTestId('topbar-department')).toHaveAttribute('title', 'Group Executive Portal');
+    phone.unmount();
+
+    // A department keeps its name at every width.
+    renderApp('/construction');
+    expect(screen.getByTestId('topbar-department')).toHaveTextContent('Materials & Construction');
   });
 
   it('hides the rail on a fullscreen route but keeps a menu button that opens the navigation', async () => {

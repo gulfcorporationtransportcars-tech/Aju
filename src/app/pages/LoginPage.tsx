@@ -25,6 +25,16 @@ type Mode = 'pin' | 'password';
 
 const sameIdentifier = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/**
+ * On a screen under 760px tall (a 720p laptop, a small phone) the page gives
+ * up what it can spare above the form, so the whole PIN pad stays in reach.
+ */
+const SHORT_SCREEN = {
+  main: '[@media(max-height:760px)]:pt-1',
+  grid: '[@media(max-height:760px)]:mt-1',
+  subtitle: '[@media(max-height:760px)]:hidden',
+} as const;
+
 export default function LoginPage() {
   const { sector } = useParams();
   // Addresses are matched without regard to case everywhere else in the router; the department slug follows suit.
@@ -85,6 +95,8 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
     const empty = { identifier: identifier.trim() === '', password: password === '' };
     setMissing(empty);
     if (empty.identifier || empty.password) {
+      // The refusal of an earlier attempt says nothing about this one.
+      setFailure(null);
       (empty.identifier ? identifierRef : passwordRef).current?.focus();
       return;
     }
@@ -132,7 +144,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
     <div data-sector={workspace.id} className="flex min-h-dvh flex-col bg-canvas text-ink">
       <GatewayHeader linkHome />
       {user ? <SignedInNotice /> : null}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-3 pb-10 sm:px-6 lg:px-8">
+      <main className={cn('mx-auto w-full max-w-7xl flex-1 px-4 pt-3 pb-10 sm:px-6 lg:px-8', SHORT_SCREEN.main)}>
         <LinkButton to="/" variant="ghost" icon={ArrowLeft} flipIcon className="-ms-2.5">
           {tr(shell.backToSectors)}
         </LinkButton>
@@ -140,6 +152,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
         <div
           className={cn(
             'mt-3 grid items-start gap-5',
+            SHORT_SCREEN.grid,
             DEMO_MODE ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] xl:gap-8' : 'mx-auto max-w-md',
           )}
         >
@@ -149,7 +162,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
             className="overflow-hidden rounded-lg border border-line bg-surface lg:[@media(min-height:820px)]:sticky lg:[@media(min-height:820px)]:top-6"
           >
             {/* The department's own sign — the shopfront chosen under the company signboard. */}
-            <header className="bg-accent px-5 py-4 text-accent-fg sm:px-6 sm:py-5 dark:bg-accent-soft dark:text-accent-ink">
+            <header className="bg-accent px-5 py-4 text-accent-fg sm:px-6 dark:bg-accent-soft dark:text-accent-ink">
               <div className="flex items-start gap-3.5">
                 <Icon className="mt-1 size-7 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
@@ -159,18 +172,18 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
                   {codes ? <p className="text-sm font-medium">{codes}</p> : null}
                 </div>
               </div>
-              <p className="mt-2 text-sm">{tr(workspace.subtitle)}</p>
+              <p className={cn('mt-2 text-sm', SHORT_SCREEN.subtitle)}>{tr(workspace.subtitle)}</p>
             </header>
 
-            <div className="px-5 pt-4 pb-5 sm:px-6 sm:pt-5 sm:pb-6">
+            <div className="px-5 pt-4 pb-5 sm:px-6">
               {workspace.pinLogin ? (
-                <Tabs variant="pills" size="touch" label={tr(m.method)} tabs={tabs} value={mode} onChange={changeMode} panelId={panelId} className="mb-3 w-full [&>button]:flex-1" />
+                <Tabs variant="pills" size="touch" label={tr(m.method)} tabs={tabs} value={mode} onChange={changeMode} panelId={panelId} className="mb-4 w-full [&>button]:flex-1" />
               ) : null}
 
               {mode === 'pin' ? (
                 <div id={panelId} role="tabpanel" aria-label={tr(m.tabPin)}>
-                  {/* One reserved line above the pad: the prompt, or why the last PIN was refused. */}
-                  <div className="flex min-h-16 items-center justify-center">
+                  {/* Room is kept above the pad for the prompt or for why the last PIN was refused, so a wrong PIN does not move the keys under a finger. */}
+                  <div className="flex min-h-[4.5rem] items-center justify-center">
                     {failureNotice ?? <p className="text-center text-base font-medium text-ink">{tr(m.pinPrompt)}</p>}
                   </div>
                   {/* Wider than the kit default: on the counter tablet the keys are the whole point of this screen. */}
@@ -243,7 +256,19 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
                       }
                     />
                   </Field>
-                  <Button ref={submitRef} data-testid="login-submit" type="submit" variant="primary" size="lg" block icon={LogIn} flipIcon disabled={passwordLocked} className="mt-1">
+                  {/* A long department name wraps inside the button on a narrow phone rather than being cut off. */}
+                  <Button
+                    ref={submitRef}
+                    data-testid="login-submit"
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    block
+                    icon={LogIn}
+                    flipIcon
+                    disabled={passwordLocked}
+                    className="mt-1 h-auto min-h-11 py-2 text-center whitespace-normal"
+                  >
                     {signInLabel}
                   </Button>
                 </form>

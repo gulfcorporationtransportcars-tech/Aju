@@ -120,6 +120,57 @@ export function recentReceipts(data: RestaurantData, limit = 25, branchId: strin
 }
 
 /* -------------------------------------------------------------------------- */
+/*  Receipt                                                                   */
+/* -------------------------------------------------------------------------- */
+
+export interface ReceiptLine {
+  /** Item name with its size in brackets: `لاتيه (كبير)`. */
+  name_ar: string;
+  name_en: string;
+  qty: number;
+  /** Price of one unit, modifiers included. */
+  unitPrice: Baisa;
+  /** Line total as charged. */
+  total: Baisa;
+  /** Chosen options; `price` only on paid add-ons. */
+  modifiers: { name_ar: string; name_en: string; price?: Baisa }[];
+  note?: string;
+}
+
+/**
+ * The lines of a bill as they print on the pre-bill and the 80mm receipt:
+ * voided lines left out, the size folded into the name, paid add-ons with
+ * their price. Pair it with `orderTotals(order)` and `order.payments`.
+ */
+export function receiptLines(order: Pick<Order, 'lines'>): ReceiptLine[] {
+  return order.lines
+    .filter((line) => line.status !== 'void')
+    .map((line) => {
+      const row: ReceiptLine = {
+        name_ar: line.size ? `${line.name_ar} (${line.size.name_ar})` : line.name_ar,
+        name_en: line.size ? `${line.name_en} (${line.size.name_en})` : line.name_en,
+        qty: line.qty,
+        unitPrice: line.unitPrice,
+        total: line.unitPrice * line.qty,
+        modifiers: line.modifiers.map((m) => ({ name_ar: m.name_ar, name_en: m.name_en, ...(m.price > 0 ? { price: m.price } : {}) })),
+      };
+      if (line.note) row.note = line.note;
+      return row;
+    });
+}
+
+/** What was collected on a paid order per tender, and the change handed back. */
+export function orderTenders(order: Pick<Order, 'payments'>): { cash: Baisa; card: Baisa; delivery_app: Baisa; tendered: Baisa; change: Baisa } {
+  const tenders = { cash: 0, card: 0, delivery_app: 0, tendered: 0, change: 0 };
+  for (const payment of order.payments) {
+    tenders[payment.method] += payment.amount;
+    tenders.tendered += payment.tendered ?? payment.amount;
+    tenders.change += payment.change ?? 0;
+  }
+  return tenders;
+}
+
+/* -------------------------------------------------------------------------- */
 /*  Floor map                                                                 */
 /* -------------------------------------------------------------------------- */
 

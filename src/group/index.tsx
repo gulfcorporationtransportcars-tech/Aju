@@ -1,33 +1,40 @@
-/** Group Executive Portal entry. Placeholder home on the workspace shell — replaced by the group build. */
-import { LayoutDashboard } from 'lucide-react';
-import { defineMessages, useI18n } from '@/core/i18n';
-import { useWorkspace, WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '@/core/layout';
-import { EmptyState, PageHeader, Panel } from '@/core/ui';
+/**
+ * Group Executive Portal (super-admin only) — module entry.
+ * Importing the three sector data barrels makes sure every sector's ledger
+ * seed and ledger categories are loaded before consolidated figures render.
+ */
+import { BookOpen, ChartColumn, History, Landmark, Percent, Settings, UsersRound } from 'lucide-react';
+import '@/sectors/construction/data';
+import '@/sectors/logistics/data';
+import '@/sectors/restaurant/data';
+import { defineMessages } from '@/core/i18n';
+import { WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '@/core/layout';
+import { routes as adminRoutes } from './pages/admin/routes';
+import { routes as financeRoutes } from './pages/finance/routes';
 
 const m = defineMessages({
-  dashboard: { en: 'Dashboard', ar: 'لوحة التحكم' },
-  settingUp: { en: 'This module is being set up', ar: 'هذه الوحدة قيد التجهيز' },
-  settingUpHint: {
-    en: 'Its screens will appear here as soon as they are ready.',
-    ar: 'ستظهر شاشاتها هنا فور جاهزيتها.',
-  },
+  finance: { en: 'Finance', ar: 'المالية' },
+  administration: { en: 'Administration', ar: 'الإدارة' },
+  overview: { en: 'Executive overview', ar: 'النظرة التنفيذية' },
+  pnl: { en: 'Profit & loss', ar: 'الأرباح والخسائر' },
+  vat: { en: 'VAT summary', ar: 'ملخص ضريبة القيمة المضافة' },
+  ledger: { en: 'Group ledger', ar: 'دفتر المجموعة' },
+  users: { en: 'Users', ar: 'المستخدمون' },
+  audit: { en: 'Audit log', ar: 'سجل التدقيق' },
+  settings: { en: 'Settings', ar: 'الإعدادات' },
 });
 
-function Home() {
-  const { tr } = useI18n();
-  const { workspace } = useWorkspace();
-  return (
-    <>
-      <PageHeader title={tr(m.dashboard)} subtitle={tr(workspace.subtitle)} />
-      <Panel>
-        <EmptyState icon={workspace.icon} title={tr(m.settingUp)} description={tr(m.settingUpHint)} />
-      </Panel>
-    </>
-  );
-}
+const nav: WorkspaceNavItem[] = [
+  { to: '', label: m.overview, icon: Landmark, section: m.finance },
+  { to: 'pnl', label: m.pnl, icon: ChartColumn, section: m.finance },
+  { to: 'vat', label: m.vat, icon: Percent, section: m.finance },
+  { to: 'ledger', label: m.ledger, icon: BookOpen, section: m.finance },
+  { to: 'users', label: m.users, icon: UsersRound, section: m.administration },
+  { to: 'audit', label: m.audit, icon: History, section: m.administration },
+  { to: 'settings', label: m.settings, icon: Settings, section: m.administration },
+];
 
-const nav: WorkspaceNavItem[] = [{ to: '', label: m.dashboard, icon: LayoutDashboard }];
-const routes: WorkspaceRoute[] = [{ path: '', element: <Home /> }];
+const routes: WorkspaceRoute[] = [...financeRoutes, ...adminRoutes];
 
 export default function GroupApp() {
   return <WorkspaceShell workspace="group" nav={nav} routes={routes} />;

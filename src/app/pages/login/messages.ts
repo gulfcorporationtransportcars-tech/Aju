@@ -53,7 +53,7 @@ export const LOGIN_ERRORS: Record<Exclude<LoginError, 'locked'>, Msg> = {
 
 /** The PIN pad has no identifier to get wrong, so its "invalid" message speaks about the PIN. */
 export const INVALID_PIN: Msg = {
-  en: 'This PIN is not recognised. Enter it again, or sign in with your password.',
+  en: 'This PIN is not recognised. Try again, or use your password.',
   ar: 'هذا الرمز غير معروف. أدخله مجدداً، أو سجّل الدخول بكلمة المرور.',
 };
 

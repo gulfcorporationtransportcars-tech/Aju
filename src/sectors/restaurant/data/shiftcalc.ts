@@ -79,7 +79,8 @@ function addReceipt(totals: ShiftTotals, order: Order): void {
   const t = order.totals!;
   const net = t.taxable + t.exempt;
   totals.orders += 1;
-  totals.guests += order.mode === 'dine_in' ? (order.guests ?? 1) : 1;
+  // A split bill's guests are counted on the bill it was split from.
+  totals.guests += order.mode === 'dine_in' ? (order.parentOrderId ? 0 : (order.guests ?? 1)) : 1;
   totals.grossSales += t.subtotal;
   totals.discounts += t.discount;
   if (t.discount > 0) totals.discountCount += 1;

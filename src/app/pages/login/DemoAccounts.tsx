@@ -29,12 +29,25 @@ export function demoAccountsFor(workspace: WorkspaceId): DemoAccount[] {
  * first line in fixed cells, so the pairs start at the same place for every
  * account, and the email takes the second line.
  */
-function Credential({ label, cell, children }: { label: string; cell: string; children: ReactNode }) {
+function Credential({ label, cell, wrap = false, children }: { label: string; cell: string; wrap?: boolean; children: ReactNode }) {
   return (
     <div className={cn('contents @lg:flex @lg:min-w-0 @lg:items-baseline @lg:gap-1.5', cell)}>
       <dt className="text-ink-3">{label}</dt>
-      <dd className="num justify-self-start font-medium text-ink select-all">{children}</dd>
+      <dd className={cn('num min-w-0 justify-self-start font-medium text-ink select-all', wrap && 'whitespace-normal [overflow-wrap:anywhere]')}>{children}</dd>
     </div>
+  );
+}
+
+/** An email address that may break after the "@" where the list is too narrow for it (the copied text is unchanged). */
+function Email({ address }: { address: string }) {
+  const at = address.indexOf('@');
+  if (at < 0) return <>{address}</>;
+  return (
+    <>
+      {address.slice(0, at + 1)}
+      <wbr />
+      {address.slice(at + 1)}
+    </>
   );
 }
 
@@ -65,7 +78,7 @@ export function DemoAccounts({ workspace, pinMode, onUse, className }: DemoAccou
           return (
             <li key={account.employeeId} className="px-4 py-3.5">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1 basis-40">
+                <div className="min-w-0 flex-1 basis-52">
                   <p className="text-sm leading-snug font-semibold text-ink">{tr(ROLES[account.role].label)}</p>
                   <p className="text-[13px] text-ink-2">{name}</p>
                 </div>
@@ -87,8 +100,8 @@ export function DemoAccounts({ workspace, pinMode, onUse, className }: DemoAccou
                 <Credential label={tr(m.employeeId)} cell={CELL.employeeId}>
                   {account.employeeId}
                 </Credential>
-                <Credential label={tr(common.email)} cell={CELL.email}>
-                  {account.email}
+                <Credential label={tr(common.email)} cell={CELL.email} wrap>
+                  <Email address={account.email} />
                 </Credential>
                 <Credential label={tr(m.password)} cell={CELL.password}>
                   {account.password}

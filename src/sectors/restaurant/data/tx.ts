@@ -50,7 +50,19 @@ export interface TxEnv {
   verifyManagerPin(pin: string): Actor | null;
 }
 
-export type LedgerEffect = { kind: 'post'; input: LedgerInput } | { kind: 'reverse'; ref: string; memo: Msg; date: ISODate };
+export type LedgerEffect =
+  | { kind: 'post'; input: LedgerInput }
+  | {
+      kind: 'reverse';
+      ref: string;
+      memo: Msg;
+      date: ISODate;
+      /**
+       * Negative mirror postings to make when the ledger holds no entry for `ref` — a receipt that only a
+       * summary posting covers (seeded demo receipts).
+       */
+      otherwise: LedgerInput[];
+    };
 
 /** Collections whose records carry an `id`. */
 type IdCollection =
@@ -190,9 +202,22 @@ export class Tx {
     this.effects.push({ kind: 'post', input: { date: this.today, ...input, sector: SECTOR } });
   }
 
-  /** Queue the reversal of every posting made for a document reference. */
-  reverse(ref: string, memo: Msg): void {
-    this.effects.push({ kind: 'reverse', ref, memo, date: this.today });
+  /**
+   * Queue the reversal of every posting made for a document reference.
+   * `mirror` lists what the document posted; it is posted negated instead when
+   * the ledger holds nothing under that reference.
+   */
+  reverse(ref: string, memo: Msg, mirror: readonly Omit<LedgerInput, 'sector' | 'source' | 'postedBy'>[] = []): void {
+    const date = this.today;
+    this.effects.push({
+      kind: 'reverse',
+      ref,
+      memo,
+      date,
+      otherwise: mirror
+        .filter((input) => input.amount || input.vat)
+        .map((input) => ({ ...input, date, sector: SECTOR, amount: -input.amount, vat: -(input.vat ?? 0), memo_en: memo.en, memo_ar: memo.ar })),
+    });
   }
 
   /** Queue an audit entry. */

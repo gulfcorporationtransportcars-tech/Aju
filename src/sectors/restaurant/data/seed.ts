@@ -74,6 +74,8 @@ export const BRANCH1_ID = MUSCAT_BRANCH_ID;
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
+/** Time of day (ms after Oman midnight) from which the seeded open shift is the 06:30 day shift. */
+const DAY_SHIFT_SEEDED_FROM = 514 * MINUTE;
 const OMAN_OFFSET = 4 * 3_600_000;
 
 /* -------------------------------------------------------------------------- */
@@ -128,8 +130,8 @@ function branch1(): BranchConfig {
     phone: '+968 7120 9583',
     licenseNo: company.license ?? 'L3326069',
     activityCode: company.activityCode ?? '561007',
-    receiptFooter_ar: 'شكراً لزيارتكم — نسعد بخدمتكم دائماً',
-    receiptFooter_en: 'Thank you for your visit — see you again soon',
+    receiptFooter_ar: 'شكراً لزيارتكم، نسعد بخدمتكم دائماً',
+    receiptFooter_en: 'Thank you for your visit. See you again soon.',
     tables: branch1Tables(),
     active: true,
     // Configuration, not an event: the Unix epoch marks it as built in.
@@ -419,30 +421,30 @@ interface SeedWaste {
 
 /** Typical wastage events, cycled over the last fourteen days. */
 const SEED_WASTE: readonly SeedWaste[] = [
-  { target: 'milk', qty: 2000, reason: 'expired', by: 'barista' },
-  { target: 'item:chicken_biryani', qty: 3, reason: 'overcooked', note: 'قاع القدر احترق', by: 'chef' },
-  { target: 'tomato', qty: 1800, reason: 'spoiled', by: 'chef' },
-  { target: 'item:latte', qty: 2, reason: 'returned', note: 'Wrong milk — remade', by: 'barista' },
-  { target: 'kingfish', qty: 900, reason: 'spoiled', note: 'لم تُحفظ في الثلج', by: 'chef' },
-  { target: 'salad', qty: 1200, reason: 'spoiled', by: 'chef' },
-  { target: 'item:chicken_shawarma', qty: 6, reason: 'staff_meal', by: 'manager' },
-  { target: 'eggs', qty: 12, reason: 'dropped', note: 'طبق سقط عند الاستلام', by: 'chef' },
-  { target: 'item:karak', qty: 8, reason: 'staff_meal', by: 'barista' },
-  { target: 'mint', qty: 250, reason: 'expired', by: 'barista' },
-  { target: 'item:kunafa', qty: 2, reason: 'overcooked', by: 'chef' },
-  { target: 'chicken', qty: 2400, reason: 'expired', note: 'تجاوز تاريخ الصلاحية', by: 'chef' },
-  { target: 'item:beef_burger', qty: 1, reason: 'returned', note: 'Customer asked for well done', by: 'chef' },
-  { target: 'khubz', qty: 18, reason: 'expired', by: 'chef' },
-  { target: 'cream', qty: 1000, reason: 'expired', by: 'barista' },
-  { target: 'item:mutton_shuwa', qty: 1, reason: 'dropped', by: 'chef' },
-  { target: 'item:chicken_mandi', qty: 4, reason: 'staff_meal', by: 'manager' },
-  { target: 'avocado', qty: 700, reason: 'spoiled', by: 'barista' },
-  { target: 'rice', qty: 2500, reason: 'overcooked', note: 'قدر أرز كامل', by: 'chef' },
-  { target: 'item:iced_spanish_latte', qty: 1, reason: 'dropped', by: 'barista' },
-  { target: 'laban', qty: 3000, reason: 'expired', by: 'barista' },
-  { target: 'mutton', qty: 1100, reason: 'spoiled', note: 'عطل في الثلاجة ليلاً', by: 'chef' },
-  { target: 'burger_bun', qty: 10, reason: 'expired', by: 'chef' },
-  { target: 'item:luqaimat', qty: 2, reason: 'overcooked', by: 'chef' },
+  { target: 'milk', qty: 6000, reason: 'expired', by: 'barista' },
+  { target: 'item:chicken_biryani', qty: 8, reason: 'overcooked', note: 'قاع القدر احترق', by: 'chef' },
+  { target: 'tomato', qty: 4000, reason: 'spoiled', by: 'chef' },
+  { target: 'item:latte', qty: 3, reason: 'returned', note: 'Wrong milk, remade', by: 'barista' },
+  { target: 'kingfish', qty: 2200, reason: 'spoiled', note: 'لم تُحفظ في الثلج', by: 'chef' },
+  { target: 'salad', qty: 3000, reason: 'spoiled', by: 'chef' },
+  { target: 'item:chicken_shawarma', qty: 10, reason: 'staff_meal', by: 'manager' },
+  { target: 'eggs', qty: 30, reason: 'dropped', note: 'طبق سقط عند الاستلام', by: 'chef' },
+  { target: 'item:karak', qty: 14, reason: 'staff_meal', by: 'barista' },
+  { target: 'mint', qty: 400, reason: 'expired', by: 'barista' },
+  { target: 'item:kunafa', qty: 5, reason: 'overcooked', by: 'chef' },
+  { target: 'chicken', qty: 6000, reason: 'expired', note: 'تجاوز تاريخ الصلاحية', by: 'chef' },
+  { target: 'item:beef_burger', qty: 2, reason: 'returned', note: 'Customer asked for well done', by: 'chef' },
+  { target: 'khubz', qty: 36, reason: 'expired', by: 'chef' },
+  { target: 'cream', qty: 3000, reason: 'expired', by: 'barista' },
+  { target: 'item:mutton_shuwa', qty: 2, reason: 'dropped', by: 'chef' },
+  { target: 'item:chicken_mandi', qty: 6, reason: 'staff_meal', by: 'manager' },
+  { target: 'avocado', qty: 1800, reason: 'spoiled', by: 'barista' },
+  { target: 'rice', qty: 5000, reason: 'overcooked', note: 'قدر أرز كامل', by: 'chef' },
+  { target: 'item:iced_spanish_latte', qty: 2, reason: 'dropped', by: 'barista' },
+  { target: 'laban', qty: 6000, reason: 'expired', by: 'barista' },
+  { target: 'mutton', qty: 2600, reason: 'spoiled', note: 'عطل في الثلاجة ليلاً', by: 'chef' },
+  { target: 'burger_bun', qty: 18, reason: 'expired', by: 'chef' },
+  { target: 'item:luqaimat', qty: 4, reason: 'overcooked', by: 'chef' },
 ];
 
 interface SeedCompliance {
@@ -461,8 +463,8 @@ function complianceSeed(): SeedCompliance[] {
     const person = staff(employeeId);
     return {
       type: 'health_card',
-      title_ar: `بطاقة صحية — ${person.name_ar}`,
-      title_en: `Health card — ${person.name_en}`,
+      title_ar: `بطاقة صحية: ${person.name_ar}`,
+      title_en: `Health card: ${person.name_en}`,
       number,
       expiresInDays,
       termMonths: 12,
@@ -472,17 +474,17 @@ function complianceSeed(): SeedCompliance[] {
   return [
     {
       type: 'municipal_license',
-      title_ar: 'الترخيص البلدي — بلدية مسقط',
-      title_en: 'Municipal licence — Muscat Municipality',
+      title_ar: 'ترخيص بلدية مسقط',
+      title_en: 'Muscat Municipality licence',
       number: 'L3326069',
       expiresInDays: 40,
       termMonths: 12,
-      notes: 'النشاط 561007 — الموالح الجنوبية، ولاية السيب',
+      notes: 'النشاط 561007، الموالح الجنوبية، ولاية السيب',
     },
     {
       type: 'tenancy_contract',
-      title_ar: 'عقد إيجار المحل — الموالح الجنوبية',
-      title_en: 'Shop tenancy contract — South Al Mawaleh',
+      title_ar: 'عقد إيجار المحل في الموالح الجنوبية',
+      title_en: 'Shop tenancy contract, South Al Mawaleh',
       number: 'TC-46442634',
       expiresInDays: 75,
       termMonths: 12,
@@ -692,10 +694,10 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
   const wasteBy = { chef, barista, manager };
   let wasteIndex = 0;
   for (let daysAgo = 14; daysAgo >= 1; daysAgo--) {
-    const entries = daysAgo % 3 === 0 ? 3 : 2;
+    const entries = daysAgo % 3 === 0 ? 4 : 3;
     for (let n = 0; n < entries; n++) {
       const waste = SEED_WASTE[wasteIndex++ % SEED_WASTE.length]!;
-      act(Date.parse(atOmanTime(addDays(today, -daysAgo), 10 + n * 5 + (daysAgo % 4), 7 + ((daysAgo * 13 + n * 17) % 50))), wasteBy[waste.by]);
+      act(Date.parse(atOmanTime(addDays(today, -daysAgo), 9 + n * 4 + (daysAgo % 3), 7 + ((daysAgo * 13 + n * 17) % 50))), wasteBy[waste.by]);
       const isItem = waste.target.startsWith('item:');
       must(
         logWastage(tx, {
@@ -748,9 +750,11 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
 
   /* ------------------------------- today -------------------------------- */
 
+  // The open shift: the day shift opened at 06:30 once it has had time for its first receipts (from 08:34);
+  // before that, the night shift that opened ten minutes after midnight.
   const elapsed = now - midnight;
   const shiftOpenAt = Math.min(
-    elapsed >= 420 * MINUTE ? midnight + 390 * MINUTE : midnight + Math.min(10 * MINUTE, Math.max(0, elapsed - 3 * MINUTE)),
+    elapsed >= DAY_SHIFT_SEEDED_FROM ? midnight + 390 * MINUTE : midnight + Math.min(10 * MINUTE, Math.max(0, elapsed - 3 * MINUTE)),
     now - 30_000,
   );
   const steps: Step[] = [];
@@ -885,14 +889,15 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       cookBatch(() => orderId, () => batchId, stations, firedAt, target, waiter);
       if (p.special === 'discount') {
         step(p.doneAt - 3 * MINUTE, cashier, () =>
-          void must(applyDiscount(tx, orderId, { kind: 'percent', value: 10, reason: 'زبون دائم — خصم المدير', managerPin: MANAGER_PIN }), 'discount'),
+          void must(applyDiscount(tx, orderId, { kind: 'percent', value: 10, reason: 'خصم زبون دائم باعتماد المدير', managerPin: MANAGER_PIN }), 'discount'),
         );
       }
       if (p.special === 'void_line') {
         step(firedAt + 90_000, waiter, () => {
+          // Void a line whose station keeps another one, so the rest of its ticket still gets cooked.
           const order = tx.order(orderId)!;
-          const line = order.lines[order.lines.length - 1]!;
-          if (order.lines.length > 1) must(voidLine(tx, orderId, line.id, { reason: 'الزبون غيّر رأيه بعد الطلب', managerPin: MANAGER_PIN }), 'void line');
+          const line = [...order.lines].reverse().find((l) => order.lines.filter((other) => other.station === l.station).length > 1);
+          if (line) must(voidLine(tx, orderId, line.id, { reason: 'الزبون غيّر رأيه بعد الطلب', managerPin: MANAGER_PIN }), 'void line');
         });
       }
       step(p.doneAt - 4 * MINUTE, opener, () => void must(markBillPrinted(tx, orderId), 'print bill'));
@@ -922,8 +927,8 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       return;
     }
 
-    // Takeaway and drive-up: pay at the counter first, then wait for the food.
-    const openAt = p.doneAt - (longest + t.int(4, 8)) * MINUTE;
+    // Takeaway and drive-up: pay at the counter first (the drawer must be open), then wait for the food.
+    const openAt = Math.max(shiftOpenAt + 20_000, p.doneAt - (longest + t.int(4, 8)) * MINUTE);
     const car = t.pick(CARS);
     step(openAt, cashier, () => {
       orderId = must(
@@ -954,7 +959,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
     const handedAt = cookBatch(() => orderId, () => batchId, stations, paidAt + 2000, target, cashier);
     if (p.special === 'refund') {
       step(handedAt + 4 * MINUTE, cashier, () =>
-        void must(voidOrder(tx, orderId, { reason: 'طلب خاطئ — استرداد المبلغ للزبون', managerPin: MANAGER_PIN }), 'refund'),
+        void must(voidOrder(tx, orderId, { reason: 'طلب خاطئ، استُرد المبلغ للزبون', managerPin: MANAGER_PIN }), 'refund'),
       );
     }
   };
@@ -980,19 +985,16 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       times.push(windowFrom + minute * MINUTE + t.int(0, 59) * 1000);
     }
     times.sort((a, b) => a - b);
-    const special = (fraction: number) => Math.min(count - 1, Math.floor(count * fraction));
-    const specials = new Map<number, Partial<Party>>(
-      count >= 8
-        ? [
-            [special(0.3), { mode: 'dine_in', special: 'discount', party: 4, tender: 'card' }],
-            [special(0.45), { mode: 'dine_in', party: 4, tender: 'split' }],
-            [special(0.58), { mode: 'dine_in', special: 'even_split', party: 3 }],
-            [special(0.7), { mode: 'dine_in', special: 'void_line', party: 3 }],
-            [special(0.8), { mode: 'takeaway', special: 'refund', party: 2, tender: 'cash' }],
-            [special(0.9), { mode: 'drive_up', special: 'cancel', party: 1 }],
-          ]
-        : [],
-    );
+    // The scripted bills, most telling first, spread evenly over the receipts there is room for.
+    const scripted: Partial<Party>[] = [
+      { mode: 'dine_in', special: 'discount', party: 4, tender: 'card' },
+      { mode: 'takeaway', special: 'refund', party: 2, tender: 'cash' },
+      { mode: 'dine_in', party: 4, tender: 'split' },
+      { mode: 'drive_up', special: 'cancel', party: 1 },
+      { mode: 'dine_in', special: 'even_split', party: 3 },
+      { mode: 'dine_in', special: 'void_line', party: 3 },
+    ].slice(0, count) as Partial<Party>[];
+    const specials = new Map<number, Partial<Party>>(scripted.map((party, k) => [Math.floor(((k + 0.5) * count) / scripted.length), party]));
     // The scripted bills are planned first so they are sure to get a table.
     const planningOrder = [...times.keys()].sort((a, b) => Number(specials.has(b)) - Number(specials.has(a)) || a - b);
     for (const index of planningOrder) {
@@ -1150,6 +1152,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
     [line('club_sandwich'), line('halloumi_wrap', 1, { options: ['no_onion'] }), line('cappuccino', 1, { options: ['oat_milk'] }), line('americano')],
     3,
   );
+  start(t1, 'barista', 1.6);
   step(ago(1), waiter, () => void must(addLine(tx, t1.orderId, line('cheesecake')), 'add unsent cheesecake'));
 
   // Drive-up — iced coffees for a car at the kerb, running late at the bar.
@@ -1180,8 +1183,9 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
 
   /* ------------------------------ replay ------------------------------- */
 
-  steps.sort((a, b) => a.at - b.at);
-  for (const s of steps) {
+  // Nothing is stamped in the future: on a very short day the tail of the script simply has not happened yet.
+  const due = steps.filter((s) => s.at <= now - 15_000).sort((a, b) => a.at - b.at);
+  for (const s of due) {
     act(s.at, s.actor);
     s.run();
   }
@@ -1193,14 +1197,13 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
   for (const effect of tx.effects) {
     if (effect.kind === 'post') posted.push(effect.input);
     else {
-      for (const original of posted.filter((input) => input.ref === effect.ref)) {
-        posted.push({ ...original, date: effect.date, amount: -original.amount, vat: -(original.vat ?? 0), memo_en: effect.memo.en, memo_ar: effect.memo.ar });
-      }
+      // A refunded receipt nets to nothing: drop what it posted.
+      for (let i = posted.length - 1; i >= 0; i--) if (posted[i]!.ref === effect.ref) posted.splice(i, 1);
     }
   }
   const ledgerCurrent: LedgerInput[] = [
     ...dailySummaries(history.ledger.filter((d) => monthKey(d.date) === month)),
-    ...posted.filter((input) => monthKey(input.date ?? today) === month),
+    ...summariseReceipts(posted.filter((input) => monthKey(input.date ?? today) === month)),
     ...overheadAccruals(today),
   ];
 
@@ -1336,6 +1339,42 @@ function dailySummaries(days: readonly SeedDayLedger[]): LedgerInput[] {
   return inputs;
 }
 
+/**
+ * Today's seeded receipts as one summary posting per category (the ledger is
+ * shared by the whole platform — a posting per demo receipt would crowd it).
+ * Everything else — wastage, input VAT of deliveries — keeps its own posting.
+ * A seeded receipt that is refunded later is reversed by mirror postings.
+ */
+function summariseReceipts(inputs: readonly LedgerInput[]): LedgerInput[] {
+  const summaries = new Map<string, LedgerInput>();
+  const others: LedgerInput[] = [];
+  for (const input of inputs) {
+    if (input.refType !== REF_TYPES.receipt) {
+      others.push(input);
+      continue;
+    }
+    const key = `${input.date}|${input.category}`;
+    const summary = summaries.get(key);
+    if (summary) {
+      summary.amount += input.amount;
+      summary.vat = (summary.vat ?? 0) + (input.vat ?? 0);
+    } else {
+      summaries.set(key, {
+        ...(input.date ? { date: input.date } : {}),
+        sector: SECTOR,
+        category: input.category,
+        amount: input.amount,
+        vat: input.vat ?? 0,
+        refType: REF_TYPES.dailySummary,
+        dimension: BRANCH1_ID,
+        memo_en: 'Daily sales summary',
+        memo_ar: 'ملخص مبيعات اليوم',
+      });
+    }
+  }
+  return [...summaries.values(), ...others];
+}
+
 /** Typical monthly figures of the branch (net of VAT), used for the baseline and the overhead accruals. */
 export const MONTHLY = {
   FOOD_SALES: omr(16_500),
@@ -1364,15 +1403,15 @@ function overheadAccruals(today: ISODate): LedgerInput[] {
       vat: vatable ? percentOf(amount, SEED_VAT_PCT) : 0,
       refType: REF_TYPES.accrual,
       dimension: BRANCH1_ID,
-      memo_en: `${en} — accrued to date`,
-      memo_ar: `${ar} — مستحق حتى تاريخه`,
+      memo_en: `${en} accrued to date`,
+      memo_ar: `${ar} المستحقة حتى تاريخه`,
     };
   };
   return [
     accrue('SALARIES', false, 'Salaries & wages', 'الرواتب والأجور'),
-    accrue('RENT', false, 'Shop rent', 'إيجار المحل'),
-    accrue('UTILITIES', true, 'Electricity, water & internet', 'الكهرباء والمياه والإنترنت'),
-    accrue('LICENSES_OTHER', false, 'Licences & other', 'التراخيص ومصروفات أخرى'),
+    accrue('RENT', false, 'Shop rent', 'أجرة المحل'),
+    accrue('UTILITIES', true, 'Electricity, water & internet', 'فواتير الكهرباء والمياه والإنترنت'),
+    accrue('LICENSES_OTHER', false, 'Licences & other costs', 'رسوم التراخيص والمصروفات الأخرى'),
   ];
 }
 

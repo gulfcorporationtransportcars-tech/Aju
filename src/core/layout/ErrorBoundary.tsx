@@ -6,7 +6,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { RotateCw, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../i18n';
-import { Button, cn } from '../ui';
+import { Button, buttonClasses, cn } from '../ui';
 import { m } from './messages';
 import { StatusMessage } from './StatusMessage';
 
@@ -54,9 +54,17 @@ function ErrorFallback({ error, fullPage = false }: { error: Error; fullPage?: b
         tone="bad"
         title={tr(m.errorTitle)}
         actions={
-          <Button variant="primary" icon={RotateCw} onClick={() => window.location.reload()}>
-            {tr(m.reload)}
-          </Button>
+          <>
+            <Button variant="primary" icon={RotateCw} onClick={() => window.location.reload()}>
+              {tr(m.reload)}
+            </Button>
+            {/* With the whole screen gone there is no navigation left: offer the way back to the start. A plain link, so the app starts afresh. */}
+            {fullPage ? (
+              <a href="/" className={buttonClasses({ variant: 'ghost' })}>
+                {tr(m.backToSectors)}
+              </a>
+            ) : null}
+          </>
         }
       >
         <p>{tr(m.errorText)}</p>

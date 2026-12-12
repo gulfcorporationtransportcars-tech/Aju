@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { currentFiscalYear } from './date';
-import { persistConfig } from './lib/persist';
+import { persistConfig, syncAcrossTabs } from './lib/persist';
 
 interface NumberingState {
   /** Last issued sequence per `<prefix>-<year>` key. */
@@ -15,6 +15,19 @@ interface NumberingState {
 export const useNumbering = create<NumberingState>()(
   persist(() => ({ counters: {} as Record<string, number> }), persistConfig<NumberingState>('numbering', { version: 1 })),
 );
+
+// Two windows on one device (a POS and a second till, a dispatcher and an
+// accountant) share the sequences, so no number is issued twice.
+syncAcrossTabs(useNumbering);
+
+/** Read the counters another window may have just advanced (storage is synchronous). */
+function refreshCounters(): void {
+  try {
+    void useNumbering.persist.rehydrate();
+  } catch {
+    /* keep the in-memory counters */
+  }
+}
 
 const keyOf = (prefix: string, year: number) => `${prefix}-${year}`;
 
@@ -26,6 +39,7 @@ export function formatDocNumber(prefix: string, year: number, seq: number, pad =
 export function nextDocNumber(prefix: string, opts: { year?: number; pad?: number } = {}): string {
   const year = opts.year ?? currentFiscalYear();
   const key = keyOf(prefix, year);
+  refreshCounters();
   const next = (useNumbering.getState().counters[key] ?? 0) + 1;
   useNumbering.setState((s) => ({ counters: { ...s.counters, [key]: next } }));
   return formatDocNumber(prefix, year, next, opts.pad);

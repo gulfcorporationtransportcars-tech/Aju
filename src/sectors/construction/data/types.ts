@@ -448,6 +448,11 @@ export interface SalesInvoice {
   voidedAt?: ISODateTime;
   voidedBy?: string;
   voidReason?: string;
+  /**
+   * Money handed back to the customer when a PAID invoice (counter sale, cash order invoice) was voided.
+   * A void invoice has `paidAmount` 0; `payments` keeps the receipts that were refunded.
+   */
+  refundedAmount?: Baisa;
 }
 
 export interface CounterSaleInput {
@@ -719,6 +724,11 @@ export interface BoqItem extends BilingualField<'section'>, BilingualField<'desc
   /** Cumulative physical progress, 0–100. Drives IPCs. */
   progressPct: number;
   progressUpdatedAt?: ISODateTime;
+  /**
+   * Calendar day the progress figure refers to: the date of the site report that set it, or the day the QS
+   * entered it. A site report dated before this day never overrides the figure.
+   */
+  progressAsOf?: ISODate;
   /** Display order within the project. */
   sort: number;
 }
@@ -948,9 +958,9 @@ export interface EquipmentAllocation {
   equipmentId: string;
   projectId: string;
   boqItemId?: string;
-  /** First day on site. */
+  /** First day on site (a request may ask for a future day; never before the project's start date). */
   from: ISODate;
-  /** Last day on site — set on release. */
+  /** Last day on site — set on release. Earlier than `from` only when a booking was released before it started (cost 0). */
   to?: ISODate;
   /** Expected last day, as requested. */
   plannedTo?: ISODate;
@@ -970,7 +980,10 @@ export interface AllocationInput {
   equipmentId: string;
   projectId: string;
   boqItemId?: string;
-  /** Defaults to today. */
+  /**
+   * First day on site. Defaults to today. Not before the project's start date; `allocateEquipment` (the machine
+   * goes out now) also refuses a future day — only a request may be for a later day.
+   */
   from?: ISODate;
   plannedTo?: ISODate;
   /** Defaults to the equipment's daily rate. */
@@ -1268,4 +1281,24 @@ export type ConstructionError =
   | 'already_released'
   | 'nothing_to_release'
   | 'retention_outstanding'
+  | 'variation_exceeds_contract'
   | InsufficientStockError;
+
+/** Why a sales / requisition line was refused. */
+export type LineError = 'invalid_lines' | 'invalid_unit' | 'not_found' | 'sku_inactive';
+
+/** A priced document line before it is given an id (what the previews return and the rules store). */
+export type PricedSalesLine = Omit<SalesLine, 'id'>;
+
+/** A tax-invoice line before it is given an id. */
+export type PricedInvoiceLine = Omit<InvoiceLine, 'id'>;
+
+/** A priced purchase-order line before it is given an id. */
+export type PricedPurchaseLine = Omit<PurchaseOrderLine, 'id' | 'receivedQty'>;
+
+/** The VAT configuration a document is priced with (`useVat()` in components, `getVatConfig()` elsewhere). */
+export interface VatSetting {
+  vatEnabled: boolean;
+  /** 0 when VAT is disabled. */
+  ratePct: number;
+}

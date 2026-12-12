@@ -1,10 +1,11 @@
 /** Building blocks shared by the business rules (internal). */
-import { computeTotals, roundBaisa, type DocumentTotals } from '@/core/money';
+import { roundBaisa, type DocumentTotals } from '@/core/money';
 import { err, ok, type Baisa, type ISODate, type ISODateTime, type Result } from '@/core/types';
-import { lineAmount, settlementStatus } from '../calc';
+import { STOCK_EPSILON, coversStock, documentTotals, priceSalesLine, settlementStatus } from '../calc';
 import type { Tx, VatConfig } from '../tx';
 import type {
   InsufficientStockError,
+  LineError,
   Payment,
   PaymentInput,
   PaymentMethod,
@@ -18,30 +19,15 @@ import type {
   StockMovementType,
   StockRefType,
 } from '../types';
-import { roundQty, unitFactor, unitPriceFor } from '../units';
+import { roundQty } from '../units';
+import { clean, isDate, isMoney } from '../validate';
 
-/* ------------------------------- validation ------------------------------- */
-
-/** A non-negative integer number of baisa. */
-export const isMoney = (value: unknown): value is Baisa =>
-  typeof value === 'number' && Number.isInteger(value) && value >= 0;
-
-/** A positive finite quantity. */
-export const isQty = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
-
-export const isPct = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
-
-export const isDate = (value: unknown): value is ISODate =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
-
-export const clean = (value: string | undefined | null): string => (value ?? '').trim();
+export { clean, isDate, isMoney, isPct, isQty } from '../validate';
+export type { LineError } from '../types';
 
 const PAYMENT_METHODS: readonly PaymentMethod[] = ['cash', 'card', 'bank_transfer', 'cheque'];
 
 /* --------------------------------- stock ---------------------------------- */
-
-const STOCK_EPSILON = 1e-6;
 
 /** Add required base quantities per SKU. */
 export function addNeed(needs: Map<string, number>, skuId: string, baseQty: number): void {
@@ -52,7 +38,7 @@ export function addNeed(needs: Map<string, number>, skuId: string, baseQty: numb
 export function stockShortfall(tx: Tx, needs: Map<string, number>): InsufficientStockError | null {
   for (const [skuId, required] of needs) {
     const sku = tx.find('skus', skuId);
-    if (!sku || sku.stockQty + STOCK_EPSILON < required) return `insufficient_stock:${sku?.code ?? skuId}`;
+    if (!sku || !coversStock(sku.stockQty, required)) return `insufficient_stock:${sku?.code ?? skuId}`;
   }
   return null;
 }
@@ -136,48 +122,21 @@ export function moveStock(tx: Tx, skuId: string, move: StockMove): { before: Sku
 
 /* ------------------------------ document lines ---------------------------- */
 
-export type LineError = 'invalid_lines' | 'invalid_unit' | 'not_found' | 'sku_inactive';
-
-/** Validate and price the lines of a quotation / order / counter sale. */
+/** Validate and price the lines of a quotation / order / counter sale (`priceSalesLine` is the single pricing rule). */
 export function buildSalesLines(tx: Tx, inputs: readonly SalesLineInput[], tier: PriceTier): Result<SalesLine[], LineError> {
   if (!Array.isArray(inputs) || inputs.length === 0) return err('invalid_lines');
   const lines: SalesLine[] = [];
   for (const input of inputs) {
-    const sku = tx.find('skus', input.skuId);
-    if (!sku) return err('not_found');
-    if (!sku.active) return err('sku_inactive');
-    const factor = unitFactor(sku, input.unit);
-    if (factor === undefined) return err('invalid_unit');
-    const discountPct = input.discountPct ?? 0;
-    const unitPrice = input.unitPrice ?? unitPriceFor(sku, input.unit, tier);
-    if (!isQty(input.qty) || !isPct(discountPct) || !isMoney(unitPrice)) return err('invalid_lines');
-    const qty = roundQty(input.qty);
-    if (qty <= 0) return err('invalid_lines');
-    lines.push({
-      id: tx.id('ln'),
-      skuId: sku.id,
-      skuCode: sku.code,
-      name_ar: sku.name_ar,
-      name_en: sku.name_en,
-      unit: input.unit,
-      factor,
-      qty,
-      baseQty: roundQty(qty * factor),
-      unitPrice,
-      discountPct,
-      amount: lineAmount(unitPrice, qty, discountPct),
-      vatable: sku.vatable,
-    });
+    const priced = priceSalesLine(input ? tx.find('skus', input.skuId) : undefined, input, tier);
+    if (!priced.ok) return priced;
+    lines.push({ id: tx.id('ln'), ...priced.value });
   }
   return ok(lines);
 }
 
 /** Document totals at the VAT configuration in force. */
 export function totalsOf(lines: readonly Pick<SalesLine, 'amount' | 'vatable'>[], vat: VatConfig): DocumentTotals {
-  return computeTotals(
-    lines.map((l) => ({ amount: l.amount, vatable: l.vatable })),
-    { vatEnabled: vat.vatEnabled, ratePct: vat.ratePct },
-  );
+  return documentTotals(lines, vat);
 }
 
 /* -------------------------------- payments -------------------------------- */

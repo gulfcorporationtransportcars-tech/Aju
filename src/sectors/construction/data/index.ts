@@ -27,4 +27,4 @@ export * from './messages';
 export { WALK_IN_CUSTOMER, WALK_IN_CUSTOMER_ID, emptyConstructionData } from './state';
 export { buildSeed, buildLedgerBaseline, type SeedBundle } from './seed';
 export { DOC_PREFIXES, type DocPrefix } from './tx';
-export type { LineError, PaymentError } from './actions/shared';
+export type { PaymentError } from './actions/shared';

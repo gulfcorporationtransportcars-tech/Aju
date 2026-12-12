@@ -12,7 +12,7 @@
 import type { Role } from '@/core/auth/roles';
 import { addDays, daysBetween, monthKey, startOfMonth, todayISO } from '@/core/date';
 import { profitAndLoss, totalsByCategory, type CategoryTotal, type LedgerEntry, type ProfitAndLoss } from '@/core/ledger';
-import { ratioPct, roundBaisa } from '@/core/money';
+import { roundBaisa, type DocumentTotals } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import {
   allocationCostToDate,
@@ -21,20 +21,30 @@ import {
   budgetTotal,
   certifiedIpcs,
   computeIpc,
+  coversStock,
   creditExposure,
   dlpEndDate,
+  documentTotals,
   invoiceBalance,
+  invoiceLinesFor,
   isCertified,
   manDaysOf,
   manpowerRowCost,
   orderDeliveredUninvoicedValue,
   orderUndeliveredValue,
   orderUninvoicedValue,
+  pricePurchaseLine,
+  priceSalesLine,
+  purchaseTotals,
+  requisitionBaseQty,
   retentionPosition,
+  subcontractCertificateAmounts,
   subcontractTotals,
+  type SubcontractCertificateAmounts,
   type SubcontractTotals,
 } from './calc';
 import { SECTOR } from './ledger';
+import { WALK_IN_CUSTOMER_ID } from './state';
 import type {
   BoqItem,
   BudgetType,
@@ -46,17 +56,26 @@ import type {
   DeliveryChallan,
   Equipment,
   EquipmentAllocation,
+  InsufficientStockError,
   Ipc,
   IpcComputation,
+  LineError,
+  PricedInvoiceLine,
+  PricedPurchaseLine,
+  PricedSalesLine,
+  PriceTier,
   Project,
   ProjectCost,
+  PurchaseLineInput,
   PurchaseOrder,
   Quotation,
   Requisition,
   RequisitionLine,
+  RequisitionLineInput,
   RetentionRelease,
   RetentionReleaseKind,
   SalesInvoice,
+  SalesLineInput,
   SalesOrder,
   SalesOrderLine,
   SiteLog,
@@ -71,9 +90,17 @@ import type {
   SupplierBill,
   SupplierPrice,
   Trade,
+  VatSetting,
 } from './types';
+import { roundQty, unitPriceFor } from './units';
 
 const byId = <T extends { id: string }>(list: readonly T[]): Map<string, T> => new Map(list.map((item) => [item.id, item]));
+
+/**
+ * `part ÷ whole` as a percentage, 0 for a zero denominator. Multiplies before dividing so that round figures stay
+ * round (550 of 1,000 is exactly 55, not 55.00000000000001) — the alert thresholds compare these numbers.
+ */
+const pct = (part: number, whole: number): number => (whole ? (part * 100) / whole : 0);
 
 /* -------------------------------------------------------------------------- */
 /*  Stock                                                                     */
@@ -116,7 +143,7 @@ export function stockValuation(data: Pick<ConstructionData, 'skus'>): StockValua
     groups.set(sku.category, group);
   }
   const byCategory = [...groups.entries()]
-    .map(([category, g]) => ({ category, value: g.value, skuCount: g.skuCount, sharePct: ratioPct(g.value, total) }))
+    .map(([category, g]) => ({ category, value: g.value, skuCount: g.skuCount, sharePct: pct(g.value, total) }))
     .sort((a, b) => b.value - a.value);
   return { total, skuCount, lowStockCount, byCategory };
 }
@@ -166,7 +193,7 @@ function offersFor(data: Pick<ConstructionData, 'supplierPrices' | 'suppliers'>,
       offer.isFastest = true;
       fastestFlagged = true;
     }
-    offer.abovePct = ratioPct(offer.unitCost - best, best);
+    offer.abovePct = pct(offer.unitCost - best, best);
   }
   return offers;
 }
@@ -432,7 +459,7 @@ export function todaySales(data: Pick<ConstructionData, 'invoices'>, today: ISOD
   const current = series[series.length - 1]!;
   const previous = series.slice(0, -1);
   const average14 = roundBaisa(previous.reduce((s, d) => s + d.total, 0) / previous.length);
-  return { ...current, average14, deltaPct: average14 ? ratioPct(current.total - average14, average14) : 0 };
+  return { ...current, average14, deltaPct: average14 ? pct(current.total - average14, average14) : 0 };
 }
 
 export interface OrderLineFulfilment {
@@ -474,7 +501,7 @@ export function orderFulfilment(order: SalesOrder, data?: Pick<ConstructionData,
     value += line.amount;
     delivered += line.amount * (line.qty ? line.deliveredQty / line.qty : 0);
     invoiced += line.amount * (line.qty ? line.invoicedQty / line.qty : 0);
-    const row: OrderLineFulfilment = { line, toDeliver, toInvoice, deliveredPct: ratioPct(line.deliveredQty, line.qty) };
+    const row: OrderLineFulfilment = { line, toDeliver, toInvoice, deliveredPct: pct(line.deliveredQty, line.qty) };
     const sku = skus?.get(line.skuId);
     if (sku) {
       row.onHand = Math.floor((sku.stockQty / line.factor) * 10000) / 10000;
@@ -485,8 +512,8 @@ export function orderFulfilment(order: SalesOrder, data?: Pick<ConstructionData,
   });
   return {
     lines,
-    deliveredPct: ratioPct(delivered, value),
-    invoicedPct: ratioPct(invoiced, value),
+    deliveredPct: pct(delivered, value),
+    invoicedPct: pct(invoiced, value),
     toDeliverValue: orderUndeliveredValue(order),
     toInvoiceValue: orderDeliveredUninvoicedValue(order),
     deliveredUninvoicedValue: orderDeliveredUninvoicedValue(order),
@@ -579,7 +606,7 @@ export function customerCreditStatus(
     openOrders: exposure.openOrders,
     used: exposure.used,
     available: Math.max(0, limit - exposure.used),
-    usagePct: limit ? ratioPct(exposure.used, limit) : 0,
+    usagePct: limit ? pct(exposure.used, limit) : 0,
     overLimit: !!credit && exposure.used > limit,
     orderTotal,
     wouldBe,
@@ -775,7 +802,7 @@ export function customerRows(
         openOrders: entry?.openOrderValue ?? 0,
         used,
         available: Math.max(0, limit - used),
-        usagePct: limit ? ratioPct(used, limit) : 0,
+        usagePct: limit ? pct(used, limit) : 0,
         overLimit: credit && used > limit,
         orderTotal: 0,
         wouldBe: used,
@@ -827,7 +854,7 @@ export function purchaseOrderReceipt(order: PurchaseOrder): { receivedValue: Bai
   return {
     receivedValue,
     outstandingValue: open ? Math.max(0, order.subtotal - receivedValue) : 0,
-    receivedPct: ratioPct(receivedValue, order.subtotal),
+    receivedPct: pct(receivedValue, order.subtotal),
   };
 }
 
@@ -950,9 +977,9 @@ export function weightedProgress(data: Pick<ConstructionData, 'boqItems'>, proje
   for (const item of data.boqItems) {
     if (item.projectId !== projectId) continue;
     amount += item.amount;
-    done += (item.amount * item.progressPct) / 100;
+    done += item.amount * item.progressPct;
   }
-  return ratioPct(done, amount);
+  return amount ? done / amount : 0;
 }
 
 export type BudgetAlertKind = 'over_budget' | 'ahead_of_progress';
@@ -1025,7 +1052,7 @@ export function boqBudgetVsActual(data: Pick<ConstructionData, 'boqItems' | 'pro
     if (item.projectId !== projectId) continue;
     const itemBudget = budgetTotal(item.budget);
     const actual = actualByItem.get(item.id) ?? zeroCosts();
-    const usedPct = ratioPct(actual.total, itemBudget);
+    const usedPct = pct(actual.total, itemBudget);
     const done = roundBaisa((item.amount * item.progressPct) / 100);
     rows.push({
       item,
@@ -1055,8 +1082,8 @@ export function boqBudgetVsActual(data: Pick<ConstructionData, 'boqItems' | 'pro
       budget,
       actual: actualTotal,
       variance: budget.total - actualTotal.total,
-      usedPct: ratioPct(actualTotal.total, budget.total),
-      progressPct: ratioPct(workDone, amount),
+      usedPct: pct(actualTotal.total, budget.total),
+      progressPct: pct(workDone, amount),
     },
   };
 }
@@ -1338,12 +1365,12 @@ export function progressTrend(
   }
   // On the same day the certificate's survey has the last word.
   events.sort((a, b) => a.date.localeCompare(b.date) || (a.source === b.source ? 0 : a.source === 'site_log' ? -1 : 1));
-  const pct = new Map<string, number>();
-  const weighted = () => items.reduce((s, b) => s + (b.amount * (pct.get(b.id) ?? 0)) / 100, 0);
+  const reading = new Map<string, number>();
+  const weighted = () => items.reduce((s, b) => s + b.amount * (reading.get(b.id) ?? 0), 0) / total;
   const points: ProgressPoint[] = [];
   for (const event of events) {
-    for (const update of event.updates) pct.set(update.boqItemId, update.pct);
-    const point: ProgressPoint = { date: event.date, progressPct: ratioPct(weighted(), total), source: event.source };
+    for (const update of event.updates) reading.set(update.boqItemId, update.pct);
+    const point: ProgressPoint = { date: event.date, progressPct: weighted(), source: event.source };
     if (points.length && points[points.length - 1]!.date === event.date) points[points.length - 1] = point;
     else points.push(point);
   }
@@ -1605,7 +1632,7 @@ export function equipmentUtilisation(
       return {
         equipment,
         daysAllocated,
-        utilisationPct: ratioPct(daysAllocated, days),
+        utilisationPct: pct(daysAllocated, days),
         value: entry?.value ?? 0,
         ...(current
           ? {
@@ -1653,7 +1680,7 @@ export function subcontractSummary(
     order: o,
     ...(subcontractor ? { subcontractor } : {}),
     ...(project ? { project } : {}),
-    certifiedPct: ratioPct(totals.certified, o.value),
+    certifiedPct: pct(totals.certified, o.value),
     retentionBalance: totals.retentionHeld - totals.retentionReleased,
     certificateList: data.subcontractPayments
       .filter((c) => c.orderId === o.id)
@@ -1872,6 +1899,297 @@ export function retentionOverview(
     subTotals.balance += summary.retentionBalance;
   }
   return { projects, totals, subcontracts, subcontractTotals: subTotals };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Previews — what an action would produce, before it is taken               */
+/* -------------------------------------------------------------------------- */
+/*
+ * Forms call these on every keystroke to show priced lines, totals with VAT, stock cover and credit position.
+ * They run the SAME pricing functions as the store actions (`calc.ts`), so the preview is to the baisa what the
+ * action will store — a screen never has to multiply, discount or add VAT itself. `vat` is `useVat()`.
+ */
+
+export interface SalePreviewLine {
+  input: SalesLineInput;
+  sku?: Sku;
+  /** The priced line exactly as the action would store it (absent when the line would be refused). */
+  line?: PricedSalesLine;
+  /** Why the line would be refused. */
+  error?: LineError;
+  /** The customer's tier price for the chosen unit — what `unitPrice` defaults to. */
+  listPrice?: Baisa;
+  /** Stock on hand of the SKU, in base units and expressed in the line's unit. */
+  onHand: number;
+  onHandInUnit: number;
+  /** Base units by which the whole document's demand for this SKU exceeds stock (0 when covered). */
+  shortBy: number;
+}
+
+export interface SalePreview {
+  /** The customer the document is priced for (the walk-in customer when none is given). */
+  customer?: Customer;
+  tier: PriceTier;
+  lines: SalePreviewLine[];
+  /** Totals of the valid lines at the VAT configuration given. */
+  totals: DocumentTotals;
+  /** First reason any sales action would refuse these lines (`invalid_lines` when there are none). */
+  lineError?: LineError;
+  /** What `counterSale` would add to that: the first SKU the warehouse cannot cover. Quotations and orders do not check stock. */
+  stockError?: InsufficientStockError;
+  /** Every valid line is covered by stock on hand. */
+  inStock: boolean;
+  /**
+   * Credit accounts only: the credit position including this document. `credit.wouldExceed` means
+   * `createSalesOrder` / `acceptQuotation` will answer `credit_limit_exceeded` unless a manager approves.
+   */
+  credit?: CreditStatus;
+}
+
+/**
+ * Price the lines of a quotation, sales order or counter sale for a customer: tier prices per unit, line
+ * discounts, totals with VAT, stock cover per line and (credit accounts) the credit position with this document.
+ */
+export function previewSale(
+  data: Pick<ConstructionData, 'skus' | 'customers' | 'invoices' | 'salesOrders'>,
+  input: { customerId?: string; lines: readonly SalesLineInput[] },
+  vat: VatSetting,
+): SalePreview {
+  const customer = data.customers.find((c) => c.id === (input.customerId ?? WALK_IN_CUSTOMER_ID));
+  const tier: PriceTier = customer?.priceTier ?? 'retail';
+  const skus = byId(data.skus);
+  const needs = new Map<string, number>();
+  let lineError: LineError | undefined = input.lines.length === 0 ? 'invalid_lines' : undefined;
+  const lines = input.lines.map((line): SalePreviewLine => {
+    const sku = line ? skus.get(line.skuId) : undefined;
+    const priced = priceSalesLine(sku, line, tier);
+    const listPrice = sku ? unitPriceFor(sku, line.unit, tier) : Number.NaN;
+    const onHand = sku?.stockQty ?? 0;
+    const row: SalePreviewLine = { input: line, onHand, onHandInUnit: 0, shortBy: 0 };
+    if (sku) row.sku = sku;
+    if (!Number.isNaN(listPrice)) row.listPrice = listPrice;
+    if (priced.ok) {
+      row.line = priced.value;
+      row.onHandInUnit = Math.floor((onHand / priced.value.factor) * 10000 + 1e-6) / 10000;
+      needs.set(priced.value.skuId, roundQty((needs.get(priced.value.skuId) ?? 0) + priced.value.baseQty));
+    } else {
+      row.error = priced.error;
+      lineError ??= priced.error;
+    }
+    return row;
+  });
+  let stockError: InsufficientStockError | undefined;
+  for (const row of lines) {
+    if (!row.line) continue;
+    const required = needs.get(row.line.skuId) ?? 0;
+    if (coversStock(row.onHand, required)) continue;
+    row.shortBy = roundQty(required - row.onHand);
+    stockError ??= `insufficient_stock:${row.line.skuCode}`;
+  }
+  const totals = documentTotals(lines.flatMap((row) => (row.line ? [row.line] : [])), vat);
+  return {
+    ...(customer ? { customer } : {}),
+    tier,
+    lines,
+    totals,
+    ...(lineError ? { lineError } : {}),
+    ...(stockError ? { stockError } : {}),
+    inStock: !stockError,
+    ...(customer?.type === 'credit' ? { credit: customerCreditStatus(data, customer.id, totals.total) } : {}),
+  };
+}
+
+export interface OrderInvoicePreview {
+  order: SalesOrder;
+  customer?: Customer;
+  /** The delivered, not yet invoiced challans the invoice would cover. */
+  challans: DeliveryChallan[];
+  lines: PricedInvoiceLine[];
+  totals: DocumentTotals;
+  /** Cost of goods sold the invoice would post. */
+  cogs: Baisa;
+  /** A credit invoice is possible (credit account). Cash is always possible. */
+  creditAllowed: boolean;
+  /** `createInvoiceFromOrder` would answer `nothing_to_invoice`. */
+  nothingToInvoice: boolean;
+}
+
+/**
+ * The tax invoice `createInvoiceFromOrder` would issue now for an order's delivered-but-uninvoiced challans
+ * (all of them, or the `challanIds` given): lines, totals at the VAT in force and cost of goods sold.
+ */
+export function previewOrderInvoice(
+  data: Pick<ConstructionData, 'salesOrders' | 'challans' | 'customers'>,
+  orderId: string,
+  vat: VatSetting,
+  challanIds?: readonly string[],
+): OrderInvoicePreview | undefined {
+  const order = data.salesOrders.find((o) => o.id === orderId);
+  if (!order) return undefined;
+  const customer = data.customers.find((c) => c.id === order.customerId);
+  const open = order.status === 'cancelled' ? [] : data.challans.filter((c) => c.salesOrderId === order.id && !c.invoiceId);
+  const challans = challanIds ? open.filter((c) => challanIds.includes(c.id)) : open;
+  const lines = invoiceLinesFor(order, challans);
+  let cogs = 0;
+  for (const line of lines) cogs += line.cost;
+  return {
+    order,
+    ...(customer ? { customer } : {}),
+    challans,
+    lines,
+    totals: documentTotals(lines, vat),
+    cogs,
+    creditAllowed: customer?.type === 'credit',
+    nothingToInvoice: challans.length === 0,
+  };
+}
+
+export interface PurchasePreviewLine {
+  input: PurchaseLineInput;
+  sku?: Sku;
+  /** The costed line exactly as `createPurchaseOrder` would store it. */
+  line?: PricedPurchaseLine;
+  error?: LineError;
+  /** The supplier's list price per BASE unit, when the SKU is on its price list. */
+  listedUnitCost?: Baisa;
+}
+
+export interface PurchasePreview {
+  supplier?: Supplier;
+  lines: PurchasePreviewLine[];
+  /** Net value, input VAT (only for a VAT-registered supplier) and total of the valid lines. */
+  subtotal: Baisa;
+  vat: Baisa;
+  total: Baisa;
+  /** First reason `createPurchaseOrder` would refuse these lines. */
+  lineError?: LineError;
+}
+
+/** Cost the lines of a purchase order for a supplier: list-price defaults per unit, line amounts, input VAT and total. */
+export function previewPurchase(
+  data: Pick<ConstructionData, 'skus' | 'suppliers' | 'supplierPrices'>,
+  input: { supplierId: string; lines: readonly PurchaseLineInput[] },
+  vat: VatSetting,
+): PurchasePreview {
+  const supplier = data.suppliers.find((s) => s.id === input.supplierId);
+  const skus = byId(data.skus);
+  const listed = new Map<string, Baisa>();
+  for (const price of data.supplierPrices) if (price.supplierId === input.supplierId) listed.set(price.skuId, price.unitCost);
+  let lineError: LineError | undefined = input.lines.length === 0 ? 'invalid_lines' : undefined;
+  const lines = input.lines.map((line): PurchasePreviewLine => {
+    const sku = line ? skus.get(line.skuId) : undefined;
+    const listedUnitCost = sku ? listed.get(sku.id) : undefined;
+    const priced = pricePurchaseLine(sku, line, listedUnitCost);
+    if (!priced.ok) lineError ??= priced.error;
+    return {
+      input: line,
+      ...(sku ? { sku } : {}),
+      ...(priced.ok ? { line: priced.value } : { error: priced.error }),
+      ...(listedUnitCost !== undefined ? { listedUnitCost } : {}),
+    };
+  });
+  const money = purchaseTotals(lines.flatMap((row) => (row.line ? [row.line] : [])), supplier?.vatRegistered ?? false, vat);
+  return { ...(supplier ? { supplier } : {}), lines, ...money, ...(lineError ? { lineError } : {}) };
+}
+
+export interface RequisitionPreview {
+  lines: {
+    input: RequisitionLineInput;
+    sku?: Sku;
+    error?: LineError;
+    /** Requested quantity in base units. */
+    qty: number;
+    /** Warehouse stock on hand, base units. */
+    onHand: number;
+    /** Base units by which the whole request for this SKU exceeds stock. */
+    shortBy: number;
+    /** Current average cost per base unit, and the cost this line would post to the project. */
+    unitCost: Baisa;
+    estimatedCost: Baisa;
+  }[];
+  /** Cost the request would post to the project at today's average cost. */
+  estimatedCost: Baisa;
+  /** Every line is covered by stock on hand. */
+  inStock: boolean;
+  /** First reason `createRequisition` would refuse these lines. */
+  lineError?: LineError;
+  /** Material budget position of the BOQ item the request is for. */
+  budget?: { item: BoqItem; materialBudget: Baisa; materialActual: Baisa; remaining: Baisa; remainingAfter: Baisa };
+}
+
+/**
+ * What a site material requisition would cost before it is raised: base-unit quantities, stock cover, cost at
+ * today's average cost and the remaining material budget of the BOQ item it is for.
+ */
+export function previewRequisition(
+  data: Pick<ConstructionData, 'skus' | 'boqItems' | 'projectCosts'>,
+  input: { boqItemId?: string; lines: readonly RequisitionLineInput[] },
+): RequisitionPreview {
+  const skus = byId(data.skus);
+  const needs = new Map<string, number>();
+  let lineError: LineError | undefined = input.lines.length === 0 ? 'invalid_lines' : undefined;
+  let estimatedCost = 0;
+  const lines = input.lines.map((line): RequisitionPreview['lines'][number] => {
+    const sku = line ? skus.get(line.skuId) : undefined;
+    const base = requisitionBaseQty(sku, line);
+    const qty = base.ok ? base.value : 0;
+    if (!base.ok) lineError ??= base.error;
+    else needs.set(line.skuId, roundQty((needs.get(line.skuId) ?? 0) + qty));
+    const unitCost = sku?.avgCost ?? 0;
+    const cost = roundBaisa(qty * unitCost);
+    estimatedCost += cost;
+    return { input: line, ...(sku ? { sku } : {}), ...(base.ok ? {} : { error: base.error }), qty, onHand: sku?.stockQty ?? 0, shortBy: 0, unitCost, estimatedCost: cost };
+  });
+  let inStock = true;
+  for (const row of lines) {
+    if (row.error) continue;
+    const required = needs.get(row.input.skuId) ?? 0;
+    if (coversStock(row.onHand, required)) continue;
+    row.shortBy = roundQty(required - row.onHand);
+    inStock = false;
+  }
+  const item = input.boqItemId ? data.boqItems.find((b) => b.id === input.boqItemId) : undefined;
+  let budget: RequisitionPreview['budget'];
+  if (item) {
+    let materialActual = 0;
+    for (const cost of data.projectCosts) if (cost.boqItemId === item.id && cost.type === 'material') materialActual += cost.amount;
+    const remaining = item.budget.material - materialActual;
+    budget = { item, materialBudget: item.budget.material, materialActual, remaining, remainingAfter: remaining - estimatedCost };
+  }
+  return { lines, estimatedCost, inStock, ...(lineError ? { lineError } : {}), ...(budget ? { budget } : {}) };
+}
+
+export interface SubcontractCertificatePreview extends SubcontractCertificateAmounts {
+  order: SubcontractOrder;
+  /** Σ gross certified before this certificate. */
+  certifiedBefore: Baisa;
+  /** Order value still uncertified — the most this certificate can be for. */
+  remaining: Baisa;
+  /** `certifySubcontractPayment` would answer `exceeds_order_value`. */
+  exceedsOrderValue: boolean;
+}
+
+/**
+ * The arithmetic of a subcontract payment certificate before it is issued: retention held, net, input VAT
+ * (VAT-registered subcontractors, at `vatRatePct` — pass `useVat().ratePct`) and the amount payable now.
+ */
+export function previewSubcontractCertificate(
+  data: Pick<ConstructionData, 'subcontractOrders' | 'subcontractPayments' | 'subcontractors'>,
+  orderId: string,
+  grossAmount: Baisa,
+  vatRatePct: number,
+): SubcontractCertificatePreview | undefined {
+  const order = data.subcontractOrders.find((o) => o.id === orderId);
+  if (!order) return undefined;
+  const subcontractor = data.subcontractors.find((s) => s.id === order.subcontractorId);
+  const totals = subcontractTotals(data, order);
+  return {
+    ...subcontractCertificateAmounts(grossAmount, order.retentionPct, subcontractor?.vatRegistered ?? false, vatRatePct),
+    order,
+    certifiedBefore: totals.certified,
+    remaining: totals.uncertified,
+    exceedsOrderValue: totals.certified + grossAmount > order.value,
+  };
 }
 
 /* -------------------------------------------------------------------------- */

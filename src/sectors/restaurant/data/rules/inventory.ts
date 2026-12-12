@@ -298,8 +298,8 @@ function recordWastage(
     ref: stored.number,
     refType: REF_TYPES.wastage,
     dimension: stored.branchId,
-    memo_en: `${what.en} — ${REASON_TEXT[stored.reason].en}`,
-    memo_ar: `${what.ar} — ${REASON_TEXT[stored.reason].ar}`,
+    memo_en: `${what.en} (${REASON_TEXT[stored.reason].en})`,
+    memo_ar: `${what.ar} (${REASON_TEXT[stored.reason].ar})`,
   });
   tx.audit(
     'stock',

@@ -5,7 +5,7 @@
  */
 import { formatOMR, percentOf, roundBaisa } from '@/core/money';
 import { err, ok, type ISODate, type Result } from '@/core/types';
-import { computeIpc, dlpEndDate, dueDateFrom, retentionPosition, settlementStatus } from '../calc';
+import { approvedVariationsValue, computeIpc, dlpEndDate, dueDateFrom, retentionPosition, settlementStatus } from '../calc';
 import { LEDGER } from '../ledger';
 import { CAN } from '../permissions';
 import type { Tx } from '../tx';
@@ -25,10 +25,24 @@ import { buildPayment, clean, isDate, isPct, type PaymentError } from './shared'
 /*  Variation orders                                                          */
 /* -------------------------------------------------------------------------- */
 
+/** Revised contract value if a variation of `amount` were approved on top of those already approved. */
+const revisedWith = (tx: Tx, project: Project, amount: number): number =>
+  project.contractValue + approvedVariationsValue(tx.data, project.id) + amount;
+
 export function proposeVariation(
   tx: Tx,
   input: VariationInput,
-): Result<VariationOrder, 'forbidden' | 'not_found' | 'project_not_active' | 'invalid_input' | 'invalid_amount' | 'invalid_date' | 'future_date'> {
+): Result<
+  VariationOrder,
+  | 'forbidden'
+  | 'not_found'
+  | 'project_not_active'
+  | 'invalid_input'
+  | 'invalid_amount'
+  | 'variation_exceeds_contract'
+  | 'invalid_date'
+  | 'future_date'
+> {
   if (!tx.can(CAN.proposeVariation)) return err('forbidden');
   const project = tx.find('projects', input?.projectId);
   if (!project) return err('not_found');
@@ -37,6 +51,8 @@ export function proposeVariation(
   const description_en = clean(input.description_en);
   if (!description_ar || !description_en) return err('invalid_input');
   if (!Number.isInteger(input.amount) || input.amount === 0) return err('invalid_amount');
+  // An omission can take out no more than what is left of the contract.
+  if (revisedWith(tx, project, input.amount) < 0) return err('variation_exceeds_contract');
   const date = input.date ?? tx.today;
   if (!isDate(date) || date < project.startDate) return err('invalid_date');
   if (date > tx.today) return err('future_date');
@@ -66,18 +82,21 @@ export function proposeVariation(
   return ok(variation);
 }
 
-export function approveVariation(tx: Tx, variationId: string): Result<VariationOrder, 'forbidden' | 'not_found' | 'invalid_status'> {
+export function approveVariation(
+  tx: Tx,
+  variationId: string,
+): Result<VariationOrder, 'forbidden' | 'not_found' | 'invalid_status' | 'variation_exceeds_contract'> {
   if (!tx.can(CAN.approveVariation)) return err('forbidden');
   const current = tx.find('variations', variationId);
   if (!current) return err('not_found');
   if (current.status !== 'proposed') return err('invalid_status');
   const project = tx.find('projects', current.projectId);
   if (!project) return err('not_found');
+  // Other omissions may have been approved since this one was proposed.
+  const revised = revisedWith(tx, project, current.amount);
+  if (revised < 0) return err('variation_exceeds_contract');
   const next: VariationOrder = { ...current, status: 'approved', decidedDate: tx.today, decidedBy: tx.userId };
   tx.put('variations', next);
-  const revised =
-    project.contractValue +
-    tx.data.variations.reduce((s, v) => (v.projectId === project.id && v.status === 'approved' ? s + v.amount : s), 0);
   tx.log(
     'approve',
     'variation',

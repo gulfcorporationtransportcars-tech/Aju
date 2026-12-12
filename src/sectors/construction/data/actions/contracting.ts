@@ -3,9 +3,18 @@
  * projects, BOQ, job cost, site requisitions, site logs, equipment, subcontracts.
  * Each rule is a function of a `Tx`; `store.ts` exposes them as live actions.
  */
-import { formatOMR, lineTotal, percentOf } from '@/core/money';
+import { formatAmount, formatOMR, lineTotal, percentOf } from '@/core/money';
 import { err, ok, type Baisa, type ISODate, type Result } from '@/core/types';
-import { allocationDays, isCertified, laborCostOf, manpowerRowCost, retentionPosition, subcontractTotals } from '../calc';
+import {
+  allocationDays,
+  isCertified,
+  laborCostOf,
+  manpowerRowCost,
+  requisitionBaseQty,
+  retentionPosition,
+  subcontractCertificateAmounts,
+  subcontractTotals,
+} from '../calc';
 import { LEDGER, type LedgerCode } from '../ledger';
 import { CAN } from '../permissions';
 import type { Tx } from '../tx';
@@ -45,7 +54,7 @@ import type {
   Unit,
   Weather,
 } from '../types';
-import { roundQty, unitFactor } from '../units';
+import { roundQty } from '../units';
 import {
   addNeed,
   applyPayment,
@@ -380,7 +389,7 @@ export function setBoqProgress(
   if (!project) return err('not_found');
   if (project.status === 'closed') return err('invalid_status');
   if (!isPct(progressPct)) return err('invalid_input');
-  const next: BoqItem = { ...current, progressPct, progressUpdatedAt: tx.now };
+  const next: BoqItem = { ...current, progressPct, progressUpdatedAt: tx.now, progressAsOf: tx.today };
   tx.put('boqItems', next);
   tx.log(
     'update',
@@ -491,14 +500,10 @@ export function createRequisition(
 
   const lines: RequisitionLine[] = [];
   for (const line of input.lines) {
-    const sku = tx.find('skus', line.skuId);
-    if (!sku) return err('not_found');
-    if (!sku.active) return err('sku_inactive');
-    const factor = unitFactor(sku, line.unit ?? sku.baseUnit);
-    if (factor === undefined) return err('invalid_unit');
-    if (!isQty(line.qty)) return err('invalid_lines');
-    const qty = roundQty(line.qty * factor);
-    if (qty <= 0) return err('invalid_lines');
+    const sku = line ? tx.find('skus', line.skuId) : undefined;
+    const base = requisitionBaseQty(sku, line);
+    if (!base.ok || !sku) return base.ok ? err('not_found') : base;
+    const qty = base.value;
     const existing = lines.find((l) => l.skuId === sku.id);
     if (existing) existing.qty = roundQty(existing.qty + qty);
     else {
@@ -787,13 +792,27 @@ function laborByItem(rows: readonly ManpowerRow[]): Map<string, Baisa> {
   return map;
 }
 
-function applyProgress(tx: Tx, updates: readonly BoqProgressUpdate[]): void {
+/**
+ * Apply a site report's BOQ progress updates as of the report's date. A figure that already refers to a LATER day
+ * (a newer report, or the QS's own entry) is left alone: a back-dated or amended old report never takes progress —
+ * and with it the next certificate — backwards. Returns how many updates were applied and how many were superseded.
+ */
+function applyProgress(tx: Tx, updates: readonly BoqProgressUpdate[], asOf: ISODate): { applied: number; superseded: number } {
+  let applied = 0;
+  let superseded = 0;
   for (const update of updates) {
     const item = tx.find('boqItems', update.boqItemId);
-    if (item && item.progressPct !== update.progressPct) {
-      tx.put('boqItems', { ...item, progressPct: update.progressPct, progressUpdatedAt: tx.now });
+    if (!item) continue;
+    if (item.progressAsOf !== undefined && item.progressAsOf > asOf) {
+      superseded += 1;
+      continue;
+    }
+    applied += 1;
+    if (item.progressPct !== update.progressPct || item.progressAsOf !== asOf) {
+      tx.put('boqItems', { ...item, progressPct: update.progressPct, progressUpdatedAt: tx.now, progressAsOf: asOf });
     }
   }
+  return { applied, superseded };
 }
 
 export const siteLogNumber = (projectCode: string, date: ISODate): string =>
@@ -851,7 +870,7 @@ export function addSiteLog(tx: Tx, input: SiteLogInput): Result<SiteLog, SiteLog
       createdBy: tx.userId,
     });
   }
-  applyProgress(tx, progressUpdates);
+  const progress = applyProgress(tx, progressUpdates, date);
   tx.post({
     date,
     category: LEDGER.SITE_LABOR,
@@ -871,7 +890,7 @@ export function addSiteLog(tx: Tx, input: SiteLogInput): Result<SiteLog, SiteLog
       en: `Logged site report for ${project.code} on ${date}: ${headcount} workers, labour ${formatOMR(laborCost, 'en')}, ${progressUpdates.length} progress update(s)`,
       ar: `تسجيل تقرير الموقع للمشروع ${project.code} بتاريخ ${date}: ${headcount} عاملاً، أجور ${formatOMR(laborCost, 'ar')}، ${progressUpdates.length} تحديث للإنجاز`,
     },
-    { project: project.code, headcount, laborCost },
+    { project: project.code, headcount, laborCost, progressApplied: progress.applied, progressSuperseded: progress.superseded },
   );
   return ok(log);
 }
@@ -939,7 +958,7 @@ export function updateSiteLog(
     memo_en: `Site labour correction ${project.code} — ${current.date}`,
     memo_ar: `تصحيح عمالة موقع المشروع ${project.code} — ${current.date}`,
   });
-  if (patch.progressUpdates !== undefined) applyProgress(tx, progressUpdates);
+  if (patch.progressUpdates !== undefined) applyProgress(tx, progressUpdates, current.date);
   tx.log(
     'update',
     'site_log',
@@ -1053,12 +1072,18 @@ type AllocationError =
   | 'not_found'
   | 'project_not_active'
   | 'invalid_date'
+  | 'future_date'
   | 'invalid_amount'
   | 'equipment_unavailable';
 
+/**
+ * `immediate`: the machine goes on site now (direct allocation), so the first day cannot be in the future.
+ * A request may name a later day. Either way the machine cannot be charged to a project before it started.
+ */
 function draftAllocation(
   tx: Tx,
   input: AllocationInput,
+  immediate: boolean,
 ): Result<{ equipment: Equipment; project: Project; allocation: Omit<EquipmentAllocation, 'status' | 'number'> }, AllocationError> {
   const equipment = tx.find('equipment', input?.equipmentId);
   const project = tx.find('projects', input?.projectId);
@@ -1068,7 +1093,8 @@ function draftAllocation(
   const item = boqItemOf(tx, project.id, input.boqItemId);
   if (item === null) return err('not_found');
   const from = input.from ?? tx.today;
-  if (!isDate(from)) return err('invalid_date');
+  if (!isDate(from) || from < project.startDate) return err('invalid_date');
+  if (immediate && from > tx.today) return err('future_date');
   if (input.plannedTo !== undefined && (!isDate(input.plannedTo) || input.plannedTo < from)) return err('invalid_date');
   const dailyRate = input.dailyRate ?? equipment.dailyRate;
   if (!isMoney(dailyRate)) return err('invalid_amount');
@@ -1091,9 +1117,19 @@ function draftAllocation(
   });
 }
 
+/**
+ * A machine is on one site at a time — in hindsight too: a back-dated first day cannot fall inside an earlier
+ * stay of the same machine (its days would be charged twice). Handing it over on the day it was released is fine.
+ */
+function overlapsEarlierStay(tx: Tx, equipmentId: string, from: ISODate): boolean {
+  return tx.data.equipmentAllocations.some(
+    (a) => a.equipmentId === equipmentId && a.status === 'released' && a.to !== undefined && a.to >= a.from && from < a.to,
+  );
+}
+
 export function requestEquipment(tx: Tx, input: AllocationInput): Result<EquipmentAllocation, AllocationError> {
   if (!tx.can(CAN.requestEquipment)) return err('forbidden');
-  const draft = draftAllocation(tx, input);
+  const draft = draftAllocation(tx, input, false);
   if (!draft.ok) return draft;
   const { equipment, project } = draft.value;
   const allocation: EquipmentAllocation = { ...draft.value.allocation, number: tx.number('EQA'), status: 'requested' };
@@ -1107,10 +1143,11 @@ export function requestEquipment(tx: Tx, input: AllocationInput): Result<Equipme
 
 export function allocateEquipment(tx: Tx, input: AllocationInput): Result<EquipmentAllocation, AllocationError> {
   if (!tx.can(CAN.manageEquipment)) return err('forbidden');
-  const draft = draftAllocation(tx, input);
+  const draft = draftAllocation(tx, input, true);
   if (!draft.ok) return draft;
   const { equipment, project } = draft.value;
   if (equipment.status !== 'available') return err('equipment_unavailable');
+  if (overlapsEarlierStay(tx, equipment.id, draft.value.allocation.from)) return err('equipment_unavailable');
   const allocation: EquipmentAllocation = {
     ...draft.value.allocation,
     number: tx.number('EQA'),
@@ -1145,6 +1182,7 @@ export function approveEquipmentRequest(
   if (!equipment || !project) return err('not_found');
   if (!isLive(project)) return err('project_not_active');
   if (equipment.status !== 'available' || !equipment.active) return err('equipment_unavailable');
+  if (overlapsEarlierStay(tx, equipment.id, current.from)) return err('equipment_unavailable');
   const next: EquipmentAllocation = { ...current, status: 'active', approvedBy: tx.userId };
   tx.put('equipmentAllocations', next);
   tx.put('equipment', { ...equipment, status: 'allocated' });
@@ -1193,10 +1231,14 @@ export function releaseEquipment(
   const project = tx.find('projects', current.projectId);
   if (!equipment || !project) return err('not_found');
   const to = opts.date ?? tx.today;
-  if (!isDate(to) || to < current.from) return err('invalid_date');
+  if (!isDate(to)) return err('invalid_date');
   if (to > tx.today) return err('future_date');
+  // A booking that has not started yet (approved for a later day) can still be released: it never went to
+  // site, so nothing is charged. Once on site, the last day cannot precede the first.
+  const started = current.from <= tx.today;
+  if (started && to < current.from) return err('invalid_date');
 
-  const days = allocationDays(current.from, to);
+  const days = started ? allocationDays(current.from, to) : 0;
   const cost = days * current.dailyRate;
   const next: EquipmentAllocation = { ...current, status: 'released', to, cost, releasedBy: tx.userId };
   tx.put('equipmentAllocations', next);
@@ -1212,8 +1254,8 @@ export function releaseEquipment(
       ref: current.number,
       source: 'equipment',
       refId: current.id,
-      description_ar: `${equipment.name_ar} — ${days} يوم × ${current.dailyRate / 1000}`,
-      description_en: `${equipment.name_en} — ${days} day(s) × ${current.dailyRate / 1000}`,
+      description_ar: `${equipment.name_ar} — ${days} يوم × ${formatAmount(current.dailyRate)}`,
+      description_en: `${equipment.name_en} — ${days} day(s) × ${formatAmount(current.dailyRate)}`,
       createdBy: tx.userId,
     });
   }
@@ -1414,10 +1456,12 @@ export function certifySubcontractPayment(
   const totals = subcontractTotals(tx.data, order);
   if (totals.certified + input.grossAmount > order.value) return err('exceeds_order_value');
 
-  const gross = input.grossAmount;
-  const retention = percentOf(gross, order.retentionPct);
-  const net = gross - retention;
-  const vat = subcontractor.vatRegistered ? percentOf(gross, tx.vat.ratePct) : 0;
+  const { gross, retention, net, vat, payable } = subcontractCertificateAmounts(
+    input.grossAmount,
+    order.retentionPct,
+    subcontractor.vatRegistered,
+    tx.vat.ratePct,
+  );
   const certificate: SubcontractPayment = {
     id: tx.id('spc'),
     number: tx.number('SPC'),
@@ -1429,7 +1473,7 @@ export function certifySubcontractPayment(
     retention,
     net,
     vat,
-    payable: net + vat,
+    payable,
     payments: [],
     paidAmount: 0,
     status: 'unpaid',

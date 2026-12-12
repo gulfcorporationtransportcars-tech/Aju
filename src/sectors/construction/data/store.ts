@@ -323,8 +323,9 @@ export const recordCustomerPayment = action(trading.recordCustomerPayment);
 /**
  * Void a tax invoice (manager only; a reason is required). A credit invoice with payments cannot be voided.
  * Counter sale: the goods return to stock at the cost they left at. Order invoice: its challans become
- * invoiceable again. The ledger postings of the invoice are reversed (an invoice of an earlier month that only
- * the opening baseline covers gets negative postings dated today instead).
+ * invoiceable again. A paid cash invoice is refunded: `paidAmount` becomes 0 and `refundedAmount` records what
+ * was handed back (`payments` keeps the receipts). The ledger postings of the invoice are reversed (an invoice of
+ * an earlier month that only the opening baseline covers gets negative postings dated today instead).
  * Errors: `forbidden` · `not_found` · `invalid_status` (already void) · `reason_required` · `has_payments`.
  */
 export const voidInvoice = action(trading.voidInvoice);
@@ -350,15 +351,16 @@ export const removeSupplierPrice = action(procurement.removeSupplierPrice);
 
 /**
  * Draft a purchase order `PO-` (manager, procurement officer). Line cost defaults to the supplier's list price
- * for that unit, else the SKU's last purchase / average cost.
- * Errors: `forbidden` · `not_found` · `supplier_inactive` · `invalid_date` · `invalid_lines` · `invalid_unit`.
+ * for that unit, else the SKU's last purchase / average cost (`previewPurchase` shows the same figures).
+ * Errors: `forbidden` · `not_found` · `supplier_inactive` · `invalid_date` · `invalid_lines` · `invalid_unit` ·
+ * `sku_inactive`.
  */
 export const createPurchaseOrder = action(procurement.createPurchaseOrder);
 
 /**
  * Revise a DRAFT purchase order.
  * Errors: `forbidden` · `not_found` · `invalid_status` · `supplier_inactive` · `invalid_date` · `invalid_lines` ·
- * `invalid_unit`.
+ * `invalid_unit` · `sku_inactive`.
  */
 export const updatePurchaseOrder = action(procurement.updatePurchaseOrder);
 
@@ -514,7 +516,8 @@ export const issueRequisition = action(contracting.issueRequisition);
 /**
  * Save the daily site report of an active project (site engineer, manager) — one per project per day.
  * Manpower cost `Σ count × dailyRate × hours / 8` becomes `labor` job cost (per BOQ item when the row names
- * one) and a `SITE_LABOR` posting; the BOQ progress updates are applied.
+ * one) and a `SITE_LABOR` posting; the BOQ progress updates are applied as of the report's date — a back-dated
+ * report never overrides a progress figure that refers to a later day (`BoqItem.progressAsOf`).
  * Errors: `forbidden` · `not_found` · `project_not_active` · `invalid_input` · `invalid_date` · `future_date` ·
  * `duplicate_site_log`.
  */
@@ -522,7 +525,7 @@ export const addSiteLog = action(contracting.addSiteLog);
 
 /**
  * Amend a site report. A changed attendance posts the DIFFERENCE in labour cost today (job cost and ledger are
- * append-only); new progress updates are applied.
+ * append-only); new progress updates are applied unless a later figure has superseded them.
  * Errors: `forbidden` · `not_found` · `invalid_status` (closed project) · `invalid_input`.
  */
 export const updateSiteLog = action(contracting.updateSiteLog);
@@ -544,20 +547,24 @@ export const setEquipmentStatus = action(contracting.setEquipmentStatus);
 
 /**
  * Ask for a machine on an active project (site engineer, manager). Creates an allocation in status
- * `requested` for the manager to approve — nothing is reserved yet.
+ * `requested` for the manager to approve — nothing is reserved yet. The first day may be in the future, never
+ * before the project's start date.
  * Errors: `forbidden` · `not_found` · `project_not_active` · `invalid_date` · `invalid_amount` · `equipment_unavailable`.
  */
 export const requestEquipment = action(contracting.requestEquipment);
 
 /**
  * Allocate an AVAILABLE machine to an active project straight away (manager). The machine becomes `allocated`
- * and accrues `days × daily rate` (see `allocationCostToDate`) until it is released.
- * Errors: `forbidden` · `not_found` · `project_not_active` · `invalid_date` · `invalid_amount` · `equipment_unavailable`.
+ * and accrues `days × daily rate` (see `allocationCostToDate`) until it is released. `from` defaults to today and
+ * may be back-dated — not before the project started, and not into an earlier stay of the same machine.
+ * Errors: `forbidden` · `not_found` · `project_not_active` · `invalid_date` · `future_date` · `invalid_amount` ·
+ * `equipment_unavailable`.
  */
 export const allocateEquipment = action(contracting.allocateEquipment);
 
 /**
- * Approve an equipment request (manager) — the allocation becomes `active`.
+ * Approve an equipment request (manager) — the allocation becomes `active` from the day requested and the
+ * machine is reserved.
  * Errors: `forbidden` · `not_found` · `invalid_status` · `project_not_active` · `equipment_unavailable`.
  */
 export const approveEquipmentRequest = action(contracting.approveEquipmentRequest);
@@ -567,7 +574,8 @@ export const rejectEquipmentRequest = action(contracting.rejectEquipmentRequest)
 
 /**
  * Release a machine from site (site engineer, manager). Cost = days on site (first and last day included) ×
- * daily rate → `equipment` job cost + `EQUIPMENT` posting; the machine becomes available.
+ * daily rate → `equipment` job cost + `EQUIPMENT` posting; the machine becomes available. A booking approved
+ * for a later day can be released before it starts: nothing is charged.
  * Errors: `forbidden` · `not_found` · `invalid_status` · `invalid_date` · `future_date`.
  */
 export const releaseEquipment = action(contracting.releaseEquipment);
@@ -594,7 +602,8 @@ export const updateSubcontractProgress = action(contracting.updateSubcontractPro
 
 /**
  * Certify a subcontract payment `SPC-` (manager, QS). Cumulative certified cannot exceed the order value;
- * retention held = gross × retention %; payable = gross − retention + VAT (VAT-registered subcontractors).
+ * retention held = gross × retention %; payable = gross − retention + VAT (VAT-registered subcontractors) —
+ * `previewSubcontractCertificate` shows the figures beforehand.
  * Posts the GROSS as `subcontract` job cost and `SUBCONTRACT` (+ input VAT).
  * Errors: `forbidden` · `not_found` · `invalid_status` · `invalid_amount` · `invalid_input` (reference) ·
  * `exceeds_order_value` · `invalid_date` · `future_date`.
@@ -621,15 +630,15 @@ export const closeSubcontractOrder = action(contracting.closeSubcontractOrder);
 
 /**
  * Propose a variation order `VO-` (manager, QS) on an active / on-hold project — positive for additions,
- * negative for omissions.
- * Errors: `forbidden` · `not_found` · `project_not_active` · `invalid_input` · `invalid_amount` · `invalid_date` ·
- * `future_date`.
+ * negative for omissions (an omission cannot take the revised contract value below zero).
+ * Errors: `forbidden` · `not_found` · `project_not_active` · `invalid_input` · `invalid_amount` ·
+ * `variation_exceeds_contract` · `invalid_date` · `future_date`.
  */
 export const proposeVariation = action(billing.proposeVariation);
 
 /**
  * Approve a proposed variation (MANAGER ONLY). It now counts in the revised contract value and is billed by
- * its completion %. Errors: `forbidden` · `not_found` · `invalid_status`.
+ * its completion %. Errors: `forbidden` · `not_found` · `invalid_status` · `variation_exceeds_contract`.
  */
 export const approveVariation = action(billing.approveVariation);
 

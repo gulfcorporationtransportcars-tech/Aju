@@ -2,9 +2,9 @@
  * Business rules — procurement, goods receipt and supplier payables (S42).
  * Each rule is a function of a `Tx`; `store.ts` exposes them as live actions.
  */
-import { formatOMR, lineTotal, percentOf, roundBaisa } from '@/core/money';
+import { formatOMR, lineTotal } from '@/core/money';
 import { err, ok, type Baisa, type ISODate, type Result } from '@/core/types';
-import { dueDateFrom } from '../calc';
+import { dueDateFrom, pricePurchaseLine, purchaseTotals, type PurchaseLineError } from '../calc';
 import { LEDGER } from '../ledger';
 import { CAN } from '../permissions';
 import type { Tx } from '../tx';
@@ -23,7 +23,7 @@ import type {
   SupplierInput,
   SupplierPrice,
 } from '../types';
-import { roundQty, unitFactor } from '../units';
+import { roundQty } from '../units';
 import { applyPayment, buildPayment, clean, isDate, isMoney, isQty, moveStock, type PaymentError } from './shared';
 
 const CATEGORIES = ['cement', 'steel', 'blocks', 'timber', 'aggregates', 'plumbing', 'electrical', 'paints', 'hardware'];
@@ -174,45 +174,25 @@ export function removeSupplierPrice(
 /*  Purchase orders                                                           */
 /* -------------------------------------------------------------------------- */
 
-type PoLineError = 'invalid_lines' | 'invalid_unit' | 'not_found';
+type PoLineError = PurchaseLineError;
 type PoError = 'forbidden' | 'not_found' | 'supplier_inactive' | 'invalid_date' | 'invalid_status' | PoLineError;
 
+/** Validate and cost the lines of a purchase order (`pricePurchaseLine` is the single costing rule). */
 function buildPoLines(tx: Tx, supplierId: string, inputs: readonly PurchaseLineInput[]): Result<PurchaseOrderLine[], PoLineError> {
   if (!Array.isArray(inputs) || inputs.length === 0) return err('invalid_lines');
   const lines: PurchaseOrderLine[] = [];
   for (const input of inputs) {
-    const sku = tx.find('skus', input.skuId);
-    if (!sku) return err('not_found');
-    const factor = unitFactor(sku, input.unit);
-    if (factor === undefined) return err('invalid_unit');
-    const listed = tx.find('supplierPrices', supplierPriceId(supplierId, sku.id));
-    const basePrice = listed?.unitCost ?? sku.lastPurchaseCost ?? sku.avgCost;
-    const unitCost = input.unitCost ?? roundBaisa(basePrice * factor);
-    if (!isQty(input.qty) || !isMoney(unitCost)) return err('invalid_lines');
-    const qty = roundQty(input.qty);
-    if (qty <= 0) return err('invalid_lines');
-    lines.push({
-      id: tx.id('pl'),
-      skuId: sku.id,
-      skuCode: sku.code,
-      name_ar: sku.name_ar,
-      name_en: sku.name_en,
-      unit: input.unit,
-      factor,
-      qty,
-      baseQty: roundQty(qty * factor),
-      unitCost,
-      amount: lineTotal(unitCost, qty),
-      receivedQty: 0,
-    });
+    const sku = input ? tx.find('skus', input.skuId) : undefined;
+    const listed = sku ? tx.find('supplierPrices', supplierPriceId(supplierId, sku.id)) : undefined;
+    const priced = pricePurchaseLine(sku, input, listed?.unitCost);
+    if (!priced.ok) return priced;
+    lines.push({ id: tx.id('pl'), ...priced.value, receivedQty: 0 });
   }
   return ok(lines);
 }
 
 function poMoney(tx: Tx, supplier: Supplier, lines: readonly PurchaseOrderLine[]): Pick<PurchaseOrder, 'subtotal' | 'vat' | 'total'> {
-  const subtotal = lines.reduce((s, l) => s + l.amount, 0);
-  const vat = supplier.vatRegistered ? percentOf(subtotal, tx.vat.ratePct) : 0;
-  return { subtotal, vat, total: subtotal + vat };
+  return purchaseTotals(lines, supplier.vatRegistered, tx.vat);
 }
 
 export function createPurchaseOrder(tx: Tx, input: PurchaseOrderInput): Result<PurchaseOrder, Exclude<PoError, 'invalid_status'>> {
@@ -464,8 +444,7 @@ export function receiveGoods(
       avgCostAfter: after.avgCost,
     });
   }
-  const net = grnLines.reduce((s, l) => s + l.amount, 0);
-  const vat = supplier.vatRegistered ? percentOf(net, tx.vat.ratePct) : 0;
+  const { subtotal: net, vat } = purchaseTotals(grnLines, supplier.vatRegistered, tx.vat);
   const grn: Grn = {
     id,
     number,

@@ -3,6 +3,7 @@
  * a success updates the store, posts to the ledger where money is incurred
  * and writes exactly one audit entry.
  */
+import { verifyManagerPin } from '@/core/auth';
 import { nowISO, todayISO, toOmanDate } from '@/core/date';
 import { postLedgerMany } from '@/core/ledger';
 import { uid } from '@/core/lib/ids';
@@ -478,11 +479,16 @@ export function unassignTrip(tripId: string): Result<Trip, 'forbidden' | 'trip_n
  * `gate_pass_expired`), and a driver whose recorded port pass has lapsed is
  * stopped too (`driver_port_pass_expired`). Only these can be overridden: a
  * logistics manager passes `{ override: true }`; anyone else gets
- * `override_forbidden`.
+ * `override_forbidden` — unless a manager approves at the dispatcher's desk
+ * by keying in an approval PIN (`{ override: true, managerPin }`, checked
+ * with `verifyManagerPin`). The override records the approving manager.
  *
  * On success the truck, trailer and driver go `on_trip`.
  */
-export function dispatchTrip(tripId: string, opts: { override?: boolean; note?: TextInput } = {}): Result<Trip, DispatchTripError> {
+export function dispatchTrip(
+  tripId: string,
+  opts: { override?: boolean; note?: TextInput; managerPin?: string } = {},
+): Result<Trip, DispatchTripError> {
   if (!can('trips')) return err('forbidden');
   opts = opts ?? {};
   const data = useLogistics.getState();
@@ -493,9 +499,13 @@ export function dispatchTrip(tripId: string, opts: { override?: boolean; note?: 
   const readiness = dispatchReadiness(data, trip, todayISO());
   if (readiness.blocking.length) return err(readiness.blocking[0].code);
   const overridden = readiness.overridable;
+  /** Employee id of the manager who approves the override: the signed-in manager, or the one whose PIN was keyed in. */
+  let approvedBy: string | null = null;
   if (overridden.length) {
     if (!opts.override) return err(overridden[0].code);
-    if (!can('approve')) return err('override_forbidden');
+    if (can('approve')) approvedBy = actorId();
+    else if (typeof opts.managerPin === 'string') approvedBy = verifyManagerPin('logistics', opts.managerPin)?.employeeId ?? null;
+    if (!approvedBy) return err('override_forbidden');
   }
 
   const now = nowISO();
@@ -504,7 +514,7 @@ export function dispatchTrip(tripId: string, opts: { override?: boolean; note?: 
     ...trip,
     status: 'dispatched',
     dispatchedAt: now,
-    dispatchOverride: overridden.length ? { by, at: now, issues: overridden.map((issue) => issue.code) } : null,
+    dispatchOverride: approvedBy ? { by: approvedBy, at: now, issues: overridden.map((issue) => issue.code) } : null,
     statusHistory: [...trip.statusHistory, event('dispatched', now, opts.note, trip.originId)],
     updatedAt: now,
     updatedBy: by,
@@ -526,7 +536,7 @@ export function dispatchTrip(tripId: string, opts: { override?: boolean; note?: 
             en: `Dispatched waybill ${updated.waybillNo} with a manager override`,
             ar: `إرسال بوليصة الشحن ${updated.waybillNo} بموافقة المدير`,
           },
-          meta: { override: true, issues: overridden.map((issue) => issue.code).join(',') },
+          meta: { override: true, issues: overridden.map((issue) => issue.code).join(','), approvedBy },
         }
       : {
           action: 'status',

@@ -19,7 +19,7 @@
 import { audit } from '@/core/audit';
 import { canAccessWorkspace, getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
 import { nowISO } from '@/core/date';
-import { postLedger, reverseLedgerByRef } from '@/core/ledger';
+import { postLedger, postLedgerMany, reverseLedgerByRef } from '@/core/ledger';
 import { uid } from '@/core/lib/ids';
 import { ensureDocSequence, nextDocNumber } from '@/core/numbering';
 import { getVatConfig } from '@/core/settings';
@@ -158,10 +158,18 @@ function run<T, E extends string>(rule: Rule<T, E>): Result<T, E> {
   const tx = new Tx(useRestaurant.getState(), liveEnv);
   const result = rule(tx);
   if (!result.ok) return result;
-  if (tx.changed) useRestaurant.setState(tx.data, true);
+  if (tx.changed) {
+    try {
+      useRestaurant.setState(tx.data, true);
+    } catch (error) {
+      // The state is already updated in memory; only writing it to storage failed (quota). Keep trading —
+      // the ledger and the audit trail must still record what happened.
+      console.error('[restaurant] the store could not be saved to this device', error);
+    }
+  }
   for (const effect of tx.effects) {
     if (effect.kind === 'post') postLedger(effect.input);
-    else reverseLedgerByRef(effect.ref, effect.memo);
+    else if (reverseLedgerByRef(effect.ref, effect.memo) === 0) postLedgerMany(effect.otherwise);
   }
   for (const event of tx.audits) audit(event);
   return result;

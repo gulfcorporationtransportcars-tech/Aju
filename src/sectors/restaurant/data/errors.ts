@@ -181,6 +181,7 @@ export type BranchError =
   | 'license_required'
   | 'invalid_tables'
   | 'table_occupied'
+  | 'branch_has_open_orders'
   | 'branch_inactive';
 /** `updateDeliveryChannel` */
 export type ChannelError = AccessError | 'channel_not_found' | 'invalid_commission';

@@ -27,7 +27,7 @@ export function StatusMessage({ icon: Icon, title, children, actions, tone = 'ne
         <Icon className="size-7" aria-hidden="true" />
       </span>
       <h1 className="mt-5 text-xl font-semibold text-ink">{title}</h1>
-      {children != null ? <div className="mt-2 text-sm text-ink-2">{children}</div> : null}
+      {children != null ? <div className="mt-2 text-sm text-balance text-ink-2">{children}</div> : null}
       {actions != null ? <div className="mt-6 flex flex-wrap items-center justify-center gap-2">{actions}</div> : null}
     </div>
   );

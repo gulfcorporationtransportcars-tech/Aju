@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { COMPANY } from './company';
-import { persistConfig } from './lib/persist';
+import { persistConfig, syncAcrossTabs } from './lib/persist';
 import type { Lang, Theme } from './types';
 
 export interface SettingsState {
@@ -52,6 +52,9 @@ export const useSettings = create<SettingsState>()(
     persistConfig<SettingsState>('settings', { version: 1 }),
   ),
 );
+
+// Language, theme and VAT settings follow the device: a change in one window reaches the others.
+syncAcrossTabs(useSettings);
 
 /** Reflect language + theme on the document element (lang, dir, dark class). */
 export function applyDocumentSettings(lang: Lang, theme: Theme): void {

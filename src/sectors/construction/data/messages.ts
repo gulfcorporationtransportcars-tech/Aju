@@ -497,6 +497,7 @@ export const errorMessages: Record<PlainError, Msg> = {
   already_released: { en: 'This retention release has already been made.', ar: 'تم الإفراج عن هذا المحتجز من قبل.' },
   nothing_to_release: { en: 'There is no retention to release.', ar: 'لا يوجد محتجز للإفراج عنه.' },
   retention_outstanding: { en: 'Retention is still held on this project. Release it before closing the project.', ar: 'ما زالت هناك محتجزات على هذا المشروع. أفرج عنها قبل إقفاله.' },
+  variation_exceeds_contract: { en: 'This omission is larger than what is left of the contract value. Reduce the amount.', ar: 'قيمة هذا الحذف أكبر من المتبقي من قيمة العقد. خفّض المبلغ.' },
 };
 
 const INSUFFICIENT_STOCK = 'insufficient_stock:';

@@ -484,12 +484,14 @@ function orderUsage(tx: Tx, lines: readonly OrderLine[]): Usage {
   return usage;
 }
 
-/** Queue the ledger postings of a receipt: revenue + output VAT by category, cost of goods, delivery commission. */
-function postReceipt(tx: Tx, order: Order, lines: readonly OrderLine[], totals: OrderTotals, cogs: Baisa, commission: Baisa): void {
-  const ref = order.receiptNo!;
-  const base = { ref, refType: REF_TYPES.receipt, dimension: order.branchId, date: toOmanDate(order.paidAt!) };
+type Posting = Parameters<Tx['post']>[0];
+
+/** The ledger postings of a receipt: revenue + output VAT by category, cost of goods, delivery commission. */
+function receiptPostings(tx: Tx, order: Order, lines: readonly OrderLine[], totals: OrderTotals, cogs: Baisa, commission: Baisa): Posting[] {
+  const base = { ref: order.receiptNo!, refType: REF_TYPES.receipt, dimension: order.branchId, date: toOmanDate(order.paidAt!) };
+  const postings: Posting[] = [];
   if (order.mode === 'delivery') {
-    tx.post({ ...base, category: LEDGER.DELIVERY_SALES, amount: totals.taxable + totals.exempt, vat: totals.vat });
+    postings.push({ ...base, category: LEDGER.DELIVERY_SALES, amount: totals.taxable + totals.exempt, vat: totals.vat });
   } else {
     const classes: RevenueClass[] = ['food', 'beverage'];
     const vatable = classes.map((c) => grossOfLines(lines.filter((l) => l.vatable && revenueClassOf(tx, l) === c)));
@@ -497,18 +499,19 @@ function postReceipt(tx: Tx, order: Order, lines: readonly OrderLine[], totals: 
     const taxableParts = vatable.some((v) => v > 0) ? allocate(totals.taxable, vatable) : [0, 0];
     const vatParts = vatable.some((v) => v > 0) ? allocate(totals.vat, vatable) : [0, 0];
     const exemptParts = exempt.some((v) => v > 0) ? allocate(totals.exempt, exempt) : [0, 0];
-    tx.post({ ...base, category: LEDGER.FOOD_SALES, amount: taxableParts[0]! + exemptParts[0]!, vat: vatParts[0]! });
-    tx.post({ ...base, category: LEDGER.BEVERAGE_SALES, amount: taxableParts[1]! + exemptParts[1]!, vat: vatParts[1]! });
+    postings.push({ ...base, category: LEDGER.FOOD_SALES, amount: taxableParts[0]! + exemptParts[0]!, vat: vatParts[0]! });
+    postings.push({ ...base, category: LEDGER.BEVERAGE_SALES, amount: taxableParts[1]! + exemptParts[1]!, vat: vatParts[1]! });
   }
-  tx.post({ ...base, category: LEDGER.FOOD_COST, amount: cogs });
+  postings.push({ ...base, category: LEDGER.FOOD_COST, amount: cogs });
   if (commission > 0) {
-    tx.post({
+    postings.push({
       ...base,
       category: LEDGER.DELIVERY_COMMISSION,
       amount: commission,
-      vat: tx.vat.vatEnabled ? percentOf(commission, tx.vat.ratePct) : 0,
+      vat: totals.ratePct > 0 ? percentOf(commission, totals.ratePct) : 0,
     });
   }
+  return postings;
 }
 
 /**
@@ -526,6 +529,7 @@ function postReceipt(tx: Tx, order: Order, lines: readonly OrderLine[], totals: 
  */
 export function payOrder(tx: Tx, orderId: string, tenders: readonly PaymentInput[]): Result<Order, PayError> {
   if (!tx.can('payments')) return err('forbidden');
+  if (!Array.isArray(tenders) || tenders.some((t) => !t || typeof t !== 'object')) return err('invalid_payment');
   const found = openOrderOf(tx, orderId);
   if (!found.ok) return found;
   let order = found.value;
@@ -563,7 +567,7 @@ export function payOrder(tx: Tx, orderId: string, tenders: readonly PaymentInput
     ...(commission > 0 ? { commission } : {}),
   };
   tx.put('orders', paid);
-  postReceipt(tx, paid, sold, totals, cogs, commission);
+  for (const posting of receiptPostings(tx, paid, sold, totals, cogs, commission)) tx.post(posting);
 
   const methods = Array.from(new Set(paid.payments.map((p) => p.method)));
   tx.audit(
@@ -644,8 +648,12 @@ export function voidOrder(tx: Tx, orderId: string, input: VoidOrderInput): Resul
     refund: { shiftId: shift.id, at: now, total, ...refunded, restocked },
   };
   tx.put('orders', next);
-  if (order.receiptNo) {
-    tx.reverse(order.receiptNo, { en: `Refund of receipt ${order.receiptNo}`, ar: `استرداد الإيصال ${order.receiptNo}` });
+  if (order.receiptNo && order.totals) {
+    tx.reverse(
+      order.receiptNo,
+      { en: `Refund of receipt ${order.receiptNo}`, ar: `استرداد الإيصال ${order.receiptNo}` },
+      receiptPostings(tx, order, activeLines(order), order.totals, order.cogs ?? 0, order.commission ?? 0),
+    );
   }
   if (restocked) returnUsage(tx, order.branchId, orderUsage(tx, activeLines(order)));
   else if (order.cogs) {
@@ -692,7 +700,7 @@ export function splitOrderByLines(
   const found = openOrderOf(tx, orderId);
   if (!found.ok) return found;
   const order = found.value;
-  if (groups.length === 0 || groups.some((g) => g.length === 0)) return err('invalid_split');
+  if (!Array.isArray(groups) || groups.length === 0 || groups.some((g) => !Array.isArray(g) || g.length === 0)) return err('invalid_split');
   if (order.discount?.kind === 'amount') return err('discount_blocks_split');
 
   // Quantity of every line that leaves the original bill, per group.
@@ -701,6 +709,7 @@ export function splitOrderByLines(
   for (const group of groups) {
     const moves: { lineId: string; qty: number }[] = [];
     for (const ref of group) {
+      if (!ref) return err('line_not_found');
       const lineId = typeof ref === 'string' ? ref : ref.lineId;
       const left = remaining.get(lineId);
       if (left === undefined) return err('line_not_found');
@@ -733,10 +742,8 @@ export function splitOrderByLines(
       waiterId: order.waiterId,
       parentOrderId: order.parentOrderId ?? order.id,
     };
-    if (order.tableId) {
-      child.tableId = order.tableId;
-      child.guests = 1;
-    }
+    // The guests stay counted on the original bill, so the table and the shift never count them twice.
+    if (order.tableId) child.tableId = order.tableId;
     if (order.sentAt) child.sentAt = order.sentAt;
     if (order.customerName) child.customerName = order.customerName;
     if (order.customerPhone) child.customerPhone = order.customerPhone;
