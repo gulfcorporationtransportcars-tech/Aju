@@ -343,25 +343,58 @@ export function switchWorkspace(workspace: WorkspaceId): boolean {
   return true;
 }
 
+/** Throttle identifier shared by every approval-PIN attempt in a department. */
+const APPROVAL_PIN_ID = 'approval-pin';
+
+/** Seconds remaining on the approval-PIN lock for this department (0 = not locked). */
+export function approvalPinLockSecondsRemaining(workspace: WorkspaceId): number {
+  return lockSecondsRemaining(workspace, APPROVAL_PIN_ID);
+}
+
 /**
  * Manager override: returns the approving manager when `pin` belongs to an
  * active manager of the department (or the super-admin). Used for POS
  * discounts, voids and other approval-gated actions.
+ *
+ * Wrong PINs are counted per department: after five in a row the check is
+ * locked for a minute (it returns `null` even for a correct PIN, and
+ * `approvalPinLockSecondsRemaining` gives the countdown), and the lock is
+ * written to the audit trail, so an approval cannot be obtained by guessing.
  */
 export function verifyManagerPin(workspace: WorkspaceId, pin: string): User | null {
-  if (!/^\d{4,6}$/.test(pin)) return null;
-  return (
-    useAuth
-      .getState()
-      .users.find(
-        (u) =>
-          u.active &&
-          !!u.pinHash &&
-          ROLES[u.role].manager &&
-          canAccessWorkspace(u, workspace) &&
-          u.pinHash === hashPin(pin, u.salt),
-      ) ?? null
-  );
+  const key = throttleKey(workspace, APPROVAL_PIN_ID);
+  if (isLocked(key)) return null;
+  const approver = /^\d{4,6}$/.test(pin)
+    ? useAuth
+        .getState()
+        .users.find(
+          (u) =>
+            u.active &&
+            !!u.pinHash &&
+            ROLES[u.role].manager &&
+            canAccessWorkspace(u, workspace) &&
+            u.pinHash === hashPin(pin, u.salt),
+        )
+    : undefined;
+  if (approver) {
+    attempts.delete(key);
+    return approver;
+  }
+  registerFailure(key);
+  if (isLocked(key)) {
+    audit({
+      action: 'reject',
+      entity: 'approval',
+      entityId: 'manager-pin',
+      workspace,
+      summary: {
+        en: `Approval PIN locked for one minute after ${MAX_FAILED_ATTEMPTS} wrong attempts in ${WORKSPACES[workspace].name.en}`,
+        ar: `إيقاف رمز الاعتماد لمدة دقيقة بعد ${MAX_FAILED_ATTEMPTS} محاولات خاطئة في ${WORKSPACES[workspace].name.ar}`,
+      },
+      meta: { attempts: MAX_FAILED_ATTEMPTS },
+    });
+  }
+  return null;
 }
 
 /* ---------------------------- user administration ------------------------- */

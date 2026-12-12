@@ -43,6 +43,8 @@ export const fm = defineMessages({
   change: { en: 'Change', ar: 'التغيّر' },
   changePct: { en: 'Change %', ar: 'نسبة التغيّر' },
   previousYear: { en: 'Previous year', ar: 'السنة السابقة' },
+  previousPeriod: { en: 'Comparison period', ar: 'فترة المقارنة' },
+  workspace: { en: 'Workspace', ar: 'مساحة العمل' },
   month: { en: 'Month', ar: 'الشهر' },
   period: { en: 'Period', ar: 'الفترة' },
   printedOn: { en: 'Prepared on', ar: 'تاريخ الإعداد' },
@@ -105,7 +107,6 @@ export const fm = defineMessages({
   expenseCategory: { en: 'Expense category', ar: 'بند المصروف' },
   noExpenses: { en: 'No expenses were posted in this period.', ar: 'لم تُقيَّد مصروفات في هذه الفترة.' },
   vatPosition: { en: 'VAT position', ar: 'موقف ضريبة القيمة المضافة' },
-  vatPositionHint: { en: 'From postings dated in the period', ar: 'من القيود المؤرخة ضمن الفترة' },
   vatSummaryLink: { en: 'VAT summary', ar: 'ملخص الضريبة' },
   sourceNoteTitle: { en: 'Where these figures come from', ar: 'مصدر هذه الأرقام' },
   sourceNote: {

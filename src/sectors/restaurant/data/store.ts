@@ -264,10 +264,13 @@ export function payOrder(orderId: string, payments: readonly PaymentInput[]): Re
 }
 
 /**
- * Void an order with a reason and manager approval. An open order is
- * cancelled. A paid order is refunded out of the open shift: its ledger
- * postings are reversed and the cash part lowers the drawer's expected cash;
- * the stock is not returned (the food was made) unless `restock` is set.
+ * Void an order. An open order nothing of which was fired to the kitchen is
+ * simply discarded (no reason, no approval — `orderNeedsVoidApproval(order)`
+ * tells which case applies). Otherwise a reason and manager approval are
+ * needed: an open order is cancelled; a paid order is refunded out of the open
+ * shift — its ledger postings are reversed and the cash part lowers the
+ * drawer's expected cash; the stock is not returned (the food was made) unless
+ * `restock` is set.
  */
 export function voidOrder(orderId: string, input: VoidOrderInput): Result<Order, VoidOrderError> {
   return run((tx) => pos.voidOrder(tx, orderId, input));

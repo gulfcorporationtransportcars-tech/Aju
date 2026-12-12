@@ -133,7 +133,10 @@ describe('closeShift — blind count', () => {
     const refunded = must(payOrder(takeaway([CAKE]).id, [{ method: 'cash', amount: 2000 }]));
     must(voidOrder(refunded.id, { reason: 'Hair in the cake', managerPin: MANAGER_PIN }));
     const cancelled = takeaway([KARAK, KARAK]);
+    fire(cancelled.id);
     must(voidOrder(cancelled.id, { reason: 'Walked out', managerPin: MANAGER_PIN }));
+    // An order discarded before anything was fired is not a void on the report.
+    must(voidOrder(takeaway([KARAK]).id, { reason: '' }));
     const kept = dineIn(2, [LATTE, KARAK]);
     fire(kept.id);
     must(voidLine(kept.id, orderById(kept.id).lines[1]!.id, { reason: 'Spilled', managerPin: MANAGER_PIN }));

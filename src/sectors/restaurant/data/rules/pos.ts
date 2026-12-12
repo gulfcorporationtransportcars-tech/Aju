@@ -30,6 +30,7 @@ import {
   grossOfLines,
   lineAmount,
   MAX_LINE_QTY,
+  orderNeedsVoidApproval,
   resolveSize,
   unitPriceOf,
   validateModifiers,
@@ -589,13 +590,18 @@ export function payOrder(tx: Tx, orderId: string, tenders: readonly PaymentInput
 }
 
 /**
- * Void an order. Needs a reason and manager approval.
+ * Void an order.
  *
- *  - an open order is cancelled (its tickets show as cancelled on the KDS);
- *  - a paid order is refunded out of the open shift: the receipt's ledger
- *    postings are reversed, the cash part of the refund lowers the drawer's
- *    expected cash, and the stock is NOT returned (the food was made — its
- *    cost moves to wastage) unless `restock` is set.
+ *  - an open order nothing of which was made (it holds only unsent or already
+ *    voided lines) is simply discarded: no reason, no approval, and it does
+ *    not count as a void on the shift report;
+ *  - an open order with lines fired to the kitchen needs a reason and manager
+ *    approval and is cancelled (its tickets show as cancelled on the KDS);
+ *  - a paid order needs a reason and manager approval and is refunded out of
+ *    the open shift: the receipt's ledger postings are reversed, the cash
+ *    part of the refund lowers the drawer's expected cash, and the stock is
+ *    NOT returned (the food was made — its cost moves to wastage) unless
+ *    `restock` is set.
  */
 export function voidOrder(tx: Tx, orderId: string, input: VoidOrderInput): Result<Order, VoidOrderError> {
   const order = tx.order(orderId);
@@ -603,11 +609,28 @@ export function voidOrder(tx: Tx, orderId: string, input: VoidOrderInput): Resul
   if (order.status === 'void') return err('order_already_void');
   const paid = order.status === 'paid';
   if (!tx.can(paid ? 'payments' : 'orders')) return err('forbidden');
-  const reason = clean(input.reason);
+  const now = tx.now;
+  const reason = clean(input?.reason);
+
+  if (!orderNeedsVoidApproval(order)) {
+    // Nothing reached the kitchen: the bill is thrown away like an unsent line is.
+    const next: Order = { ...touchBill(order), status: 'void', voidedAt: now };
+    tx.put('orders', next);
+    tx.audit(
+      'void',
+      'pos_order',
+      order.number,
+      summary('Discarded order {order} before anything was sent to the kitchen', 'استبعاد الطلب {order} قبل إرسال أي صنف إلى المطبخ', {
+        order: order.number,
+      }),
+      { amount: 0, unsentLines: order.lines.filter((l) => l.status === 'draft').length, ...(reason ? { reason } : {}) },
+    );
+    return ok(next);
+  }
+
   if (!reason) return err('reason_required');
   const approval = tx.approve(input.managerPin);
   if (!approval.ok) return approval;
-  const now = tx.now;
 
   if (!paid) {
     const amount = computeOrderTotals(order.lines, order.discount, tx.vat).total;

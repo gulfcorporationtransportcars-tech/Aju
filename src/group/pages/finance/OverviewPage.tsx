@@ -3,8 +3,8 @@
  * the sector comparison, the monthly trend, the expense structure and the VAT
  * position, all computed from the group ledger for the chosen period.
  */
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, CalendarCheck, CalendarClock, FileText, HandCoins, Percent, Scale, TrendingUp, Wallet } from 'lucide-react';
 import {
   BarChart,
@@ -19,6 +19,7 @@ import {
 } from '@/core/charts';
 import { arabicDays, daysBetween, fiscalMonths, fiscalYearRange } from '@/core/date';
 import { useI18n } from '@/core/i18n';
+import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { sectorCodesLabel } from '@/core/layout/messages';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -48,6 +49,11 @@ import { usePeriod } from './lib/usePeriod';
 import { fm } from './messages';
 
 const isSector = (value: string): value is SectorId => SECTOR_IDS.some((id) => id === value);
+
+/** The two secondary figures under a KPI tile. */
+function TileRows({ rows }: { rows: { label: string; value: ReactNode }[] }) {
+  return <KeyValue columns={1} dense className="-my-1.5" items={rows} />;
+}
 
 export default function OverviewPage() {
   const { tr, lang, money, month, pct, date, num } = useI18n();
@@ -142,9 +148,23 @@ export default function OverviewPage() {
     {
       key: 'sector',
       header: tr(fm.sector),
-      cell: (row) => <SectorChip sector={row.sector} label="full" caption={sectorCodesLabel(WORKSPACES[row.sector], lang)} className="min-w-52" />,
+      cell: (row) => (
+        <span data-sector={row.sector} className="flex min-w-44 items-center gap-2.5">
+          <SectorChip sector={row.sector} label="icon" />
+          <span className="min-w-0">
+            <Link
+              to={statementPath(row.sector)}
+              title={tr(fm.viewStatementOf, { sector: tr(WORKSPACES[row.sector].shortName) })}
+              className="block rounded-sm text-sm font-medium text-ink decoration-ink-3 underline-offset-[3px] hover:underline"
+            >
+              {tr(WORKSPACES[row.sector].name)}
+            </Link>
+            <span className="block text-xs text-ink-2">{sectorCodesLabel(WORKSPACES[row.sector], lang)}</span>
+          </span>
+        </span>
+      ),
       sortValue: (row) => tr(WORKSPACES[row.sector].name),
-      footer: <SectorChip sector="group" label="full" />,
+      footer: <SectorChip sector="group" name={tr(fm.groupTotal)} />,
     },
     {
       key: 'revenue',
@@ -204,35 +224,26 @@ export default function OverviewPage() {
     },
     {
       key: 'share',
-      header: tr(fm.shareOfRevenue),
+      header: tr(fm.shareShort),
       align: 'end',
       cell: (row) => (row.revenueSharePct === null ? <span className="text-ink-3">—</span> : <span className="num">{pct(row.revenueSharePct)}</span>),
       sortValue: (row) => row.revenueSharePct,
       footer: group.revenue ? <span className="num">{pct(100)}</span> : '—',
     },
     {
-      key: 'actions',
-      header: tr(fm.openWorkspace),
-      cell: (row) => {
-        const name = tr(WORKSPACES[row.sector].shortName);
-        return (
-          <span className="flex items-center gap-1.5">
-            <LinkButton to={statementPath(row.sector)} size="sm" icon={FileText} aria-label={tr(fm.viewStatementOf, { sector: name })}>
-              {tr(fm.viewStatement)}
-            </LinkButton>
-            <LinkButton
-              to={WORKSPACES[row.sector].basePath}
-              size="sm"
-              variant="ghost"
-              iconEnd={ArrowUpRight}
-              flipIcon
-              aria-label={tr(fm.openWorkspaceOf, { sector: name })}
-            >
-              {tr(fm.openWorkspace)}
-            </LinkButton>
-          </span>
-        );
-      },
+      key: 'workspace',
+      header: tr(fm.workspace),
+      cell: (row) => (
+        <LinkButton
+          to={WORKSPACES[row.sector].basePath}
+          size="sm"
+          iconEnd={ArrowUpRight}
+          flipIcon
+          aria-label={tr(fm.openWorkspaceOf, { sector: tr(WORKSPACES[row.sector].shortName) })}
+        >
+          {tr(common.open)}
+        </LinkButton>
+      ),
     },
   ];
 
@@ -272,6 +283,14 @@ export default function OverviewPage() {
           value={<Money value={group.revenue} />}
           delta={delta(group.revenue, before.revenue)}
           hint={hasComparison ? undefined : noComparison}
+          footer={
+            <TileRows
+              rows={[
+                { label: tr(fm.previousPeriod), value: hasComparison ? <Money value={before.revenue} plain /> : '—' },
+                { label: tr(fm.change), value: hasComparison ? <Money value={group.revenue - before.revenue} plain /> : '—' },
+              ]}
+            />
+          }
         />
         <StatTile
           label={tr(fm.expenses)}
@@ -280,11 +299,8 @@ export default function OverviewPage() {
           delta={delta(group.expenses, before.expenses, 'down')}
           hint={hasComparison ? undefined : noComparison}
           footer={
-            <KeyValue
-              columns={1}
-              dense
-              className="-my-1.5"
-              items={[
+            <TileRows
+              rows={[
                 { label: tr(fm.directCosts), value: <Money value={group.directCost} plain /> },
                 { label: tr(fm.overheads), value: <Money value={group.overhead} plain /> },
               ]}
@@ -298,6 +314,14 @@ export default function OverviewPage() {
           value={<Money value={group.netProfit} />}
           delta={delta(group.netProfit, before.netProfit)}
           hint={hasComparison ? undefined : noComparison}
+          footer={
+            <TileRows
+              rows={[
+                { label: tr(fm.grossProfit), value: <Money value={group.grossProfit} plain /> },
+                { label: tr(fm.previousPeriod), value: hasComparison ? <Money value={before.netProfit} plain /> : '—' },
+              ]}
+            />
+          }
         />
         <StatTile
           label={tr(fm.netMargin)}
@@ -312,6 +336,14 @@ export default function OverviewPage() {
                 <span>{versus}</span>
               </span>
             )
+          }
+          footer={
+            <TileRows
+              rows={[
+                { label: tr(fm.grossMargin), value: group.revenue ? <span className="num">{pct(group.grossMarginPct)}</span> : '—' },
+                { label: tr(fm.previousPeriod), value: hasComparison && before.revenue ? <span className="num">{pct(before.netMarginPct)}</span> : '—' },
+              ]}
+            />
           }
         />
       </section>
@@ -338,6 +370,7 @@ export default function OverviewPage() {
           >
             <DataTable
               bare
+              className="[&_td]:text-[13px]"
               caption={tr(fm.sectorComparison)}
               columns={columns}
               rows={current.sectors}
@@ -482,7 +515,7 @@ export default function OverviewPage() {
 
             <Panel
               title={tr(fm.vatPosition)}
-              subtitle={`${tr(fm.vatPositionHint)}: ${periodText}`}
+              subtitle={periodText}
               actions={
                 <LinkButton to={withQuery(path('vat'), `fy=${selection.fy}`)} size="sm" icon={Scale}>
                   {tr(fm.vatSummaryLink)}

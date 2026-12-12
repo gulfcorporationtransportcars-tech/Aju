@@ -40,8 +40,9 @@ describe('kdsTickets', () => {
     expect(kitchen()).toHaveLength(1);
     expect(barista()).toHaveLength(1);
     expect(k).toMatchObject({
-      key: `${order.id}:${batch}:kitchen`,
+      key: `${batch}:kitchen`,
       orderId: order.id,
+      orderIds: [order.id],
       orderNumber: order.number,
       ticketNo: 1,
       batchId: batch,

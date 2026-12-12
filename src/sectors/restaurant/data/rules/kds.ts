@@ -30,7 +30,12 @@ function moveLine(line: OrderLine, to: KitchenStatus, now: string): OrderLine {
   return next;
 }
 
-/** Apply a transition to every line of a ticket that is in one of the `from` statuses. */
+/**
+ * Apply a transition to every line of a ticket that is in one of the `from`
+ * statuses. A ticket is one fired batch at one station: after a bill split
+ * its lines sit on several orders and all of them move together. Bills that
+ * were cancelled or refunded are left alone.
+ */
 function moveTicket<E extends KdsError>(
   tx: Tx,
   orderId: string,
@@ -42,17 +47,18 @@ function moveTicket<E extends KdsError>(
   permission: 'station' | 'serve',
 ): Result<Order, KdsError> {
   if (!tx.can(permission === 'serve' ? 'serve' : stationPermission(station))) return err('forbidden');
-  const order = tx.order(orderId);
   const inTicket = (line: OrderLine) => line.batchId === batchId && line.station === station;
-  if (!order || !order.lines.some(inTicket)) return err('ticket_not_found');
-  if (!order.lines.some((line) => inTicket(line) && from.includes(line.status))) return err(nothing);
+  const holders = tx.data.orders.filter((order) => order.status !== 'void' && order.lines.some(inTicket));
+  if (holders.length === 0) return err('ticket_not_found');
+  const movable = (line: OrderLine) => inTicket(line) && from.includes(line.status);
+  if (!holders.some((order) => order.lines.some(movable))) return err(nothing);
   const now = tx.now;
-  const next: Order = {
-    ...order,
-    lines: order.lines.map((line) => (inTicket(line) && from.includes(line.status) ? moveLine(line, to, now) : line)),
-  };
-  tx.put('orders', next);
-  return ok(next);
+  const held = new Set(holders.map((order) => order.id));
+  tx.set(
+    'orders',
+    tx.data.orders.map((order) => (held.has(order.id) ? { ...order, lines: order.lines.map((line) => (movable(line) ? moveLine(line, to, now) : line)) } : order)),
+  );
+  return ok(tx.order(held.has(orderId) ? orderId : holders[0]!.id)!);
 }
 
 /** Start working on a ticket: its `sent` lines become `preparing`. */

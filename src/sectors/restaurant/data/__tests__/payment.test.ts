@@ -268,11 +268,13 @@ describe('payOrder — stock and cost of goods', () => {
     expect(Object.fromEntries(stockOf('ing_milk').batches.map((b) => [b.id, b.qty]))).toEqual({ ing_milk_lot3: 350 });
   });
 
-  it('never blocks a sale for stock: the shortfall shows as negative stock', () => {
+  it('never blocks a sale for stock: the shelf stops at zero and the shortfall is carried until a delivery or a count', () => {
     setLots('ing_chicken', [{ qty: 100 }]);
     shiftOpen();
-    must(payOrder(takeaway([BIRYANI]).id, [{ method: 'card', amount: 2200 }]));
-    expect(stockOf('ing_chicken')).toMatchObject({ stockQty: -220, batches: [] });
+    const paid = must(payOrder(takeaway([BIRYANI]).id, [{ method: 'card', amount: 2200 }]));
+    expect(stockOf('ing_chicken')).toMatchObject({ stockQty: 0, shortQty: 220, batches: [] });
+    // The dish was made, so it is costed in full whatever the records held.
+    expect(paid.cogs).toBe(432);
   });
 });
 

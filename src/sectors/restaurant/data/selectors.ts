@@ -260,7 +260,7 @@ const IN_KITCHEN: readonly OrderLine['status'][] = ['sent', 'preparing', 'ready'
 const seconds = (from: ISODateTime, to: number) => Math.max(0, Math.floor((to - Date.parse(from)) / 1000));
 
 /**
- * Live tickets of a station: the lines of one order fired together, with
+ * Live tickets of a station: the lines fired together in one batch, with
  * their urgency state and timers, oldest first and ready tickets last.
  *
  *  - `new`: sent, nobody has started;
@@ -268,9 +268,15 @@ const seconds = (from: ISODateTime, to: number) => Math.max(0, Math.floor((to - 
  *  - `delayed`: not ready and waiting longer than the ticket's target minutes;
  *  - `ready`: bumped, waiting to be served (it leaves the board once served).
  *
- * Voided lines stay on their ticket (show them struck through). A ticket
- * whose lines were all cancelled — or whose order was cancelled — stays for
- * `KDS_CANCEL_NOTICE_SECONDS` with `cancelled: true`.
+ * A ticket is identified by its batch and station (`key`), not by the bill:
+ * splitting a bill or merging two tables after firing leaves the kitchen
+ * ticket whole and its `key` unchanged, so no chime sounds for it.
+ *
+ * Voided lines stay on their ticket with status `void` (show them struck
+ * through), and so do the lines of a bill that was cancelled or refunded
+ * while the station still had them. Once nothing on a ticket is left to make
+ * and something on it was cancelled at the station, it stays for
+ * `KDS_CANCEL_NOTICE_SECONDS` with `cancelled: true` so the cook stops.
  */
 export function kdsTickets(
   data: RestaurantData,
@@ -278,76 +284,91 @@ export function kdsTickets(
   now: number = Date.now(),
   branchId: string = data.activeBranchId,
 ): KdsTicket[] {
-  const tickets: KdsTicket[] = [];
   const branch = findBranch(data, branchId);
+  const batches = new Map<string, { order: Order; line: OrderLine }[]>();
   for (const order of data.orders) {
-    if (order.branchId !== branchId || order.lines.length === 0) continue;
-    const batches = new Map<string, OrderLine[]>();
+    if (order.branchId !== branchId) continue;
     for (const line of order.lines) {
       if (line.station !== station || !line.batchId || !line.sentAt) continue;
-      const list = batches.get(line.batchId);
-      if (list) list.push(line);
-      else batches.set(line.batchId, [line]);
+      const held = batches.get(line.batchId);
+      if (held) held.push({ order, line });
+      else batches.set(line.batchId, [{ order, line }]);
     }
-    for (const [batchId, lines] of batches) {
-      const working = lines.filter((l) => IN_KITCHEN.includes(l.status));
-      let cancelled = false;
+  }
+
+  const tickets: KdsTicket[] = [];
+  for (const [batchId, held] of batches) {
+    const lines: OrderLine[] = [];
+    /** Lines the station still has to make or hand over. */
+    const working: OrderLine[] = [];
+    /** Latest moment something was cancelled while the station had it. */
+    let lastCancel: ISODateTime | undefined;
+    for (const { order, line } of held) {
+      const atStation = IN_KITCHEN.includes(line.status);
       if (order.status === 'void') {
-        // The whole order was cancelled or refunded while the station still had it.
-        if (working.length === 0 || !order.voidedAt || seconds(order.voidedAt, now) > KDS_CANCEL_NOTICE_SECONDS) continue;
-        cancelled = true;
-      } else if (working.length === 0) {
-        // Served, or every line voided: a notice for the station if it was still cooking them.
-        const voids = lines.filter((l) => l.status === 'void' && l.void && IN_KITCHEN.includes(l.void.from));
-        if (voids.length !== lines.length || lines.length === 0) continue;
-        const lastVoid = voids.reduce((last, l) => (l.void!.at > last ? l.void!.at : last), voids[0]!.void!.at);
-        if (seconds(lastVoid, now) > KDS_CANCEL_NOTICE_SECONDS) continue;
-        cancelled = true;
+        // The bill was cancelled or refunded: whatever the station still had of it is off.
+        if (atStation && order.voidedAt && (!lastCancel || order.voidedAt > lastCancel)) lastCancel = order.voidedAt;
+        lines.push(atStation ? { ...line, status: 'void' } : line);
+        continue;
       }
-
-      const sentAt = lines.reduce((first, l) => (l.sentAt! < first ? l.sentAt! : first), lines[0]!.sentAt!);
-      const pending = working.filter((l) => l.status !== 'ready');
-      const started = working.some((l) => l.status !== 'sent') || (cancelled && lines.some((l) => !!l.startedAt));
-      const targetMinutes = ticketTargetMinutes(cancelled ? lines.map((l) => ({ ...l, status: 'sent' as const })) : lines, station);
-      const ready = !cancelled && pending.length === 0;
-      const readyAt = ready ? working.reduce((last, l) => (l.readyAt && l.readyAt > last ? l.readyAt : last), working[0]!.readyAt ?? sentAt) : undefined;
-      const elapsedSeconds = readyAt ? Math.max(0, Math.floor((Date.parse(readyAt) - Date.parse(sentAt)) / 1000)) : seconds(sentAt, now);
-      const overdueSeconds = Math.max(0, elapsedSeconds - targetMinutes * 60);
-      const state: KdsState = ready ? 'ready' : overdueSeconds > 0 && !cancelled ? 'delayed' : started ? 'preparing' : 'new';
-      const startedAt = lines.reduce<string | undefined>((first, l) => (l.startedAt && (!first || l.startedAt < first) ? l.startedAt : first), undefined);
-      const table = order.tableId ? branch?.tables.find((t) => t.id === order.tableId) : undefined;
-
-      const ticket: KdsTicket = {
-        key: `${order.id}:${batchId}:${station}`,
-        orderId: order.id,
-        orderNumber: order.number,
-        ticketNo: order.ticketNo,
-        batchId,
-        station,
-        branchId: order.branchId,
-        mode: order.mode,
-        waiterId: order.waiterId,
-        lines,
-        state,
-        started,
-        cancelled,
-        sentAt,
-        targetMinutes,
-        elapsedSeconds,
-        overdueSeconds,
-        waitingSeconds: readyAt ? seconds(readyAt, now) : 0,
-      };
-      if (order.tableId) ticket.tableId = order.tableId;
-      if (table) ticket.tableLabel = table.label;
-      if (order.guests !== undefined) ticket.guests = order.guests;
-      if (order.customerName) ticket.customerName = order.customerName;
-      if (order.carPlate) ticket.carPlate = order.carPlate;
-      if (order.channel) ticket.channel = order.channel;
-      if (order.externalRef) ticket.externalRef = order.externalRef;
-      if (startedAt) ticket.startedAt = startedAt;
-      if (readyAt) ticket.readyAt = readyAt;
-      tickets.push(ticket);
+      lines.push(line);
+      if (atStation) working.push(line);
+      else if (line.status === 'void' && line.void && IN_KITCHEN.includes(line.void.from) && (!lastCancel || line.void.at > lastCancel)) {
+        lastCancel = line.void.at;
+      }
     }
+    const cancelled = working.length === 0;
+    // Served and done, or the cancellation notice has been up long enough.
+    if (cancelled && (!lastCancel || seconds(lastCancel, now) > KDS_CANCEL_NOTICE_SECONDS)) continue;
+
+    // The bill the ticket is shown under: the original bill when it still holds part of it.
+    const order =
+      held.find((h) => h.order.status !== 'void' && !h.order.parentOrderId)?.order ?? held.find((h) => h.order.status !== 'void')?.order ?? held[0]!.order;
+    const orderIds = Array.from(new Set([order.id, ...held.map((h) => h.order.id)]));
+
+    const sentAt = lines.reduce((first, l) => (l.sentAt! < first ? l.sentAt! : first), lines[0]!.sentAt!);
+    const pending = working.filter((l) => l.status !== 'ready');
+    const started = working.some((l) => l.status !== 'sent') || (cancelled && lines.some((l) => !!l.startedAt));
+    const targetMinutes = ticketTargetMinutes(cancelled ? lines.map((l) => ({ ...l, status: 'sent' as const })) : lines, station);
+    const ready = !cancelled && pending.length === 0;
+    const readyAt = ready ? working.reduce((last, l) => (l.readyAt && l.readyAt > last ? l.readyAt : last), working[0]!.readyAt ?? sentAt) : undefined;
+    const elapsedSeconds = readyAt ? Math.max(0, Math.floor((Date.parse(readyAt) - Date.parse(sentAt)) / 1000)) : seconds(sentAt, now);
+    const overdueSeconds = Math.max(0, elapsedSeconds - targetMinutes * 60);
+    const state: KdsState = ready ? 'ready' : overdueSeconds > 0 && !cancelled ? 'delayed' : started ? 'preparing' : 'new';
+    const startedAt = lines.reduce<string | undefined>((first, l) => (l.startedAt && (!first || l.startedAt < first) ? l.startedAt : first), undefined);
+    const table = order.tableId ? branch?.tables.find((t) => t.id === order.tableId) : undefined;
+
+    const ticket: KdsTicket = {
+      key: `${batchId}:${station}`,
+      orderId: order.id,
+      orderIds,
+      orderNumber: order.number,
+      ticketNo: order.ticketNo,
+      batchId,
+      station,
+      branchId: order.branchId,
+      mode: order.mode,
+      waiterId: order.waiterId,
+      lines,
+      state,
+      started,
+      cancelled,
+      sentAt,
+      targetMinutes,
+      elapsedSeconds,
+      overdueSeconds,
+      waitingSeconds: readyAt ? seconds(readyAt, now) : 0,
+    };
+    if (order.tableId) ticket.tableId = order.tableId;
+    if (table) ticket.tableLabel = table.label;
+    if (order.guests !== undefined) ticket.guests = order.guests;
+    if (order.customerName) ticket.customerName = order.customerName;
+    if (order.carPlate) ticket.carPlate = order.carPlate;
+    if (order.channel) ticket.channel = order.channel;
+    if (order.externalRef) ticket.externalRef = order.externalRef;
+    if (startedAt) ticket.startedAt = startedAt;
+    if (readyAt) ticket.readyAt = readyAt;
+    tickets.push(ticket);
   }
   return tickets.sort((a, b) => {
     const readyDiff = Number(a.state === 'ready') - Number(b.state === 'ready');

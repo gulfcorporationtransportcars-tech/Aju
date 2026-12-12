@@ -8,17 +8,19 @@ export interface SectorChipProps {
   sector: WorkspaceId;
   /** `full` = registered name, `short` = short name (default), `icon` = icon only (the name stays for screen readers). */
   label?: 'full' | 'short' | 'icon';
+  /** Replace the registered name (e.g. "Group total" on a totals row). */
+  name?: string;
   /** Second line under the name (sector codes, a note). */
   caption?: string;
   size?: 'sm' | 'md';
   className?: string;
 }
 
-export function SectorChip({ sector, label = 'short', caption, size = 'md', className }: SectorChipProps) {
+export function SectorChip({ sector, label = 'short', name: override, caption, size = 'md', className }: SectorChipProps) {
   const { tr } = useI18n();
   const workspace = WORKSPACES[sector];
   const Icon = workspace.icon;
-  const name = tr(label === 'full' ? workspace.name : workspace.shortName);
+  const name = override ?? tr(label === 'full' ? workspace.name : workspace.shortName);
   return (
     <span data-sector={sector} className={cn('inline-flex min-w-0 items-center align-middle', size === 'sm' ? 'gap-1.5' : 'gap-2.5', className)}>
       <span className={cn('grid shrink-0 place-items-center rounded-md bg-accent-soft text-accent-ink', size === 'sm' ? 'size-5' : 'size-8')}>

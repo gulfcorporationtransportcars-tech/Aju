@@ -363,3 +363,38 @@ export function isOnlySuperAdmin(target: User, users: readonly User[]): boolean 
     !users.some((user) => user.id !== target.id && user.active && user.role === 'super_admin')
   );
 }
+
+/* --------------------------------- counting -------------------------------- */
+
+export interface CountForms {
+  /** English: `[singular, plural]`, e.g. `['user', 'users']`. */
+  en: readonly [string, string];
+  /** Arabic: exactly one, exactly two, 3–10 (after the number), 11 and above (after the number). */
+  ar: { one: string; two: string; few: string; many: string };
+  /** Text for zero in each language. */
+  none: Msg;
+}
+
+export const USER_COUNT: CountForms = {
+  en: ['user', 'users'],
+  ar: { one: 'مستخدم واحد', two: 'مستخدمان', few: 'مستخدمين', many: 'مستخدماً' },
+  none: { en: 'No users', ar: 'لا مستخدمين' },
+};
+
+export const ROLE_COUNT: CountForms = {
+  en: ['role', 'roles'],
+  ar: { one: 'دور واحد', two: 'دوران', few: 'أدوار', many: 'دوراً' },
+  none: { en: 'No roles', ar: 'لا أدوار' },
+};
+
+/** "3 users" / "3 مستخدمين", with the Arabic number agreement (1, 2, 3–10, 11+). */
+export function countText(count: number, forms: CountForms, lang: 'ar' | 'en'): string {
+  if (count === 0) return forms.none[lang];
+  if (lang === 'en') return `${count} ${count === 1 ? forms.en[0] : forms.en[1]}`;
+  if (count === 1) return forms.ar.one;
+  if (count === 2) return forms.ar.two;
+  const tail = count % 100;
+  // Round hundreds (100, 201 …) take the bare singular: the first word of "مستخدم واحد".
+  if (tail < 3) return `${count} ${forms.ar.one.split(' ')[0]}`;
+  return `${count} ${tail <= 10 ? forms.ar.few : forms.ar.many}`;
+}

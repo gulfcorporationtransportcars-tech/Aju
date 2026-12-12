@@ -30,7 +30,12 @@ Options added after the kit review (they are not repeated in the sections below)
 - `TabItem.testId`, `SegmentedOption.testId` and action `MenuItem.testId` render as `data-testid`.
 - `DropdownMenu` items: `flipIcon` mirrors a directional icon in Arabic; `{ header: ReactNode }` is a
   non-interactive block (for example who is signed in) that arrow keys skip.
-- `@/core/auth`: `pinLockSecondsRemaining(workspace)` gives the PIN pad's lock countdown.
+- `@/core/auth`: `pinLockSecondsRemaining(workspace)` gives the sign-in PIN pad's lock countdown.
+- `@/core/auth`: approval PINs lock for a minute after five wrong attempts in a department. While locked,
+  `verifyManagerPin` (and every action that takes a `managerPin`) refuses even a correct PIN;
+  `approvalPinLockSecondsRemaining(workspace)` gives the countdown to show beside the pad.
+- `@/core/lib/persist`: `useStorageProblem()` returns `'full'` or `'unavailable'` when the browser refuses to
+  save; document numbers and settings are shared between windows on one device.
 - `@/core/date`: `arabicDays(count)` returns a day count with the correct Arabic plural.
 - `formatOMR(…, 'ar')` and `money()` end the Arabic label with a right-to-left mark, so the string can be placed
   inside a left-to-right `num` span, a chart tooltip or a printed cell as it is.

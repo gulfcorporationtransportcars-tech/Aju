@@ -359,6 +359,10 @@ export interface Order {
   cogs?: Baisa;
   /** Delivery-channel commission accrued at payment. */
   commission?: Baisa;
+  /**
+   * Set when the order was cancelled or refunded with manager approval. A `void` order without it was either
+   * merged into another bill (`mergedInto`) or discarded before anything was sent to the kitchen.
+   */
   void?: OrderVoid;
   refund?: OrderRefund;
 }
@@ -371,11 +375,14 @@ export interface Order {
 export type KdsState = 'new' | 'preparing' | 'delayed' | 'ready';
 export const KDS_STATES: readonly KdsState[] = ['new', 'preparing', 'delayed', 'ready'];
 
-/** The lines of one order for one station fired together — derived by `kdsTickets`, never stored. */
+/** The lines fired together to one station (one `sendToKitchen` batch) — derived by `kdsTickets`, never stored. */
 export interface KdsTicket {
-  /** `<orderId>:<batchId>:<station>`. */
+  /** `<batchId>:<station>` — stable for the life of the ticket, also across bill splits, merges and table moves. */
   key: string;
+  /** The bill the ticket is shown under (the original bill when the order was split). Pass it to the ticket actions. */
   orderId: string;
+  /** Every bill that holds lines of the ticket (`orderId` first) — more than one after a bill split. */
+  orderIds: string[];
   orderNumber: string;
   ticketNo: number;
   batchId: string;
@@ -390,12 +397,15 @@ export interface KdsTicket {
   channel?: DeliveryChannel;
   externalRef?: string;
   waiterId: string;
-  /** Every line of the ticket, voided ones included (show them struck through). */
+  /**
+   * Every line of the ticket. Voided lines — and lines of a bill cancelled while the station had them — carry
+   * status `void`: show them struck through.
+   */
   lines: OrderLine[];
   state: KdsState;
   /** Somebody has started on the ticket (true for `preparing`, and for a `delayed` ticket that was started). */
   started: boolean;
-  /** Every line was voided — shown for a short while so the station stops working on it. */
+  /** Nothing is left to make and something was cancelled at the station — shown for a short while so the cook stops. */
   cancelled: boolean;
   sentAt: ISODateTime;
   startedAt?: ISODateTime;

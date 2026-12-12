@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAudit, verifyAuditChain } from '../audit';
 import {
+  approvalPinLockSecondsRemaining,
   canAccessWorkspace,
   createUser,
   getCurrentUser,
@@ -128,5 +129,40 @@ describe('auth — department access control', () => {
     expect(actions).toContain('user_admin');
     expect(actions).toContain('login_failed');
     expect(verifyAuditChain().valid).toBe(true);
+  });
+});
+
+describe('auth — approval PIN cannot be guessed', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-12T08:00:00Z'));
+    useAuth.setState({ ...initial, session: null }, true);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('locks the department for a minute after five wrong PINs, then recovers', () => {
+    const before = useAudit.getState().entries.length;
+    for (let i = 0; i < 4; i++) expect(verifyManagerPin('construction', `000${i}`)).toBeNull();
+    expect(approvalPinLockSecondsRemaining('construction')).toBe(0);
+    expect(useAudit.getState().entries.length).toBe(before);
+
+    // A correct PIN before the fifth failure still works and clears the count.
+    expect(verifyManagerPin('construction', '4263')?.role).toBe('construction_manager');
+    for (let i = 0; i < 5; i++) expect(verifyManagerPin('construction', `111${i}`)).toBeNull();
+    expect(approvalPinLockSecondsRemaining('construction')).toBe(60);
+
+    // While locked even the right PIN is refused, and the lock was audited once.
+    expect(verifyManagerPin('construction', '4263')).toBeNull();
+    const added = useAudit.getState().entries.slice(before);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ action: 'reject', entity: 'approval', workspace: 'construction' });
+    expect(verifyAuditChain().valid).toBe(true);
+
+    // Other departments are not affected.
+    expect(verifyManagerPin('restaurant', '1234')?.role).toBe('restaurant_manager');
+
+    vi.advanceTimersByTime(61_000);
+    expect(approvalPinLockSecondsRemaining('construction')).toBe(0);
+    expect(verifyManagerPin('construction', '4263')?.role).toBe('construction_manager');
   });
 });

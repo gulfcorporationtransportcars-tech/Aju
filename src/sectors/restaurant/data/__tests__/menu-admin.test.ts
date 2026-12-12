@@ -258,7 +258,7 @@ describe('branches', () => {
     const shift = must(openShift({ openingFloat: 10_000 }));
     expect(shift.branchId).toBe('BR2-QURUM');
     must(payOrder(order.id, [{ method: 'cash', amount: 300 }]));
-    expect(data().stock.find((s) => s.branchId === 'BR2-QURUM' && s.ingredientId === 'ing_milk')).toMatchObject({ stockQty: -45, batches: [] });
+    expect(data().stock.find((s) => s.branchId === 'BR2-QURUM' && s.ingredientId === 'ing_milk')).toMatchObject({ stockQty: 0, shortQty: 45, batches: [] });
     expect(stockOf('ing_milk').stockQty).toBe(10_000); // branch 1 untouched
     expect(complianceDocs(data())).toEqual([]);
     // Ticket numbers run per branch.
