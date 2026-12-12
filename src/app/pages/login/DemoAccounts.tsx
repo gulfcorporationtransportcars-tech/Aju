@@ -23,25 +23,26 @@ export function demoAccountsFor(workspace: WorkspaceId): DemoAccount[] {
 }
 
 /**
- * One label + value pair of the credentials grid.
- * Narrow list: a row of its own. Wide list (`@lg`): `place` puts it in the
- * fixed two-line arrangement — what is typed together (Employee ID, password,
- * PIN) on the first line, the email on the second.
+ * One label + value pair of an account's credentials.
+ * Narrow list: every pair is a row of one label | value grid. Wide list
+ * (`@lg`): what is typed together (Employee ID, password, PIN) shares the
+ * first line in fixed cells, so the pairs start at the same place for every
+ * account, and the email takes the second line.
  */
-function Credential({ label, place, children }: { label: string; place: { label: string; value: string }; children: ReactNode }) {
+function Credential({ label, cell, children }: { label: string; cell: string; children: ReactNode }) {
   return (
-    <>
-      <dt className={cn('text-ink-3', place.label)}>{label}</dt>
-      <dd className={cn('num justify-self-start font-medium text-ink select-all', place.value)}>{children}</dd>
-    </>
+    <div className={cn('contents @lg:flex @lg:min-w-0 @lg:items-baseline @lg:gap-1.5', cell)}>
+      <dt className="text-ink-3">{label}</dt>
+      <dd className="num justify-self-start font-medium text-ink select-all">{children}</dd>
+    </div>
   );
 }
 
-const PLACE = {
-  employeeId: { label: '@lg:col-start-1 @lg:row-start-1', value: '@lg:col-start-2 @lg:row-start-1' },
-  password: { label: '@lg:col-start-3 @lg:row-start-1', value: '@lg:col-start-4 @lg:row-start-1' },
-  pin: { label: '@lg:col-start-5 @lg:row-start-1', value: '@lg:col-start-6 @lg:row-start-1' },
-  email: { label: '@lg:col-start-1 @lg:row-start-2', value: '@lg:col-start-2 @lg:col-end-7 @lg:row-start-2' },
+const CELL = {
+  employeeId: '@lg:col-start-1 @lg:row-start-1',
+  password: '@lg:col-start-2 @lg:row-start-1',
+  pin: '@lg:col-start-3 @lg:row-start-1',
+  email: '@lg:col-span-3 @lg:row-start-2',
 } as const;
 
 export interface DemoAccountsProps {
@@ -82,23 +83,18 @@ export function DemoAccounts({ workspace, pinMode, onUse, className }: DemoAccou
                   </Button>
                 </div>
               </div>
-              <dl
-                className={cn(
-                  'mt-2.5 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 text-[13px]',
-                  '@lg:grid-cols-[max-content_5rem_max-content_8rem_max-content_minmax(0,1fr)] @lg:gap-x-2',
-                )}
-              >
-                <Credential label={tr(m.employeeId)} place={PLACE.employeeId}>
+              <dl className="mt-2.5 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0.5 text-[13px] @lg:grid-cols-[9rem_12.5rem_minmax(0,1fr)] @lg:gap-x-3">
+                <Credential label={tr(m.employeeId)} cell={CELL.employeeId}>
                   {account.employeeId}
                 </Credential>
-                <Credential label={tr(common.email)} place={PLACE.email}>
+                <Credential label={tr(common.email)} cell={CELL.email}>
                   {account.email}
                 </Credential>
-                <Credential label={tr(m.password)} place={PLACE.password}>
+                <Credential label={tr(m.password)} cell={CELL.password}>
                   {account.password}
                 </Credential>
                 {account.pin && !pinMode ? (
-                  <Credential label={tr(m.pin)} place={PLACE.pin}>
+                  <Credential label={tr(m.pin)} cell={CELL.pin}>
                     {account.pin}
                   </Credential>
                 ) : null}
