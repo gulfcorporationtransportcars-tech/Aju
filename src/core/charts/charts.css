@@ -1,1 +1,179 @@
-/* Chart tokens (categorical / sequential / status palettes for light + dark). Owned by src/core/charts. */
+/* ==========================================================================
+   Chart tokens — owned by src/core/charts.
+   --------------------------------------------------------------------------
+   Every chart colour does one job (see docs: categorical = identity,
+   sequential = magnitude, diverging = polarity, status = state).
+
+   The categorical order is the colour-blind-safety mechanism: slots are
+   assigned 1 → 8 in this fixed order and are never cycled or re-ordered.
+   Both columns were validated with the six-checks palette validator against
+   the surfaces charts render on (light #ffffff, dark #141d2f): adjacent CVD
+   ΔE 11.8 light / 10.1 dark, normal-vision ΔE 20.5 / 21.1. Four light slots
+   (2, 3, 4, 5) sit under 3:1 on white, so every chart ships a legend or
+   labels plus the table view. Change a value here only after re-running the
+   validator in both modes.
+   ========================================================================== */
+:root {
+  /* categorical — identity */
+  --chart-1: #257de0; /* blue */
+  --chart-2: #f47230; /* orange */
+  --chart-3: #00b894; /* aqua */
+  --chart-4: #f2a600; /* yellow */
+  --chart-5: #ee7fac; /* magenta */
+  --chart-6: #008a17; /* green */
+  --chart-7: #6a4ce2; /* violet */
+  --chart-8: #ec4647; /* red */
+  /* de-emphasis / "Other" — also the answer to a 9th series */
+  --chart-neutral: #7f8aa1;
+
+  /* label printed inside a fill */
+  --chart-on-1: #ffffff;
+  --chart-on-2: #ffffff;
+  --chart-on-3: #ffffff;
+  --chart-on-4: #0b0b0b;
+  --chart-on-5: #ffffff;
+  --chart-on-6: #ffffff;
+  --chart-on-7: #ffffff;
+  --chart-on-8: #ffffff;
+  --chart-on-neutral: #ffffff;
+
+  /* status marks — reserved meaning, always shipped with icon + label */
+  --chart-good: var(--good);
+  --chart-warn: var(--warn-fill);
+  --chart-bad: var(--bad);
+  --chart-on-good: #ffffff;
+  --chart-on-warn: #0b0b0b;
+  --chart-on-bad: #ffffff;
+
+  /* sequential — magnitude, one hue, 1 = least (recedes into the surface) */
+  --chart-seq-1: #cce3fd;
+  --chart-seq-2: #9dc8f7;
+  --chart-seq-3: #6aabf1;
+  --chart-seq-4: #338ced;
+  --chart-seq-5: #2370cd;
+  --chart-seq-6: #1757ac;
+  --chart-seq-7: #0e3d7e;
+
+  /* diverging — polarity: red below, blue above, neutral grey midpoint; 3 = extreme */
+  --chart-div-neg-3: #a51a23;
+  --chart-div-neg-2: #e94d4c;
+  --chart-div-neg-1: #faaca6;
+  --chart-div-mid: #e4e8ee;
+  --chart-div-pos-1: #9dc8f7;
+  --chart-div-pos-2: #338ced;
+  --chart-div-pos-3: #1757ac;
+
+  /* furniture */
+  --chart-surface: var(--surface);
+  --chart-grid: #e8ecf1;
+  --chart-axis: #bfc7d4;
+  --chart-empty: #eef1f5;
+  --chart-ink: var(--ink);
+  --chart-ink-2: var(--ink-2);
+  --chart-ink-3: var(--ink-3);
+}
+
+.dark {
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
+  --chart-neutral: #7d8aa5;
+
+  --chart-on-4: #ffffff;
+
+  --chart-on-good: #0b0b0b;
+  --chart-on-warn: #0b0b0b;
+  --chart-on-bad: #0b0b0b;
+
+  /* the anchor flips: more is lighter on a dark surface */
+  --chart-seq-1: #0e3d7e;
+  --chart-seq-2: #1757ac;
+  --chart-seq-3: #2370cd;
+  --chart-seq-4: #338ced;
+  --chart-seq-5: #6aabf1;
+  --chart-seq-6: #9dc8f7;
+  --chart-seq-7: #cce3fd;
+
+  --chart-div-neg-3: #faaca6;
+  --chart-div-neg-2: #e94d4c;
+  --chart-div-neg-1: #a51a23;
+  --chart-div-mid: #2a3550;
+  --chart-div-pos-1: #1757ac;
+  --chart-div-pos-2: #338ced;
+  --chart-div-pos-3: #9dc8f7;
+
+  --chart-grid: #212c45;
+  --chart-axis: #364568;
+  --chart-empty: #1b263c;
+}
+
+/* --------------------------------------------------------------------------
+   SVG furniture. Text always wears a text ink, never a series colour.
+   -------------------------------------------------------------------------- */
+.chart-svg {
+  display: block;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-y;
+}
+.chart-svg:focus {
+  outline: none;
+}
+.chart-svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.chart-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.chart-axis {
+  stroke: var(--chart-axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.chart-tick {
+  fill: var(--chart-ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+.chart-label {
+  fill: var(--chart-ink-2);
+  font-size: 12px;
+}
+.chart-value {
+  fill: var(--chart-ink);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+.chart-reference {
+  stroke: var(--chart-ink-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+/* Hovered / focused mark lifts; its siblings step back. */
+.chart-mark {
+  transition: opacity 120ms ease-out;
+}
+.chart-dim {
+  opacity: 0.45;
+}
+@media (forced-colors: active) {
+  .chart-grid,
+  .chart-axis {
+    stroke: CanvasText;
+  }
+  .chart-mark {
+    forced-color-adjust: none;
+  }
+}

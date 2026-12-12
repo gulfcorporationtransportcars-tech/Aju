@@ -1,2 +1,943 @@
-/** Filled in by the UI kit build. */
-export {};
+/**
+ * Form controls. Every control works on its own and, inside a `<Field>`, picks up
+ * its id, description and invalid state from context — no manual ids:
+ *
+ *   <Field label={tr(m.plate)} error={errors.plate} required>
+ *     <Input value={plate} onChange={(e) => setPlate(e.target.value)} />
+ *   </Field>
+ */
+import {
+  createContext,
+  forwardRef,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type InputHTMLAttributes,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { Check, ChevronDown, CircleAlert, Minus, Plus, Search, X, type LucideIcon } from 'lucide-react';
+import { defineMessages, useI18n } from '../i18n';
+import { common } from '../i18n/common';
+import { formatAmount, parseOMR } from '../money';
+import type { Baisa, ISODate } from '../types';
+import { cn } from './cn';
+
+const m = defineMessages({
+  arabic: { en: 'Arabic', ar: 'عربي' },
+  english: { en: 'English', ar: 'إنجليزي' },
+  decrease: { en: 'Decrease', ar: 'إنقاص' },
+  increase: { en: 'Increase', ar: 'زيادة' },
+});
+
+/* --------------------------------- Field --------------------------------- */
+
+interface FieldContextValue {
+  controlId: string;
+  labelId: string;
+  describedBy: string | undefined;
+  invalid: boolean;
+  required: boolean;
+}
+
+const FieldContext = createContext<FieldContextValue | null>(null);
+
+const isShown = (node: ReactNode) => node != null && node !== false && node !== '';
+
+export interface FieldProps {
+  label: ReactNode;
+  hint?: ReactNode;
+  /** Error text; when present the control inside is marked invalid. */
+  error?: ReactNode;
+  required?: boolean;
+  className?: string;
+  /** One control per field. */
+  children: ReactNode;
+  /** Use a specific id for the control instead of a generated one. */
+  htmlFor?: string;
+}
+
+/** Label + control + hint / error, wired together for assistive technology. */
+export function Field({ label, hint, error, required = false, className, children, htmlFor }: FieldProps) {
+  const uid = useId();
+  const controlId = htmlFor ?? `${uid}control`;
+  const labelId = `${uid}label`;
+  const hasError = isShown(error);
+  const hasHint = isShown(hint);
+  const hintId = hasHint ? `${uid}hint` : undefined;
+  const errorId = hasError ? `${uid}error` : undefined;
+  const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+  const context = useMemo<FieldContextValue>(
+    () => ({ controlId, labelId, describedBy, invalid: hasError, required }),
+    [controlId, labelId, describedBy, hasError, required],
+  );
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+      <label id={labelId} htmlFor={controlId} className="text-sm font-medium text-ink">
+        {label}
+        {required ? (
+          <span className="ms-0.5 text-bad" aria-hidden="true">
+            *
+          </span>
+        ) : null}
+      </label>
+      <FieldContext.Provider value={context}>{children}</FieldContext.Provider>
+      {hasHint ? (
+        <p id={hintId} className="text-[13px] text-ink-2">
+          {hint}
+        </p>
+      ) : null}
+      {hasError ? (
+        <p id={errorId} className="flex items-start gap-1.5 text-[13px] font-medium text-bad">
+          <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">{error}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Wiring for a custom control placed inside a `<Field>`: resolves its id, invalid
+ * state and description, merged with the props the control was given.
+ */
+export function useFieldControl(own: { id?: string; invalid?: boolean; describedBy?: string } = {}): {
+  id: string | undefined;
+  labelId: string | undefined;
+  invalid: boolean;
+  describedBy: string | undefined;
+  required: true | undefined;
+  inField: boolean;
+} {
+  const field = useContext(FieldContext);
+  return {
+    id: own.id ?? field?.controlId,
+    labelId: field?.labelId,
+    invalid: Boolean(own.invalid) || Boolean(field?.invalid),
+    describedBy: [own.describedBy, field?.describedBy].filter(Boolean).join(' ') || undefined,
+    required: field?.required ? true : undefined,
+    inField: field !== null,
+  };
+}
+
+/* ------------------------------ shared styling ---------------------------- */
+
+type ControlSize = 'md' | 'lg' | 'touch';
+
+/** Heights 36 / 44 / 56 px. */
+const CONTROL_SIZE: Record<ControlSize, string> = {
+  md: 'h-9 text-sm',
+  lg: 'h-11 text-[15px]',
+  touch: 'h-14 text-base',
+};
+
+const CONTROL_PAD: Record<ControlSize, string> = { md: 'px-3', lg: 'px-3.5', touch: 'px-4' };
+
+/** A box that wraps an <input> (plus adornments) and shows the focus ring for it. */
+function boxClasses(opts: { size: ControlSize; invalid: boolean; disabled?: boolean }): string {
+  return cn(
+    'flex w-full min-w-0 items-center gap-2 rounded-md border bg-surface text-ink transition-colors',
+    'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1',
+    CONTROL_SIZE[opts.size],
+    CONTROL_PAD[opts.size],
+    opts.invalid
+      ? 'border-bad has-[input:focus-visible]:outline-bad'
+      : 'border-line-strong has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline-accent',
+    opts.disabled ? 'cursor-not-allowed bg-sunken text-ink-3' : !opts.invalid && 'hover:border-ink-3',
+  );
+}
+
+/** The same look for elements that are the control themselves (<textarea>, <select>). */
+function selfClasses(opts: { invalid: boolean }): string {
+  return cn(
+    'w-full min-w-0 rounded-md border bg-surface text-ink transition-colors',
+    'focus-visible:outline-2 focus-visible:-outline-offset-1',
+    'disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3',
+    opts.invalid
+      ? 'border-bad focus-visible:outline-bad'
+      : 'border-line-strong not-disabled:hover:border-ink-3 focus-visible:border-accent focus-visible:outline-accent',
+  );
+}
+
+const INNER_INPUT = 'h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3 disabled:cursor-not-allowed';
+
+/** Clicking the padding or an adornment of a box focuses its input. */
+function focusInnerInput(event: MouseEvent<HTMLDivElement>) {
+  const target = event.target as HTMLElement;
+  if (target.closest('input, button, a, select, textarea')) return;
+  const input = event.currentTarget.querySelector('input');
+  if (input && !input.disabled) {
+    event.preventDefault();
+    input.focus();
+  }
+}
+
+/* ---------------------------------- Input --------------------------------- */
+
+export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
+  invalid?: boolean;
+  /** Adornment before the text (icon, prefix). */
+  leading?: ReactNode;
+  /** Adornment after the text (unit, button). */
+  trailing?: ReactNode;
+  /** `md` 36px (default), `lg` 44px, `touch` 56px. */
+  inputSize?: ControlSize;
+  /** Classes for the inner <input>; `className` styles the bordered box. */
+  inputClassName?: string;
+}
+
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
+  { invalid, leading, trailing, inputSize = 'md', className, inputClassName, id, disabled, 'aria-describedby': describedBy, ...rest },
+  ref,
+) {
+  const control = useFieldControl({ id, invalid, describedBy });
+  return (
+    <div className={cn(boxClasses({ size: inputSize, invalid: control.invalid, disabled }), className)} onMouseDown={focusInnerInput}>
+      {isShown(leading) ? <span className="flex shrink-0 items-center text-ink-3">{leading}</span> : null}
+      <input
+        ref={ref}
+        aria-required={control.required}
+        {...rest}
+        id={control.id}
+        disabled={disabled}
+        aria-invalid={control.invalid || undefined}
+        aria-describedby={control.describedBy}
+        className={cn(INNER_INPUT, inputClassName)}
+      />
+      {isShown(trailing) ? <span className="flex shrink-0 items-center text-ink-3">{trailing}</span> : null}
+    </div>
+  );
+});
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  invalid?: boolean;
+}
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea(
+  { invalid, className, id, rows = 3, 'aria-describedby': describedBy, ...rest },
+  ref,
+) {
+  const control = useFieldControl({ id, invalid, describedBy });
+  return (
+    <textarea
+      ref={ref}
+      rows={rows}
+      aria-required={control.required}
+      {...rest}
+      id={control.id}
+      aria-invalid={control.invalid || undefined}
+      aria-describedby={control.describedBy}
+      className={cn(selfClasses({ invalid: control.invalid }), 'block min-h-18 resize-y px-3 py-2 text-sm placeholder:text-ink-3', className)}
+    />
+  );
+});
+
+/* --------------------------------- Select --------------------------------- */
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface SelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly SelectOption[];
+  /** Shown while `value` is `''`. */
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  id?: string;
+  className?: string;
+  'aria-label'?: string;
+  inputSize?: ControlSize;
+  name?: string;
+}
+
+/** Styled native `<select>` — keyboard, screen-reader and mobile pickers come for free. */
+export function Select({ value, onChange, options, placeholder, disabled, invalid, id, className, 'aria-label': ariaLabel, inputSize = 'md', name }: SelectProps) {
+  const control = useFieldControl({ id, invalid });
+  const hasEmptyOption = options.some((option) => option.value === '');
+  return (
+    <div className={cn('relative w-full min-w-0', className)}>
+      <select
+        id={control.id}
+        name={name}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={control.invalid || undefined}
+        aria-describedby={control.describedBy}
+        aria-required={control.required}
+        className={cn(
+          selfClasses({ invalid: control.invalid }),
+          'block cursor-pointer appearance-none truncate ps-3 pe-9',
+          CONTROL_SIZE[inputSize],
+          value === '' && !hasEmptyOption && 'text-ink-3',
+        )}
+      >
+        {hasEmptyOption ? null : (
+          <option value="" disabled hidden>
+            {placeholder ?? ''}
+          </option>
+        )}
+        {options.map((option) => (
+          <option key={option.value} value={option.value} disabled={option.disabled} className="bg-surface text-ink">
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute inset-y-0 end-2.5 my-auto size-4 text-ink-3" aria-hidden="true" />
+    </div>
+  );
+}
+
+/* --------------------------- Checkbox and Switch -------------------------- */
+
+export interface CheckboxProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: ReactNode;
+  disabled?: boolean;
+  className?: string;
+}
+
+export type SwitchProps = CheckboxProps;
+
+export function Checkbox({ checked, onChange, label, disabled = false, className }: CheckboxProps) {
+  return (
+    <label className={cn('inline-flex min-w-0 items-start gap-2.5 text-sm', disabled ? 'cursor-not-allowed text-ink-3' : 'cursor-pointer text-ink', className)}>
+      <span className="relative mt-px inline-grid size-[18px] shrink-0 place-items-center">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          className={cn(
+            'peer size-full cursor-[inherit] appearance-none rounded-[5px] border border-ink-3 bg-surface transition-colors',
+            'checked:border-accent checked:bg-accent disabled:border-line-strong disabled:bg-sunken disabled:checked:bg-ink-3',
+          )}
+        />
+        <Check className="pointer-events-none absolute size-3.5 text-accent-fg opacity-0 peer-checked:opacity-100" strokeWidth={3} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 leading-5">{label}</span>
+    </label>
+  );
+}
+
+/** On / off setting that applies immediately. The thumb travels towards the inline end when on. */
+export function Switch({ checked, onChange, label, disabled = false, className }: SwitchProps) {
+  return (
+    <label className={cn('inline-flex min-w-0 items-center gap-3 text-sm', disabled ? 'cursor-not-allowed text-ink-3' : 'cursor-pointer text-ink', className)}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-accent' : 'bg-ink-3')}
+      >
+        <span
+          className={cn(
+            'absolute top-0.5 size-5 rounded-full transition-[inset-inline-start] duration-150',
+            checked ? 'start-[18px] bg-accent-fg' : 'start-0.5 bg-surface',
+          )}
+        />
+      </button>
+      <span className="min-w-0 leading-5">{label}</span>
+    </label>
+  );
+}
+
+/* ---------------------------- SegmentedControl ---------------------------- */
+
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+  icon?: LucideIcon;
+}
+
+export interface SegmentedControlProps<T extends string> {
+  value: T;
+  onChange: (value: T) => void;
+  options: readonly SegmentedOption<T>[];
+  /** Accessible name of the group. */
+  label: string;
+  /** Heights 32 / 36 / 56 px. */
+  size?: 'sm' | 'md' | 'touch';
+  /** Full width, segments share the space equally. */
+  block?: boolean;
+  className?: string;
+}
+
+const SEGMENT_GROUP = { sm: 'h-8 text-[13px]', md: 'h-9 text-sm', touch: 'h-14 text-base' } as const;
+const SEGMENT_ITEM = { sm: 'px-2.5', md: 'px-3', touch: 'px-5' } as const;
+
+/** A small set of mutually exclusive choices (2–5). Radio-group semantics; arrow keys move the selection. */
+export function SegmentedControl<T extends string>({ value, onChange, options, label, size = 'md', block = false, className }: SegmentedControlProps<T>) {
+  const { isRTL } = useI18n();
+  const control = useFieldControl();
+  const items = useRef<(HTMLButtonElement | null)[]>([]);
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const tabbableIndex = selectedIndex >= 0 ? selectedIndex : 0;
+
+  const select = (index: number) => {
+    const option = options[index];
+    if (!option) return;
+    if (option.value !== value) onChange(option.value);
+    items.current[index]?.focus();
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = options.length - 1;
+    const step = (delta: number) => select((index + delta + options.length) % options.length);
+    switch (event.key) {
+      case 'ArrowRight':
+        step(isRTL ? -1 : 1);
+        break;
+      case 'ArrowLeft':
+        step(isRTL ? 1 : -1);
+        break;
+      case 'ArrowDown':
+        step(1);
+        break;
+      case 'ArrowUp':
+        step(-1);
+        break;
+      case 'Home':
+        select(0);
+        break;
+      case 'End':
+        select(last);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  };
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      aria-describedby={control.describedBy}
+      className={cn('max-w-full rounded-md border border-line bg-sunken p-0.5', block ? 'flex w-full' : 'inline-flex', SEGMENT_GROUP[size], className)}
+    >
+      {options.map((option, index) => {
+        const selected = index === selectedIndex;
+        const Icon = option.icon;
+        return (
+          <button
+            key={option.value}
+            ref={(element) => {
+              items.current[index] = element;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            tabIndex={index === tabbableIndex ? 0 : -1}
+            onClick={() => select(index)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+            className={cn(
+              'inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-[5px] border font-medium whitespace-nowrap transition-colors',
+              SEGMENT_ITEM[size],
+              block && 'flex-1',
+              selected ? 'border-line-strong bg-surface text-accent-ink' : 'border-transparent text-ink-2 hover:text-ink',
+            )}
+          >
+            {Icon ? <Icon className={cn('shrink-0', size === 'touch' ? 'size-5' : 'size-4')} aria-hidden="true" /> : null}
+            <span className="truncate">{option.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------- NumberInput / MoneyInput ----------------------- */
+
+const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+/** Parse typed text (`"1,250.5"`, `"١٢٫٥"`) to a number; `null` when it is not one. */
+function parseNumberText(text: string): number | null {
+  const s = text
+    .trim()
+    .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d)))
+    .replace(/٫/g, '.')
+    .replace(/[٬,\s]/g, '');
+  if (!/^-?\d*\.?\d*$/.test(s) || !/\d/.test(s)) return null;
+  const value = Number(s);
+  return Number.isFinite(value) ? value : null;
+}
+
+const decimalsOfStep = (step: number): number => {
+  const text = String(step);
+  const dot = text.indexOf('.');
+  return dot < 0 ? 0 : text.length - dot - 1;
+};
+
+const clamp = (value: number, min: number | undefined, max: number | undefined): number => {
+  let result = value;
+  if (min !== undefined && result < min) result = min;
+  if (max !== undefined && result > max) result = max;
+  return result;
+};
+
+/**
+ * Text ⇄ value plumbing shared by NumberInput and MoneyInput. The user types freely
+ * into a draft; the caller only ever receives a valid, in-range value or `null`.
+ * The draft is re-formatted on blur and whenever the value changes from outside.
+ */
+function useNumericDraft(opts: {
+  value: number | null;
+  onChange: (value: number | null) => void;
+  parse: (text: string) => number | null;
+  format: (value: number) => string;
+  fit: (value: number) => number;
+}) {
+  const { value, onChange, parse, format, fit } = opts;
+  const [draft, setDraft] = useState(() => (value === null ? '' : format(value)));
+  const [unparseable, setUnparseable] = useState(false);
+  const emitted = useRef(value);
+
+  useEffect(() => {
+    if (value === emitted.current) return;
+    // Changed by the parent (reset, prefill, recalculation) rather than by typing.
+    emitted.current = value;
+    setDraft(value === null ? '' : format(value));
+    setUnparseable(false);
+    // Only a new value re-formats the draft; `format` itself is stable in meaning.
+  }, [value]);
+
+  const emit = (next: number | null) => {
+    emitted.current = next;
+    if (next !== value) onChange(next);
+  };
+
+  const type = (text: string) => {
+    setDraft(text);
+    if (text.trim() === '') {
+      setUnparseable(false);
+      emit(null);
+      return;
+    }
+    const parsed = parse(text);
+    setUnparseable(parsed === null);
+    emit(parsed === null ? null : fit(parsed));
+  };
+
+  const commit = () => {
+    const parsed = draft.trim() === '' ? null : parse(draft);
+    if (parsed !== null) setDraft(format(fit(parsed)));
+  };
+
+  const set = (next: number) => {
+    const fitted = fit(next);
+    setDraft(format(fitted));
+    setUnparseable(false);
+    emit(fitted);
+  };
+
+  return { draft, unparseable, type, commit, set, current: () => (draft.trim() === '' ? null : parse(draft)) };
+}
+
+export interface NumberInputProps {
+  value: number | null;
+  /** Receives a number already rounded to `decimals` and clamped to `min`..`max`, or `null` when empty / not a number. */
+  onChange: (value: number | null) => void;
+  min?: number;
+  max?: number;
+  /** Arrow-key increment. Default 1. */
+  step?: number;
+  /** Decimal places kept. Defaults to the decimals of `step` (0 for whole numbers). */
+  decimals?: number;
+  /** Unit shown after the number (km, kg, %). */
+  suffix?: ReactNode;
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  id?: string;
+  className?: string;
+  'aria-label'?: string;
+  inputSize?: ControlSize;
+  autoFocus?: boolean;
+  name?: string;
+}
+
+/** Quantities, odometer readings, percentages. Typing is free; the value is clamped and rounded. */
+export function NumberInput({
+  value,
+  onChange,
+  min,
+  max,
+  step = 1,
+  decimals,
+  suffix,
+  placeholder,
+  disabled,
+  invalid,
+  id,
+  className,
+  'aria-label': ariaLabel,
+  inputSize = 'md',
+  autoFocus,
+  name,
+}: NumberInputProps) {
+  const { isRTL } = useI18n();
+  const places = Math.max(0, decimals ?? decimalsOfStep(step));
+  const fit = (n: number) => clamp(Number(n.toFixed(places)), min, max);
+  const numeric = useNumericDraft({ value, onChange, parse: parseNumberText, format: (n) => String(Number(n.toFixed(places))), fit });
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    event.preventDefault();
+    const current = numeric.current();
+    numeric.set(current === null ? (min ?? 0) : current + (event.key === 'ArrowUp' ? step : -step));
+  };
+
+  return (
+    <Input
+      type="text"
+      inputMode={places > 0 ? 'decimal' : 'numeric'}
+      autoComplete="off"
+      dir="ltr"
+      id={id}
+      name={name}
+      value={numeric.draft}
+      onChange={(event) => numeric.type(event.target.value)}
+      onBlur={numeric.commit}
+      onKeyDown={onKeyDown}
+      placeholder={placeholder}
+      disabled={disabled}
+      invalid={invalid || numeric.unparseable}
+      aria-label={ariaLabel}
+      autoFocus={autoFocus}
+      inputSize={inputSize}
+      className={className}
+      // The digits read left-to-right but sit at the inline start of the page.
+      inputClassName={cn('num', isRTL ? 'text-end' : 'text-start')}
+      trailing={isShown(suffix) ? <span className="text-[0.93em] text-ink-2">{suffix}</span> : undefined}
+    />
+  );
+}
+
+export interface MoneyInputProps {
+  /** Integer baisa, or `null` when empty / not a valid amount. */
+  value: Baisa | null;
+  onChange: (value: Baisa | null) => void;
+  /** Lowest accepted amount in baisa. Default 0 — pass a negative `min` to allow credits. */
+  min?: Baisa;
+  max?: Baisa;
+  placeholder?: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  id?: string;
+  className?: string;
+  'aria-label'?: string;
+  inputSize?: ControlSize;
+  autoFocus?: boolean;
+  name?: string;
+}
+
+/**
+ * Omani Rial amount. Free typing (Latin or Arabic digits), parsed with `parseOMR`,
+ * re-formatted to exactly 3 decimals on blur. The caller always receives integer baisa.
+ * Laid out left-to-right like every amount: `OMR 12.500` / `12.500 ر.ع.`
+ */
+export function MoneyInput({
+  value,
+  onChange,
+  min = 0,
+  max,
+  placeholder = '0.000',
+  disabled,
+  invalid,
+  id,
+  className,
+  'aria-label': ariaLabel,
+  inputSize = 'md',
+  autoFocus,
+  name,
+}: MoneyInputProps) {
+  const { tr, isRTL } = useI18n();
+  const unitId = useId();
+  const control = useFieldControl({ id, invalid });
+  const numeric = useNumericDraft({ value, onChange, parse: parseOMR, format: (n) => formatAmount(n), fit: (n) => clamp(n, min, max) });
+  const bad = control.invalid || numeric.unparseable;
+  const unit = (
+    <bdi id={unitId} className="shrink-0 text-[0.93em] text-ink-2">
+      {tr(common.omr)}
+    </bdi>
+  );
+  return (
+    <div dir="ltr" className={cn(boxClasses({ size: inputSize, invalid: bad, disabled }), className)} onMouseDown={focusInnerInput}>
+      {isRTL ? null : unit}
+      <input
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        id={control.id}
+        name={name}
+        value={numeric.draft}
+        onChange={(event) => numeric.type(event.target.value)}
+        onBlur={numeric.commit}
+        placeholder={placeholder}
+        disabled={disabled}
+        autoFocus={autoFocus}
+        aria-label={ariaLabel}
+        aria-invalid={bad || undefined}
+        aria-required={control.required}
+        aria-describedby={[unitId, control.describedBy].filter(Boolean).join(' ')}
+        className={cn(INNER_INPUT, 'num', isRTL ? 'text-end' : 'text-start')}
+      />
+      {isRTL ? unit : null}
+    </div>
+  );
+}
+
+/* ----------------------------- Date and search ---------------------------- */
+
+export interface DateInputProps {
+  value: ISODate | '';
+  onChange: (value: ISODate | '') => void;
+  min?: ISODate;
+  max?: ISODate;
+  disabled?: boolean;
+  invalid?: boolean;
+  id?: string;
+  className?: string;
+  'aria-label'?: string;
+  inputSize?: ControlSize;
+  name?: string;
+}
+
+/** Native date picker. The value is an Oman-local `YYYY-MM-DD` string, or `''`. */
+export function DateInput({ value, onChange, min, max, disabled, invalid, id, className, 'aria-label': ariaLabel, inputSize = 'md', name }: DateInputProps) {
+  return (
+    <Input
+      type="date"
+      id={id}
+      name={name}
+      value={value}
+      min={min}
+      max={max}
+      onChange={(event) => onChange(event.target.value)}
+      disabled={disabled}
+      invalid={invalid}
+      aria-label={ariaLabel}
+      inputSize={inputSize}
+      className={className}
+      inputClassName={cn('tabular', value === '' && 'text-ink-3')}
+    />
+  );
+}
+
+export interface SearchInputProps {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+  'aria-label'?: string;
+  autoFocus?: boolean;
+  inputSize?: ControlSize;
+  id?: string;
+}
+
+/** Search box with a clear button. Escape clears the text. */
+export function SearchInput({ value, onChange, placeholder, className, 'aria-label': ariaLabel, autoFocus, inputSize = 'md', id }: SearchInputProps) {
+  const { tr } = useI18n();
+  const { inField } = useFieldControl();
+  const input = useRef<HTMLInputElement>(null);
+  const hint = placeholder ?? tr(common.search);
+  const clear = () => {
+    onChange('');
+    input.current?.focus();
+  };
+  return (
+    <Input
+      ref={input}
+      type="text"
+      role="searchbox"
+      inputMode="search"
+      enterKeyHint="search"
+      autoComplete="off"
+      spellCheck={false}
+      id={id}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && value !== '') {
+          event.preventDefault();
+          event.stopPropagation();
+          onChange('');
+        }
+      }}
+      placeholder={hint}
+      aria-label={ariaLabel ?? (inField ? undefined : hint)}
+      autoFocus={autoFocus}
+      inputSize={inputSize}
+      className={className}
+      leading={<Search className={inputSize === 'md' ? 'size-4' : 'size-5'} aria-hidden="true" />}
+      trailing={
+        value !== '' ? (
+          <button
+            type="button"
+            onClick={clear}
+            aria-label={tr(common.clear)}
+            title={tr(common.clear)}
+            className={cn(
+              '-me-1 grid shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-sunken hover:text-ink',
+              inputSize === 'md' ? 'size-6' : 'size-8',
+            )}
+          >
+            <X className={inputSize === 'md' ? 'size-4' : 'size-5'} aria-hidden="true" />
+          </button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/* ------------------------------ BilingualInput ---------------------------- */
+
+export interface BilingualValue {
+  ar: string;
+  en: string;
+}
+
+export interface BilingualInputProps {
+  /** Base label; each input is labelled "<label> (Arabic)" / "<label> (English)". */
+  label: string;
+  value: BilingualValue;
+  onChange: (value: BilingualValue) => void;
+  required?: boolean;
+  /** Two textareas instead of two single-line inputs. */
+  multiline?: boolean;
+  error?: ReactNode;
+  hint?: ReactNode;
+  className?: string;
+  disabled?: boolean;
+}
+
+/**
+ * Collects a bilingual data field (`name_ar` / `name_en`) as two labelled inputs,
+ * side by side from `sm` up. The current interface language comes first.
+ */
+export function BilingualInput({ label, value, onChange, required = false, multiline = false, error, hint, className, disabled }: BilingualInputProps) {
+  const { tr, lang } = useI18n();
+  const uid = useId();
+  const hasError = isShown(error);
+  const hasHint = isShown(hint);
+  const describedBy = [hasError ? `${uid}error` : null, hasHint ? `${uid}hint` : null].filter(Boolean).join(' ') || undefined;
+  const bothFilled = value.ar.trim() !== '' && value.en.trim() !== '';
+
+  const part = (code: 'ar' | 'en') => {
+    const invalid = hasError && (bothFilled || value[code].trim() === '');
+    const shared = {
+      value: value[code],
+      dir: code === 'ar' ? ('rtl' as const) : ('ltr' as const),
+      lang: code,
+      disabled,
+      invalid,
+      'aria-describedby': describedBy,
+    };
+    return (
+      <Field key={code} label={`${label} (${tr(code === 'ar' ? m.arabic : m.english)})`} required={required}>
+        {multiline ? (
+          <Textarea {...shared} onChange={(event) => onChange({ ...value, [code]: event.target.value })} />
+        ) : (
+          <Input {...shared} onChange={(event) => onChange({ ...value, [code]: event.target.value })} />
+        )}
+      </Field>
+    );
+  };
+
+  return (
+    <div className={cn('min-w-0', className)}>
+      <div className="grid gap-x-3 gap-y-3 sm:grid-cols-2">{lang === 'ar' ? [part('ar'), part('en')] : [part('en'), part('ar')]}</div>
+      {hasHint ? (
+        <p id={`${uid}hint`} className="mt-1.5 text-[13px] text-ink-2">
+          {hint}
+        </p>
+      ) : null}
+      {hasError ? (
+        <p id={`${uid}error`} className="mt-1.5 flex items-start gap-1.5 text-[13px] font-medium text-bad">
+          <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0">{error}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/* -------------------------------- QtyStepper ------------------------------ */
+
+export interface QtyStepperProps {
+  value: number;
+  onChange: (value: number) => void;
+  /** Default 0. */
+  min?: number;
+  max?: number;
+  /** Default 1. */
+  step?: number;
+  /** `md` 36px, `touch` 56px (POS). */
+  size?: 'md' | 'touch';
+  /** Accessible name — what is being counted. */
+  label: string;
+  className?: string;
+  disabled?: boolean;
+}
+
+/** − value + for cart lines and requisition quantities. */
+export function QtyStepper({ value, onChange, min = 0, max, step = 1, size = 'md', label, className, disabled = false }: QtyStepperProps) {
+  const { tr, num } = useI18n();
+  const places = decimalsOfStep(step);
+  const move = (delta: number) => onChange(clamp(Number((value + delta).toFixed(places)), min, max));
+  const touch = size === 'touch';
+  const button = cn(
+    'grid shrink-0 place-items-center text-ink-2 transition-colors focus-visible:-outline-offset-2',
+    'not-disabled:hover:bg-sunken not-disabled:hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50',
+    touch ? 'w-14' : 'w-9',
+  );
+  const iconSize = touch ? 'size-6' : 'size-4';
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn(
+        'inline-flex items-stretch overflow-hidden rounded-md border border-line-strong bg-surface',
+        touch ? 'h-14' : 'h-9',
+        disabled && 'bg-sunken',
+        className,
+      )}
+    >
+      <button type="button" className={button} onClick={() => move(-step)} disabled={disabled || value <= min} aria-label={`${label}: ${tr(m.decrease)}`}>
+        <Minus className={iconSize} aria-hidden="true" />
+      </button>
+      <output
+        aria-live="polite"
+        className={cn('num grid place-items-center border-x border-line px-2 font-semibold text-ink', touch ? 'min-w-16 text-lg' : 'min-w-11 text-sm')}
+      >
+        {num(value, places)}
+      </output>
+      <button
+        type="button"
+        className={button}
+        onClick={() => move(step)}
+        disabled={disabled || (max !== undefined && value >= max)}
+        aria-label={`${label}: ${tr(m.increase)}`}
+      >
+        <Plus className={iconSize} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
