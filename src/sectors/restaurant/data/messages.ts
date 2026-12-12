@@ -337,6 +337,10 @@ export const RESTAURANT_ERRORS: Record<RestaurantError, Msg> = {
   reason_required: { en: 'Type a reason before continuing.', ar: 'اكتب السبب قبل المتابعة.' },
   approval_required: { en: 'This needs a manager. Ask a manager to enter their PIN.', ar: 'يتطلب هذا الإجراء اعتماد المدير. اطلب من المدير إدخال رمزه.' },
   invalid_pin: { en: 'That PIN is not a manager PIN. Try again.', ar: 'الرمز المدخل ليس رمز مدير. حاول مرة أخرى.' },
+  pin_locked: {
+    en: 'Too many wrong PINs. Approval by PIN is locked for a minute; a manager can also sign in to approve.',
+    ar: 'تكرر إدخال رمز خاطئ. أُوقف الاعتماد بالرمز لمدة دقيقة، ويمكن للمدير تسجيل الدخول للاعتماد.',
+  },
 
   order_not_found: { en: 'This order no longer exists.', ar: 'هذا الطلب لم يعد موجوداً.' },
   order_not_open: { en: 'This order is already paid or void and cannot be changed.', ar: 'هذا الطلب مدفوع أو ملغي ولا يمكن تعديله.' },
@@ -439,6 +443,10 @@ export const RESTAURANT_ERRORS: Record<RestaurantError, Msg> = {
   invalid_tables: { en: 'Check the floor plan: each table needs a unique label, seats and a position on the map.', ar: 'راجع مخطط الصالة: يلزم لكل طاولة رمز فريد وعدد مقاعد وموضع داخل المخطط.' },
   branch_inactive: { en: 'This branch is inactive. Activate it first.', ar: 'هذا الفرع غير نشط. فعّله أولاً.' },
   branch_has_open_orders: { en: 'Settle the open orders of this branch before deactivating it.', ar: 'سوِّ الطلبات المفتوحة في هذا الفرع قبل تعطيله.' },
+  branch_in_use: {
+    en: 'This device is working in this branch. Switch to another branch before deactivating it.',
+    ar: 'هذا الجهاز يعمل على هذا الفرع. انتقل إلى فرع آخر قبل تعطيله.',
+  },
   invalid_commission: { en: 'Enter a commission between 0 and 60%.', ar: 'أدخل نسبة عمولة بين 0 و60%.' },
   memo_required: { en: 'Describe the expense.', ar: 'اكتب وصف المصروف.' },
 };

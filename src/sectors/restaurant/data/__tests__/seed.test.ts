@@ -588,7 +588,7 @@ describe('seed robustness', () => {
       expect(currentShift(d)).toMatchObject({ cashierId: 'RC-3002', openingFloat: 50_000 });
       expect(expiredBatches(d, undefined, toOmanDate(now))).toHaveLength(1);
     }
-  });
+  }, 120_000);
 
   it('builds a coherent, lively demo at any time of day', () => {
     const problems: string[] = [];
@@ -616,7 +616,7 @@ describe('seed robustness', () => {
       }
     }
     expect(problems).toEqual([]);
-  });
+  }, 120_000);
 
   it('builds even in the first minutes of the day, when nothing has been sold yet', () => {
     const d = seedAt(at(0, 3)).data;

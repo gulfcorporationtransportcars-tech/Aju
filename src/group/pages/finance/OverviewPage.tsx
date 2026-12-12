@@ -10,6 +10,7 @@ import {
   BarChart,
   ChartCard,
   LineChart,
+  Meter,
   ShareBar,
   chartTable,
   formatAxisOMR,
@@ -19,11 +20,11 @@ import {
 } from '@/core/charts';
 import { arabicDays, daysBetween, fiscalMonths, fiscalYearRange } from '@/core/date';
 import { useI18n } from '@/core/i18n';
-import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
-import { sectorCodesLabel } from '@/core/layout/messages';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
+import { useVat } from '@/core/settings';
+import { COMPANY } from '@/core/company';
 import type { SectorId } from '@/core/types';
 import {
   Alert,
@@ -50,6 +51,9 @@ import { fm } from './messages';
 
 const isSector = (value: string): value is SectorId => SECTOR_IDS.some((id) => id === value);
 
+/** Tighter side padding for the eight figure columns, so the comparison fits a laptop screen without scrolling. */
+const NARROW = 'sm:px-2';
+
 /** The two secondary figures under a KPI tile. */
 function TileRows({ rows }: { rows: { label: string; value: ReactNode }[] }) {
   return <KeyValue columns={1} dense className="-my-1.5" items={rows} />;
@@ -57,6 +61,7 @@ function TileRows({ rows }: { rows: { label: string; value: ReactNode }[] }) {
 
 export default function OverviewPage() {
   const { tr, lang, money, month, pct, date, num } = useI18n();
+  const vat = useVat();
   useDocumentTitle(tr(fm.overviewTitle));
   const { path } = useWorkspace();
   const navigate = useNavigate();
@@ -148,21 +153,31 @@ export default function OverviewPage() {
     {
       key: 'sector',
       header: tr(fm.sector),
-      cell: (row) => (
-        <span data-sector={row.sector} className="flex min-w-44 items-center gap-2.5">
-          <SectorChip sector={row.sector} label="icon" />
-          <span className="min-w-0">
-            <Link
-              to={statementPath(row.sector)}
-              title={tr(fm.viewStatementOf, { sector: tr(WORKSPACES[row.sector].shortName) })}
-              className="block rounded-sm text-sm font-medium text-ink decoration-ink-3 underline-offset-[3px] hover:underline"
-            >
-              {tr(WORKSPACES[row.sector].name)}
-            </Link>
-            <span className="block text-xs text-ink-2">{sectorCodesLabel(WORKSPACES[row.sector], lang)}</span>
+      cell: (row) => {
+        const name = tr(WORKSPACES[row.sector].shortName);
+        return (
+          <span data-sector={row.sector} className="flex min-w-48 items-center gap-2.5">
+            <SectorChip sector={row.sector} label="icon" />
+            <span className="min-w-0">
+              <Link
+                to={statementPath(row.sector)}
+                title={tr(fm.viewStatementOf, { sector: name })}
+                className="block w-fit rounded-sm text-sm font-medium text-ink decoration-ink-3 underline-offset-[3px] hover:underline"
+              >
+                {tr(WORKSPACES[row.sector].name)}
+              </Link>
+              <Link
+                to={WORKSPACES[row.sector].basePath}
+                aria-label={tr(fm.openWorkspaceOf, { sector: name })}
+                className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-sm text-xs font-medium text-accent-ink underline-offset-[3px] hover:underline"
+              >
+                {tr(fm.openWorkspace)}
+                <ArrowUpRight className="rtl-flip size-3.5 shrink-0" aria-hidden="true" />
+              </Link>
+            </span>
           </span>
-        </span>
-      ),
+        );
+      },
       sortValue: (row) => tr(WORKSPACES[row.sector].name),
       footer: <SectorChip sector="group" name={tr(fm.groupTotal)} />,
     },
@@ -170,6 +185,7 @@ export default function OverviewPage() {
       key: 'revenue',
       header: tr(fm.revenue),
       align: 'end',
+      className: NARROW,
       cell: (row) => <Money value={row.pnl.revenue} plain />,
       sortValue: (row) => row.pnl.revenue,
       footer: <Money value={group.revenue} plain />,
@@ -178,6 +194,7 @@ export default function OverviewPage() {
       key: 'directCost',
       header: tr(fm.directCosts),
       align: 'end',
+      className: NARROW,
       cell: (row) => <Money value={row.pnl.directCost} plain />,
       sortValue: (row) => row.pnl.directCost,
       footer: <Money value={group.directCost} plain />,
@@ -186,6 +203,7 @@ export default function OverviewPage() {
       key: 'grossProfit',
       header: tr(fm.grossProfit),
       align: 'end',
+      className: NARROW,
       cell: (row) => <Money value={row.pnl.grossProfit} plain />,
       sortValue: (row) => row.pnl.grossProfit,
       footer: <Money value={group.grossProfit} plain />,
@@ -194,6 +212,7 @@ export default function OverviewPage() {
       key: 'overhead',
       header: tr(fm.overheads),
       align: 'end',
+      className: NARROW,
       cell: (row) => <Money value={row.pnl.overhead} plain />,
       sortValue: (row) => row.pnl.overhead,
       footer: <Money value={group.overhead} plain />,
@@ -202,6 +221,7 @@ export default function OverviewPage() {
       key: 'expenses',
       header: tr(fm.totalExpenses),
       align: 'end',
+      className: NARROW,
       cell: (row) => <Money value={row.pnl.expenses} plain />,
       sortValue: (row) => row.pnl.expenses,
       footer: <Money value={group.expenses} plain />,
@@ -210,6 +230,7 @@ export default function OverviewPage() {
       key: 'netProfit',
       header: tr(fm.netProfit),
       align: 'end',
+      className: NARROW,
       cell: (row) => <Money value={row.pnl.netProfit} plain strong />,
       sortValue: (row) => row.pnl.netProfit,
       footer: <Money value={group.netProfit} plain />,
@@ -218,6 +239,7 @@ export default function OverviewPage() {
       key: 'netMargin',
       header: tr(fm.netMargin),
       align: 'end',
+      className: NARROW,
       cell: (row) => (row.pnl.revenue ? <span className="num">{pct(row.pnl.netMarginPct)}</span> : <span className="text-ink-3">—</span>),
       sortValue: (row) => (row.pnl.revenue ? row.pnl.netMarginPct : null),
       footer: group.revenue ? <span className="num">{pct(group.netMarginPct)}</span> : '—',
@@ -226,28 +248,16 @@ export default function OverviewPage() {
       key: 'share',
       header: tr(fm.shareShort),
       align: 'end',
+      className: NARROW,
       cell: (row) => (row.revenueSharePct === null ? <span className="text-ink-3">—</span> : <span className="num">{pct(row.revenueSharePct)}</span>),
       sortValue: (row) => row.revenueSharePct,
       footer: group.revenue ? <span className="num">{pct(100)}</span> : '—',
     },
-    {
-      key: 'workspace',
-      header: tr(fm.workspace),
-      cell: (row) => (
-        <LinkButton
-          to={WORKSPACES[row.sector].basePath}
-          size="sm"
-          iconEnd={ArrowUpRight}
-          flipIcon
-          aria-label={tr(fm.openWorkspaceOf, { sector: tr(WORKSPACES[row.sector].shortName) })}
-        >
-          {tr(common.open)}
-        </LinkButton>
-      ),
-    },
   ];
 
   const netVat = group.netVatPayable;
+  // One scale for the four margin meters: the next round ten above the best margin, never under 30%.
+  const marginScale = Math.max(30, Math.ceil(Math.max(group.netMarginPct, ...current.sectors.map((row) => row.pnl.netMarginPct)) / 10) * 10);
   const ledgerPath = withQuery(path('ledger'), ledgerQuery({ range }));
 
   return (
@@ -396,35 +406,69 @@ export default function OverviewPage() {
                 height={280}
               />
             </ChartCard>
-            <ChartCard
-              title={tr(fm.revenueShareTitle)}
-              subtitle={periodText}
-              table={{
-                headers: [tr(fm.sector), tr(fm.revenue), tr(fm.shareShort)],
-                rows: [
-                  ...current.sectors.map((row) => [
-                    tr(WORKSPACES[row.sector].shortName),
-                    money(row.pnl.revenue),
-                    row.revenueSharePct === null ? '—' : pct(row.revenueSharePct),
-                  ]),
-                  [tr(fm.groupTotal), money(group.revenue), group.revenue ? pct(100) : '—'],
-                ],
-              }}
-              footer={
-                <KeyValue
-                  columns={1}
-                  dense
-                  className="-my-1.5"
-                  items={[{ label: tr(fm.groupTotal), value: <Money value={group.revenue} strong /> }]}
-                />
-              }
-            >
-              {group.revenue > 0 ? (
-                <ShareBar segments={shareSegments} valueFormat={money} height={24} ariaLabel={tr(fm.revenueShareAria)} />
-              ) : (
-                <p className="py-6 text-sm text-ink-2">{tr(fm.noRevenue)}</p>
-              )}
-            </ChartCard>
+            <div className="flex min-w-0 flex-col gap-4">
+              <ChartCard
+                title={tr(fm.revenueShareTitle)}
+                subtitle={periodText}
+                table={{
+                  headers: [tr(fm.sector), tr(fm.revenue), tr(fm.shareShort)],
+                  rows: [
+                    ...current.sectors.map((row) => [
+                      tr(WORKSPACES[row.sector].shortName),
+                      money(row.pnl.revenue),
+                      row.revenueSharePct === null ? '—' : pct(row.revenueSharePct),
+                    ]),
+                    [tr(fm.groupTotal), money(group.revenue), group.revenue ? pct(100) : '—'],
+                  ],
+                }}
+                footer={
+                  <KeyValue
+                    columns={1}
+                    dense
+                    className="-my-1.5"
+                    items={[{ label: tr(fm.groupTotal), value: <Money value={group.revenue} strong /> }]}
+                  />
+                }
+              >
+                {group.revenue > 0 ? (
+                  <ShareBar segments={shareSegments} valueFormat={money} height={24} ariaLabel={tr(fm.revenueShareAria)} />
+                ) : (
+                  <p className="py-6 text-sm text-ink-2">{tr(fm.noRevenue)}</p>
+                )}
+              </ChartCard>
+              <ChartCard
+                className="flex-1"
+                title={tr(fm.marginBySector)}
+                subtitle={periodText}
+                table={{
+                  headers: [tr(fm.sector), tr(fm.netMargin)],
+                  rows: [
+                    ...current.sectors.map((row) => [tr(WORKSPACES[row.sector].shortName), row.pnl.revenue ? pct(row.pnl.netMarginPct) : '—']),
+                    [tr(fm.groupTotal), group.revenue ? pct(group.netMarginPct) : '—'],
+                  ],
+                }}
+              >
+                <div className="space-y-3">
+                  {current.sectors.map((row) => (
+                    <Meter
+                      key={row.sector}
+                      size="sm"
+                      label={tr(WORKSPACES[row.sector].shortName)}
+                      value={row.pnl.revenue ? row.pnl.netMarginPct : 0}
+                      max={marginScale}
+                      valueLabel={row.pnl.revenue ? pct(row.pnl.netMarginPct) : '—'}
+                    />
+                  ))}
+                  <Meter
+                    size="sm"
+                    label={tr(fm.groupTotal)}
+                    value={group.revenue ? group.netMarginPct : 0}
+                    max={marginScale}
+                    valueLabel={group.revenue ? pct(group.netMarginPct) : '—'}
+                  />
+                </div>
+              </ChartCard>
+            </div>
           </div>
         </>
       )}
@@ -532,6 +576,15 @@ export default function OverviewPage() {
                     label: tr(netVat < 0 ? fm.netVatRefundable : fm.netVatPayable),
                     value: <Money value={Math.abs(netVat)} strong tone="none" />,
                   },
+                  {
+                    label: tr(fm.vatRate),
+                    value: vat.vatEnabled ? (
+                      <Badge tone="good">{`${tr(fm.vatEnabled)}, ${pct(vat.ratePct, Number.isInteger(vat.ratePct) ? 0 : 2)}`}</Badge>
+                    ) : (
+                      <Badge tone="warn">{tr(fm.vatDisabled)}</Badge>
+                    ),
+                  },
+                  { label: tr(fm.tin), value: <span className="num">{COMPANY.tin}</span> },
                 ]}
               />
             </Panel>

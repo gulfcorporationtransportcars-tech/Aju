@@ -32,7 +32,8 @@ export function Delta({ value, unit = 'pct', goodWhen = 'up', className }: Delta
   return (
     <span className={cn('inline-flex items-center gap-0.5 font-medium whitespace-nowrap', good === null ? 'text-ink-2' : good ? 'text-good' : 'text-bad', className)}>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      {unit === 'pct' ? <span className="num">{`${figure}%`}</span> : <span>{tr(fm.percentPoints, { n: figure })}</span>}
+      <span className="num">{unit === 'pct' ? `${figure}%` : figure}</span>
+      {unit === 'pts' ? <span className="ms-0.5">{tr(fm.points)}</span> : null}
       <span className="sr-only">{tr(good === null ? m.noChange : good ? m.favourable : m.unfavourable)}</span>
     </span>
   );

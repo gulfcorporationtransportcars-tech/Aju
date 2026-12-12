@@ -10,9 +10,11 @@ export type AccessError = 'forbidden';
 
 /**
  * Manager approval was needed and not given: no reason was typed, the signed-in user is not a manager and
- * gave no PIN (`approval_required`), or the PIN is not a manager's (`invalid_pin`).
+ * gave no PIN (`approval_required`), the PIN is not a manager's (`invalid_pin`), or approval by PIN is locked
+ * for a minute after five wrong PINs in a row (`pin_locked` — `approvalPinLockSecondsRemaining('restaurant')`
+ * from `@/core/auth` gives the countdown).
  */
-export type ApprovalError = 'reason_required' | 'approval_required' | 'invalid_pin';
+export type ApprovalError = 'reason_required' | 'approval_required' | 'invalid_pin' | 'pin_locked';
 
 type OrderOpen = 'order_not_found' | 'order_not_open';
 
@@ -91,7 +93,8 @@ export type CloseShiftError =
   | 'invalid_amount'
   | 'open_orders'
   | 'approval_required'
-  | 'invalid_pin';
+  | 'invalid_pin'
+  | 'pin_locked';
 
 /** `addMenuItem`, `updateMenuItem` */
 export type MenuItemError =
@@ -183,6 +186,7 @@ export type BranchError =
   | 'invalid_tables'
   | 'table_occupied'
   | 'branch_has_open_orders'
+  | 'branch_in_use'
   | 'branch_inactive';
 /** `updateDeliveryChannel` */
 export type ChannelError = AccessError | 'channel_not_found' | 'invalid_commission';

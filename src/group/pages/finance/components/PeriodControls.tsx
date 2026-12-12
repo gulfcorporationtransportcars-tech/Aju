@@ -26,7 +26,7 @@ export function PeriodControls({ period, allowCustom = false, children, classNam
 
   return (
     <div className={cn('no-print flex flex-wrap items-end gap-x-4 gap-y-3 rounded-lg border border-line bg-surface p-3', className)}>
-      <Field label={tr(fm.fiscalYear)} className="w-full sm:w-64">
+      <Field label={tr(fm.fiscalYear)} className="w-full sm:w-72">
         <Select
           value={String(selection.fy)}
           onChange={(value) => update({ fy: Number(value) })}

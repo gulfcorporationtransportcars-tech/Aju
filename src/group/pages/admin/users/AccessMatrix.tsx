@@ -11,7 +11,7 @@ import { Alert, Badge, DataTable, Panel, type Column } from '@/core/ui';
 import { DepartmentChip } from '../shared/DepartmentChip';
 import { workspaceName } from '../shared/departments';
 import { buildAccessMatrix, ROLE_SUMMARY, type AccessArea, type DepartmentAccess } from './access';
-import { countText, ROLE_COUNT, USER_COUNT } from './lib';
+import { countText, ROLE_COUNT, USER_COUNT } from '../shared/count';
 import { m } from './messages';
 
 export interface AccessMatrixProps {

@@ -46,8 +46,11 @@ export interface TxEnv {
    * the highest sequence of that year already present in the data.
    */
   nextNumber(prefix: DocPrefix, floor: number, year: number): string;
-  /** Manager PIN check for on-the-spot approvals; `null` when the PIN is not a manager's. */
-  verifyManagerPin(pin: string): Actor | null;
+  /**
+   * Manager PIN check for on-the-spot approvals: the approving manager, `null` when the PIN is not a manager's,
+   * or `'locked'` while approval by PIN is locked after too many wrong attempts.
+   */
+  verifyManagerPin(pin: string): Actor | null | 'locked';
 }
 
 export type LedgerEffect =
@@ -137,11 +140,12 @@ export class Tx {
    * Manager approval: the acting user when they are a manager, otherwise the
    * manager whose PIN was keyed.
    */
-  approve(managerPin?: string): Result<Actor, 'approval_required' | 'invalid_pin'> {
+  approve(managerPin?: string): Result<Actor, 'approval_required' | 'invalid_pin' | 'pin_locked'> {
     const actor = this.env.actor();
     if (actor && (actor.role === 'super_admin' || MANAGER_ROLES.includes(actor.role))) return ok(actor);
     if (!managerPin) return err('approval_required');
     const manager = this.env.verifyManagerPin(managerPin);
+    if (manager === 'locked') return err('pin_locked');
     return manager ? ok(manager) : err('invalid_pin');
   }
 

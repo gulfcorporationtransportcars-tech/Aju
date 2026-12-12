@@ -247,7 +247,11 @@ export function addBranch(tx: Tx, input: BranchInput): Result<BranchConfig, Bran
   return ok(branch);
 }
 
-/** Change a branch's details, receipt footer or floor plan. A table with an open order cannot be removed. */
+/**
+ * Change a branch's details, receipt footer or floor plan. A table with an
+ * open order cannot be removed; a branch with open orders, or the branch this
+ * device is working in, cannot be deactivated.
+ */
 export function updateBranch(tx: Tx, id: string, patch: BranchPatch): Result<BranchConfig, BranchError> {
   if (!tx.can('admin')) return err('forbidden');
   const current = tx.branch(id);
@@ -266,7 +270,11 @@ export function updateBranch(tx: Tx, id: string, patch: BranchPatch): Result<Bra
     if (tx.data.orders.some((o) => o.status === 'open' && o.branchId === id && o.tableId && !kept.has(o.tableId))) return err('table_occupied');
     tables = patch.tables.map((t) => ({ ...t, label: clean(t.label, 8) }));
   }
-  if (patch.active === false && tx.data.orders.some((o) => o.status === 'open' && o.branchId === id)) return err('branch_has_open_orders');
+  if (patch.active === false && current.active) {
+    if (tx.data.orders.some((o) => o.status === 'open' && o.branchId === id)) return err('branch_has_open_orders');
+    // The till would go on trading in a branch that no longer exists on paper.
+    if (tx.data.activeBranchId === id) return err('branch_in_use');
+  }
   const address = pair(patch.address_ar ?? current.address_ar, patch.address_en ?? current.address_en, 160);
   const footer = pair(patch.receiptFooter_ar ?? current.receiptFooter_ar, patch.receiptFooter_en ?? current.receiptFooter_en, 160);
   const next: BranchConfig = {

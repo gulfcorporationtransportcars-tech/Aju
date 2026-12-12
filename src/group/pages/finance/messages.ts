@@ -37,7 +37,7 @@ export const fm = defineMessages({
   amountsInOmr: { en: 'Amounts in Omani Rial (OMR), three decimals', ar: 'المبالغ بالريال العُماني (ر.ع.) بثلاث خانات عشرية' },
   openLedger: { en: 'Open in the group ledger', ar: 'فتح في دفتر المجموعة' },
   ledgerLinkTitle: { en: 'Show the postings behind this amount', ar: 'عرض القيود المكوّنة لهذا المبلغ' },
-  percentPoints: { en: '{n} pts', ar: '{n} نقطة' },
+  points: { en: 'pts', ar: 'نقطة' },
   noComparison: { en: 'No figures for {period}', ar: 'لا توجد أرقام عن {period}' },
   versus: { en: 'vs {period}', ar: 'مقابل {period}' },
   change: { en: 'Change', ar: 'التغيّر' },
@@ -50,6 +50,7 @@ export const fm = defineMessages({
   printedOn: { en: 'Prepared on', ar: 'تاريخ الإعداد' },
   preparedBy: { en: 'Prepared by', ar: 'أعدّه' },
   line: { en: 'Line', ar: 'البند' },
+  totalColumn: { en: 'Total', ar: 'الإجمالي' },
 
   /* --------------------------------- period -------------------------------- */
   fiscalYear: { en: 'Fiscal year', ar: 'السنة المالية' },
@@ -87,6 +88,7 @@ export const fm = defineMessages({
     ar: 'أعمدة مجمّعة تقارن إيرادات القطاعات الثلاثة ومصروفاتها وصافي أرباحها',
   },
   measure: { en: 'Measure', ar: 'المؤشر' },
+  marginBySector: { en: 'Net margin by sector', ar: 'هامش صافي الربح حسب القطاع' },
   revenueShareTitle: { en: 'Revenue by sector', ar: 'الإيرادات حسب القطاع' },
   revenueShareAria: { en: 'Share of group revenue by sector', ar: 'حصة كل قطاع من إيرادات المجموعة' },
   noRevenue: { en: 'No revenue was posted in this period.', ar: 'لم تُقيَّد إيرادات في هذه الفترة.' },

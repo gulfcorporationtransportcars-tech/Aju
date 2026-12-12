@@ -17,7 +17,7 @@
  * nothing.
  */
 import { audit } from '@/core/audit';
-import { canAccessWorkspace, getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
+import { approvalPinLockSecondsRemaining, canAccessWorkspace, getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
 import { nowISO } from '@/core/date';
 import { postLedger, postLedgerMany, reverseLedgerByRef } from '@/core/ledger';
 import { uid } from '@/core/lib/ids';
@@ -149,7 +149,9 @@ const liveEnv: TxEnv = {
   },
   verifyManagerPin: (pin) => {
     const manager = verifyManagerPin('restaurant', pin);
-    return manager ? toActor(manager) : null;
+    if (manager) return toActor(manager);
+    // Five wrong PINs in a row lock approval by PIN for a minute (even the right PIN is refused meanwhile).
+    return approvalPinLockSecondsRemaining('restaurant') > 0 ? 'locked' : null;
   },
 };
 

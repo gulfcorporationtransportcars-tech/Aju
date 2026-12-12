@@ -19,6 +19,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { m, workspaceLabel } from './messages';
 import { NavDrawer } from './NavDrawer';
 import { Rail } from './Rail';
+import { Redirect } from './Redirect';
 import { useRailPrefs } from './railStore';
 import { TopBar } from './TopBar';
 import type { WorkspaceRoute, WorkspaceShellProps } from './types';
@@ -49,10 +50,10 @@ export function WorkspaceShell({ workspace, nav, routes, homeByRole }: Workspace
   if (!user || !session) {
     // The whole address is remembered, so a link to a filtered list or a section of a page survives the sign-in.
     const from = `${location.pathname}${location.search}${location.hash}`;
-    return <Navigate to={meta.loginPath} replace state={signedOutHere.current ? null : { from }} />;
+    return <Redirect to={meta.loginPath} state={signedOutHere.current ? null : { from }} />;
   }
   if (!mayEnter) {
-    return <Navigate to={WORKSPACES[user.workspace].basePath} replace />;
+    return <Redirect to={WORKSPACES[user.workspace].basePath} />;
   }
   return <ShellFrame meta={meta} nav={nav} routes={routes} homeByRole={homeByRole} user={user} onSignOut={signOut} />;
 }

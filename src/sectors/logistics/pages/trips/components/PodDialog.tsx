@@ -38,10 +38,13 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
   const [error, setError] = useState<string | null>(null);
 
   const lastStep = trip.statusHistory[trip.statusHistory.length - 1];
-  const receivedAt = fromLocalParts(receivedDate, receivedTime);
-  const receivedMs = receivedAt ? Date.parse(receivedAt) : NaN;
-  const timeInvalid =
-    timeEdited && (!receivedAt || receivedMs > Date.now() + FUTURE_TOLERANCE_MS || (lastStep !== undefined && receivedMs < Date.parse(lastStep.at)));
+  const lastStepMs = lastStep ? Date.parse(lastStep.at) : null;
+  const typedAt = fromLocalParts(receivedDate, receivedTime);
+  const typedMs = typedAt ? Date.parse(typedAt) : NaN;
+  // The inputs carry minutes, the status log carries seconds: a time in the same minute as the last step means "right after it".
+  const receivedMs = lastStepMs !== null && typedMs < lastStepMs && lastStepMs - typedMs < 60_000 ? lastStepMs : typedMs;
+  const receivedAt = Number.isFinite(receivedMs) ? new Date(receivedMs).toISOString() : null;
+  const timeInvalid = timeEdited && (!receivedAt || receivedMs > Date.now() + FUTURE_TOLERANCE_MS || (lastStepMs !== null && receivedMs < lastStepMs));
   const nameMissing = receiverName.trim() === '';
   const remarksMissing = condition !== 'good' && remarks.trim() === '';
   const invalid = nameMissing || remarksMissing || timeInvalid;

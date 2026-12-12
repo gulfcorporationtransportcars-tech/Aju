@@ -10,6 +10,7 @@ import { useWorkspace } from '@/core/layout';
 import { WORKSPACES } from '@/core/sectors';
 import { Alert, Avatar, Badge, Button, Drawer, KeyValue, LinkButton } from '@/core/ui';
 import { ActionBadge } from '../audit/ActionBadge';
+import { countText, ENTRY_COUNT } from '../shared/count';
 import { DepartmentChip } from '../shared/DepartmentChip';
 import { workspaceName } from '../shared/departments';
 import { areasOfRole, buildAccessMatrix, ROLE_SUMMARY } from './access';
@@ -57,7 +58,7 @@ function ActivityList({ entries }: { entries: readonly AuditEntry[] }) {
 }
 
 export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin, onToggleActive, onShowMatrix }: UserDrawerProps) {
-  const { tr, L, lang, date, dateTime, num } = useI18n();
+  const { tr, L, lang, date, dateTime } = useI18n();
   const { path } = useWorkspace();
   const me = useCurrentUser();
   const users = useAuth((state) => state.users);
@@ -222,7 +223,7 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
               <h4 id="user-drawer-activity" className="text-sm font-semibold text-ink">
                 {tr(m.recentActivity)}
               </h4>
-              {ownCount > 0 ? <p className="text-[13px] text-ink-2">{tr(m.activityCount, { n: num(ownCount) })}</p> : null}
+              {ownCount > 0 ? <p className="text-[13px] text-ink-2">{tr(m.activityCount, { entries: countText(ownCount, ENTRY_COUNT, lang) })}</p> : null}
             </div>
             <LinkButton size="sm" icon={History} to={path(`audit?actor=${encodeURIComponent(user.employeeId)}`)}>
               {tr(m.viewAllActivity)}

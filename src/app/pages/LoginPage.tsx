@@ -4,12 +4,13 @@
  * (the restaurant). In demo mode the department's demo accounts sit beside it.
  */
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Grid3x3, KeyRound, LogIn } from 'lucide-react';
 import { canAccessWorkspace, DEMO_MODE, login, loginWithPin, pinLockSecondsRemaining, useCurrentUser, type DemoAccount } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { m as shell, sectorCodesLabel, workspaceLabel } from '@/core/layout/messages';
+import { Redirect } from '@/core/layout/Redirect';
 import { useDocumentTitle, useMediaQuery } from '@/core/lib/hooks';
 import { workspaceFromSlug, type WorkspaceMeta } from '@/core/sectors';
 import { ADORNMENT_BUTTON, Button, cn, Field, Input, LinkButton, PinPad, Tabs, type TabItem } from '@/core/ui';
@@ -82,7 +83,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
 
   // Signed in (just now, or already) with access to this department: go in.
   if (user && canAccessWorkspace(user, workspace.id)) {
-    return <Navigate to={returnPath(location.state, workspace.basePath)} replace />;
+    return <Redirect to={returnPath(location.state, workspace.basePath)} />;
   }
 
   const fail = (code: Failure['code'], via: Mode, attemptedWith: string) => {

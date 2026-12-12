@@ -50,6 +50,7 @@ import {
   type BranchConfig,
   type ComplianceDocType,
   type DaySales,
+  type DeliveryChannel,
   type DeliveryChannelConfig,
   type DiningTable,
   type ModeTotals,
@@ -589,7 +590,9 @@ function openingSequences(today: ISODate): Map<string, number> {
   start('SHF', year, dayOfYear);
   start('RST', year, Math.max(0, dayOfYear - 20) * 0.4);
   start('WST', year, Math.max(0, dayOfYear - 14) * 1.7);
-  // Documents of the scripted history that fall in the previous fiscal year.
+  // Documents that fall in the previous fiscal year: the scripted history, and — in the first hour of
+  // 1 January — the orders that were opened before midnight.
+  start('ORD', year - 1, 365 * 171 + 30);
   start('RST', year - 1, 138);
   start('WST', year - 1, 596);
   return counters;
@@ -807,6 +810,8 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
     /** Time the order is settled (dine-in, delivery) or handed over (takeaway, drive-up). */
     doneAt: number;
     tender?: 'cash' | 'card' | 'split';
+    /** Delivery channel of a scripted delivery order (drawn at random otherwise). */
+    channel?: DeliveryChannel;
     special?: 'discount' | 'even_split' | 'void_line' | 'refund' | 'cancel';
   }
 
@@ -860,7 +865,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
               payOrder(tx, orderId, [
                 { method: 'card', amount: shares[0]!, reference: `APP${t.int(100000, 999999)}`, part: 1 },
                 { method: 'card', amount: shares[1]!, reference: `APP${t.int(100000, 999999)}`, part: 2 },
-                { method: 'cash', amount: Math.ceil(shares[2]! / 1000) * 1000, part: 3 },
+                { method: 'cash', amount: Math.ceil(shares[2]! / 1000) * 1000, part: 3, share: shares[2]! },
               ]),
               'pay even split',
             );
@@ -906,7 +911,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
     }
 
     if (p.mode === 'delivery') {
-      const channel = drawChannel(t);
+      const channel = p.channel ?? drawChannel(t);
       const openAt = p.doneAt - (longest + t.int(4, 9)) * MINUTE;
       step(openAt, cashier, () => {
         orderId = must(
@@ -990,6 +995,8 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       { mode: 'dine_in', special: 'discount', party: 4, tender: 'card' },
       { mode: 'takeaway', special: 'refund', party: 2, tender: 'cash' },
       { mode: 'dine_in', party: 4, tender: 'split' },
+      // A delivery-app order settled by the app, so every order mode and tender is on the day's receipts.
+      { mode: 'delivery', channel: 'talabat', party: 2 },
       { mode: 'drive_up', special: 'cancel', party: 1 },
       { mode: 'dine_in', special: 'even_split', party: 3 },
       { mode: 'dine_in', special: 'void_line', party: 3 },
@@ -1008,7 +1015,15 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       for (let tries = 0; forced && tries < 12 && (basket.length < 2 || basket.reduce((n, l) => n + l.qty, 0) < 3); tries++) {
         basket = drawBasket(t, hour, mode, Math.max(3, party));
       }
-      plan({ mode, party, basket, doneAt, ...(forced?.tender ? { tender: forced.tender } : {}), ...(forced?.special ? { special: forced.special } : {}) });
+      plan({
+        mode,
+        party,
+        basket,
+        doneAt,
+        ...(forced?.tender ? { tender: forced.tender } : {}),
+        ...(forced?.channel ? { channel: forced.channel } : {}),
+        ...(forced?.special ? { special: forced.special } : {}),
+      });
     }
 
     // One cash drop to the safe, a little past the middle of the shift so far.
