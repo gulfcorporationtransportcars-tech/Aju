@@ -718,9 +718,7 @@ export function splitOrderByLines(
     const lines: OrderLine[] = moves.map(({ lineId, qty }) => {
       const line = lineById.get(lineId)!;
       // A whole line keeps its identity; a part of one becomes a new line with the same kitchen history.
-      return qty === line.qty && remaining.get(lineId) === 0 && moves.filter((m) => m.lineId === lineId).length === 1
-        ? line
-        : { ...line, id: tx.id('ln'), qty };
+      return qty === line.qty ? line : { ...line, id: tx.id('ln'), qty };
     });
     const child: Order = {
       id: tx.id('ord'),

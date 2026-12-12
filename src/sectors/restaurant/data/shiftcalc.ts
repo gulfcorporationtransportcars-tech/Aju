@@ -59,9 +59,7 @@ export function computeShiftTotals(data: Pick<RestaurantData, 'orders'>, shift: 
       totals.voidedOrders.amount += order.void.amount;
     }
     for (const line of order.lines) {
-      // Lines cancelled together with their order are counted once, as a voided order.
-      if (!line.void || (order.void && line.void.at === order.void.at)) continue;
-      if (!during(shift, line.void.at)) continue;
+      if (!line.void || !during(shift, line.void.at)) continue;
       totals.voidedLines.count += 1;
       totals.voidedLines.amount += lineAmount(line);
     }
