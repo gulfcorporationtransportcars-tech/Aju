@@ -32,13 +32,15 @@ describe('money — integer baisa engine', () => {
 
   it('labels the currency per language', () => {
     expect(formatOMR(12500, 'en')).toBe('OMR 12.500');
-    expect(formatOMR(12500, 'ar')).toBe('12.500 ر.ع.');
+    expect(formatOMR(12500, 'ar')).toBe('12.500 ر.ع.\u200F');
   });
 
   it('parses user input including Arabic-Indic digits', () => {
     expect(parseOMR('12.5')).toBe(12500);
     expect(parseOMR('1,234.500')).toBe(1234500);
     expect(parseOMR('١٢٫٥')).toBe(12500);
+    expect(parseOMR('۱۲٫۵')).toBe(12500);
+    expect(parseOMR('\u200F12.500\u200F')).toBe(12500);
     expect(parseOMR('.5')).toBe(500);
     expect(parseOMR('-3')).toBe(-3000);
     expect(parseOMR('1.2345')).toBeNull();

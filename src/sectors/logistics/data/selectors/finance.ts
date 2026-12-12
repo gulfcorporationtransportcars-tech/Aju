@@ -8,7 +8,7 @@ import { filterLedger, type LedgerEntry } from '@/core/ledger';
 import { allocate, computeTotals, roundBaisa, type DocumentTotals } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import { LEDGER } from '../ledger';
-import { corridorName, corridorOf, getLocation } from '../locations';
+import { corridorName, corridorOf, defaultGateFees, getLocation, routeDistance } from '../locations';
 import {
   DEFAULT_KM_PER_LITRE,
   type Client,
@@ -16,12 +16,13 @@ import {
   type FuelLog,
   type Invoice,
   type InvoiceLine,
+  type InvoiceStatus,
   type LogisticsData,
   type Period,
   type Trip,
 } from '../types';
 import { fuelSeries, maintenanceCostPerKm } from './fleet';
-import { isInvoiceable } from './operations';
+import { defaultDriverAllowance, isInvoiceable } from './operations';
 import { fiscalYearPeriod, inPeriod, indexById } from './shared';
 
 /* --------------------------------- invoices -------------------------------- */
@@ -47,6 +48,18 @@ export function invoiceDaysPastDue(invoice: Invoice, today: ISODate = todayISO()
 /** An invoice with money still owed after its due date. */
 export function isInvoiceOverdue(invoice: Invoice, today: ISODate = todayISO()): boolean {
   return invoiceDaysPastDue(invoice, today) > 0;
+}
+
+/** The status to show on an invoice badge: its payment status, or `overdue` while money is owed after the due date. */
+export type InvoiceDisplayStatus = InvoiceStatus | 'overdue';
+
+/**
+ * Status for an invoice badge as of `today`: `overdue` when a balance is still
+ * owed after the due date (whether unpaid or partially paid), otherwise the
+ * stored status. Labels and tones: `invoiceDisplayStatus` / `INVOICE_DISPLAY_TONE`.
+ */
+export function invoiceStatusOn(invoice: Invoice, today: ISODate = todayISO()): InvoiceDisplayStatus {
+  return isInvoiceOverdue(invoice, today) ? 'overdue' : invoice.status;
 }
 
 /** Due date for an invoice dated `date` on `paymentTermsDays` credit terms. */
@@ -571,6 +584,112 @@ export function tripMargin(trip: Trip, source: MarginContext | LogisticsData, to
 export function tripMargins(data: LogisticsData, trips: readonly Trip[] = data.trips, today: ISODate = todayISO()): Map<string, TripMargin> {
   const context = createMarginContext(data, today);
   return new Map(trips.map((trip) => [trip.id, tripMargin(trip, context)]));
+}
+
+/** Inputs of the what-if margin calculator (see `estimateTripMargin`). */
+export interface MarginEstimateInput {
+  originId: string;
+  destinationId: string;
+  /** Defaults to the shortest route in the corridor table. */
+  distanceKm?: number | null;
+  /** Truck whose average km/L and fuel price are used; fleet averages when omitted or when the truck has no fuel history. */
+  truckId?: string | null;
+  /** Driver whose allowance rule applies when `driverAllowance` is not given. */
+  driverId?: string | null;
+  /** Proposed freight charge, net of VAT. */
+  freightCharge?: Baisa | null;
+  /** Defaults to the driver's rule for the distance (0 without a driver). */
+  driverAllowance?: Baisa | null;
+  /** Defaults to the typical gate / port / border fees of the origin and destination. */
+  gateFees?: Baisa | null;
+  otherCosts?: Baisa | null;
+}
+
+/** Result of the what-if margin calculator (see `estimateTripMargin`). */
+export interface MarginEstimate {
+  distanceKm: number;
+  revenue: Baisa;
+  /** Estimated fuel cost, net of VAT: distance ÷ km/L × net price per litre. */
+  fuel: Baisa;
+  /** Litres the estimate assumes (one decimal). */
+  fuelLitres: number;
+  /** Consumption used for the estimate. */
+  kmPerLitre: number;
+  /** Net fuel price used for the estimate, in baisa per litre (not rounded). */
+  costPerLitre: number;
+  /** Whether the consumption comes from the chosen truck's own fills or from the fleet average. */
+  fuelBasis: 'truck' | 'fleet';
+  driverAllowance: Baisa;
+  gateFees: Baisa;
+  /** Distance × the fleet maintenance cost per km. */
+  maintenanceAllocation: Baisa;
+  /** Fleet maintenance cost per km used, in baisa (not rounded). */
+  maintenancePerKm: number;
+  otherCosts: Baisa;
+  totalCost: Baisa;
+  margin: Baisa;
+  /** Margin as a percentage of the freight charge; `null` without a charge. */
+  marginPct: number | null;
+  /** The freight charge at which the trip only covers its costs (= `totalCost`). */
+  breakEvenFreight: Baisa;
+}
+
+const wholeBaisa = (value: number | null | undefined): Baisa | null =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : null;
+
+/**
+ * What-if margin for a shipment that does not exist yet — the margin
+ * calculator and the "expected margin" of the booking form. Uses exactly the
+ * rules of `tripMargin`: fuel = distance ÷ the truck's average km/L × its
+ * average net cost per litre (fleet averages without a truck or without fuel
+ * history), maintenance allocation = distance × the fleet maintenance cost
+ * per km, plus the driver allowance, gate / port fees and other costs.
+ *
+ * Returns `null` when no distance is given and the route is not in the
+ * corridor table. Pass a `MarginContext` when calling it on every keystroke.
+ */
+export function estimateTripMargin(
+  data: LogisticsData,
+  input: MarginEstimateInput,
+  context: MarginContext = createMarginContext(data),
+): MarginEstimate | null {
+  const given = typeof input.distanceKm === 'number' && Number.isFinite(input.distanceKm) && input.distanceKm > 0 ? input.distanceKm : null;
+  const distanceKm = given ?? routeDistance(input.originId, input.destinationId);
+  if (!distanceKm || !(distanceKm > 0)) return null;
+
+  const truck = input.truckId ? context.truckFuel.get(input.truckId) : undefined;
+  const fuelBasis: MarginEstimate['fuelBasis'] = truck?.kmPerLitre ? 'truck' : 'fleet';
+  const kmPerLitre = truck?.kmPerLitre ?? context.fleetKmPerLitre;
+  const costPerLitre = truck?.costPerLitre ?? context.fleetCostPerLitre;
+  const litres = kmPerLitre > 0 ? distanceKm / kmPerLitre : 0;
+  const fuel = roundBaisa(litres * costPerLitre);
+
+  const driver = input.driverId ? data.drivers.find((d) => d.id === input.driverId) : undefined;
+  const driverAllowance = wholeBaisa(input.driverAllowance) ?? (driver ? defaultDriverAllowance(driver, distanceKm) : 0);
+  const gateFees = wholeBaisa(input.gateFees) ?? defaultGateFees(input.originId, input.destinationId);
+  const otherCosts = wholeBaisa(input.otherCosts) ?? 0;
+  const maintenanceAllocation = roundBaisa(distanceKm * context.maintenancePerKm);
+  const revenue = wholeBaisa(input.freightCharge) ?? 0;
+  const totalCost = fuel + driverAllowance + gateFees + maintenanceAllocation + otherCosts;
+  const margin = revenue - totalCost;
+  return {
+    distanceKm,
+    revenue,
+    fuel,
+    fuelLitres: Math.round(litres * 10) / 10,
+    kmPerLitre,
+    costPerLitre,
+    fuelBasis,
+    driverAllowance,
+    gateFees,
+    maintenanceAllocation,
+    maintenancePerKm: context.maintenancePerKm,
+    otherCosts,
+    totalCost,
+    margin,
+    marginPct: revenue ? (margin / revenue) * 100 : null,
+    breakEvenFreight: totalCost,
+  };
 }
 
 /* ------------------------------- profitability ----------------------------- */

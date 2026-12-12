@@ -15,7 +15,7 @@ import type { ExpiryStatus } from '@/core/date';
 import { defineMessages } from '@/core/i18n';
 import type { Msg } from '@/core/types';
 import type { LogisticsErrorCode } from './errors';
-import type { AgingBucket, ContractMonthState, ProfitabilityDimension, ServiceState } from './selectors';
+import type { AgingBucket, ContractMonthState, InvoiceDisplayStatus, ProfitabilityDimension, ServiceState, TripAction } from './selectors';
 import type {
   CargoType,
   ComplianceDocType,
@@ -62,6 +62,17 @@ export const TRIP_STATUS_TONE: Record<TripStatus, StatusTone> = {
 
 /** The five pipeline steps in order (cancelled is off the pipeline). */
 export const TRIP_PIPELINE: readonly TripStatus[] = ['booked', 'dispatched', 'in_transit', 'at_checkpoint', 'delivered'];
+
+/** Button labels for the next steps of a trip (`tripNextActions`). */
+export const tripAction: Record<TripAction, Msg> = {
+  assign: { en: 'Assign truck and driver', ar: 'إسناد شاحنة وسائق' },
+  unassign: { en: 'Remove assignment', ar: 'إلغاء الإسناد' },
+  dispatch: { en: 'Dispatch', ar: 'إرسال الرحلة' },
+  depart: { en: 'Mark in transit', ar: 'تسجيل الانطلاق' },
+  checkpoint: { en: 'Arrive at checkpoint', ar: 'تسجيل الوصول إلى نقطة توقف' },
+  deliver: { en: 'Record proof of delivery', ar: 'تسجيل إثبات التسليم' },
+  cancel: { en: 'Cancel trip', ar: 'إلغاء الرحلة' },
+};
 
 /** Cargo categories. */
 export const cargoType: Record<CargoType, Msg> = {
@@ -240,13 +251,22 @@ export const invoiceStatus: Record<InvoiceStatus, Msg> = {
   void: { en: 'Void', ar: 'ملغاة' },
 };
 
-/** Badge tone for each invoice status (show `terms.overdue` with `bad` when `isInvoiceOverdue`). */
+/** Badge tone for each stored invoice status (for a badge that also shows "overdue", use `invoiceStatusOn` with `INVOICE_DISPLAY_TONE`). */
 export const INVOICE_STATUS_TONE: Record<InvoiceStatus, StatusTone> = {
   unpaid: 'warn',
   partially_paid: 'info',
   paid: 'good',
   void: 'neutral',
 };
+
+/** Labels for the invoice badge, including the derived `overdue` state: `tr(invoiceDisplayStatus[invoiceStatusOn(invoice)])`. */
+export const invoiceDisplayStatus: Record<InvoiceDisplayStatus, Msg> = {
+  ...invoiceStatus,
+  overdue: { en: 'Overdue', ar: 'متأخرة السداد' },
+};
+
+/** Badge tone for each invoice display status. */
+export const INVOICE_DISPLAY_TONE: Record<InvoiceDisplayStatus, StatusTone> = { ...INVOICE_STATUS_TONE, overdue: 'bad' };
 
 /** What an invoice bills. */
 export const invoiceSource: Record<InvoiceSource, Msg> = {

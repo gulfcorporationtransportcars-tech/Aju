@@ -489,7 +489,7 @@ export type OverlaySectorContextValue = Assert<Accepts<ComponentProps<typeof Ove
 
 type TripTab = 'active' | 'done';
 export type TabItemIsExact = Assert<
-  Equal<TabItem<TripTab>, { id: TripTab; label: string; icon?: LucideIcon; badge?: ReactNode; disabled?: boolean }>
+  Equal<TabItem<TripTab>, { id: TripTab; label: string; icon?: LucideIcon; badge?: ReactNode; disabled?: boolean; testId?: string }>
 >;
 export type TabsAccepts = Assert<
   Accepts<
@@ -564,8 +564,20 @@ export type ToastProviderAccepts = Assert<Accepts<PropsOf<typeof ToastProvider>,
 /* ------------------------------ DropdownMenu.tsx -------------------------- */
 
 type BriefMenuItem =
-  | { id: string; label: string; icon?: LucideIcon; onSelect: () => void; tone?: 'default' | 'danger'; disabled?: boolean; hidden?: boolean; hint?: string }
-  | { separator: true; id?: string };
+  | {
+      id: string;
+      label: string;
+      icon?: LucideIcon;
+      onSelect: () => void;
+      tone?: 'default' | 'danger';
+      disabled?: boolean;
+      hidden?: boolean;
+      hint?: string;
+      flipIcon?: boolean;
+      testId?: string;
+    }
+  | { separator: true; id?: string }
+  | { header: ReactNode; id?: string };
 export type MenuItemIsExact = Assert<Equal<MenuItem, BriefMenuItem>>;
 export type DropdownMenuAccepts = Assert<
   Accepts<

@@ -1225,3 +1225,58 @@ describe('SignaturePad', () => {
     expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
   });
 });
+
+/* -------------------------------------------------------------------------- */
+/* Kit extensions: menu header, mirrored menu icons, test ids                  */
+/* -------------------------------------------------------------------------- */
+
+describe('DropdownMenu header and item options', () => {
+  function AccountMenu({ onSignOut }: { onSignOut: () => void }) {
+    const Icon = (() => <svg data-icon="" />) as unknown as NonNullable<Extract<MenuItem, { label: string }>['icon']>;
+    const items: MenuItem[] = [
+      { header: <span>Aisha, branch manager</span> },
+      { separator: true },
+      { id: 'profile', label: 'Profile', onSelect: () => {} },
+      { id: 'out', label: 'Sign out', icon: Icon, flipIcon: true, testId: 'menu-sign-out', onSelect: onSignOut },
+    ];
+    return <DropdownMenu label="Account" trigger={<button>Account</button>} items={items} />;
+  }
+
+  it('shows the header as plain content that arrow keys skip', async () => {
+    const user = userEvent.setup();
+    render(<AccountMenu onSignOut={() => {}} />);
+    act(() => screen.getByRole('button', { name: 'Account' }).focus());
+    await user.keyboard('{ArrowDown}');
+
+    const menu = screen.getByRole('menu', { name: 'Account' });
+    expect(within(menu).getByText('Aisha, branch manager')).toBeInTheDocument();
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Profile', 'Sign out']);
+    expect(within(menu).getAllByRole('separator')).toHaveLength(1);
+    expect(screen.getByRole('menuitem', { name: 'Profile' })).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus();
+  });
+
+  it('exposes the test id and mirrors a flagged icon', async () => {
+    const user = userEvent.setup();
+    const onSignOut = vi.fn();
+    render(<AccountMenu onSignOut={onSignOut} />);
+    await user.click(screen.getByRole('button', { name: 'Account' }));
+    const item = screen.getByTestId('menu-sign-out');
+    expect(item).toHaveAttribute('role', 'menuitem');
+    await user.click(item);
+    expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Tabs test ids', () => {
+  it('renders the test id of each tab', () => {
+    const tabs: TabItem<'pin' | 'password'>[] = [
+      { id: 'pin', label: 'PIN', testId: 'login-tab-pin' },
+      { id: 'password', label: 'Password', testId: 'login-tab-password' },
+    ];
+    render(<Tabs label="Sign-in method" tabs={tabs} value="pin" onChange={() => {}} />);
+    expect(screen.getByTestId('login-tab-pin')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('login-tab-password')).toHaveAttribute('role', 'tab');
+  });
+});

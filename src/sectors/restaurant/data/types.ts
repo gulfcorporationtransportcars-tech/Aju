@@ -286,6 +286,8 @@ export interface OrderVoid {
   approvedBy: string;
   by: string;
   at: ISODateTime;
+  /** Bill total (including VAT) at the moment the order was cancelled or refunded. */
+  amount: Baisa;
 }
 
 /** Refund of a paid order. Paid out of the shift that was open when the order was voided. */

@@ -19,6 +19,8 @@ export interface TabItem<T extends string = string> {
   /** Count or small marker shown after the label. */
   badge?: ReactNode;
   disabled?: boolean;
+  /** Rendered as `data-testid` on the tab. */
+  testId?: string;
 }
 
 export interface TabsProps<T extends string> {
@@ -105,6 +107,7 @@ export function Tabs<T extends string>({
             }}
             type="button"
             role="tab"
+            data-testid={tab.testId}
             aria-selected={selected}
             aria-controls={panelId}
             tabIndex={tab.id === tabStop ? 0 : -1}

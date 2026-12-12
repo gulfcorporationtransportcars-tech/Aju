@@ -25,161 +25,101 @@ Rules that cut across the kits:
 - A live gallery of every component is served in development at `/__kit` (`/__kit/ui`, `/__kit/overlays`,
   `/__kit/charts`, `/__kit/print`; add `?sector=logistics|construction|restaurant|group` for the accent).
 
-<!-- source: ui-primitives -->
-### UI primitives (`@/core/ui`) and hooks (`@/core/lib/hooks`)
+Options added after the kit review (they are not repeated in the sections below):
 
-Inside `src/core/ui`, import sibling files directly (`./Button`), not the barrel.
+- `TabItem.testId`, `SegmentedOption.testId` and action `MenuItem.testId` render as `data-testid`.
+- `DropdownMenu` items: `flipIcon` mirrors a directional icon in Arabic; `{ header: ReactNode }` is a
+  non-interactive block (for example who is signed in) that arrow keys skip.
+- `@/core/auth`: `pinLockSecondsRemaining(workspace)` gives the PIN pad's lock countdown.
+- `@/core/date`: `arabicDays(count)` returns a day count with the correct Arabic plural.
+- `formatOMR(…, 'ar')` and `money()` end the Arabic label with a right-to-left mark, so the string can be placed
+  inside a left-to-right `num` span, a chart tooltip or a printed cell as it is.
+
+<!-- source: ui-kit-review -->
+### UI kit: import from `@/core/ui` (hooks from `@/core/lib/hooks`, CSV from `@/core/lib/csv`)
+
+Sizes: controls `md` 36 / `lg` 44 / `touch` 56 px; buttons add `sm` 32 px. Lines marked **(changed)** differ from the builders' notes.
 
 #### Button.tsx
-- `ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'`; `ButtonSize = 'sm' | 'md' | 'lg' | 'touch'` (32 / 36 / 44 / 56 px).
-- `Button` (forwardRef): button attributes plus `variant='secondary'`, `size='md'`, `icon`, `iconEnd`, `flipIcon`, `loading`, `block`. `type` defaults to `"button"`. `loading` disables and sets `aria-busy`. `danger` is soft red, filling on hover.
-  `<Button variant="primary" icon={Plus} onClick={create}>{tr(m.createWaybill)}</Button>`
-- `IconButton` (forwardRef): `icon`, `label` (aria-label and title), `variant='ghost'`, `size`, `flipIcon`.
-  `<IconButton icon={Printer} label={tr(common.print)} />`
-- `LinkButton`: `to`, `variant`, `size`, `icon`, `iconEnd`, `flipIcon`, `block`, `className`, `children`, `state`, `target`, `replace`, `onClick`, `aria-label`.
-  `<LinkButton to="/logistics/trips" iconEnd={ArrowRight} flipIcon>…</LinkButton>`
-- `buttonClasses({ variant, size, block })`: class string for anything that must look like a button.
+- `Button` (forwardRef): `variant='secondary'` (`primary|secondary|outline|ghost|danger`), `size='md'`, `icon`, `iconEnd`, `flipIcon`, `loading`, `block`, plus button attributes; `type` defaults to `button`. `<Button variant="primary" icon={Plus} onClick={create}>{tr(m.createWaybill)}</Button>`
+- `IconButton` (forwardRef): `icon`, `label` (aria-label and title), `variant='ghost'`, `size`, `flipIcon`. `<IconButton icon={Printer} label={tr(common.print)} onClick={print} />`
+- `LinkButton`: `to`, `variant`, `size`, `icon`, `iconEnd`, `flipIcon`, `block`, `className`, `state`, `target`, `replace`, `onClick`, `aria-label`. `<LinkButton to="trips/new" variant="primary">…</LinkButton>`
+- `buttonClasses({ variant, size, block })` returns the class string.
 
 #### Badge.tsx
-- `Tone = 'neutral' | 'accent' | 'good' | 'warn' | 'bad' | 'info'`.
-- `TONE_SOFT`, `TONE_TEXT` (class per tone); `TONE_ICON` (good / warn / bad / info); `toneIcon(tone)`.
-- `Badge`: `tone='neutral'`, `icon` (LucideIcon or `false`), `size='md'` (`'sm'` for tables), `className`, `title`, `children`. Status tones show an icon unless `icon={false}`.
-  `<Badge tone="good">{tr(common.paid)}</Badge>`
-- `ExpiryBadge`: `date`, `warnDays=30`, `criticalDays=7`, `showDate`, `size`, `className`. Expired and critical are bad, warning is warn, ok is good ("Valid"); no date renders "—".
-  `<ExpiryBadge date={vehicle.mulkiyaExpiry} showDate />`
+- `Tone = 'neutral'|'accent'|'good'|'warn'|'bad'|'info'`; `TONE_SOFT`, `TONE_TEXT`, `TONE_ICON`, `toneIcon(tone)`.
+- `Badge`: `tone`, `icon` (`false` hides the status icon), `size` (`sm|md`), `title`, `className`. `<Badge tone="good">{tr(common.approved)}</Badge>`
+- `ExpiryBadge`: `date`, `warnDays=30`, `criticalDays=7`, `showDate`, `size`, `className`; renders "—" without a date. `<ExpiryBadge date={vehicle.mulkiyaExpiry} showDate />`
 
 #### Panel.tsx
-- `Panel`: `title`, `subtitle`, `actions`, `padding='md'` (`'none' | 'sm' | 'md'`), `className`, `bodyClassName`, `id`, `children`. Flat `<section>`; header only when it has content.
-  `<Panel title={tr(m.trips)} padding="none"><DataTable … /></Panel>`
-- `PageHeader`: `title`, `subtitle`, `actions`, `back={{ to, label }}`, `meta`, `className`. Renders the `h1`; start every page with it.
+- `Panel`: `title`, `subtitle`, `actions`, `padding` (`none|sm|md`), `className`, `bodyClassName`, `id`. **(changed)** actions that would squeeze the title below 10rem wrap underneath. `<Panel title={tr(m.fleet)} padding="none"><DataTable bare … /></Panel>`
+- `PageHeader`: `title`, `subtitle`, `actions`, `back={{ to, label }}`, `meta`, `className`. `<PageHeader title={tr(m.trips)} actions={…} />`
 
 #### StatTile.tsx
-- `StatTile`: `label`, `value` (number, string or node such as `<Money>`), `hint`, `icon`, `tone` (colours the icon chip; status tones show their icon when `icon` is omitted), `delta={{ pct, goodWhen='up', label }}`, `to`, `onClick`, `footer`, `className`.
-  `<StatTile label={tr(m.revenue)} value={<Money value={rev} />} icon={Wallet} delta={{ pct: 12.4, label: tr(m.vsLastMonth) }} to="reports" />`
-- `ProgressBar`: `value`, `max=100`, `tone='accent'`, `label`, `showValue`, `size='md'`, `className`. Clamped; fills from the inline start.
+- `StatTile`: `label`, `value`, `hint`, `icon`, `tone`, `delta={{ pct, goodWhen, label }}`, `to`, `onClick`, `footer`, `className`. `<StatTile label={tr(m.revenue)} value={<Money value={v} />} delta={{ pct: 12.4 }} />`
+- `ProgressBar`: `value`, `max=100`, `tone`, `label`, `showValue`, `size`, `className`. `<ProgressBar value={18} max={22} label={tr(m.assigned)} showValue />`
 
 #### form.tsx
-Controls are 36px by default; `inputSize='md' | 'lg' | 'touch'` gives 36 / 44 / 56 px. Inside a `Field` they pick up id, description, invalid and required state automatically.
-- `Field`: `label`, `hint`, `error`, `required`, `className`, `htmlFor`, `children` (one control).
-  `<Field label={tr(m.plate)} error={err} required><Input ltr value={v} onChange={…} /></Field>`
-- `useFieldControl({ id?, invalid?, describedBy?, group? })` returns `{ id, labelId, invalid, describedBy, required, inField }`, for custom controls. Pass `group: true` for non-labelable controls and use `aria-labelledby={labelId}`.
-- `Input` (forwardRef to the inner `<input>`): input attributes plus `invalid`, `leading`, `trailing`, `inputSize`, `inputClassName`, `ltr`. `className` styles the bordered box.
+- `Field`: `label`, `hint`, `error`, `required`, `className`, `htmlFor`; one control inside, wired by context. `<Field label={tr(m.plate)} error={err}><Input ltr … /></Field>`
+- `useFieldControl({ id, invalid, describedBy, group })`: wiring for custom controls.
+- `Input` (forwardRef): input attributes plus `invalid`, `leading`, `trailing`, `inputSize`, `inputClassName` (inner input; `className` styles the box), `ltr` (plates, document numbers, phones).
 - `Textarea` (forwardRef): textarea attributes plus `invalid`.
-- `Select`: `value`, `onChange(value)`, `options: SelectOption[]` (`{ value, label, disabled? }`), `placeholder`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `name`. Native select; the placeholder shows while `value === ''`.
+- `Select`: `value`, `onChange(value)`, `options: { value, label, disabled? }[]`, `placeholder`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `name`.
 - `Checkbox` / `Switch`: `checked`, `onChange(checked)`, `label`, `disabled`, `className`.
-- `SegmentedControl<T>`: `value`, `onChange`, `options: { value, label, icon? }[]`, `label`, `size='md'` (`'sm' | 'md' | 'touch'`), `block`, `className`. Radio group; arrow keys, Home, End.
-- `NumberInput`: `value: number | null`, `onChange`, `min`, `max`, `step=1`, `decimals` (defaults to the decimals of `step`), `suffix`, `placeholder`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `autoFocus`, `name`. Reports a rounded, clamped number or `null`.
-  `<NumberInput value={km} onChange={setKm} min={0} suffix={tr(m.km)} />`
-- `MoneyInput`: `value: Baisa | null`, `onChange`, `min=0`, `max`, `placeholder='0.000'`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `autoFocus`, `name`. Reports integer baisa or `null`; re-formats to 3 decimals on blur.
-  `<MoneyInput value={price} onChange={setPrice} />`
-- `DateInput`: `value: ISODate | ''`, `onChange`, `min`, `max`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `name`.
-- `SearchInput`: `value`, `onChange`, `placeholder`, `className`, `aria-label`, `autoFocus`, `inputSize`, `id`. Clear button; Escape clears.
-- `BilingualInput`: `label`, `value: { ar, en }`, `onChange`, `required`, `multiline`, `error`, `hint`, `className`, `disabled`. Two inputs labelled "<label> (Arabic)" and "<label> (English)"; current language first.
-  `<BilingualInput label={tr(common.name)} value={name} onChange={setName} required />`
-- `QtyStepper`: `value`, `onChange`, `min=0`, `max`, `step=1`, `size='md' | 'touch'`, `label`, `className`, `disabled`.
+- `SegmentedControl<T>`: `value`, `onChange`, `options: { value, label, icon? }[]`, `label`, `size` (`sm|md|touch`), `block`, `className`. **(changed)** on narrow screens the padding closes up before a label truncates.
+- `NumberInput`: `value: number|null`, `onChange`, `min`, `max`, `step=1`, `decimals`, `suffix`, `placeholder`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `autoFocus`, `name`. Clamps and rounds.
+- `MoneyInput`: `value: Baisa|null`, `onChange`, `min=0`, `max`, `placeholder='0.000'`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `autoFocus`, `name`. **(changed)** accepts Latin, Arabic-Indic and Persian/Urdu digits and amounts pasted with `OMR` / `RO` / `ر.ع.`. `<MoneyInput value={price} onChange={setPrice} max={balance} />`
+- **(changed)** `NumberInput` and `MoneyInput` re-format on blur **and on Enter**, so the field always shows what is submitted.
+- `DateInput`: `value: ISODate|''`, `onChange`, `min`, `max`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`, `name`. **(changed)** mirrored in the Arabic interface when the browser forces LTR.
+- `SearchInput`: `value`, `onChange`, `placeholder`, `className`, `aria-label`, `autoFocus`, `inputSize`, `id`; Escape clears. **(changed)** 48 px clear target on `touch`.
+- `BilingualInput`: `label`, `value: { ar, en }`, `onChange`, `required`, `multiline`, `error`, `hint`, `className`, `disabled`.
+- `QtyStepper`: `value`, `onChange`, `min=0`, `max`, `step=1`, `size` (`md|touch`), `label`, `className`, `disabled`.
+- **(new)** `ADORNMENT_BUTTON: Record<'md'|'lg'|'touch', string>`: size classes (24 / 32 / 48 px) for a button placed in an `Input`'s `trailing` slot.
 
-#### Money.tsx
-- `Money`: `value: Baisa`, `plain` (no currency), `tone='auto'` (negative is red; `'none'` to opt out), `strong`, `className`.
-  `<Money value={invoice.total} strong />`
-
-#### feedback.tsx
-- `Alert`: `tone='info'`, `title`, `children`, `icon`, `action`, `className`. `role="status"`; `role="alert"` for bad.
+#### Money.tsx, feedback.tsx, misc.tsx
+- `Money`: `value: Baisa`, `plain`, `tone='auto'` (negative in the bad tone), `strong`, `className`. `<Money value={total} strong />`
+- `Alert`: `tone='info'`, `title`, `icon`, `action`, `className`; `role="alert"` only for `bad`.
 - `EmptyState`: `icon`, `title`, `description`, `action`, `className`.
-- `Spinner`: `size='md'` (`'sm' | 'md' | 'lg'`), `label`, `className`.
-- `Skeleton`: `className` (size it, e.g. `h-4 w-40`).
-- `FullPageLoader`: optional `className`. Use as the Suspense fallback.
-
-#### misc.tsx
-- `Avatar`: `name`, `size='md'` (`'sm' | 'md' | 'lg'`), `className`. `initialsOf(name)` handles Arabic and Latin names.
-- `KeyValue`: `items: { label, value }[]`, `columns=2` (`1` puts label and value on one row), `dense`, `className`.
-- `LanguageToggle` / `ThemeToggle`: `variant='default' | 'rail'`, `className`.
-- `LiveClock`: `showDate=true`, `showSeconds=false`, `dateVariant='weekday'`, `className`. Oman time.
-- `BrandMark`: `size=32`, `className`. Decorative.
-- `CompanyWordmark`: `compact`, `className`. Pass `className="text-rail-ink"` on the rail.
-
-#### `@/core/lib/hooks`
-- `useNow(intervalMs = 1000): number`
-- `useMediaQuery(query): boolean`
-- `useDebouncedValue(value, delayMs = 250)`
-- `useDisclosure(initial = false)` returns `{ open, show, hide, toggle }` with stable callbacks
-- `useEscapeKey(handler, enabled = true)`; skips events already `defaultPrevented`
-- `useClickOutside(ref, handler, enabled = true)`; listens to mousedown and touchstart
-- `useDocumentTitle(title)`; sets `"<title> | <company short name>"` and restores on unmount
-
-<!-- source: ui-overlays -->
-### Overlays, tables and complex inputs (`@/core/ui`, `@/core/lib/csv`)
-Live usage: `src/core/ui/GalleryOverlays.tsx` at `/__kit/overlays`.
+- `Spinner`: `size`, `label`, `className`. `Skeleton`: `className`. `FullPageLoader`: `className?`.
+- `Avatar`: `name`, `size`, `className`; `initialsOf(name)`.
+- `KeyValue`: `items: { label, value }[]`, `columns=2` (`1|2|3|4`), `dense`, `className`. **(changed)** `columns={1}` puts values in a column at the inline end, flush right in both languages; use it for totals blocks so amounts line up on their decimals.
+- `LanguageToggle` / `ThemeToggle`: `variant` (`default|rail`), `className`.
+- `LiveClock`: `showDate=true`, `showSeconds`, `dateVariant`, `className`.
+- `BrandMark`: `size=32`, `className`. `CompanyWordmark`: `compact`, `className`.
 
 #### Modal.tsx
-- `Modal({ open, onClose, title, description?, size?: 'sm'|'md'|'lg'|'xl'|'full' = 'md', footer?, children, dismissible? = true, initialFocusRef?, className? })`
-  - Focus goes to `initialFocusRef`, else `[data-autofocus]`, else the first control in the body. Escape and backdrop close unless `dismissible={false}`; the X always closes.
-  - md/lg/xl are bottom sheets below `sm`. Children unmount when closed, so form state resets.
-  - `<Modal open={o} onClose={close} title={tr(m.newTrip)} footer={<Button variant="primary" type="submit" form={id}>…</Button>}><form id={id}>…</form></Modal>`
-- `Drawer({ open, onClose, title, description?, footer?, children, width?: 'md'|'lg'|'xl' = 'md', side?: 'end'|'start' = 'end' })` — side panel from the logical edge; full width on phones.
-- `ConfirmDialog({ open, title, message?, confirmLabel?, cancelLabel?, tone?: 'default'|'danger', busy?, onConfirm, onCancel })`
-  - `danger` focuses Cancel first. `busy` shows a spinner and blocks closing. Labels default to Confirm / Cancel in the current language.
-- `OverlaySectorContext` — `createContext<string | null>`; the shell can provide the workspace id. Without it the first `[data-sector]` in the document is used.
-- `OverlayPortal({ children, floating? })`, `useOverlaySector()` — for custom popovers. `floating` layers may hold focus while a modal is open.
-- Overlays nest: only the topmost reacts to Escape and Tab; page scroll is locked until the last one closes. In tests, closing is synchronous and `getByRole('dialog')` works.
+- `Modal`: `open`, `onClose`, `title`, `description`, `size='md'` (`sm|md|lg|xl|full`), `footer`, `dismissible=true`, `initialFocusRef`, `className`. To submit a form with Enter when the buttons are in `footer`, give the form an `id` and use `<Button type="submit" form={id}>`.
+- `Drawer`: `open`, `onClose`, `title`, `description`, `footer`, `width` (`md|lg|xl`), `side='end'` (left edge in Arabic).
+- `ConfirmDialog`: `open`, `title`, `message`, `confirmLabel`, `cancelLabel`, `tone` (`default|danger`), `busy`, `onConfirm`, `onCancel`.
+- `OverlaySectorContext`, `useOverlaySector()`, `OverlayPortal({ children, floating })`.
+- **(changed)** conditional rendering (`{row && <Drawer open … />}`) is safe; focus returns to the trigger under StrictMode too.
 
-#### Tabs.tsx
-- `interface TabItem<T extends string> { id: T; label: string; icon?: LucideIcon; badge?: ReactNode; disabled?: boolean }`
-- `Tabs<T>({ tabs, value, onChange, label, variant?: 'underline'|'pills', size?: 'md'|'touch', panelId?, className? })`
-  - The caller renders the panel. Arrow keys select and are mirrored in Arabic.
-  - `<Tabs label={tr(m.views)} tabs={tabs} value={tab} onChange={setTab} />`
+#### Tabs.tsx, DataTable.tsx
+- `Tabs<T>`: `tabs: TabItem<T>[]` (`id`, `label`, `icon`, `badge`, `disabled`), `value`, `onChange`, `label`, `variant` (`underline|pills`), `size` (`md|touch`), `panelId`, `className`.
+- `DataTable<T>`: `columns: Column<T>[]`, `rows`, `rowKey`, `onRowClick`, `search={{ placeholder, text }}`, `toolbar`, `pageSize=15` (0 disables), `initialSort`, `empty`, `dense`, `caption`, `rowClassName`, `csv={{ filename, headers, row }}`, `bare` (inside `Panel padding="none"`), `maxHeight`, `className`.
+- `Column<T>`: `key`, `header`, `cell(row, index)`, `sortValue`, `align` (`end` is flush right in both languages, for numbers), `hideBelow`, `className`, `footer`.
+- **(changed)** dialogs, menus and comboboxes rendered inside a cell no longer trigger `onRowClick`.
+- `normalizeSearchText(text)`, `matchesSearch(text, query)`.
 
-#### DataTable.tsx
-- `interface Column<T> { key; header: string; cell(row, index); sortValue?(row); align?: 'start'|'end'|'center'; hideBelow?: 'sm'|'md'|'lg'|'xl'; className?; footer? }`
-  - `align: 'end'` is the numeric alignment: tabular figures, flush right in both languages so decimals line up. Use it for money and numbers, not for action columns.
-- `DataTable<T>({ columns, rows, rowKey, onRowClick?, search?: { placeholder?, text(row) }, toolbar?, pageSize? = 15 (0 = off), initialSort?, empty?, dense?, caption?, rowClassName?, csv?: { filename, headers, row(row) }, bare?, maxHeight?, className? })`
-  - Framed (border and surface) by default. Pass `bare` inside `<Panel padding="none">`.
-  - `maxHeight="24rem"` pins the header and the totals row while rows scroll.
-  - Sort cycles ascending, descending, off. Blank values sort last.
-  - The page resets when the set of row keys changes, not on a new array identity.
-  - Clicks on buttons, links or menus inside a row do not fire `onRowClick`.
-  - CSV exports the filtered, sorted rows from all pages.
-  - `<DataTable caption={…} columns={cols} rows={rows} rowKey={(r) => r.id} search={{ text: (r) => `${r.number} ${r.name_ar} ${r.name_en}` }} />`
-- `normalizeSearchText(text)`, `matchesSearch(text, query)` — Arabic-friendly folding (hamza, alef, ya, ta marbuta, diacritics, Eastern digits, case) for custom filters.
+#### Toast.tsx, DropdownMenu.tsx, Combobox.tsx
+- `ToastProvider` (mounted once in `App.tsx`); `useToast()` returns `{ success, error, info, warn, dismiss }`; each takes `(message, { description, durationMs, id })` and returns the toast id. `toast.success(tr(m.waybillCreated))`. **(changed)** nothing is dismissed while the pointer rests on the stack.
+- `DropdownMenu`: `trigger` (one element), `items: MenuItem[]` (`{ id, label, icon, onSelect, tone, disabled, hidden, hint }` or `{ separator: true }`), `label`, `align` (`start|end`), `className`.
+- `Combobox`: `options: { value, label, hint, disabled }[]`, `value: string|null`, `onChange`, `placeholder`, `emptyText`, `clearable`, `disabled`, `invalid`, `id`, `className`, `aria-label`, `inputSize`. Renders at most 50 matches. **(changed)** Enter never submits the form while the list is open; focus stays in the field after Clear.
 
-#### Toast.tsx
-- `<ToastProvider>` — mount once near the app root.
-- `useToast(): ToastApi` — `success | error | info | warn(message, { description?, durationMs?, id? }): string` and `dismiss(id?)`.
-  - Default 4 s, errors 7 s, `durationMs: 0` is sticky. The same `id` replaces the toast on screen. At most 4 are visible.
-  - Outside a provider it is a no-op API that warns once.
-  - `toast.success(tr(m.waybillCreated), { description: wb.number })`
+#### Stepper.tsx, PinPad.tsx, SignaturePad.tsx
+- `StatusPipeline`: `steps: { id, label, caption, icon }[]`, `current`, `label`, `size` (`sm|md`), `orientation` (`horizontal|vertical`), `tone`, `className`.
+- `PinPad`: `length=4`, `onComplete(pin)`, `error`, `disabled`, `busy`, `label`, `resetKey`, `size` (`md|lg`), `autoFocus`, `className`. `onComplete` fires once, then the pad locks until `error` is set or `resetKey` changes. Set `busy` during an async check and reset `error` to `null` on success.
+- `SignaturePad`: `value` (PNG data URL), `onChange(dataUrl|null)`, `height=160`, `label`, `disabled`, `className`. **(changed)** a saved `value` is drawn under StrictMode and when a hidden pad becomes visible.
 
-#### DropdownMenu.tsx
-- `type MenuItem = { id; label; icon?; onSelect; tone?: 'default'|'danger'; disabled?; hidden?; hint? } | { separator: true; id? }`
-- `DropdownMenu({ trigger: ReactElement, items, label, align?: 'start'|'end' = 'end', className? })`
-  - The trigger must pass `onClick`, `onKeyDown` and `aria-*` to a DOM element (`Button` and `IconButton` do).
-  - The menu closes and focus returns to the trigger before `onSelect` runs, so it is safe to open a Modal from it.
-  - `<DropdownMenu label={…} trigger={<IconButton icon={Ellipsis} label={…} />} items={items} />`
+#### Hooks (`@/core/lib/hooks`)
+- `useNow(intervalMs=1000)`, `useMediaQuery(query)`, `useDebouncedValue(value, delayMs=250)`, `useDisclosure(initial)` returning `{ open, show, hide, toggle }`.
+- `useDocumentTitle(title)`: appends ` | <company short name>`; pass only the page name.
+- `useEscapeKey(handler, enabled=true)`. **(changed)** listens on `window`; a control that handled Escape, or an open kit overlay, takes the key first.
+- `useClickOutside(ref, handler, enabled=true)`. **(changed)** one call per tap; a press inside a kit menu, listbox, dialog or toast drawn above the element is not "outside".
 
-#### Combobox.tsx
-- `interface ComboOption { value: string; label: string; hint?: string; disabled?: boolean }`
-- `Combobox({ options, value: string | null, onChange, placeholder?, emptyText?, clearable?, disabled?, invalid?, id?, className?, 'aria-label'?, inputSize?: 'md'|'lg'|'touch' })`
-  - Put it inside `<Field>` for the label, error and description. Searches label and hint.
-  - Typed text that is not chosen is discarded on blur, unless it names exactly one option.
-  - `<Field label={tr(m.item)}><Combobox options={opts} value={id} onChange={setId} clearable /></Field>`
-
-#### Stepper.tsx
-- `interface PipelineStep { id; label; caption?; icon? }`
-- `StatusPipeline({ steps, current, label, size?: 'sm'|'md', orientation?: 'horizontal'|'vertical', tone?: Tone = 'accent', className? })`
-  - An unknown `current` shows every step as upcoming. Use `tone="good"` for a finished flow.
-
-#### PinPad.tsx
-- `PinPad({ length? = 4, onComplete(pin), error?, disabled?, busy?, label?, resetKey?, size?: 'md'|'lg', autoFocus?, className? })`
-  - Calls `onComplete` once, then locks until `error` is set (pad empties, message shown) or `resetKey` changes.
-  - Set `busy` during async checks, and set `error` back to `null` on success.
-  - Test ids: `pin-key-0` … `pin-key-9`, `pin-key-clear`, `pin-key-back`.
-
-#### SignaturePad.tsx
-- `SignaturePad({ value?: string | null, onChange(dataUrl | null), height? = 160, label?, disabled?, className? })`
-  - Emits a PNG data URL (dark ink on white) after each stroke and `null` on Clear. Display it with `<img src>`.
-
-#### lib/csv.ts
-- `toCsv(headers, rows): string` — RFC 4180 quoting, CRLF. Formula-like text cells are prefixed with `'`.
-- `downloadCsv(filename, headers, rows): void` — UTF-8 with BOM; `.csv` is appended if missing.
+#### CSV (`@/core/lib/csv`)
+- `toCsv(headers, rows)`: RFC 4180, CRLF, formula cells neutralised.
+- `downloadCsv(filename, headers, rows)`: UTF-8 with BOM.
 
 <!-- source: review:charts -->
 ## Chart kit: `@/core/charts`

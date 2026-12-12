@@ -24,6 +24,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from './cn';
@@ -40,8 +41,14 @@ export type MenuItem =
       hidden?: boolean;
       /** Secondary text at the inline end (a shortcut, a count …). */
       hint?: string;
+      /** Mirror a directional icon (sign out, back, next) in Arabic. */
+      flipIcon?: boolean;
+      /** Rendered as `data-testid` on the item. */
+      testId?: string;
     }
-  | { separator: true; id?: string };
+  | { separator: true; id?: string }
+  /** Non-interactive block (who is signed in, a section caption). Arrow keys skip it. */
+  | { header: ReactNode; id?: string };
 
 export interface DropdownMenuProps {
   /** A single element (usually a `Button` / `IconButton`); it receives `onClick`, `aria-haspopup` and `aria-expanded`. */
@@ -61,14 +68,16 @@ type TriggerProps = {
 };
 
 const isSeparator = (item: MenuItem): item is { separator: true; id?: string } => 'separator' in item;
+const isHeader = (item: MenuItem): item is { header: ReactNode; id?: string } => 'header' in item;
+const isAction = (item: MenuItem): item is ActionItem => !isSeparator(item) && !isHeader(item);
 
 /** Drop hidden items, then separators that would start, end or double up the list. */
 function visibleItems(items: readonly MenuItem[]): MenuItem[] {
-  const shown = items.filter((item) => isSeparator(item) || !item.hidden);
+  const shown = items.filter((item) => !isAction(item) || !item.hidden);
   return shown.filter((item, index) => {
     if (!isSeparator(item)) return true;
     const previous = shown[index - 1];
-    const hasActionAfter = shown.slice(index + 1).some((next) => !isSeparator(next));
+    const hasActionAfter = shown.slice(index + 1).some(isAction);
     return previous !== undefined && !isSeparator(previous) && hasActionAfter;
   });
 }
@@ -264,6 +273,13 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
               if (isSeparator(item)) {
                 return <div key={item.id ?? `separator-${index}`} role="separator" className="mx-1 my-1 h-px bg-line" />;
               }
+              if (isHeader(item)) {
+                return (
+                  <div key={item.id ?? `header-${index}`} role="presentation" className="px-2.5 py-2 text-ink-2">
+                    {item.header}
+                  </div>
+                );
+              }
               const Icon = item.icon;
               const danger = item.tone === 'danger';
               return (
@@ -274,6 +290,7 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
                   tabIndex={-1}
                   aria-disabled={item.disabled || undefined}
                   data-label={item.label.toLocaleLowerCase()}
+                  data-testid={item.testId}
                   onClick={() => select(item)}
                   onPointerMove={(event) => {
                     if (!item.disabled && document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
@@ -287,7 +304,7 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
                         : 'text-ink focus:bg-accent-soft focus:text-accent-ink',
                   )}
                 >
-                  {Icon ? <Icon className="size-4 shrink-0" aria-hidden="true" /> : null}
+                  {Icon ? <Icon className={cn('size-4 shrink-0', item.flipIcon && 'rtl-flip')} aria-hidden="true" /> : null}
                   <span className="min-w-0 flex-1">{item.label}</span>
                   {item.hint ? <span className="ps-4 text-xs text-ink-3">{item.hint}</span> : null}
                 </button>

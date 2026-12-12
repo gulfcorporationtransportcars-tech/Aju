@@ -38,10 +38,16 @@ export function formatAmount(baisa: Baisa, opts: { grouping?: boolean } = {}): s
   return `${sign}${wholeStr}.${frac}`;
 }
 
-/** `"OMR 1,234.500"` in English, `"1,234.500 ر.ع."` in Arabic. */
+/**
+ * `"OMR 1,234.500"` in English, `"1,234.500 ر.ع."` in Arabic.
+ *
+ * The Arabic label ends with a right-to-left mark (U+200F) so its final dot
+ * stays attached to the label when the string is laid out left to right
+ * (inside a `num` span, a chart tooltip or a printed cell).
+ */
 export function formatOMR(baisa: Baisa, lang: Lang, opts: { grouping?: boolean } = {}): string {
   const amount = formatAmount(baisa, opts);
-  return lang === 'ar' ? `${amount} ر.ع.` : `OMR ${amount}`;
+  return lang === 'ar' ? `${amount} ر.ع.\u200F` : `OMR ${amount}`;
 }
 
 /** Compact form for chart axes and tiles: `"12.4K"`, `"1.25M"`. Not for ledgers. */
@@ -55,16 +61,20 @@ export function formatCompactOMR(baisa: Baisa): string {
 }
 
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+/** Invisible direction marks that travel with copied amounts. */
+const BIDI_MARKS = /[\u200E\u200F\u061C\u202A-\u202E\u2066-\u2069]/g;
 
 /**
- * Parse user input (`"12.5"`, `"1,234.500"`, `"١٢٫٥"`) to baisa.
+ * Parse user input (`"12.5"`, `"1,234.500"`, `"١٢٫٥"`, `"۱۲٫۵"`) to baisa.
  * Returns `null` for anything that is not a valid amount with at most 3 decimals.
  */
 export function parseOMR(input: string): Baisa | null {
-  let s = input.trim();
+  let s = input.replace(BIDI_MARKS, '').trim();
   if (!s) return null;
   s = s
     .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC.indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d)))
     .replace(/٫/g, '.')
     .replace(/[٬,\s]/g, '');
   if (!/^-?\d*(\.\d{0,3})?$/.test(s) || s === '-' || s === '.' || s === '-.') return null;

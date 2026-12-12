@@ -325,8 +325,25 @@ describe('public tracking', () => {
 
     const view = publicTrackingView(tripById(trip.id));
     expect(Object.keys(view).sort()).toEqual(
-      ['delayed', 'deliveredAt', 'destination', 'distanceKm', 'eta', 'history', 'lastPlace', 'origin', 'path', 'pickupAt', 'position', 'progressPct', 'status', 'waybillNo'].sort(),
+      [
+        'delayed',
+        'deliveredAt',
+        'destination',
+        'distanceKm',
+        'eta',
+        'history',
+        'lastPlace',
+        'origin',
+        'path',
+        'pickupAt',
+        'position',
+        'progressPct',
+        'receivedBy',
+        'status',
+        'waybillNo',
+      ].sort(),
     );
+    expect(view.receivedBy).toBeNull(); // nobody has signed for it yet
     expect(view).toMatchObject({
       waybillNo: trip.waybillNo,
       status: 'at_checkpoint',

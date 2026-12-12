@@ -399,6 +399,8 @@ export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
   icon?: LucideIcon;
+  /** Rendered as `data-testid` on the option. */
+  testId?: string;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -493,6 +495,7 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
             }}
             type="button"
             role="radio"
+            data-testid={option.testId}
             aria-checked={selected}
             tabIndex={index === tabbableIndex ? 0 : -1}
             onClick={() => select(index)}

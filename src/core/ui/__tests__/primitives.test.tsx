@@ -554,7 +554,7 @@ describe('Money', () => {
   it('renders exactly 3 decimals in Arabic', () => {
     setLang('ar');
     const { container } = render(<Money value={1_234_500} />);
-    expect(container.firstElementChild?.textContent).toBe('1,234.500 ر.ع.');
+    expect(container.firstElementChild?.textContent).toBe('1,234.500 ر.ع.\u200F');
     // the currency is isolated so its trailing dot stays on the correct side
     expect(container.querySelector('bdi')).toHaveTextContent('ر.ع.');
   });

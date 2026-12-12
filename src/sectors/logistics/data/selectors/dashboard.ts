@@ -58,6 +58,8 @@ export interface DashboardKpis {
   revenueMtd: Baisa;
   freightRevenueMtd: Baisa;
   contractRevenueMtd: Baisa;
+  /** Output VAT on the freight and contract invoices posted to the ledger this month. */
+  outputVatMtd: Baisa;
   /** Fuel spend posted to the ledger this month (net). */
   fuelSpendMtd: Baisa;
   /** Fuel as a percentage of revenue this month; `null` with no revenue yet. */
@@ -84,11 +86,13 @@ export function dashboardKpis(data: LogisticsData, ledgerEntries: readonly Ledge
   let freightRevenueMtd = 0;
   let contractRevenueMtd = 0;
   let fuelSpendMtd = 0;
+  let outputVatMtd = 0;
   for (const entry of ledgerEntries) {
     if (entry.sector !== 'logistics' || entry.date < from || entry.date > to) continue;
     if (entry.category === LEDGER.FREIGHT) freightRevenueMtd += entry.amount;
     else if (entry.category === LEDGER.CONTRACT) contractRevenueMtd += entry.amount;
     else if (entry.category === LEDGER.FUEL) fuelSpendMtd += entry.amount;
+    if (entry.kind === 'revenue') outputVatMtd += entry.vat;
   }
   const revenueMtd = freightRevenueMtd + contractRevenueMtd;
 
@@ -117,6 +121,7 @@ export function dashboardKpis(data: LogisticsData, ledgerEntries: readonly Ledge
     revenueMtd,
     freightRevenueMtd,
     contractRevenueMtd,
+    outputVatMtd,
     fuelSpendMtd,
     fuelPctOfRevenue: revenueMtd ? (fuelSpendMtd / revenueMtd) * 100 : null,
     uninvoicedTrips: uninvoiced.length,
