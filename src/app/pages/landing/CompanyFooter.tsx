@@ -1,0 +1,83 @@
+/** Landing footer: legal identity, the two premises and contact details — all from the company profile. */
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { BRANCHES, COMPANY } from '@/core/company';
+import { defineMessages, useI18n } from '@/core/i18n';
+import { common } from '@/core/i18n/common';
+
+const m = defineMessages({
+  companyDetails: { en: 'Company details', ar: 'بيانات الشركة' },
+  licence: { en: 'Municipal licence', ar: 'الترخيص البلدي' },
+  contact: { en: 'Contact', ar: 'التواصل' },
+  executivePortal: { en: 'Group executive portal', ar: 'بوابة الإدارة التنفيذية' },
+});
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2">
+      <dt className="text-ink-3">{label}</dt>
+      <dd className="text-ink">{children}</dd>
+    </div>
+  );
+}
+
+export function CompanyFooter() {
+  const { tr, L } = useI18n();
+  return (
+    <footer className="border-t border-line bg-surface">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-6 sm:px-6 lg:px-8">
+        <h2 className="sr-only">{tr(m.companyDetails)}</h2>
+        <div className="grid gap-x-10 gap-y-6 text-sm text-ink-2 sm:grid-cols-2 lg:grid-cols-[1fr_1.15fr_1.4fr_0.95fr]">
+          <section>
+            <h3 className="font-semibold text-ink">{L(COMPANY)}</h3>
+            <p className="mt-1">{L(COMPANY, 'legalType')}</p>
+            <dl className="mt-1">
+              <Fact label={tr(common.crNo)}>
+                <span className="num">{COMPANY.cr}</span>
+              </Fact>
+              <Fact label={tr(common.tinNo)}>
+                <span className="num">{COMPANY.tin}</span>
+              </Fact>
+            </dl>
+          </section>
+
+          {BRANCHES.map((branch) => (
+            <section key={branch.id}>
+              <h3 className="font-semibold text-pretty text-ink">{L(branch)}</h3>
+              <p className="mt-1 text-balance">{L(branch, 'address')}</p>
+              {branch.license ? (
+                <dl className="mt-1">
+                  <Fact label={tr(m.licence)}>
+                    <span className="num">{branch.license}</span>
+                  </Fact>
+                </dl>
+              ) : null}
+            </section>
+          ))}
+
+          <section>
+            <h3 className="font-semibold text-ink">{tr(m.contact)}</h3>
+            <dl className="mt-1">
+              <Fact label={tr(common.phone)}>
+                <a href={`tel:${COMPANY.phone.replace(/\s+/g, '')}`} className="num rounded-sm underline-offset-4 hover:underline">
+                  {COMPANY.phone}
+                </a>
+              </Fact>
+              <Fact label={tr(common.email)}>
+                <a href={`mailto:${COMPANY.email}`} className="num rounded-sm underline-offset-4 hover:underline">
+                  {COMPANY.email}
+                </a>
+              </Fact>
+            </dl>
+          </section>
+        </div>
+
+        <p className="mt-7 border-t border-line pt-4 text-[13px]">
+          <Link to="/login/group" data-testid="executive-portal-link" className="rounded-sm text-ink-2 underline-offset-4 hover:text-ink hover:underline">
+            {tr(m.executivePortal)}
+          </Link>
+        </p>
+      </div>
+    </footer>
+  );
+}

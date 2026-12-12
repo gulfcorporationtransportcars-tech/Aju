@@ -75,7 +75,11 @@ const KV_GRID = {
 
 export interface KeyValueProps {
   items: readonly { label: ReactNode; value: ReactNode }[];
-  /** `1` lays each pair on one row (label at the start, value at the end); 2–4 stack label over value in a grid. Default 2. */
+  /**
+   * `1` lays each pair on one row — labels at the inline start, values in a column at the inline end
+   * (use it for totals: amounts line up on their decimals in both languages); 2–4 stack label over
+   * value in a grid. Default 2.
+   */
   columns?: 1 | 2 | 3 | 4;
   dense?: boolean;
   className?: string;
@@ -84,12 +88,15 @@ export interface KeyValueProps {
 /** Record details as a description list. */
 export function KeyValue({ items, columns = 2, dense = false, className }: KeyValueProps) {
   if (columns === 1) {
+    // One grid for all rows, so the values form a real column at the inline end. Inside it they
+    // are flush right in both languages: amounts are written left-to-right, so that is the edge
+    // on which their decimals (and Arabic text) line up.
     return (
-      <dl className={cn('divide-y divide-line', className)}>
+      <dl className={cn('grid grid-cols-[max-content_auto] justify-between gap-x-4 divide-y divide-line', className)}>
         {items.map((item, index) => (
-          <div key={index} className={cn('flex items-baseline justify-between gap-4', dense ? 'py-1.5' : 'py-2.5')}>
-            <dt className="shrink-0 text-[13px] text-ink-2">{item.label}</dt>
-            <dd className="min-w-0 text-end text-sm font-medium text-ink">{item.value}</dd>
+          <div key={index} className={cn('col-span-2 grid grid-cols-subgrid items-baseline', dense ? 'py-1.5' : 'py-2.5')}>
+            <dt className="text-[13px] text-ink-2">{item.label}</dt>
+            <dd className="min-w-0 text-sm text-ink ltr:text-end rtl:text-start">{item.value}</dd>
           </div>
         ))}
       </dl>
@@ -111,7 +118,7 @@ export function KeyValue({ items, columns = 2, dense = false, className }: KeyVa
 
 const RAIL_BUTTON =
   'inline-flex h-9 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap text-rail-ink-2 ' +
-  'transition-colors hover:bg-rail-raised hover:text-rail-ink focus-visible:outline-rail-ink';
+  'transition-[color,background-color,border-color] hover:bg-rail-raised hover:text-rail-ink focus-visible:outline-rail-ink';
 
 export interface ToggleButtonProps {
   /** `rail` is styled for the dark navigation rail. */
@@ -227,7 +234,7 @@ export function CompanyWordmark({ className, compact = false }: CompanyWordmarkP
   return (
     <span className={cn('inline-flex min-w-0 items-center text-ink', compact ? 'gap-2' : 'gap-3', className)}>
       <BrandMark size={compact ? 28 : 40} />
-      <span className={cn('min-w-0 truncate font-display font-semibold', compact ? 'text-base' : 'text-xl')}>
+      <span className={cn('min-w-0 truncate font-display font-medium', compact ? 'text-[17px]' : 'text-[22px]')}>
         {compact ? L(COMPANY, 'shortName') : L(COMPANY)}
       </span>
     </span>

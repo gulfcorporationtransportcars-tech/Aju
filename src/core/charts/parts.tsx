@@ -1,12 +1,13 @@
 /** Building blocks shared by the SVG charts: bidi-safe text, the empty state, axis label placement. */
-import { createContext, useContext, useEffect } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/core/i18n';
 import { cn } from './cn';
+import { createSeriesColorMemory, type ColorKeyed, type SeriesColorMemory } from './colors';
 import { chartMessages } from './messages';
 import { labelStride } from './scale';
 import { fitText, maxTextWidth, textDirection, type TextStyle } from './text';
-import type { LegendMark } from './types';
+import type { ChartColor, LegendMark } from './types';
 
 /* ------------------------------ card context ----------------------------- */
 
@@ -15,6 +16,8 @@ export interface ChartCardContextValue {
   hasLegend: boolean;
   /** Charts tell the card which swatch mirrors their marks (box for bars / areas, line for lines). */
   setLegendMark: (mark: LegendMark) => void;
+  /** One colour memory for the card, so its legend and its chart always agree — also across the table view. */
+  colors: SeriesColorMemory;
 }
 
 export const ChartCardContext = createContext<ChartCardContextValue | null>(null);
@@ -27,6 +30,38 @@ export function useCardLegend(mark: LegendMark): boolean {
     setLegendMark?.(mark);
   }, [setLegendMark, mark]);
   return card?.hasLegend ?? false;
+}
+
+/**
+ * The colour of every series (or ShareBar part), in order. Colour follows the
+ * entity: a series keeps its colour when another one is filtered out. Inside a
+ * ChartCard the memory is the card's, so chart and legend never disagree.
+ */
+export function useSeriesColors(series: readonly ColorKeyed[]): ChartColor[] {
+  const card = useContext(ChartCardContext);
+  const own = useRef<SeriesColorMemory | null>(null);
+  if (own.current === null) own.current = createSeriesColorMemory();
+  const memory = card?.colors ?? own.current;
+  // Resolving is idempotent for an unchanged list, so re-running it on a re-render is safe.
+  return useMemo(() => memory.resolve(series), [memory, series]);
+}
+
+/**
+ * Keeps the browser from showing a chart's <title> as its own native tooltip
+ * on top of the kit's. Browsers take the tooltip from the nearest <title>
+ * around the pointer; an empty one on the group that holds every mark ends
+ * that search, while the chart's real <title> / <desc> stay on the <svg> for
+ * assistive technology. The backdrop makes sure the pointer is always over
+ * the group, never over bare <svg>.
+ */
+export function PlotLayer({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+  return (
+    <g data-chart-plot="">
+      <title />
+      <rect width={width} height={height} fill="none" pointerEvents="all" />
+      {children}
+    </g>
+  );
 }
 
 /* --------------------------------- text ---------------------------------- */
@@ -104,11 +139,18 @@ export interface PlacedLabel {
 
 /** Labels narrower than this are never thinned out in favour of truncation. */
 const COMFORTABLE_LABEL = 64;
+/** A truncated name needs at least this much room to still say something. */
+const READABLE_SLOT = 40;
 
 /**
- * Lay category labels along a horizontal axis: thin them out when bands are
- * narrower than the labels, shorten what still does not fit with an ellipsis,
- * and keep the outermost labels inside `[min, max]`.
+ * Lay category labels along a horizontal axis and keep the outermost ones
+ * inside `[min, max]`.
+ *
+ * Short labels (dates, months) that are wider than their band are thinned
+ * out — every n-th one is shown, whole. Long names would be cut even after
+ * thinning, and a bar without a name cannot be identified at all, so they
+ * keep one label per band, shortened with an ellipsis, for as long as each
+ * band still has room for a readable stub; only then are they thinned too.
  */
 export function placeCategoryLabels(
   labels: readonly string[],
@@ -119,8 +161,9 @@ export function placeCategoryLabels(
 ): PlacedLabel[] {
   const count = labels.length;
   if (count === 0) return [];
-  const natural = Math.min(maxTextWidth(labels, style), COMFORTABLE_LABEL);
-  const stride = labelStride(count, step, natural);
+  const widest = maxTextWidth(labels, style);
+  const thinned = labelStride(count, step, Math.min(widest, COMFORTABLE_LABEL));
+  const stride = thinned > 1 && widest > thinned * step - 8 && step - 8 >= READABLE_SLOT ? 1 : thinned;
   const slot = Math.min(Math.max(16, stride * step - 8), bounds.max - bounds.min);
   const placed: (PlacedLabel & { from: number; to: number })[] = [];
   for (let index = 0; index < count; index += stride) {

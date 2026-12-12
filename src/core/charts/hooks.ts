@@ -1,20 +1,20 @@
 /** Hooks shared by the charts: responsive width and the hover / keyboard "active mark". */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { FocusEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react';
+import type { FocusEvent, KeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 /** Width used where the container cannot be measured (no ResizeObserver, e.g. a non-browser renderer). */
 const FALLBACK_WIDTH = 640;
 
 /**
  * Track the content width of a container so a chart can fill it. Returns a
- * ref for the container and its width in whole CSS pixels (0 until measured).
+ * callback ref for the container, its width in whole CSS pixels (0 until
+ * measured) and the element itself.
  */
-export function useChartWidth<T extends HTMLElement = HTMLDivElement>(): [RefObject<T | null>, number] {
-  const ref = useRef<T | null>(null);
+export function useChartWidth<T extends HTMLElement = HTMLDivElement>(): [(element: T | null) => void, number, T | null] {
+  const [element, setElement] = useState<T | null>(null);
   const [width, setWidth] = useState(0);
 
   useLayoutEffect(() => {
-    const element = ref.current;
     if (!element) return;
     const apply = (value: number) => {
       const next = Math.max(0, Math.floor(value));
@@ -32,9 +32,9 @@ export function useChartWidth<T extends HTMLElement = HTMLDivElement>(): [RefObj
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [element]);
 
-  return [ref, width];
+  return [setElement, width, element];
 }
 
 export interface ActiveMark {
@@ -79,19 +79,29 @@ export function useActiveMark<E extends Element = SVGSVGElement>({ count, naviga
     );
   }, []);
 
-  // A fixed-position tooltip goes stale when the page moves; a tap elsewhere dismisses a touch tooltip.
+  // A fixed-position tooltip goes stale when the page moves. A pointer tooltip is dismissed (the
+  // pointer is no longer over that mark); a keyboard tooltip follows its chart, so tabbing to a
+  // chart below the fold — which scrolls it into view — does not wipe what focus just showed.
+  // A tap elsewhere dismisses a touch tooltip.
   useEffect(() => {
     if (!isActive) return;
     const onPointerDown = (event: PointerEvent) => {
       if (!ref.current?.contains(event.target as Node)) clear();
     };
+    const follow = () =>
+      setState((previous) => {
+        if (!previous || previous.via !== 'keyboard') return null;
+        const rect = ref.current?.getBoundingClientRect();
+        if (!rect || rect.bottom < 0 || rect.top > window.innerHeight) return null;
+        return previous.originX === rect.left && previous.originY === rect.top ? previous : { ...previous, originX: rect.left, originY: rect.top };
+      });
     document.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('scroll', clear, { capture: true, passive: true });
-    window.addEventListener('resize', clear);
+    window.addEventListener('scroll', follow, { capture: true, passive: true });
+    window.addEventListener('resize', follow);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('scroll', clear, { capture: true });
-      window.removeEventListener('resize', clear);
+      window.removeEventListener('scroll', follow, { capture: true });
+      window.removeEventListener('resize', follow);
     };
   }, [isActive, clear]);
 

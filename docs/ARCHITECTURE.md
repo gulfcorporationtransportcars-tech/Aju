@@ -202,7 +202,14 @@ The trail is append-only and hash-chained; there is no edit or delete.
 - Accessibility floor: every control has an accessible name, visible focus,
   keyboard operability, labels tied to inputs, and 4.5:1 text contrast.
 - Printing: wrap screen-only chrome in `no-print`; use the print kit for
-  documents (A4 bilingual letterhead, 80mm thermal receipt).
+  documents (A4 bilingual letterhead, 80mm thermal receipt). Paper is the one
+  sanctioned exception to the token and logical-utility rules:
+  `src/core/print/print.css` pins its own light colours inside `.print-paper`
+  and uses physical units and sides, so a document prints the same in either
+  language and theme.
+- Charts take their colours from `src/core/charts/charts.css` (a validated
+  categorical palette plus sequential and diverging ramps), never from the
+  status or accent tokens unless a series means a state.
 
 ### 3.9 Writing
 
@@ -213,29 +220,54 @@ states invite the next action.
 
 ## 4. Sector module contract
 
+A sector is one lazy-loaded entry file plus one folder per module. The entry
+file owns the sidebar for the whole department and composes the route
+manifests; a module owns its screens and nothing else.
+
 ```tsx
-// src/sectors/logistics/index.tsx
+// src/sectors/logistics/index.tsx — owns navigation, composes modules
 import { WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '@/core/layout';
+import '@/sectors/logistics/data';                      // seeds the store, ledger and audit trail
+import { routes as tripRoutes, useTripsBadge } from './pages/trips/routes';
+import { routes as fleetRoutes } from './pages/fleet/routes';
 
 const nav: WorkspaceNavItem[] = [
   { to: '', label: m.dashboard, icon: LayoutDashboard },
-  { to: 'trips', label: m.trips, icon: Route, roles: ['logistics_manager', 'dispatcher'] },
+  { to: 'trips', label: m.trips, icon: Route, section: m.operations,
+    roles: ['logistics_manager', 'dispatcher'], badge: useTripsBadge },
 ];
-const routes: WorkspaceRoute[] = [
-  { path: '', element: <DashboardPage /> },
-  { path: 'trips', element: <TripsPage />, roles: ['logistics_manager', 'dispatcher'] },
-  { path: 'trips/:id', element: <TripDetailPage />, roles: ['logistics_manager', 'dispatcher'] },
-];
+const routes: WorkspaceRoute[] = [...tripRoutes, ...fleetRoutes];
+
 export default function LogisticsApp() {
   return <WorkspaceShell workspace="logistics" nav={nav} routes={routes} homeByRole={{ dispatcher: 'trips' }} />;
 }
 ```
 
-The shell provides: authentication guard, department guard, role guard per
-route, sidebar, top bar (live Oman clock, language toggle, theme toggle, user
-menu), the super-admin "Switch sector / Group consolidated view" switcher, and
-`data-sector` accent theming. Pages render only their own content, starting
-with `<PageHeader>`.
+```tsx
+// src/sectors/logistics/pages/trips/routes.tsx — a module manifest
+export const routes: WorkspaceRoute[] = [
+  { path: 'trips', element: <TripsPage />, roles: ['logistics_manager', 'dispatcher'] },
+  { path: 'trips/:id', element: <TripDetailPage />, roles: ['logistics_manager', 'dispatcher'] },
+];
+export function useTripsBadge(): number { /* live count for the sidebar */ }
+```
+
+- `nav` and `routes` are module-level constants. `section` groups sidebar
+  items under a heading; `badge` is a hook the shell calls to show a live
+  count; `roles` hides the item (and guards the route) for other roles; a
+  route with `fullscreen: true` (POS, kitchen display) drops the sidebar.
+- A user lands on `homeByRole[role]` when it is set and allowed, otherwise on
+  the first navigation item their role can open.
+- Modules never import from a sibling module. Link with
+  `useWorkspace().path('trips/' + id)`.
+- The shell provides: authentication guard, department guard, role guard per
+  route (`AccessDenied` inside the shell), sidebar, top bar (live Oman clock,
+  language toggle, theme toggle, user menu), the super-admin "Switch sector /
+  Group consolidated view" switcher, toast and overlay context, and
+  `data-sector` accent theming. Pages render only their own content, starting
+  with `<PageHeader>`.
+- The Group Executive Portal imports every sector's `data` barrel so the
+  consolidated ledger is complete before any department has been opened.
 
 ## 5. Production notes
 

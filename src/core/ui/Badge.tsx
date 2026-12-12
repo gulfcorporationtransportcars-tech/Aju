@@ -121,7 +121,7 @@ export function ExpiryBadge({ date, warnDays, criticalDays, showDate = false, si
   if (!showDate) return badge;
   return (
     <span className={cn('inline-flex flex-wrap items-center gap-x-2 gap-y-1 align-middle', className)}>
-      <span className="num text-ink">{i18n.date(date, 'short')}</span>
+      <span className="tabular text-ink">{i18n.date(date, 'medium')}</span>
       {badge}
     </span>
   );

@@ -80,7 +80,7 @@ export function StatTile({ label, value, hint, icon, tone, delta, to, onClick, f
     <div
       className={cn(
         '@container relative flex min-w-0 flex-col rounded-lg border border-line bg-surface',
-        interactive && 'transition-colors hover:border-line-strong hover:bg-raised has-[:focus-visible]:border-line-strong',
+        interactive && 'transition-[color,background-color,border-color] hover:border-line-strong hover:bg-raised has-[:focus-visible]:border-line-strong',
         className,
       )}
     >

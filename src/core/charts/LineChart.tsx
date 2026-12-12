@@ -14,8 +14,8 @@ import { cn } from './cn';
 import { chartColorVar } from './colors';
 import { linearNavigation, useActiveMark, useChartWidth } from './hooks';
 import { chartMessages } from './messages';
-import { EmptyPlot, LiveRegion, SvgText, placeCategoryLabels, useCardLegend } from './parts';
-import { axisFormatFor, crisp, formatValue, nearestPointIndex, pointPosition, scaleValue, valueScale } from './scale';
+import { EmptyPlot, LiveRegion, PlotLayer, SvgText, placeCategoryLabels, useCardLegend, useSeriesColors } from './parts';
+import { crisp, formatValue, nearestPointIndex, pointPosition, scaleValue, thinTicks, tickFormatFor, valueScale } from './scale';
 import { fitText, maxTextWidth, useFontEpoch, type TextStyle } from './text';
 import type { ChartDatum, ChartSeries, ValueFormat } from './types';
 
@@ -24,7 +24,7 @@ export interface LineChartProps {
   series: readonly ChartSeries[];
   /** Fill under each line with a ~10% wash of its colour. Best with a single series. */
   area?: boolean;
-  /** Total height in px including the axis band. Default 260. */
+  /** Total height in px including the axis band (at least 56). Default 260. */
   height?: number;
   /** Axis tick text (compact). Default: full under 10,000, compact above. */
   valueFormat?: ValueFormat;
@@ -43,6 +43,10 @@ export interface LineChartProps {
 const TICK: TextStyle = { size: 12, weight: 400 };
 const AXIS_BAND = 26;
 const POINT_INSET = 8;
+/** Below this the plot has no room left for a line; a smaller `height` is raised to it. */
+const MIN_HEIGHT = 56;
+/** Closest two tick labels may sit on the value axis (12px text). */
+const TICK_PITCH = 18;
 /** Line ends closer than this would need stacked labels — the legend carries identity instead. */
 const END_LABEL_CLEARANCE = 16;
 
@@ -71,7 +75,7 @@ export function LineChart({
   data,
   series,
   area = false,
-  height = 260,
+  height: requestedHeight = 260,
   valueFormat,
   tooltipFormat = formatValue,
   ariaLabel,
@@ -84,8 +88,15 @@ export function LineChart({
   const [containerRef, width] = useChartWidth();
   const fontEpoch = useFontEpoch();
   const cardHasLegend = useCardLegend(area ? 'box' : 'line');
+  const height = Math.max(MIN_HEIGHT, Number.isFinite(requestedHeight) ? Math.round(requestedHeight) : 260);
   const count = data.length;
-  const empty = count === 0 || series.length === 0;
+  // Colour follows the series, not its position: survivors of a filter keep theirs.
+  const seriesColors = useSeriesColors(series);
+  const colors = useMemo(() => seriesColors.map((color) => chartColorVar(color, 0)), [seriesColors]);
+  const legendSeries = useMemo(() => series.map((s, i) => ({ ...s, color: seriesColors[i]! })), [series, seriesColors]);
+  // Categories whose every reading is missing leave nothing to plot — that is "no data", not an empty axis.
+  const hasPoints = useMemo(() => data.some((datum) => series.some((s) => pointValue(datum, s.id) !== null)), [data, series]);
+  const empty = count === 0 || series.length === 0 || !hasPoints;
 
   const layout = useMemo<LineLayout | null>(() => {
     if (empty || width <= 0) return null;
@@ -95,10 +106,10 @@ export function LineChart({
     const bottom = height - AXIS_BAND;
     const plotHeight = Math.max(1, bottom - top);
     const scale = valueScale(defined, { tickCount: Math.min(6, Math.max(2, Math.floor(plotHeight / 44))), min: yMin });
-    const format = valueFormat ?? axisFormatFor(scale.domain);
-    const tickTexts = scale.ticks.map(format);
-    const axisWidth = Math.ceil(maxTextWidth(tickTexts, TICK)) + 8;
     const y = (v: number) => scaleValue(v, scale.domain, bottom, top);
+    const ticks = thinTicks(scale.ticks, y, TICK_PITCH);
+    const tickTexts = ticks.map(tickFormatFor(valueFormat, scale.domain, scale.ticks));
+    const axisWidth = Math.ceil(maxTextWidth(tickTexts, TICK)) + 8;
     const baselineValue = Math.min(Math.max(0, scale.domain[0]), scale.domain[1]);
 
     // Direct labels only when few series end well apart; never nudged or stacked.
@@ -143,7 +154,7 @@ export function LineChart({
       const dots = points.flatMap((v, index) =>
         v !== null && (points[index - 1] ?? null) === null && (points[index + 1] ?? null) === null ? [{ x: x(index), y: y(v) }] : [],
       );
-      return { id: s.id, color: chartColorVar(s.color, i), path: path ?? '', area: fill, dots };
+      return { id: s.id, color: colors[i]!, path: path ?? '', area: fill, dots };
     });
 
     const step = count > 1 ? (plotWidth - POINT_INSET * 2) / (count - 1) : plotWidth;
@@ -155,9 +166,9 @@ export function LineChart({
       bottom,
       x,
       y,
-      gridY: scale.ticks.filter((t) => t !== baselineValue).map((t) => crisp(y(t))),
+      gridY: ticks.filter((t) => t !== baselineValue).map((t) => crisp(y(t))),
       baselineY: crisp(baseY),
-      ticks: scale.ticks.map((t, i) => ({ key: `t${t}`, x: isRTL ? right + 8 : left - 8, y: y(t), text: tickTexts[i]! })),
+      ticks: ticks.map((t, i) => ({ key: `t${t}`, x: isRTL ? right + 8 : left - 8, y: y(t), text: tickTexts[i]! })),
       categories: placeCategoryLabels(
         data.map((d) => d.label),
         x,
@@ -170,7 +181,7 @@ export function LineChart({
       values,
     };
     // fontEpoch is a dependency on purpose: labels are re-measured once the web font has loaded.
-  }, [empty, width, series, data, height, yMin, valueFormat, endLabels, count, isRTL, area, fontEpoch]);
+  }, [empty, width, series, colors, data, height, yMin, valueFormat, endLabels, count, isRTL, area, fontEpoch]);
 
   const { ref, active, activate, handlers } = useActiveMark<SVGSVGElement>({
     count,
@@ -184,10 +195,10 @@ export function LineChart({
       title: datum.label,
       rows: series.map((s, i) => {
         const v = pointValue(datum, s.id);
-        return { id: s.id, label: s.label, value: v === null ? '—' : tooltipFormat(v), color: chartColorVar(s.color, i) };
+        return { id: s.id, label: s.label, value: v === null ? '—' : tooltipFormat(v), color: colors[i] };
       }),
     };
-  }, [active, data, series, tooltipFormat]);
+  }, [active, data, series, colors, tooltipFormat]);
 
   const onPointer = (event: PointerEvent<SVGRectElement>) => {
     if (!layout) return;
@@ -195,7 +206,7 @@ export function LineChart({
     activate(nearestPointIndex(event.clientX - rect.left, count, layout.left, layout.right - layout.left, isRTL, POINT_INSET), 'pointer');
   };
 
-  const showLegend = legend && series.length >= 2 && !cardHasLegend;
+  const showLegend = legend && !empty && series.length >= 2 && !cardHasLegend;
   const separator = isRTL ? '، ' : ', ';
   const description = `${tr(chartMessages.describeSeries, { count, series: series.map((s) => s.label).join(separator) })} ${tr(chartMessages.keyboardHint)}`;
 
@@ -208,10 +219,11 @@ export function LineChart({
         })
       : [];
   const anchorY = layout ? (markers.length ? Math.min(...markers.map((m) => m.y)) : (layout.top + layout.bottom) / 2) : 0;
+  const lowestY = layout ? (markers.length ? Math.max(...markers.map((m) => m.y)) : anchorY) : 0;
 
   return (
     <div className={cn('w-full min-w-0', className)}>
-      {showLegend ? <ChartLegend series={series} mark={area ? 'box' : 'line'} className="mb-3" /> : null}
+      {showLegend ? <ChartLegend series={legendSeries} mark={area ? 'box' : 'line'} className="mb-3" /> : null}
       <div ref={containerRef} className="relative w-full" style={{ height }}>
         {empty ? (
           <EmptyPlot height={height} ariaLabel={ariaLabel} />
@@ -229,53 +241,55 @@ export function LineChart({
           >
             <title>{ariaLabel}</title>
             <desc>{description}</desc>
-            {layout.gridY.map((gy) => (
-              <line key={gy} x1={layout.left} x2={layout.right} y1={gy} y2={gy} className="chart-grid" />
-            ))}
-            <line x1={layout.left} x2={layout.right} y1={layout.baselineY} y2={layout.baselineY} className="chart-axis" />
-            {layout.lines.map((l) => (l.area ? <path key={l.id} d={l.area} fill={l.color} opacity={0.1} /> : null))}
-            {active ? <line x1={crisp(activeX)} x2={crisp(activeX)} y1={layout.top} y2={layout.bottom} className="chart-axis" /> : null}
-            {layout.lines.map((l) => (
-              <g key={l.id}>
-                <path d={l.path} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" data-chart-line={l.id} />
-                {l.dots.map((dot) => (
-                  <circle key={dot.x} cx={dot.x} cy={dot.y} r={4} fill={l.color} stroke="var(--chart-surface)" strokeWidth={2} />
-                ))}
-              </g>
-            ))}
-            {layout.endLabels.map((label) => {
-              const line = layout.lines.find((l) => l.id === label.id);
-              return (
-                <g key={label.id}>
-                  <circle cx={label.dotX} cy={label.y} r={4} fill={line?.color} stroke="var(--chart-surface)" strokeWidth={2} />
-                  <SvgText x={label.x} y={label.y} align={isRTL ? 'right' : 'left'} middle className="chart-label">
-                    {label.text}
-                  </SvgText>
+            <PlotLayer width={width} height={height}>
+              {layout.gridY.map((gy) => (
+                <line key={gy} x1={layout.left} x2={layout.right} y1={gy} y2={gy} className="chart-grid" />
+              ))}
+              <line x1={layout.left} x2={layout.right} y1={layout.baselineY} y2={layout.baselineY} className="chart-axis" />
+              {layout.lines.map((l) => (l.area ? <path key={l.id} d={l.area} fill={l.color} opacity={0.1} /> : null))}
+              {active ? <line x1={crisp(activeX)} x2={crisp(activeX)} y1={layout.top} y2={layout.bottom} className="chart-axis" /> : null}
+              {layout.lines.map((l) => (
+                <g key={l.id}>
+                  <path d={l.path} fill="none" stroke={l.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" data-chart-line={l.id} />
+                  {l.dots.map((dot) => (
+                    <circle key={dot.x} cx={dot.x} cy={dot.y} r={4} fill={l.color} stroke="var(--chart-surface)" strokeWidth={2} />
+                  ))}
                 </g>
-              );
-            })}
-            {markers.map((m) => (
-              <circle key={m.id} cx={activeX} cy={m.y} r={5} fill={m.color} stroke="var(--chart-surface)" strokeWidth={2} />
-            ))}
-            {layout.ticks.map((t) => (
-              <SvgText key={t.key} x={t.x} y={t.y} align={isRTL ? 'left' : 'right'} middle className="chart-tick">
-                {t.text}
-              </SvgText>
-            ))}
-            {layout.categories.map((c) => (
-              <SvgText key={c.index} x={c.position} y={height - 8} align={c.align} className="chart-label">
-                {c.text}
-              </SvgText>
-            ))}
-            <rect
-              x={layout.left}
-              y={0}
-              width={layout.right - layout.left}
-              height={height}
-              fill="transparent"
-              onPointerMove={onPointer}
-              onPointerDown={onPointer}
-            />
+              ))}
+              {layout.endLabels.map((label) => {
+                const line = layout.lines.find((l) => l.id === label.id);
+                return (
+                  <g key={label.id}>
+                    <circle cx={label.dotX} cy={label.y} r={4} fill={line?.color} stroke="var(--chart-surface)" strokeWidth={2} />
+                    <SvgText x={label.x} y={label.y} align={isRTL ? 'right' : 'left'} middle className="chart-label">
+                      {label.text}
+                    </SvgText>
+                  </g>
+                );
+              })}
+              {markers.map((m) => (
+                <circle key={m.id} cx={activeX} cy={m.y} r={5} fill={m.color} stroke="var(--chart-surface)" strokeWidth={2} />
+              ))}
+              {layout.ticks.map((t) => (
+                <SvgText key={t.key} x={t.x} y={t.y} align={isRTL ? 'left' : 'right'} middle className="chart-tick">
+                  {t.text}
+                </SvgText>
+              ))}
+              {layout.categories.map((c) => (
+                <SvgText key={c.index} x={c.position} y={height - 8} align={c.align} className="chart-label">
+                  {c.text}
+                </SvgText>
+              ))}
+              <rect
+                x={layout.left}
+                y={0}
+                width={layout.right - layout.left}
+                height={height}
+                fill="transparent"
+                onPointerMove={onPointer}
+                onPointerDown={onPointer}
+              />
+            </PlotLayer>
           </svg>
         ) : null}
       </div>
@@ -288,7 +302,13 @@ export function LineChart({
         <ChartTooltip
           hostRef={ref}
           content={tooltip}
-          anchor={{ x: active.originX + activeX, y: active.originY + anchorY, placement: 'side' }}
+          anchor={{
+            x: active.originX + activeX,
+            y: active.originY + anchorY,
+            placement: 'side',
+            // with no room beside the crosshair (a phone) the tooltip clears every hovered point
+            avoid: { top: active.originY + anchorY - 8, bottom: active.originY + lowestY + 8 },
+          }}
         />
       ) : null}
     </div>

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   addMonths,
+  arabicDays,
   atOmanTime,
   daysBetween,
   daysUntil,
@@ -11,6 +12,7 @@ import {
   fiscalYearOf,
   fiscalYearRange,
   formatDate,
+  formatDaysLeft,
   formatElapsed,
   formatMonth,
   formatTime,
@@ -69,5 +71,33 @@ describe('date — Oman time & fiscal year', () => {
     expect(formatMonth('2026-12', 'en')).toBe('Dec 2026');
     expect(formatElapsed(125)).toBe('02:05');
     expect(formatElapsed(3725)).toBe('1:02:05');
+  });
+});
+
+describe('date — Arabic day plurals', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-12T21:30:00Z')); // 13 Dec in Oman
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('picks the plural form by count', () => {
+    expect(arabicDays(2)).toBe('يومين');
+    expect(arabicDays(3)).toBe('3 أيام');
+    expect(arabicDays(10)).toBe('10 أيام');
+    expect(arabicDays(11)).toBe('11 يوماً');
+    expect(arabicDays(45)).toBe('45 يوماً');
+    expect(arabicDays(100)).toBe('100 يوم');
+    expect(arabicDays(105)).toBe('105 أيام');
+    expect(arabicDays(365)).toBe('365 يوماً');
+  });
+
+  it('uses it for days remaining and days overdue', () => {
+    expect(formatDaysLeft(addDays(todayISO(), 2), 'ar')).toBe('بعد يومين');
+    expect(formatDaysLeft(addDays(todayISO(), 5), 'ar')).toBe('بعد 5 أيام');
+    expect(formatDaysLeft(addDays(todayISO(), 45), 'ar')).toBe('بعد 45 يوماً');
+    expect(formatDaysLeft(addDays(todayISO(), -5), 'ar')).toBe('منتهي منذ 5 أيام');
+    expect(formatDaysLeft(addDays(todayISO(), -2), 'ar')).toBe('منتهي منذ يومين');
+    expect(formatDaysLeft(addDays(todayISO(), 5), 'en')).toBe('in 5 days');
   });
 });

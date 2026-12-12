@@ -1,0 +1,521 @@
+/**
+ * Trip, dispatch and tracking selectors. Every function is pure: it takes the
+ * store data (and, where time matters, an explicit `now` / `today`) and
+ * returns freshly computed values — call them inside `useMemo` or through
+ * `useLogisticsQuery`, never directly as a Zustand selector.
+ */
+import { todayISO, toOmanDate } from '@/core/date';
+import { roundBaisa } from '@/core/money';
+import type { Baisa, ISODate, ISODateTime } from '@/core/types';
+import { gatedStops, getLocation, routeBetween } from '../locations';
+import {
+  ACTIVE_TRIP_STATUSES,
+  OPEN_TRIP_STATUSES,
+  TRIP_STATUSES,
+  type DispatchIssue,
+  type Driver,
+  type LocationKind,
+  type LogisticsData,
+  type Period,
+  type Trip,
+  type TripStatus,
+  type Vehicle,
+} from '../types';
+import { currentDocument, daysLeftOn, inPeriod, indexById } from './shared';
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/* --------------------------------- pipeline ------------------------------- */
+
+/** Dispatched, in transit or at a checkpoint. */
+export function isActiveTrip(trip: Pick<Trip, 'status'>): boolean {
+  return ACTIVE_TRIP_STATUSES.includes(trip.status);
+}
+
+/** Not yet delivered and not cancelled (booked or active). */
+export function isOpenTrip(trip: Pick<Trip, 'status'>): boolean {
+  return OPEN_TRIP_STATUSES.includes(trip.status);
+}
+
+/** Trips on the road, the one promised soonest first. */
+export function activeTrips(data: LogisticsData): Trip[] {
+  return data.trips.filter(isActiveTrip).sort((a, b) => a.promisedDeliveryAt.localeCompare(b.promisedDeliveryAt));
+}
+
+/** Trips grouped by pipeline status (every status key is present), newest pickup first. */
+export function tripsByStatus(data: LogisticsData): Record<TripStatus, Trip[]> {
+  const groups = Object.fromEntries(TRIP_STATUSES.map((status) => [status, [] as Trip[]])) as Record<TripStatus, Trip[]>;
+  for (const trip of data.trips) groups[trip.status].push(trip);
+  for (const status of TRIP_STATUSES) groups[status].sort((a, b) => b.pickupAt.localeCompare(a.pickupAt));
+  return groups;
+}
+
+/** How many trips are in each pipeline status (every status key is present). */
+export function tripStatusCounts(data: LogisticsData): Record<TripStatus, number> {
+  const counts = Object.fromEntries(TRIP_STATUSES.map((status) => [status, 0])) as Record<TripStatus, number>;
+  for (const trip of data.trips) counts[trip.status] += 1;
+  return counts;
+}
+
+/** Waybills still to be delivered (booked or on the road), earliest pickup first. */
+export function pendingWaybills(data: LogisticsData): Trip[] {
+  return data.trips.filter(isOpenTrip).sort((a, b) => a.pickupAt.localeCompare(b.pickupAt));
+}
+
+/** A delivered waybill that can go on a freight invoice: not invoiced, not under a contract, with a charge. */
+export function isInvoiceable(trip: Trip): boolean {
+  return trip.status === 'delivered' && !trip.invoiceId && !trip.contractId && trip.freightCharge > 0;
+}
+
+/** Delivered waybills waiting to be invoiced (optionally for one client), oldest delivery first. */
+export function uninvoicedDeliveredTrips(data: LogisticsData, clientId?: string): Trip[] {
+  return data.trips
+    .filter((trip) => isInvoiceable(trip) && (!clientId || trip.clientId === clientId))
+    .sort((a, b) => (a.deliveredAt ?? '').localeCompare(b.deliveredAt ?? ''));
+}
+
+/** Minutes past the promised delivery time: for an open trip as of `now`, for a delivered trip at delivery. 0 when on time. */
+export function tripDelayMinutes(trip: Trip, now: number = Date.now()): number {
+  const promised = Date.parse(trip.promisedDeliveryAt);
+  const reference = trip.status === 'delivered' && trip.deliveredAt ? Date.parse(trip.deliveredAt) : isOpenTrip(trip) ? now : promised;
+  return Math.max(0, Math.floor((reference - promised) / 60_000));
+}
+
+/** An open trip (booked or on the road) whose promised delivery time has passed. */
+export function isTripDelayed(trip: Trip, now: number = Date.now()): boolean {
+  return isOpenTrip(trip) && now > Date.parse(trip.promisedDeliveryAt);
+}
+
+/** Open trips past their promised delivery time, the most overdue first. */
+export function delayedTrips(data: LogisticsData, now: number = Date.now()): Trip[] {
+  return data.trips
+    .filter((trip) => isTripDelayed(trip, now))
+    .sort((a, b) => a.promisedDeliveryAt.localeCompare(b.promisedDeliveryAt));
+}
+
+/** `true` when a delivered trip arrived after its promised time. */
+export function wasDeliveredLate(trip: Trip): boolean {
+  return trip.status === 'delivered' && !!trip.deliveredAt && Date.parse(trip.deliveredAt) > Date.parse(trip.promisedDeliveryAt);
+}
+
+/** On-time delivery figures for a period. */
+export interface OnTimeRate {
+  /** Trips delivered in the period. */
+  delivered: number;
+  onTime: number;
+  late: number;
+  /** On-time share in percent; `null` when nothing was delivered in the period. */
+  ratePct: number | null;
+}
+
+/** Share of trips delivered in `period` (by Oman delivery date) at or before the promised time. */
+export function onTimeDeliveryRate(data: LogisticsData, period: Period): OnTimeRate {
+  let delivered = 0;
+  let late = 0;
+  for (const trip of data.trips) {
+    if (trip.status !== 'delivered' || !trip.deliveredAt || !inPeriod(toOmanDate(trip.deliveredAt), period)) continue;
+    delivered += 1;
+    if (wasDeliveredLate(trip)) late += 1;
+  }
+  const onTime = delivered - late;
+  return { delivered, onTime, late, ratePct: delivered ? (onTime / delivered) * 100 : null };
+}
+
+/* ------------------------------ fleet utilisation -------------------------- */
+
+export interface FleetUtilization {
+  /** Trucks currently on a trip. */
+  onTrip: number;
+  /** Trucks in service: every truck that is not out of service (a truck in the workshop still counts). */
+  inService: number;
+  totalTrucks: number;
+  pct: number;
+}
+
+/** Trucks on a trip ÷ trucks in service, right now. Trailers are not counted. */
+export function fleetUtilization(data: LogisticsData): FleetUtilization {
+  let onTrip = 0;
+  let inService = 0;
+  let totalTrucks = 0;
+  for (const vehicle of data.vehicles) {
+    if (vehicle.kind !== 'truck') continue;
+    totalTrucks += 1;
+    if (vehicle.status !== 'out_of_service') inService += 1;
+    if (vehicle.status === 'on_trip') onTrip += 1;
+  }
+  return { onTrip, inService, totalTrucks, pct: inService ? (onTrip / inService) * 100 : 0 };
+}
+
+/** Shorthand for `fleetUtilization(data).pct`. */
+export function fleetUtilizationPct(data: LogisticsData): number {
+  return fleetUtilization(data).pct;
+}
+
+/** Fleet utilisation over a trailing window. */
+export interface TrailingUtilization {
+  days: number;
+  /** Truck-days on which a truck was out on a trip (any time between dispatch and delivery). */
+  tripDays: number;
+  /** Trucks in service × days. */
+  capacityDays: number;
+  pct: number;
+}
+
+/**
+ * Days worked ÷ days available over the trailing `days` (default 30, today
+ * included): a truck-day counts when the truck was on a trip at any time
+ * that Oman calendar day.
+ */
+export function fleetUtilizationTrailing(data: LogisticsData, days = 30, now: number = Date.now()): TrailingUtilization {
+  const lastDay = toOmanDate(now);
+  const firstDay = toOmanDate(now - (days - 1) * DAY_MS);
+  const trucks = new Set(data.vehicles.filter((v) => v.kind === 'truck' && v.status !== 'out_of_service').map((v) => v.id));
+  const worked = new Set<string>();
+  for (const trip of data.trips) {
+    if (!trip.dispatchedAt || !trip.truckId || !trucks.has(trip.truckId)) continue;
+    const endAt = trip.deliveredAt ?? trip.cancelledAt;
+    const from = toOmanDate(trip.dispatchedAt);
+    const to = endAt ? toOmanDate(Math.min(Date.parse(endAt), now)) : lastDay;
+    if (to < firstDay || from > lastDay) continue;
+    let cursor = Date.parse(`${from < firstDay ? firstDay : from}T00:00:00Z`);
+    const end = Date.parse(`${to > lastDay ? lastDay : to}T00:00:00Z`);
+    for (; cursor <= end; cursor += DAY_MS) worked.add(`${trip.truckId}:${cursor}`);
+  }
+  const capacityDays = trucks.size * days;
+  return { days, tripDays: worked.size, capacityDays, pct: capacityDays ? (worked.size / capacityDays) * 100 : 0 };
+}
+
+/* ---------------------------- assignment & dispatch ------------------------ */
+
+/** Usable payload of a truck, or of a tractor head with its trailer (the smaller of the two ratings). */
+export function payloadCapacityTons(truck: Vehicle, trailer?: Vehicle | null): number {
+  if (trailer) return truck.capacityTons > 0 ? Math.min(truck.capacityTons, trailer.capacityTons) : trailer.capacityTons;
+  return truck.type === 'tractor_head' ? 0 : truck.capacityTons;
+}
+
+/** Default allowance for a trip of `distanceKm` under the driver's rule. */
+export function defaultDriverAllowance(driver: Pick<Driver, 'allowance'>, distanceKm: number): Baisa {
+  return driver.allowance.perTrip + roundBaisa(driver.allowance.perKm * Math.max(0, distanceKm));
+}
+
+/** A truck, trailer and driver considered for a trip (any may be missing). */
+export interface TripAssignment {
+  truckId: string | null;
+  trailerId: string | null;
+  driverId: string | null;
+}
+
+/**
+ * Everything that would stop `trip` from being dispatched with the given
+ * truck / trailer / driver, as of `today`. Use it to annotate the options in
+ * an assignment dialog — each issue names its `subject`, so a truck option
+ * shows only `issues.filter((i) => i.subject === 'truck')`.
+ * `dispatchReadiness` applies it to the trip's own assignment and
+ * `dispatchTrip` enforces it.
+ *
+ * Gate passes are checked for the origin as well as the destination: a truck
+ * collecting from Sohar Port needs the Sohar pass just like one delivering
+ * there. Gate-pass issues (and a driver's lapsed port pass) are the only
+ * `overridable` ones.
+ */
+export function assignmentIssues(
+  data: LogisticsData,
+  trip: Pick<Trip, 'originId' | 'destinationId' | 'cargo'>,
+  assignment: TripAssignment,
+  today: ISODate = todayISO(),
+): DispatchIssue[] {
+  const issues: DispatchIssue[] = [];
+  type Subject = DispatchIssue['subject'];
+  const block = (subject: Subject, code: DispatchIssue['code'], detail: DispatchIssue['detail'] = {}) =>
+    issues.push({ code, subject, overridable: false, detail });
+  const soft = (subject: Subject, code: DispatchIssue['code'], detail: DispatchIssue['detail'] = {}) =>
+    issues.push({ code, subject, overridable: true, detail });
+
+  const truck = assignment.truckId ? data.vehicles.find((v) => v.id === assignment.truckId && v.kind === 'truck') : undefined;
+  const trailer = assignment.trailerId ? data.vehicles.find((v) => v.id === assignment.trailerId && v.kind === 'trailer') : undefined;
+  const driver = assignment.driverId ? data.drivers.find((d) => d.id === assignment.driverId) : undefined;
+  const stops = gatedStops(trip.originId, trip.destinationId);
+
+  if (!truck) block('trip', 'truck_required');
+  if (!driver) block('trip', 'driver_required');
+
+  if (truck) {
+    const needsTrailer = truck.type === 'tractor_head';
+    if (needsTrailer && !trailer) block('truck', 'trailer_required');
+    if (!needsTrailer && assignment.trailerId) block('trailer', 'trailer_not_supported');
+    if (truck.status !== 'available') block('truck', 'truck_unavailable');
+
+    const mulkiya = currentDocument(truck, 'mulkiya');
+    if (!mulkiya || daysLeftOn(mulkiya.expiryDate, today) < 0) {
+      block('truck', 'mulkiya_expired', { documentType: 'mulkiya', ...(mulkiya ? { expiryDate: mulkiya.expiryDate } : {}) });
+    }
+    const insurance = currentDocument(truck, 'insurance');
+    if (!insurance || daysLeftOn(insurance.expiryDate, today) < 0) {
+      block('truck', 'insurance_expired', { documentType: 'insurance', ...(insurance ? { expiryDate: insurance.expiryDate } : {}) });
+    }
+
+    if (!needsTrailer || trailer) {
+      const capacityTons = payloadCapacityTons(truck, trailer);
+      if (trip.cargo.weightTons > capacityTons) block('truck', 'overweight', { capacityTons, weightTons: trip.cargo.weightTons });
+    }
+
+    for (const stop of stops) {
+      const pass = currentDocument(truck, stop.documentType);
+      if (!pass) soft('truck', 'gate_pass_missing', { documentType: stop.documentType, locationId: stop.locationId });
+      else if (daysLeftOn(pass.expiryDate, today) < 0) {
+        soft('truck', 'gate_pass_expired', { documentType: stop.documentType, locationId: stop.locationId, expiryDate: pass.expiryDate });
+      }
+    }
+  }
+
+  if (trailer) {
+    if (trailer.status !== 'available') block('trailer', 'trailer_unavailable');
+    const mulkiya = currentDocument(trailer, 'mulkiya');
+    if (!mulkiya || daysLeftOn(mulkiya.expiryDate, today) < 0) {
+      block('trailer', 'trailer_mulkiya_expired', { documentType: 'mulkiya', ...(mulkiya ? { expiryDate: mulkiya.expiryDate } : {}) });
+    }
+  }
+
+  if (driver) {
+    if (driver.status === 'on_trip') block('driver', 'driver_busy');
+    else if (driver.status === 'on_leave') block('driver', 'driver_unavailable');
+    if (daysLeftOn(driver.licenseExpiry, today) < 0) block('driver', 'license_expired', { expiryDate: driver.licenseExpiry });
+    // A driver with no port pass on record is not checked; one whose recorded pass has lapsed is.
+    if (stops.length && driver.portPassExpiry && daysLeftOn(driver.portPassExpiry, today) < 0) {
+      soft('driver', 'driver_port_pass_expired', { locationId: stops[0].locationId, expiryDate: driver.portPassExpiry });
+    }
+  }
+  return issues;
+}
+
+/** The pre-dispatch checklist of a trip (see `dispatchReadiness`). */
+export interface DispatchReadiness {
+  issues: DispatchIssue[];
+  /** Issues nobody can override. */
+  blocking: DispatchIssue[];
+  /** Issues a logistics manager may override. */
+  overridable: DispatchIssue[];
+  /** No issue at all — anyone allowed to dispatch can dispatch. */
+  ready: boolean;
+  /** Only overridable issues remain — a manager can dispatch with `{ override: true }`. */
+  readyWithOverride: boolean;
+}
+
+/** Pre-dispatch checklist for a booked trip with its current assignment. */
+export function dispatchReadiness(data: LogisticsData, trip: Trip, today: ISODate = todayISO()): DispatchReadiness {
+  const issues = assignmentIssues(data, trip, trip, today);
+  const blocking = issues.filter((issue) => !issue.overridable);
+  const overridable = issues.filter((issue) => issue.overridable);
+  return { issues, blocking, overridable, ready: issues.length === 0, readyWithOverride: blocking.length === 0 };
+}
+
+/* --------------------------------- tracking ------------------------------- */
+
+/** Path of the public tracking page for a waybill — the content of the QR code on the printed waybill. */
+export function trackingPath(trip: Pick<Trip, 'trackingCode'>): string {
+  return `/track/${trip.trackingCode}`;
+}
+
+/** Look a trip up by its public tracking code (case-insensitive, surrounding spaces ignored). */
+export function findTripByTrackingCode(data: LogisticsData, code: string | null | undefined): Trip | undefined {
+  const needle = (code ?? '').trim().toUpperCase();
+  if (!needle) return undefined;
+  return data.trips.find((trip) => trip.trackingCode.toUpperCase() === needle);
+}
+
+/** Look a trip up by its waybill number (case-insensitive, surrounding spaces ignored). */
+export function findTripByWaybillNo(data: LogisticsData, waybillNo: string | null | undefined): Trip | undefined {
+  const needle = (waybillNo ?? '').trim().toUpperCase();
+  if (!needle) return undefined;
+  return data.trips.find((trip) => trip.waybillNo.toUpperCase() === needle);
+}
+
+/** Estimated progress of a trip along its route. */
+export interface TripProgress {
+  /** 0–100 along the route. */
+  pct: number;
+  /** Last node the truck was recorded at. */
+  lastLocationId: string | null;
+  /** Estimated position on the schematic corridor map (`null` when the route is unknown). */
+  position: { x: number; y: number } | null;
+}
+
+/**
+ * Estimated progress of a trip along its route: snapped to the last recorded
+ * checkpoint and, while in transit, advanced by the driving time since.
+ */
+export function tripProgress(trip: Trip, now: number = Date.now()): TripProgress {
+  const route = routeBetween(trip.originId, trip.destinationId);
+  const path = route?.path ?? [];
+  const totalKm = route?.km ?? 0;
+  const kmAt = new Map<string, number>();
+  let runningKm = 0;
+  path.forEach((id, index) => {
+    if (index > 0) runningKm += routeBetween(path[index - 1], id)?.km ?? 0;
+    kmAt.set(id, runningKm);
+  });
+
+  let fraction = 0;
+  let movingSince: number | null = null;
+  let lastLocationId: string | null = null;
+  const advance = (until: number) => {
+    if (movingSince !== null && route && route.hours > 0) {
+      fraction = Math.min(0.97, fraction + Math.max(0, until - movingSince) / HOUR_MS / route.hours);
+    }
+    movingSince = null;
+  };
+  for (const event of trip.statusHistory) {
+    const at = Date.parse(event.at);
+    advance(at);
+    if (event.locationId) {
+      lastLocationId = event.locationId;
+      const km = kmAt.get(event.locationId);
+      if (km !== undefined && totalKm > 0) fraction = km / totalKm;
+    }
+    if (event.status === 'in_transit') movingSince = at;
+    if (event.status === 'delivered') fraction = 1;
+  }
+  if (trip.status === 'in_transit') advance(now);
+  // Only a proof of delivery completes a trip: a truck waiting at the destination gate shows 97%.
+  fraction = trip.status === 'delivered' ? 1 : Math.min(fraction, 0.97);
+
+  let position: TripProgress['position'] = null;
+  if (path.length) {
+    const targetKm = fraction * totalKm;
+    let index = 0;
+    while (index < path.length - 2 && (kmAt.get(path[index + 1]) ?? 0) < targetKm) index += 1;
+    const from = getLocation(path[index]);
+    const to = getLocation(path[Math.min(index + 1, path.length - 1)]);
+    if (from && to) {
+      const startKm = kmAt.get(from.id) ?? 0;
+      const legKm = (kmAt.get(to.id) ?? startKm) - startKm;
+      const t = legKm > 0 ? Math.min(1, Math.max(0, (targetKm - startKm) / legKm)) : 0;
+      position = { x: Math.round((from.x + (to.x - from.x) * t) * 10) / 10, y: Math.round((from.y + (to.y - from.y) * t) * 10) / 10 };
+    }
+  }
+  return { pct: Math.round(fraction * 1000) / 10, lastLocationId, position };
+}
+
+/** A corridor node as shown on the public tracking page. */
+export interface PublicPlace {
+  id: string;
+  name_ar: string;
+  name_en: string;
+  kind: LocationKind;
+  x: number;
+  y: number;
+}
+
+/** One status step on the public tracking page: what, when and where — never who or why. */
+export interface PublicTrackingEvent {
+  status: TripStatus;
+  at: ISODateTime;
+  place: PublicPlace | null;
+}
+
+/** What the public tracking page may show for a waybill. */
+export interface PublicTrackingView {
+  waybillNo: string;
+  status: TripStatus;
+  origin: PublicPlace | null;
+  destination: PublicPlace | null;
+  /** Route nodes from origin to destination, for the corridor map. */
+  path: PublicPlace[];
+  distanceKm: number;
+  pickupAt: ISODateTime;
+  /** Estimated time of arrival: the promised delivery time. */
+  eta: ISODateTime;
+  deliveredAt: ISODateTime | null;
+  /** Still on the way after the promised time. */
+  delayed: boolean;
+  progressPct: number;
+  position: { x: number; y: number } | null;
+  lastPlace: PublicPlace | null;
+  history: PublicTrackingEvent[];
+}
+
+function publicPlace(id: string | null | undefined): PublicPlace | null {
+  const location = getLocation(id);
+  if (!location) return null;
+  return { id: location.id, name_ar: location.name_ar, name_en: location.name_en, kind: location.kind, x: location.x, y: location.y };
+}
+
+/**
+ * The publicly safe projection of a trip for `/track/<code>`: waybill number,
+ * status steps with places and times, origin, destination and ETA. It carries
+ * no prices, no client or party details, no cargo, no staff names, no notes
+ * and no vehicle or driver identity.
+ */
+export function publicTrackingView(trip: Trip, now: number = Date.now()): PublicTrackingView {
+  const progress = tripProgress(trip, now);
+  return {
+    waybillNo: trip.waybillNo,
+    status: trip.status,
+    origin: publicPlace(trip.originId),
+    destination: publicPlace(trip.destinationId),
+    path: (routeBetween(trip.originId, trip.destinationId)?.path ?? [])
+      .map((id) => publicPlace(id))
+      .filter((place): place is PublicPlace => place !== null),
+    distanceKm: trip.distanceKm,
+    pickupAt: trip.pickupAt,
+    eta: trip.promisedDeliveryAt,
+    deliveredAt: trip.deliveredAt,
+    delayed: isTripDelayed(trip, now),
+    progressPct: progress.pct,
+    position: progress.position,
+    lastPlace: publicPlace(progress.lastLocationId),
+    history: trip.statusHistory.map((event) => ({ status: event.status, at: event.at, place: publicPlace(event.locationId) })),
+  };
+}
+
+/* ------------------------------ trip resources ----------------------------- */
+
+export interface TripResources {
+  truck: Vehicle | undefined;
+  trailer: Vehicle | undefined;
+  driver: Driver | undefined;
+}
+
+/** Resolve a trip's truck, trailer and driver records. */
+export function tripResources(data: LogisticsData, trip: Pick<Trip, 'truckId' | 'trailerId' | 'driverId'>): TripResources {
+  return {
+    truck: trip.truckId ? data.vehicles.find((v) => v.id === trip.truckId) : undefined,
+    trailer: trip.trailerId ? data.vehicles.find((v) => v.id === trip.trailerId) : undefined,
+    driver: trip.driverId ? data.drivers.find((d) => d.id === trip.driverId) : undefined,
+  };
+}
+
+/** The open trip (dispatched / in transit / at checkpoint) each vehicle and driver is on, keyed by their id. */
+export function currentTripByResource(data: LogisticsData): Map<string, Trip> {
+  const map = new Map<string, Trip>();
+  for (const trip of data.trips) {
+    if (!isActiveTrip(trip)) continue;
+    for (const id of [trip.truckId, trip.trailerId, trip.driverId]) if (id) map.set(id, trip);
+  }
+  return map;
+}
+
+/** Trips of one client, vehicle (truck or trailer) or driver, newest pickup first. */
+export function tripsOf(data: LogisticsData, by: { clientId?: string; vehicleId?: string; driverId?: string }): Trip[] {
+  return data.trips
+    .filter(
+      (trip) =>
+        (!by.clientId || trip.clientId === by.clientId) &&
+        (!by.vehicleId || trip.truckId === by.vehicleId || trip.trailerId === by.vehicleId) &&
+        (!by.driverId || trip.driverId === by.driverId),
+    )
+    .sort((a, b) => b.pickupAt.localeCompare(a.pickupAt));
+}
+
+/** Records by id for a screen that joins trips to clients, vehicles and drivers. */
+export function lookups(data: LogisticsData) {
+  return {
+    clients: indexById(data.clients),
+    vehicles: indexById(data.vehicles),
+    drivers: indexById(data.drivers),
+    trips: indexById(data.trips),
+    contracts: indexById(data.contracts),
+    invoices: indexById(data.invoices),
+  };
+}

@@ -216,6 +216,14 @@ export function lockSecondsRemaining(workspace: WorkspaceId, identifier: string)
   return Math.max(0, Math.ceil((record.lockedUntil - Date.now()) / 1000));
 }
 
+/** Throttle identifier shared by every PIN-pad attempt in a department. */
+const PIN_PAD_ID = 'pin-pad';
+
+/** Seconds remaining on the PIN pad's lock for this department (0 = not locked). */
+export function pinLockSecondsRemaining(workspace: WorkspaceId): number {
+  return lockSecondsRemaining(workspace, PIN_PAD_ID);
+}
+
 function startSession(user: User, workspace: WorkspaceId, method: Session['method']) {
   const now = nowISO();
   useAuth.setState((s) => ({
@@ -280,7 +288,7 @@ export function login(workspace: WorkspaceId, identifier: string, password: stri
 /** Fast PIN-pad sign-in (cashier / waiter shift sign-in). */
 export function loginWithPin(workspace: WorkspaceId, pin: string): Result<User, LoginError> {
   if (!WORKSPACES[workspace].pinLogin) return err('pin_not_enabled');
-  const key = throttleKey(workspace, 'pin-pad');
+  const key = throttleKey(workspace, PIN_PAD_ID);
   if (isLocked(key)) return err('locked');
   const candidates = /^\d{4,6}$/.test(pin)
     ? useAuth.getState().users.filter((u) => u.pinHash && u.pinHash === hashPin(pin, u.salt))

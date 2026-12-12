@@ -244,8 +244,9 @@ function useOverlayFocus(
 
     return () => {
       unregister();
+      // Not cleared here: StrictMode re-runs this effect on mount, and the second run must
+      // still know where focus came from. The next open overwrites it.
       const restore = restoreRef.current;
-      restoreRef.current = null;
       const active = document.activeElement;
       const focusWasInside = !active || active === document.body || (panel?.contains(active) ?? false);
       if (focusWasInside && restore?.isConnected) restore.focus({ preventScroll: true });

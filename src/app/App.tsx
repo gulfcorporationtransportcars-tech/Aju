@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from '@/core/layout/ErrorBoundary';
 import { applyDocumentSettings, useSettings } from '@/core/settings';
+import { FullPageLoader, ToastProvider } from '@/core/ui';
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -19,23 +21,37 @@ function DocumentSync() {
   return null;
 }
 
+/** Every new page starts at its top (the workspace shell does the same for its own scroll area). */
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter>
       <DocumentSync />
-      <Suspense fallback={null}>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/login/:sector" element={<LoginPage />} />
-          <Route path="/logistics/*" element={<LogisticsApp />} />
-          <Route path="/construction/*" element={<ConstructionApp />} />
-          <Route path="/restaurants-cafe/*" element={<RestaurantApp />} />
-          <Route path="/group/*" element={<GroupApp />} />
-          <Route path="/track/:code" element={<TrackingPage />} />
-          <Route path="/__kit/:section?" element={<KitGalleryPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </Suspense>
+      <ScrollToTop />
+      <ErrorBoundary fullPage>
+        <ToastProvider>
+          <Suspense fallback={<FullPageLoader />}>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/login/:sector" element={<LoginPage />} />
+              <Route path="/logistics/*" element={<LogisticsApp />} />
+              <Route path="/construction/*" element={<ConstructionApp />} />
+              <Route path="/restaurants-cafe/*" element={<RestaurantApp />} />
+              <Route path="/group/*" element={<GroupApp />} />
+              <Route path="/track/:code" element={<TrackingPage />} />
+              <Route path="/__kit/:section?" element={<KitGalleryPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </Suspense>
+        </ToastProvider>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

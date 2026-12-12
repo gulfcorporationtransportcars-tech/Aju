@@ -1,1 +1,885 @@
-/* Print layouts (A4 bilingual documents + 80mm thermal receipts). Owned by src/core/print. */
+/* ==========================================================================
+   Print kit — A4 bilingual documents + 80mm thermal receipts.
+   Owned by src/core/print. Imported once from src/index.css.
+   --------------------------------------------------------------------------
+   Paper is a physical, direction-fixed medium: English on the left, Arabic
+   on the right, whatever the UI language. That is why this file — and only
+   this file — uses physical units (mm / pt) and physical sides (left / right)
+   instead of the logical utilities the rest of the app uses.
+   ========================================================================== */
+
+@layer components {
+  /* ------------------------------------------------------------------------
+     1. Global print utilities
+     ------------------------------------------------------------------------ */
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+  }
+  @media not print {
+    .print-only {
+      display: none !important;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     2. Paper scope — dark ink on white, on screen and on paper.
+     Every colour token is pinned to its light value here (mirror of :root in
+     src/index.css, with ink and hairlines darkened for laser and thermal
+     printers), so dark mode can never leak into a document.
+     Every ink, hairlines included, is darker than mid-grey: a document that
+     is photocopied, faxed or printed in 1-bit black and white keeps all of
+     its text and all of its rules.
+     ------------------------------------------------------------------------ */
+  .print-paper {
+    color-scheme: light;
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --raised: #ffffff;
+    --sunken: #eef1f5;
+    --ink: #10192e;
+    --ink-2: #39435a;
+    --ink-3: #555f75;
+    --line: #747d92;
+    --line-strong: #555f75;
+    --brand: #1c2b4f;
+    --brand-fg: #ffffff;
+    --brand-soft: #e6eaf4;
+    --brass: #a67c2e;
+    --accent: #1c2b4f;
+    --accent-strong: #131f3b;
+    --accent-fg: #ffffff;
+    --accent-soft: #e6eaf4;
+    --accent-ink: #1c2b4f;
+    --good: #17754a;
+    --good-soft: #e2f3e9;
+    --warn: #8a5a00;
+    --warn-soft: #fdf1d3;
+    --warn-fill: #e5a823;
+    --bad: #b82e27;
+    --bad-soft: #fce8e6;
+    --info: #2459ad;
+    --info-soft: #e3edfb;
+
+    box-sizing: border-box;
+    background: #ffffff;
+    color: var(--ink);
+    direction: ltr;
+    text-align: left;
+    font-variant-numeric: lining-nums tabular-nums;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* The sheet never mirrors, so directional icons inside it must not flip with the UI. */
+  .print-paper .rtl-flip {
+    transform: none !important;
+  }
+  @media screen {
+    .print-paper {
+      box-shadow: 0 0 0 1px rgb(16 24 44 / 0.14);
+    }
+  }
+
+  /* Numbers, codes, phone numbers: left-to-right and never broken. */
+  .doc-num {
+    direction: ltr;
+    unicode-bidi: isolate;
+    white-space: nowrap;
+  }
+
+  /* Bilingual label: English left, Arabic right. */
+  .bi {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 0.9em;
+  }
+  .bi__en {
+    text-align: left;
+  }
+  .bi__ar {
+    margin-left: auto;
+    text-align: right;
+  }
+  .bi--inline {
+    display: inline-flex;
+    justify-content: flex-start;
+    column-gap: 0.55em;
+  }
+  .bi--inline > .bi__ar {
+    margin-left: 0;
+  }
+  .bi--stacked {
+    display: block;
+  }
+  .bi--stacked > .bi__en,
+  .bi--stacked > .bi__ar {
+    display: block;
+    margin-left: 0;
+    text-align: inherit;
+  }
+
+  .qr-code {
+    display: block;
+    flex: none;
+  }
+
+  /* Company mark */
+  .doc-mark {
+    display: block;
+    flex: none;
+  }
+  .doc-mark__ground {
+    fill: var(--brand);
+  }
+  .doc-mark__hull {
+    fill: var(--brass);
+  }
+  .doc-mark__sail {
+    fill: #ffffff;
+    stroke: #ffffff;
+  }
+  .doc-mark--mono .doc-mark__ground {
+    fill: #000000;
+  }
+  .doc-mark--mono .doc-mark__hull {
+    fill: #ffffff;
+  }
+
+  /* ------------------------------------------------------------------------
+     3. Preview: paper scaled to fit, and the off-screen host of printNow()
+     ------------------------------------------------------------------------ */
+  .print-fit-area {
+    contain: inline-size;
+    width: 100%;
+    min-width: 0;
+  }
+  .print-fit {
+    position: relative;
+    margin-inline: auto;
+    direction: ltr;
+  }
+  .print-fit__inner {
+    width: max-content;
+    transform-origin: 0 0;
+  }
+  .print-fit[data-measured] > .print-fit__inner {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  .print-host--detached {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  @media screen {
+    html.print-preview-open,
+    html.print-preview-open body {
+      overflow: hidden;
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     4. A4 sheet
+     ------------------------------------------------------------------------ */
+  .doc-sheet {
+    width: 210mm;
+    min-height: 297mm;
+    font-size: 9pt;
+    line-height: 1.4;
+  }
+
+  /* Layout table: thead = top page margin, tfoot = page footer; both repeat on every printed page. */
+  .doc-frame {
+    width: 100%;
+    height: 297mm;
+    border-collapse: collapse;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+  .doc-frame__top {
+    height: 9mm;
+    padding: 0;
+  }
+  .doc-frame__body {
+    padding: 0 12mm;
+    vertical-align: top;
+  }
+  .doc-frame__foot {
+    padding: 4mm 12mm 7mm;
+    vertical-align: bottom;
+  }
+
+  /* Letterhead */
+  .doc-letterhead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 6mm;
+    align-items: start;
+    padding-bottom: 3mm;
+    border-bottom: 1.5pt solid var(--ink);
+  }
+  .doc-letterhead__side {
+    min-width: 0;
+    font-size: 7.5pt;
+    line-height: 1.45;
+    color: var(--ink-2);
+  }
+  .doc-letterhead__side--ar {
+    text-align: right;
+  }
+  .doc-letterhead__name {
+    margin-bottom: 0.6mm;
+    font-size: 15pt;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+  .doc-letterhead__branch {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .doc-letterhead__row {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 4mm;
+  }
+  .doc-letterhead__ids {
+    margin-top: 0.6mm;
+    font-size: 8pt;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .doc-letterhead__ids .doc-id__label {
+    font-weight: 400;
+    color: var(--ink-2);
+  }
+  .doc-letterhead__mark {
+    width: 16mm;
+    height: 16mm;
+    margin-top: 1mm;
+  }
+
+  /* Title bar: English title | number + stamp | Arabic title */
+  .doc-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    column-gap: 6mm;
+    align-items: center;
+    padding: 3mm 0 2.5mm;
+    font-weight: 600;
+  }
+  .doc-title__text {
+    font-size: 15pt;
+    line-height: 1.3;
+  }
+  .doc-title__text--ar {
+    text-align: right;
+  }
+  .doc-title__id {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    row-gap: 1mm;
+  }
+  .doc-title__number {
+    font-size: 12pt;
+    line-height: 1.3;
+  }
+  .doc-stamp {
+    display: inline-flex;
+    padding: 0.3mm 2.5mm;
+    border: 1pt solid var(--ink);
+    border-radius: 1mm;
+    font-size: 8pt;
+    line-height: 1.5;
+  }
+
+  /* Facts grid */
+  .doc-kv {
+    display: grid;
+    grid-template-columns: repeat(var(--doc-cols, 4), minmax(0, 1fr));
+    column-gap: 5mm;
+    border-top: 0.5pt solid var(--line);
+  }
+  .doc-kv__item {
+    min-width: 0;
+    padding: 1.1mm 0 1.2mm;
+    border-bottom: 0.5pt solid var(--line);
+    break-inside: avoid;
+  }
+  .doc-kv__label {
+    font-size: 7pt;
+    line-height: 1.4;
+    color: var(--ink-2);
+  }
+  .doc-kv__value {
+    margin-top: 0.3mm;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  /* Parties */
+  .doc-parties {
+    display: grid;
+    grid-template-columns: repeat(var(--doc-cols, 2), minmax(0, 1fr));
+    column-gap: 8mm;
+    margin-top: 3.5mm;
+    break-inside: avoid;
+  }
+  .doc-party {
+    min-width: 0;
+  }
+  .doc-party__heading,
+  .doc-section__heading {
+    margin-bottom: 1.2mm;
+    padding-bottom: 0.7mm;
+    border-bottom: 0.75pt solid var(--ink);
+    font-size: 7.5pt;
+    font-weight: 600;
+    line-height: 1.4;
+    break-after: avoid;
+  }
+  .doc-party__line {
+    font-size: 8.5pt;
+    overflow-wrap: anywhere;
+  }
+  .doc-party__heading + .doc-party__line {
+    font-size: 9.5pt;
+    font-weight: 600;
+  }
+
+  /* Body */
+  .doc-content {
+    margin-top: 4mm;
+  }
+  .doc-content > * + * {
+    margin-top: 4mm;
+  }
+
+  /* Line-item table — rules, not boxes */
+  .doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+  }
+  .doc-table thead {
+    display: table-header-group;
+  }
+  /* Footer rows belong to the end of the table, not to the foot of every page. */
+  .doc-table tfoot {
+    display: table-row-group;
+  }
+  .doc-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .doc-table th,
+  .doc-table td {
+    padding: 1.1mm 1.6mm;
+    text-align: left;
+  }
+  .doc-table th {
+    vertical-align: bottom;
+    border-top: 1pt solid var(--ink);
+    border-bottom: 0.75pt solid var(--ink);
+    font-size: 7.5pt;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+  .doc-table td {
+    vertical-align: top;
+    border-bottom: 0.5pt solid var(--line);
+    text-wrap: pretty;
+  }
+  .doc-table tbody tr:last-child td {
+    border-bottom: 0.75pt solid var(--ink);
+  }
+  .doc-table tfoot td,
+  .doc-table tfoot th {
+    border-top: 0;
+    border-bottom: 0.75pt solid var(--ink);
+    font-size: 8.5pt;
+    font-weight: 600;
+    vertical-align: top;
+  }
+  .doc-table :is(th, td):first-child {
+    padding-left: 0;
+  }
+  .doc-table :is(th, td):last-child {
+    padding-right: 0;
+  }
+  .doc-table [data-align='end'] {
+    text-align: right;
+  }
+  .doc-table [data-align='center'] {
+    text-align: center;
+  }
+  .doc-table--dense {
+    font-size: 8pt;
+  }
+  .doc-table--dense td {
+    padding-top: 0.7mm;
+    padding-bottom: 0.7mm;
+  }
+
+  /* Amount in words + totals */
+  .doc-summary {
+    display: flex;
+    align-items: flex-start;
+    column-gap: 6mm;
+    margin-top: 3.5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .doc-words {
+    flex: 1;
+    min-width: 0;
+    padding-top: 1mm;
+  }
+  .doc-words__label {
+    padding-bottom: 0.7mm;
+    border-bottom: 0.5pt solid var(--line);
+    font-size: 7pt;
+    color: var(--ink-2);
+  }
+  .doc-words__text {
+    margin-top: 1mm;
+    font-size: 8.5pt;
+    font-weight: 500;
+  }
+  .doc-words__text--ar {
+    text-align: right;
+  }
+  .doc-summary__totals {
+    flex: none;
+    width: 92mm;
+    margin-left: auto;
+  }
+  .doc-totals {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.5pt;
+  }
+  .doc-totals th,
+  .doc-totals td {
+    padding: 0.85mm 0;
+    border-bottom: 0.5pt solid var(--line);
+    font-weight: 400;
+    vertical-align: baseline;
+  }
+  .doc-totals__label {
+    text-align: left;
+  }
+  .doc-totals__amount {
+    width: 27mm;
+    padding-left: 4mm;
+    text-align: right;
+  }
+  .doc-totals .doc-totals__row--total > * {
+    padding: 1.3mm 0;
+    border-top: 1pt solid var(--ink);
+    border-bottom: 1pt solid var(--ink);
+    font-size: 10.5pt;
+    font-weight: 700;
+  }
+  .doc-totals .doc-totals__row--emphasis > * {
+    padding: 1.2mm 0;
+    border-top: 0.75pt solid var(--ink);
+    border-bottom: 1pt solid var(--ink);
+    font-size: 9.5pt;
+    font-weight: 700;
+  }
+
+  /*
+    Closing block: totals and amount in words, notes, signatures. It moves to the next page as a whole, so a
+    signature never sits on a page that does not show the amount it signs for. If it is taller than a page
+    (very long terms), its parts still stay whole on their own.
+  */
+  .doc-tail {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .doc-end {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .doc-closing {
+    display: flex;
+    align-items: flex-start;
+    column-gap: 8mm;
+    margin-top: 4mm;
+  }
+  .doc-notes {
+    flex: 1;
+    min-width: 0;
+    font-size: 7.5pt;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .doc-notes__heading {
+    margin-bottom: 1mm;
+    padding-bottom: 0.7mm;
+    border-bottom: 0.5pt solid var(--line);
+    font-size: 7pt;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .doc-notes__columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 6mm;
+    white-space: pre-line;
+    text-wrap: pretty;
+  }
+  .doc-notes__columns > [lang='ar'] {
+    text-align: right;
+  }
+  /* Custom notes: every paragraph or list item takes the direction of its own text, so Arabic punctuation lands on the correct side. */
+  .doc-notes__body,
+  .doc-notes__body :where(p, li, div, dt, dd) {
+    unicode-bidi: plaintext;
+  }
+  .doc-qr {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    width: 30mm;
+    font-size: 7pt;
+    line-height: 1.35;
+    text-align: center;
+  }
+  .doc-qr figcaption {
+    margin-top: 0.5mm;
+  }
+
+  /* Signatures */
+  .doc-signatures {
+    display: grid;
+    grid-template-columns: repeat(var(--doc-cols, 3), minmax(0, 1fr));
+    column-gap: 8mm;
+    margin-top: 4mm;
+  }
+  .doc-signature {
+    padding-top: 12mm;
+  }
+  .doc-signature__caption {
+    padding-top: 1mm;
+    border-top: 0.75pt solid var(--ink);
+    font-size: 7.5pt;
+    line-height: 1.4;
+  }
+
+  /* Page footer */
+  .doc-footer {
+    padding-top: 1.5mm;
+    border-top: 0.75pt solid var(--ink);
+    font-size: 7pt;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .doc-footer__row {
+    display: flex;
+    justify-content: space-between;
+    column-gap: 6mm;
+  }
+  .doc-footer__ids {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 3mm;
+  }
+  .doc-footer__company {
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .doc-footer__note {
+    color: var(--ink);
+  }
+  /* Print-only twin of the footer; one of them is shown and pinned to every page (section 6 and session.ts). */
+  .doc-footer-pinned {
+    display: none;
+  }
+
+  /* ------------------------------------------------------------------------
+     5. 80mm thermal paper — 72mm printable width, pure black
+     ------------------------------------------------------------------------ */
+  .print-paper.rcpt {
+    --ink: #000000;
+    --ink-2: #000000;
+    --ink-3: #000000;
+    --line: #000000;
+    --line-strong: #000000;
+    --brand: #000000;
+    --brass: #000000;
+  }
+  .rcpt {
+    width: 80mm;
+    padding: 5mm 4mm 7mm;
+    font-size: 8.5pt;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .rcpt-head {
+    text-align: center;
+  }
+  .rcpt-head__mark {
+    width: 11mm;
+    height: 11mm;
+    margin: 0 auto 1.5mm;
+  }
+  .rcpt-head__name {
+    font-size: 13pt;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .rcpt-head__name--en {
+    margin-bottom: 1mm;
+    font-size: 10.5pt;
+  }
+  .rcpt-head__ids {
+    margin-top: 1.5mm;
+  }
+
+  /* English label | value | Arabic label */
+  .rcpt-fact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas: 'en value ar';
+    column-gap: 2mm;
+    align-items: baseline;
+  }
+  .rcpt-fact__en {
+    grid-area: en;
+    text-align: left;
+  }
+  .rcpt-fact__ar {
+    grid-area: ar;
+    text-align: right;
+  }
+  .rcpt-fact__value {
+    grid-area: value;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .rcpt-title {
+    margin: 2.5mm 0;
+    padding: 1.2mm 0;
+    border-top: 1px dashed var(--ink);
+    border-bottom: 1px dashed var(--ink);
+    font-size: 11pt;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .rcpt-items {
+    margin-top: 2.5mm;
+    border-top: 1px dashed var(--ink);
+  }
+  .rcpt-items__head {
+    display: flex;
+    justify-content: space-between;
+    column-gap: 2mm;
+    padding: 1mm 0;
+    border-bottom: 1px dashed var(--ink);
+    font-size: 7.5pt;
+    font-weight: 700;
+  }
+  .rcpt-item {
+    padding: 1.3mm 0 0.6mm;
+    break-inside: avoid;
+  }
+  .rcpt-item__name {
+    font-weight: 700;
+  }
+  .rcpt-item__calc,
+  .rcpt-item__modifier {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 2mm;
+    padding-left: 3mm;
+  }
+  .rcpt-item__calc > :last-child {
+    font-weight: 700;
+  }
+  .rcpt-item__modifier,
+  .rcpt-item__note {
+    font-size: 7.5pt;
+  }
+  .rcpt-item__modifier::before {
+    content: '+';
+    flex: none;
+  }
+  .rcpt-item__modifier > .bi {
+    flex: 1;
+    min-width: 0;
+  }
+  .rcpt-item__note {
+    display: flex;
+    column-gap: 1mm;
+    padding-left: 3mm;
+  }
+  .rcpt-item__note::before {
+    content: '*';
+    flex: none;
+  }
+
+  /* Bilingual label ........ figure */
+  .rcpt-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    column-gap: 3mm;
+  }
+  .rcpt-row__label {
+    min-width: 0;
+  }
+  .rcpt-row__value {
+    flex: none;
+    font-weight: 700;
+    text-align: right;
+  }
+  .rcpt-row--strong {
+    font-weight: 700;
+  }
+  .rcpt-row--total {
+    margin: 1mm 0 0;
+    padding: 0.8mm 0;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+    font-size: 11.5pt;
+    font-weight: 700;
+  }
+  .rcpt-totals {
+    margin-top: 1mm;
+    padding-top: 1.2mm;
+    border-top: 1px dashed var(--ink);
+  }
+  .rcpt-tenders {
+    padding-top: 1.2mm;
+  }
+  .rcpt-note {
+    margin-top: 2mm;
+    font-size: 7.5pt;
+    text-align: center;
+  }
+  .rcpt-qr {
+    display: flex;
+    justify-content: center;
+    margin-top: 2mm;
+  }
+  .rcpt-section {
+    margin-top: 2.5mm;
+    break-inside: avoid;
+  }
+  .rcpt-section__heading {
+    margin-bottom: 1mm;
+    padding-bottom: 0.6mm;
+    border-bottom: 1px dashed var(--ink);
+    font-weight: 700;
+  }
+  .rcpt-foot {
+    margin-top: 2.5mm;
+    padding-top: 2mm;
+    border-top: 1px dashed var(--ink);
+    font-weight: 700;
+    text-align: center;
+  }
+
+  /* ------------------------------------------------------------------------
+     6. Printing a document: only the session host reaches the paper.
+     `print-doc-active` is set on <html> while a PrintPreview is open or
+     printNow() is running (see session.ts), which also injects the @page rule.
+     ------------------------------------------------------------------------ */
+  @media print {
+    html.print-doc-active,
+    html.print-doc-active body {
+      width: auto !important;
+      height: auto !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      overflow: visible !important;
+      background: #ffffff !important;
+    }
+    /* The page is laid out from its left edge in both UI languages, so the sheet lands on exactly the same spot. */
+    html.print-doc-active {
+      direction: ltr !important;
+    }
+    html.print-doc-active body > *:not([data-print-target]) {
+      display: none !important;
+    }
+    .print-host[data-print-target] {
+      position: static !important;
+      display: block !important;
+      width: auto !important;
+      height: auto !important;
+      overflow: visible !important;
+      visibility: visible !important;
+      background: none !important;
+    }
+    .print-host__bar,
+    .print-host__zoom {
+      display: none !important;
+    }
+    .print-host__stage {
+      display: block !important;
+      height: auto !important;
+      padding: 0 !important;
+      overflow: visible !important;
+    }
+    .print-host .print-fit-area {
+      contain: none !important;
+      width: auto !important;
+    }
+    .print-host .print-fit {
+      width: auto !important;
+      height: auto !important;
+      margin: 0 !important;
+    }
+    .print-host .print-fit__inner {
+      position: static !important;
+      width: auto !important;
+      transform: none !important;
+    }
+    .print-host .doc-sheet {
+      min-height: 0;
+    }
+    /* A hair under the page height: a one-page document keeps its footer at the foot of the page without spilling onto a second one. */
+    .print-host .doc-frame {
+      height: 296.6mm;
+    }
+    .print-host .doc-sheet + .doc-sheet,
+    .print-host .rcpt + .rcpt {
+      break-before: page;
+    }
+    /*
+      Page footer. When every document in the job has the same footer (always, for a single document),
+      session.ts sets `data-print-pinned` and shows the first document's twin: fixed elements repeat on each
+      printed page, so it sits at the foot of every page, and the footers inside the page frames only reserve
+      the room for it. Documents with different footers keep their own in-flow footers instead.
+    */
+    .print-host[data-print-pinned] .doc-frame__foot > .doc-footer {
+      visibility: hidden;
+    }
+    .print-host[data-print-pinned] .doc-footer-pinned {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      padding: 0 12mm 7mm;
+    }
+  }
+}

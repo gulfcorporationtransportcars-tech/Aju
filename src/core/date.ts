@@ -235,15 +235,28 @@ export function expiryStatus(
   return 'ok';
 }
 
+/**
+ * Arabic day count with the right plural: يومين for 2, أيام when the last two
+ * digits are 3–10, يوماً for 11–99, and يوم for round hundreds (100, 201…).
+ */
+export function arabicDays(count: number): string {
+  if (count === 1) return 'يوم واحد';
+  if (count === 2) return 'يومين';
+  const tail = count % 100;
+  if (tail >= 3 && tail <= 10) return `${count} أيام`;
+  if (tail >= 11) return `${count} يوماً`;
+  return `${count} يوم`;
+}
+
 /** Human text for days remaining: "in 12 days" / "expired 3 days ago" / "today". */
 export function formatDaysLeft(date: ISODate, lang: Lang): string {
   const left = daysUntil(date);
   if (lang === 'ar') {
     if (left === 0) return 'ينتهي اليوم';
     if (left === 1) return 'ينتهي غداً';
-    if (left > 1) return `بعد ${left} يوماً`;
+    if (left > 1) return `بعد ${arabicDays(left)}`;
     if (left === -1) return 'انتهى أمس';
-    return `منتهي منذ ${Math.abs(left)} يوماً`;
+    return `منتهي منذ ${arabicDays(Math.abs(left))}`;
   }
   if (left === 0) return 'expires today';
   if (left === 1) return 'expires tomorrow';

@@ -26,7 +26,8 @@ export function Panel({ title, subtitle, actions, padding = 'md', className, bod
     <section id={id} className={cn('min-w-0 rounded-lg border border-line bg-surface', className)}>
       {hasHeader ? (
         <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3">
-          <div className="min-w-0 flex-1">
+          {/* The basis keeps the title readable: actions that would squeeze it below 10rem wrap underneath instead. */}
+          <div className="min-w-0 flex-1 basis-40">
             {title != null ? <h2 className="text-[15px] font-semibold text-ink">{title}</h2> : null}
             {subtitle != null ? <p className="mt-0.5 text-[13px] text-ink-2">{subtitle}</p> : null}
           </div>
@@ -56,7 +57,7 @@ export function PageHeader({ title, subtitle, actions, back, meta, className }: 
       {back ? (
         <Link
           to={back.to}
-          className="no-print -ms-1 inline-flex w-fit items-center gap-1.5 rounded-md px-1 py-0.5 text-sm text-ink-2 transition-colors hover:text-ink"
+          className="no-print -ms-1 inline-flex w-fit items-center gap-1.5 rounded-md px-1 py-0.5 text-sm text-ink-2 transition-[color,background-color,border-color] hover:text-ink"
         >
           <ArrowLeft className="rtl-flip size-4 shrink-0" aria-hidden="true" />
           <span>{back.label}</span>

@@ -62,7 +62,11 @@ function useLatest<T>(value: T): RefObject<T> {
   return ref;
 }
 
-/** Call `handler` when Escape is pressed anywhere in the document. */
+/**
+ * Call `handler` when Escape is pressed anywhere in the document and nothing closer to the
+ * key press has used it: a control that handled Escape, or an open modal, drawer, menu or
+ * listbox of the UI kit, takes it first.
+ */
 export function useEscapeKey(handler: () => void, enabled = true): void {
   const latest = useLatest(handler);
   useEffect(() => {
@@ -70,21 +74,36 @@ export function useEscapeKey(handler: () => void, enabled = true): void {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) latest.current();
     };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    // On `window`, the last stop of the event: the kit's overlays listen on `document` and
+    // mark the Escape they consume, whichever of the two was mounted first.
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [enabled, latest]);
 }
 
-/** Call `handler` when a mouse press or a touch lands outside the referenced element. */
+/** After a touch, browsers also send a compatibility `mousedown` for the same tap, up to this long later. */
+const TOUCH_MOUSE_GAP_MS = 800;
+
+/**
+ * Call `handler` when a mouse press or a touch lands outside the referenced element.
+ * One tap is one call: the `mousedown` a browser sends after a touch is ignored.
+ * A press inside one of the kit's overlays (a menu, a listbox, a dialog, a toast) that is
+ * drawn above the element does not count as outside: it belongs to whatever opened it.
+ */
 export function useClickOutside(ref: RefObject<HTMLElement | null>, handler: () => void, enabled = true): void {
   const latest = useLatest(handler);
   useEffect(() => {
     if (!enabled) return;
+    let touchedAt = Number.NEGATIVE_INFINITY;
     const onPress = (event: Event) => {
+      if (event.type === 'touchstart') touchedAt = event.timeStamp;
+      else if (event.timeStamp - touchedAt < TOUCH_MOUSE_GAP_MS) return;
       const element = ref.current;
       const target = event.target;
-      if (!element || !(target instanceof Node)) return;
-      if (!element.contains(target)) latest.current();
+      if (!element || !(target instanceof Node) || element.contains(target)) return;
+      const overlay = target instanceof Element ? target.closest('[data-overlay-root]') : null;
+      if (overlay && !overlay.contains(element)) return;
+      latest.current();
     };
     document.addEventListener('mousedown', onPress);
     document.addEventListener('touchstart', onPress, { passive: true });

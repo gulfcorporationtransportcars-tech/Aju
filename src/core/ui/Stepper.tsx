@@ -19,7 +19,7 @@
  */
 import { Check, type LucideIcon } from 'lucide-react';
 import { defineMessages, useI18n } from '@/core/i18n';
-import type { Tone } from './Badge';
+import { TONE_TEXT, type Tone } from './Badge';
 import { cn } from './cn';
 
 const m = defineMessages({
@@ -59,15 +59,6 @@ const TONE_SOLID: Record<Tone, string> = {
   info: 'bg-info text-surface',
 };
 
-const TONE_LABEL: Record<Tone, string> = {
-  neutral: 'text-ink',
-  accent: 'text-accent-ink',
-  good: 'text-good',
-  warn: 'text-warn',
-  bad: 'text-bad',
-  info: 'text-info',
-};
-
 type StepState = 'completed' | 'current' | 'upcoming';
 
 const SIZES = {
@@ -84,7 +75,7 @@ const SIZES = {
   md: {
     marker: 'size-8 text-sm',
     icon: 'size-4',
-    label: 'text-sm',
+    label: 'text-[13px] sm:text-sm',
     caption: 'text-xs',
     connectorH: 'top-4 -start-[calc(50%-1.375rem)] end-[calc(50%+1.375rem)]',
     connectorV: 'top-9 bottom-1 start-4',
@@ -128,12 +119,12 @@ export function StatusPipeline({
   };
 
   const text = (step: PipelineStep, state: StepState) => (
-    <span className={cn('flex min-w-0 flex-col', horizontal ? 'mt-2 items-center px-1 text-center' : 'pt-0.5')}>
+    <span className={cn('flex min-w-0 flex-col', horizontal ? 'mt-2 items-center px-0.5 text-center' : 'pt-0.5')}>
       <span
         className={cn(
           sizes.label,
           'leading-snug text-balance',
-          state === 'current' ? cn('font-semibold', TONE_LABEL[tone]) : state === 'completed' ? 'font-medium text-ink' : 'text-ink-3',
+          state === 'current' ? cn('font-semibold', tone === 'neutral' ? 'text-ink' : TONE_TEXT[tone]) : state === 'completed' ? 'font-medium text-ink' : 'text-ink-3',
         )}
       >
         {step.label}
@@ -155,7 +146,8 @@ export function StatusPipeline({
             <li
               key={step.id}
               aria-current={state === 'current' ? 'step' : undefined}
-              className={cn('relative flex flex-1 flex-col items-center', size === 'sm' ? 'min-w-16' : 'min-w-20')}
+              // Narrow enough for five steps on a phone; longer flows scroll sideways.
+              className={cn('relative flex flex-1 flex-col items-center', size === 'sm' ? 'min-w-14' : 'min-w-16')}
             >
               {index > 0 ? (
                 <span

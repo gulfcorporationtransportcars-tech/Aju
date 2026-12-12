@@ -33,7 +33,7 @@ import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { cn } from './cn';
 import { normalizeSearchText } from './DataTable';
-import { Input, useFieldControl } from './form';
+import { ADORNMENT_BUTTON, Input, useFieldControl } from './form';
 import { OverlayPortal } from './Modal';
 
 const m = defineMessages({
@@ -68,7 +68,8 @@ export interface ComboboxProps {
 
 /** At most this many options are rendered; the user narrows the rest by typing. */
 const MAX_RENDERED = 50;
-const POPUP_MAX_HEIGHT = 288;
+/** Tallest the popup gets, list and note together. */
+const POPUP_MAX_HEIGHT = 320;
 const POPUP_GAP = 4;
 const VIEWPORT_MARGIN = 8;
 
@@ -167,6 +168,8 @@ export function Combobox({
   const clear = () => {
     close();
     if (value !== null) onChange(null);
+    // The clear button disappears with the value; keep the keyboard user in the field.
+    inputRef.current?.focus();
   };
 
   const place = useCallback(() => {
@@ -255,14 +258,11 @@ export function Combobox({
         else setActiveIndex(stepEnabled(active < 0 ? 0 : active, -1));
         break;
       case 'Enter':
+        // With the list closed Enter belongs to the form; with it open it never submits.
         if (!open) return;
-        if (active >= 0) {
-          event.preventDefault();
-          commit(shown[active]!);
-        } else if (clearable && query !== null && query.trim() === '') {
-          event.preventDefault();
-          clear();
-        }
+        event.preventDefault();
+        if (active >= 0) commit(shown[active]!);
+        else if (clearable && query !== null && query.trim() === '') clear();
         break;
       case 'Escape':
         if (!open) return;
@@ -278,14 +278,17 @@ export function Combobox({
 
   const touch = inputSize === 'touch';
   const iconSize = inputSize === 'md' ? 'size-4' : 'size-5';
+  // The buttons sit side by side, so the box's end padding is evened out once, on their wrapper.
   const adornmentButton = cn(
     'grid shrink-0 place-items-center rounded-md text-ink-3 transition-colors not-disabled:hover:bg-sunken not-disabled:hover:text-ink',
-    inputSize === 'md' ? 'size-6' : 'size-8',
+    ADORNMENT_BUTTON[inputSize],
+    'me-0',
   );
 
+  // The height limit is on the whole popup, so the "showing n of m" note never falls off the screen.
   const popupStyle: CSSProperties = position
-    ? { left: position.left, width: position.width, top: position.top, bottom: position.bottom }
-    : { left: 0, top: 0, visibility: 'hidden' };
+    ? { left: position.left, width: position.width, top: position.top, bottom: position.bottom, maxHeight: position.maxHeight }
+    : { left: 0, top: 0, maxHeight: POPUP_MAX_HEIGHT, visibility: 'hidden' };
 
   return (
     <>
@@ -317,7 +320,7 @@ export function Combobox({
           if (!open) openList('selected');
         }}
         trailing={
-          <span className="-me-1 flex items-center gap-0.5">
+          <span className={cn('flex items-center gap-0.5', touch ? '-me-3' : '-me-1')}>
             {clearable && value !== null && !disabled ? (
               <button type="button" aria-label={tr(common.clear)} title={tr(common.clear)} onClick={clear} className={adornmentButton}>
                 <X className={iconSize} aria-hidden="true" />
@@ -348,7 +351,7 @@ export function Combobox({
             style={popupStyle}
             // Pressing inside the popup must not take focus away from the input.
             onMouseDown={(event) => event.preventDefault()}
-            className="fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-surface text-ink shadow-overlay"
+            className="fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-raised text-ink shadow-overlay"
           >
             <ul
               ref={listRef}
@@ -356,8 +359,7 @@ export function Combobox({
               role="listbox"
               aria-label={field.labelId ? undefined : (ariaLabel ?? placeholder)}
               aria-labelledby={field.labelId}
-              style={{ maxHeight: position?.maxHeight ?? POPUP_MAX_HEIGHT }}
-              className="scrollbar-thin relative min-h-0 overflow-y-auto overscroll-contain p-1"
+              className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
             >
               {shown.length === 0 ? (
                 <li role="presentation" className="px-2.5 py-3 text-center text-sm text-ink-2">

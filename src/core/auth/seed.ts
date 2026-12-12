@@ -16,7 +16,7 @@ export interface DemoAccount {
   name_en: string;
   role: Role;
   password: string;
-  /** 4-digit fast sign-in PIN (restaurant staff and approvers). */
+  /** 4-digit PIN: fast sign-in for restaurant staff, approval PIN for managers. */
   pin?: string;
   branchId: string;
   phone?: string;
@@ -42,6 +42,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     name_en: 'Khalid bin Said Al Mukhaini',
     role: 'logistics_manager',
     password: 'Logistics@2026',
+    pin: '1313',
     branchId: HQ_BRANCH_ID,
   },
   {
@@ -80,6 +81,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     name_en: 'Eng. Ahmed bin Salim Al Farsi',
     role: 'construction_manager',
     password: 'Build@2026',
+    pin: '4263',
     branchId: HQ_BRANCH_ID,
   },
   {

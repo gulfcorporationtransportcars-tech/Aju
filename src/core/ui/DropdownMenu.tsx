@@ -73,6 +73,10 @@ function visibleItems(items: readonly MenuItem[]): MenuItem[] {
   });
 }
 
+/** The items arrow keys and type-ahead can land on. */
+const enabledItems = (menu: HTMLElement | null): HTMLButtonElement[] =>
+  Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
+
 const VIEWPORT_MARGIN = 8;
 const TRIGGER_GAP = 4;
 
@@ -87,9 +91,6 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
   const menuId = useId();
 
   const shown = visibleItems(items);
-
-  const actionButtons = () =>
-    Array.from(menuEl.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? []);
 
   const openMenu = (element: HTMLElement, focus: 'first' | 'last' | 'menu') => {
     triggerEl.current = element;
@@ -134,9 +135,7 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
   const placed = position !== null;
   useLayoutEffect(() => {
     if (!open || !placed) return;
-    const buttons = Array.from(
-      menuEl.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([aria-disabled="true"])') ?? [],
-    );
+    const buttons = enabledItems(menuEl.current);
     const target = focusOnOpen.current === 'first' ? buttons[0] : focusOnOpen.current === 'last' ? buttons[buttons.length - 1] : undefined;
     (target ?? menuEl.current)?.focus({ preventScroll: true });
   }, [open, placed]);
@@ -170,7 +169,8 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
   };
 
   const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const buttons = actionButtons();
+    const buttons = enabledItems(menuEl.current);
+    if (buttons.length === 0 && event.key !== 'Escape' && event.key !== 'Tab') return;
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
     const focusAt = (next: number) => buttons[(next + buttons.length) % buttons.length]?.focus();
 
@@ -208,10 +208,14 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
     // Type-ahead: jump to the next item starting with the typed letters.
     if (event.key.length === 1 && event.key !== ' ' && !event.ctrlKey && !event.metaKey && !event.altKey) {
       const now = Date.now();
-      const text = (now - typeahead.current.at > 600 ? '' : typeahead.current.text) + event.key.toLocaleLowerCase();
-      typeahead.current = { text, at: now };
+      const key = event.key.toLocaleLowerCase();
+      const typed = (now - typeahead.current.at > 600 ? '' : typeahead.current.text) + key;
       const ordered = [...buttons.slice(index + 1), ...buttons.slice(0, index + 1)];
-      ordered.find((button) => (button.dataset.label ?? '').startsWith(text))?.focus();
+      const startingWith = (text: string) => ordered.find((button) => (button.dataset.label ?? '').startsWith(text));
+      // Letters typed in quick succession spell a prefix; if nothing starts with it, the last letter starts over.
+      const match = startingWith(typed);
+      typeahead.current = { text: match ? typed : key, at: now };
+      (match ?? startingWith(key))?.focus();
     }
   };
 
@@ -252,7 +256,7 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
             onKeyDown={onMenuKeyDown}
             style={{ top: position?.top ?? 0, left: position?.left ?? 0, visibility: position ? 'visible' : 'hidden' }}
             className={cn(
-              'scrollbar-thin fixed z-50 max-h-[calc(100dvh-1rem)] min-w-44 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-line bg-surface p-1 text-sm text-ink shadow-overlay outline-none',
+              'scrollbar-thin fixed z-50 max-h-[calc(100dvh-1rem)] min-w-44 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-line bg-raised p-1 text-sm text-ink shadow-overlay outline-none',
               className,
             )}
           >

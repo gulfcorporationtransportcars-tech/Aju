@@ -12,6 +12,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -43,6 +44,8 @@ interface FieldContextValue {
   describedBy: string | undefined;
   invalid: boolean;
   required: boolean;
+  /** Called by group controls (radio group, stepper …) that are named with aria-labelledby instead of <label for>. */
+  setGroup: (group: boolean) => void;
 }
 
 const FieldContext = createContext<FieldContextValue | null>(null);
@@ -72,13 +75,15 @@ export function Field({ label, hint, error, required = false, className, childre
   const hintId = hasHint ? `${uid}hint` : undefined;
   const errorId = hasError ? `${uid}error` : undefined;
   const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
+  // A <label for> may only point at a labelable element; group controls opt out and use the label's id.
+  const [group, setGroup] = useState(false);
   const context = useMemo<FieldContextValue>(
-    () => ({ controlId, labelId, describedBy, invalid: hasError, required }),
+    () => ({ controlId, labelId, describedBy, invalid: hasError, required, setGroup }),
     [controlId, labelId, describedBy, hasError, required],
   );
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <label id={labelId} htmlFor={controlId} className="text-sm font-medium text-ink">
+      <label id={labelId} htmlFor={group ? undefined : controlId} className="text-sm font-medium text-ink">
         {label}
         {required ? (
           <span className="ms-0.5 text-bad" aria-hidden="true">
@@ -105,8 +110,11 @@ export function Field({ label, hint, error, required = false, className, childre
 /**
  * Wiring for a custom control placed inside a `<Field>`: resolves its id, invalid
  * state and description, merged with the props the control was given.
+ *
+ * Controls that are not a single labelable element (a radio group, a stepper) pass
+ * `group: true` and name themselves with `aria-labelledby={labelId}`.
  */
-export function useFieldControl(own: { id?: string; invalid?: boolean; describedBy?: string } = {}): {
+export function useFieldControl(own: { id?: string; invalid?: boolean; describedBy?: string; group?: boolean } = {}): {
   id: string | undefined;
   labelId: string | undefined;
   invalid: boolean;
@@ -115,6 +123,13 @@ export function useFieldControl(own: { id?: string; invalid?: boolean; described
   inField: boolean;
 } {
   const field = useContext(FieldContext);
+  const setGroup = field?.setGroup;
+  const isGroup = Boolean(own.group);
+  useEffect(() => {
+    if (!isGroup || !setGroup) return;
+    setGroup(true);
+    return () => setGroup(false);
+  }, [isGroup, setGroup]);
   return {
     id: own.id ?? field?.controlId,
     labelId: field?.labelId,
@@ -141,7 +156,7 @@ const CONTROL_PAD: Record<ControlSize, string> = { md: 'px-3', lg: 'px-3.5', tou
 /** A box that wraps an <input> (plus adornments) and shows the focus ring for it. */
 function boxClasses(opts: { size: ControlSize; invalid: boolean; disabled?: boolean }): string {
   return cn(
-    'flex w-full min-w-0 items-center gap-2 rounded-md border bg-surface text-ink transition-colors',
+    'flex w-full min-w-0 items-center gap-2 rounded-md border bg-surface text-ink transition-[color,background-color,border-color]',
     'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1',
     CONTROL_SIZE[opts.size],
     CONTROL_PAD[opts.size],
@@ -155,7 +170,7 @@ function boxClasses(opts: { size: ControlSize; invalid: boolean; disabled?: bool
 /** The same look for elements that are the control themselves (<textarea>, <select>). */
 function selfClasses(opts: { invalid: boolean }): string {
   return cn(
-    'w-full min-w-0 rounded-md border bg-surface text-ink transition-colors',
+    'w-full min-w-0 rounded-md border bg-surface text-ink transition-[color,background-color,border-color]',
     'focus-visible:outline-2 focus-visible:-outline-offset-1',
     'disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3',
     opts.invalid
@@ -165,6 +180,16 @@ function selfClasses(opts: { invalid: boolean }): string {
 }
 
 const INNER_INPUT = 'h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-ink-3 disabled:cursor-not-allowed';
+
+/**
+ * Size of a button that sits inside a control box (clear, show options): 24 / 32 / 48 px.
+ * The touch size is a full 48px target; the negative margin keeps the box padding even.
+ */
+export const ADORNMENT_BUTTON: Record<ControlSize, string> = {
+  md: '-me-1 size-6',
+  lg: '-me-1 size-8',
+  touch: '-me-3 size-12',
+};
 
 /** Clicking the padding or an adornment of a box focuses its input. */
 function focusInnerInput(event: MouseEvent<HTMLDivElement>) {
@@ -189,12 +214,18 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   inputSize?: ControlSize;
   /** Classes for the inner <input>; `className` styles the bordered box. */
   inputClassName?: string;
+  /**
+   * Left-to-right content in either language — plates, document numbers, codes, phone
+   * numbers. The text reads LTR with tabular digits and still sits at the inline start.
+   */
+  ltr?: boolean;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
-  { invalid, leading, trailing, inputSize = 'md', className, inputClassName, id, disabled, 'aria-describedby': describedBy, ...rest },
+  { invalid, leading, trailing, inputSize = 'md', className, inputClassName, ltr = false, id, disabled, 'aria-describedby': describedBy, ...rest },
   ref,
 ) {
+  const { isRTL } = useI18n();
   const control = useFieldControl({ id, invalid, describedBy });
   return (
     <div className={cn(boxClasses({ size: inputSize, invalid: control.invalid, disabled }), className)} onMouseDown={focusInnerInput}>
@@ -202,12 +233,13 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       <input
         ref={ref}
         aria-required={control.required}
+        dir={ltr ? 'ltr' : undefined}
         {...rest}
         id={control.id}
         disabled={disabled}
         aria-invalid={control.invalid || undefined}
         aria-describedby={control.describedBy}
-        className={cn(INNER_INPUT, inputClassName)}
+        className={cn(INNER_INPUT, ltr && 'num', ltr && (isRTL ? 'text-end' : 'text-start'), inputClassName)}
       />
       {isShown(trailing) ? <span className="flex shrink-0 items-center text-ink-3">{trailing}</span> : null}
     </div>
@@ -312,6 +344,7 @@ export interface CheckboxProps {
 export type SwitchProps = CheckboxProps;
 
 export function Checkbox({ checked, onChange, label, disabled = false, className }: CheckboxProps) {
+  const control = useFieldControl({ group: true });
   return (
     <label className={cn('inline-flex min-w-0 items-start gap-2.5 text-sm', disabled ? 'cursor-not-allowed text-ink-3' : 'cursor-pointer text-ink', className)}>
       <span className="relative mt-px inline-grid size-[18px] shrink-0 place-items-center">
@@ -320,8 +353,10 @@ export function Checkbox({ checked, onChange, label, disabled = false, className
           checked={checked}
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
+          aria-invalid={control.invalid || undefined}
+          aria-describedby={control.describedBy}
           className={cn(
-            'peer size-full cursor-[inherit] appearance-none rounded-[5px] border border-ink-3 bg-surface transition-colors',
+            'peer size-full cursor-[inherit] appearance-none rounded-[5px] border border-ink-3 bg-surface transition-[color,background-color,border-color]',
             'checked:border-accent checked:bg-accent disabled:border-line-strong disabled:bg-sunken disabled:checked:bg-ink-3',
           )}
         />
@@ -334,15 +369,17 @@ export function Checkbox({ checked, onChange, label, disabled = false, className
 
 /** On / off setting that applies immediately. The thumb travels towards the inline end when on. */
 export function Switch({ checked, onChange, label, disabled = false, className }: SwitchProps) {
+  const control = useFieldControl({ group: true });
   return (
     <label className={cn('inline-flex min-w-0 items-center gap-3 text-sm', disabled ? 'cursor-not-allowed text-ink-3' : 'cursor-pointer text-ink', className)}>
       <button
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-describedby={control.describedBy}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={cn('relative h-6 w-10 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-accent' : 'bg-ink-3')}
+        className={cn('relative h-6 w-10 shrink-0 rounded-full transition-[color,background-color,border-color] disabled:opacity-50', checked ? 'bg-accent' : 'bg-ink-3')}
       >
         <span
           className={cn(
@@ -378,12 +415,24 @@ export interface SegmentedControlProps<T extends string> {
 }
 
 const SEGMENT_GROUP = { sm: 'h-8 text-[13px]', md: 'h-9 text-sm', touch: 'h-14 text-base' } as const;
-const SEGMENT_ITEM = { sm: 'px-2.5', md: 'px-3', touch: 'px-5' } as const;
+/**
+ * Side padding of a segment (10 / 12 / 20 px) is 2px of real padding plus two spacers that
+ * give way before the label does: on a narrow screen the segments close up instead of
+ * cutting their words short. Only when the spacers are gone does the label truncate.
+ * (The shrink factor is that large so the label's own share stays below a layout unit;
+ * any measurable shrink would already draw an ellipsis.)
+ */
+const SEGMENT_SPACER = "px-0.5 before:shrink-[1000000] before:content-[''] after:shrink-[1000000] after:content-['']";
+const SEGMENT_ITEM = {
+  sm: 'before:w-2 after:w-2',
+  md: 'before:w-2.5 after:w-2.5',
+  touch: 'before:w-[18px] after:w-[18px]',
+} as const;
 
 /** A small set of mutually exclusive choices (2–5). Radio-group semantics; arrow keys move the selection. */
 export function SegmentedControl<T extends string>({ value, onChange, options, label, size = 'md', block = false, className }: SegmentedControlProps<T>) {
   const { isRTL } = useI18n();
-  const control = useFieldControl();
+  const control = useFieldControl({ group: true });
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = options.findIndex((option) => option.value === value);
   const tabbableIndex = selectedIndex >= 0 ? selectedIndex : 0;
@@ -426,9 +475,12 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
   return (
     <div
       role="radiogroup"
-      aria-label={label}
+      aria-label={control.labelId ? undefined : label}
+      aria-labelledby={control.labelId}
       aria-describedby={control.describedBy}
-      className={cn('max-w-full rounded-md border border-line bg-sunken p-0.5', block ? 'flex w-full' : 'inline-flex', SEGMENT_GROUP[size], className)}
+      aria-invalid={control.invalid || undefined}
+      aria-required={control.required}
+      className={cn('max-w-full rounded-md border border-line bg-sunken p-0.5', block ? 'flex w-full' : 'inline-flex self-start', SEGMENT_GROUP[size], className)}
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
@@ -446,13 +498,14 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
             onClick={() => select(index)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'inline-flex h-full min-w-0 items-center justify-center gap-1.5 rounded-[5px] border font-medium whitespace-nowrap transition-colors',
+              'inline-flex h-full min-w-0 items-center justify-center rounded-[5px] border font-medium whitespace-nowrap transition-[color,background-color,border-color]',
+              SEGMENT_SPACER,
               SEGMENT_ITEM[size],
               block && 'flex-1',
               selected ? 'border-line-strong bg-surface text-accent-ink' : 'border-transparent text-ink-2 hover:text-ink',
             )}
           >
-            {Icon ? <Icon className={cn('shrink-0', size === 'touch' ? 'size-5' : 'size-4')} aria-hidden="true" /> : null}
+            {Icon ? <Icon className={cn('me-1.5 shrink-0', size === 'touch' ? 'size-5' : 'size-4')} aria-hidden="true" /> : null}
             <span className="truncate">{option.label}</span>
           </button>
         );
@@ -466,17 +519,37 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
 const ARABIC_INDIC = '٠١٢٣٤٥٦٧٨٩';
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
-/** Parse typed text (`"1,250.5"`, `"١٢٫٥"`) to a number; `null` when it is not one. */
-function parseNumberText(text: string): number | null {
-  const s = text
-    .trim()
+/**
+ * Latin digits for Arabic-Indic (٠-٩) and Persian / Urdu (۰-۹) ones, a plain hyphen for
+ * the typographic minus, and no invisible direction marks — what a keyboard set to
+ * Arabic or Urdu types, and what comes along when a number is pasted from a document.
+ */
+function toPlainNumberText(text: string): string {
+  return text
     .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d)))
+    .replace(/[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\u2212/g, '-');
+}
+
+/** Parse typed text (`"1,250.5"`, `"١٢٫٥"`) to a number; `null` when it is not one. */
+function parseNumberText(text: string): number | null {
+  const s = toPlainNumberText(text)
+    .trim()
     .replace(/٫/g, '.')
     .replace(/[٬,\s]/g, '');
   if (!/^-?\d*\.?\d*$/.test(s) || !/\d/.test(s)) return null;
   const value = Number(s);
   return Number.isFinite(value) ? value : null;
+}
+
+/** The currency label that is copied along with an amount: `OMR 12.500`, `RO 12.500`, `12.500 ر.ع.` */
+const CURRENCY_LABEL = /\b(?:OMR|R\.?O\b\.?)|ر\.?\s?ع\.?|ريال(?:\s+عماني)?/gi;
+
+/** `parseOMR` for free typing: also takes Persian / Urdu digits and an amount pasted with its currency label. */
+function parseMoneyText(text: string): Baisa | null {
+  return parseOMR(toPlainNumberText(text).replace(CURRENCY_LABEL, ' '));
 }
 
 const decimalsOfStep = (step: number): number => {
@@ -592,12 +665,13 @@ export function NumberInput({
   autoFocus,
   name,
 }: NumberInputProps) {
-  const { isRTL } = useI18n();
   const places = Math.max(0, decimals ?? decimalsOfStep(step));
   const fit = (n: number) => clamp(Number(n.toFixed(places)), min, max);
   const numeric = useNumericDraft({ value, onChange, parse: parseNumberText, format: (n) => String(Number(n.toFixed(places))), fit });
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Enter submits a form without a blur: show the rounded, clamped number that is being submitted.
+    if (event.key === 'Enter') numeric.commit();
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const current = numeric.current();
@@ -609,7 +683,7 @@ export function NumberInput({
       type="text"
       inputMode={places > 0 ? 'decimal' : 'numeric'}
       autoComplete="off"
-      dir="ltr"
+      ltr
       id={id}
       name={name}
       value={numeric.draft}
@@ -623,8 +697,6 @@ export function NumberInput({
       autoFocus={autoFocus}
       inputSize={inputSize}
       className={className}
-      // The digits read left-to-right but sit at the inline start of the page.
-      inputClassName={cn('num', isRTL ? 'text-end' : 'text-start')}
       trailing={isShown(suffix) ? <span className="text-[0.93em] text-ink-2">{suffix}</span> : undefined}
     />
   );
@@ -649,8 +721,9 @@ export interface MoneyInputProps {
 }
 
 /**
- * Omani Rial amount. Free typing (Latin or Arabic digits), parsed with `parseOMR`,
- * re-formatted to exactly 3 decimals on blur. The caller always receives integer baisa.
+ * Omani Rial amount. Free typing (Latin, Arabic or Persian / Urdu digits, with or without
+ * the currency label), parsed with `parseOMR`, re-formatted to exactly 3 decimals on blur
+ * and on Enter. The caller always receives integer baisa.
  * Laid out left-to-right like every amount: `OMR 12.500` / `12.500 ر.ع.`
  */
 export function MoneyInput({
@@ -671,7 +744,7 @@ export function MoneyInput({
   const { tr, isRTL } = useI18n();
   const unitId = useId();
   const control = useFieldControl({ id, invalid });
-  const numeric = useNumericDraft({ value, onChange, parse: parseOMR, format: (n) => formatAmount(n), fit: (n) => clamp(n, min, max) });
+  const numeric = useNumericDraft({ value, onChange, parse: parseMoneyText, format: (n) => formatAmount(n), fit: (n) => clamp(n, min, max) });
   const bad = control.invalid || numeric.unparseable;
   const unit = (
     <bdi id={unitId} className="shrink-0 text-[0.93em] text-ink-2">
@@ -690,6 +763,10 @@ export function MoneyInput({
         value={numeric.draft}
         onChange={(event) => numeric.type(event.target.value)}
         onBlur={numeric.commit}
+        onKeyDown={(event) => {
+          // Enter submits a form without a blur: show the amount that is being submitted.
+          if (event.key === 'Enter') numeric.commit();
+        }}
         placeholder={placeholder}
         disabled={disabled}
         autoFocus={autoFocus}
@@ -720,10 +797,29 @@ export interface DateInputProps {
   name?: string;
 }
 
+/**
+ * Chromium lays a date field out in the direction of the browser's own language, whatever
+ * the page says. In the Arabic interface on an English browser that leaves the date at the
+ * wrong edge of the box, so the field is mirrored by hand: date at the inline start,
+ * calendar button at the inline end, like every other control.
+ */
+const MIRRORED_DATE =
+  '[&::-webkit-datetime-edit]:[direction:rtl] ' +
+  '[&::-webkit-datetime-edit-fields-wrapper]:[direction:ltr] [&::-webkit-datetime-edit-fields-wrapper]:[unicode-bidi:isolate] ' +
+  '[&::-webkit-calendar-picker-indicator]:order-first [&::-webkit-calendar-picker-indicator]:m-0';
+
 /** Native date picker. The value is an Oman-local `YYYY-MM-DD` string, or `''`. */
 export function DateInput({ value, onChange, min, max, disabled, invalid, id, className, 'aria-label': ariaLabel, inputSize = 'md', name }: DateInputProps) {
+  const { isRTL } = useI18n();
+  const input = useRef<HTMLInputElement>(null);
+  const [mirrored, setMirrored] = useState(false);
+  useLayoutEffect(() => {
+    const element = input.current;
+    setMirrored(isRTL && element !== null && getComputedStyle(element).direction === 'ltr');
+  }, [isRTL]);
   return (
     <Input
+      ref={input}
       type="date"
       id={id}
       name={name}
@@ -736,7 +832,7 @@ export function DateInput({ value, onChange, min, max, disabled, invalid, id, cl
       aria-label={ariaLabel}
       inputSize={inputSize}
       className={className}
-      inputClassName={cn('tabular', value === '' && 'text-ink-3')}
+      inputClassName={cn('tabular', value === '' && 'text-ink-3', mirrored && MIRRORED_DATE)}
     />
   );
 }
@@ -795,8 +891,8 @@ export function SearchInput({ value, onChange, placeholder, className, 'aria-lab
             aria-label={tr(common.clear)}
             title={tr(common.clear)}
             className={cn(
-              '-me-1 grid shrink-0 place-items-center rounded-md text-ink-3 transition-colors hover:bg-sunken hover:text-ink',
-              inputSize === 'md' ? 'size-6' : 'size-8',
+              'grid shrink-0 place-items-center rounded-md text-ink-3 transition-[color,background-color,border-color] hover:bg-sunken hover:text-ink',
+              ADORNMENT_BUTTON[inputSize],
             )}
           >
             <X className={inputSize === 'md' ? 'size-4' : 'size-5'} aria-hidden="true" />
@@ -900,11 +996,12 @@ export interface QtyStepperProps {
 /** − value + for cart lines and requisition quantities. */
 export function QtyStepper({ value, onChange, min = 0, max, step = 1, size = 'md', label, className, disabled = false }: QtyStepperProps) {
   const { tr, num } = useI18n();
+  const control = useFieldControl({ group: true });
   const places = decimalsOfStep(step);
   const move = (delta: number) => onChange(clamp(Number((value + delta).toFixed(places)), min, max));
   const touch = size === 'touch';
   const button = cn(
-    'grid shrink-0 place-items-center text-ink-2 transition-colors focus-visible:-outline-offset-2',
+    'grid shrink-0 place-items-center text-ink-2 transition-[color,background-color,border-color] focus-visible:-outline-offset-2',
     'not-disabled:hover:bg-sunken not-disabled:hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50',
     touch ? 'w-14' : 'w-9',
   );
@@ -912,9 +1009,11 @@ export function QtyStepper({ value, onChange, min = 0, max, step = 1, size = 'md
   return (
     <div
       role="group"
-      aria-label={label}
+      aria-label={control.labelId ? undefined : label}
+      aria-labelledby={control.labelId}
+      aria-describedby={control.describedBy}
       className={cn(
-        'inline-flex items-stretch overflow-hidden rounded-md border border-line-strong bg-surface',
+        'inline-flex items-stretch self-start overflow-hidden rounded-md border border-line-strong bg-surface',
         touch ? 'h-14' : 'h-9',
         disabled && 'bg-sunken',
         className,

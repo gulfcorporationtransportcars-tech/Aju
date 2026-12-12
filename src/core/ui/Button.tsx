@@ -13,14 +13,18 @@ export type ButtonSize = 'sm' | 'md' | 'lg' | 'touch';
 
 const BASE =
   'relative inline-flex items-center justify-center gap-2 rounded-md border font-medium leading-5 whitespace-nowrap select-none ' +
-  'transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50';
+  'transition-[color,background-color,border-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50';
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: 'border-transparent bg-accent text-accent-fg not-disabled:hover:bg-accent-strong not-disabled:active:bg-accent-strong',
   secondary: 'border-line-strong bg-surface text-ink not-disabled:hover:bg-canvas not-disabled:active:bg-sunken',
   outline: 'border-accent bg-transparent text-accent-ink not-disabled:hover:bg-accent-soft not-disabled:active:bg-accent-soft',
   ghost: 'border-transparent bg-transparent text-ink-2 not-disabled:hover:bg-sunken not-disabled:hover:text-ink not-disabled:active:bg-sunken',
-  danger: 'border-transparent bg-bad text-surface not-disabled:hover:brightness-90 not-disabled:active:brightness-85',
+  // Soft at rest so it never reads as the primary action (the restaurant accent is also a red);
+  // it fills in on hover / press.
+  danger:
+    'border-bad/40 bg-bad-soft text-bad not-disabled:hover:border-bad not-disabled:hover:bg-bad not-disabled:hover:text-surface ' +
+    'not-disabled:active:border-bad not-disabled:active:bg-bad not-disabled:active:text-surface',
 };
 
 const SIZE: Record<ButtonSize, string> = {

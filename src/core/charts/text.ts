@@ -23,6 +23,12 @@ export function textDirection(text: string): TextDirection {
   return 'ltr';
 }
 
+/**
+ * Wrap caller-formatted text (a number, an amount) in a first-strong isolate so
+ * it keeps its own direction inside a kit sentence: "الهدف 85%" stays 85%.
+ */
+export const isolate = (text: string): string => `\u2068${text}\u2069`;
+
 export interface TextStyle {
   /** Font size in px. Default 12. */
   size?: number;

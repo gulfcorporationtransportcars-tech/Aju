@@ -23,16 +23,19 @@ export interface SparklineProps {
   className?: string;
 }
 
-const DOT = 4;
-const RING = 2;
-const PAD = DOT + RING;
-
-export function Sparkline({ values, color = 'accent', width = 96, height = 32, ariaLabel, area = false, className }: SparklineProps) {
+export function Sparkline({ values, color = 'accent', width: requestedWidth = 96, height: requestedHeight = 32, ariaLabel, area = false, className }: SparklineProps) {
   const { isRTL } = useI18n();
+  const width = Math.max(8, Number.isFinite(requestedWidth) ? requestedWidth : 96);
+  const height = Math.max(8, Number.isFinite(requestedHeight) ? requestedHeight : 32);
   const points = values.filter((v) => Number.isFinite(v));
   const stroke = chartColorVar(color, 0);
   const lo = Math.min(...points);
   const hi = Math.max(...points);
+  // The end dot is 8px with a 2px ring at the default size; in a shorter sparkline it shrinks with the
+  // height, so the padding that keeps it inside the box never flattens the line itself.
+  const DOT = Math.min(4, Math.max(1.5, height / 8));
+  const RING = DOT >= 3 ? 2 : 1;
+  const PAD = DOT + RING;
   const innerWidth = Math.max(1, width - PAD * 2);
   const innerHeight = Math.max(1, height - PAD * 2);
   const x = (index: number) => {
@@ -78,7 +81,7 @@ export function Sparkline({ values, color = 'accent', width = 96, height = 32, a
               }
               fill="none"
               stroke={stroke}
-              strokeWidth={2}
+              strokeWidth={height >= 20 ? 2 : 1.5}
               strokeLinejoin="round"
               strokeLinecap="round"
             />

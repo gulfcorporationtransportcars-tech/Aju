@@ -4,6 +4,7 @@
  */
 import { scaleLinear } from 'd3-scale';
 import { formatNumber } from '@/core/date';
+import { BAISA_PER_OMR } from '@/core/money';
 import type { ValueFormat } from './types';
 
 export interface ValueScale {
@@ -111,7 +112,7 @@ export const SURFACE_GAP = 2;
  */
 export function barGeometry(step: number, perBand = 1): { thickness: number; gap: number } {
   const bars = Math.max(1, perBand);
-  const available = step >= 14 ? step * 0.72 : step - SURFACE_GAP;
+  const available = step >= 14 ? step * (bars === 1 ? 0.56 : 0.72) : step - SURFACE_GAP;
   let gap = SURFACE_GAP;
   let thickness = (available - gap * (bars - 1)) / bars;
   if (thickness < 3) {
@@ -127,8 +128,27 @@ export function labelStride(count: number, step: number, labelWidth: number, gap
   return Math.max(1, Math.ceil((labelWidth + gap) / step));
 }
 
-/** Default value text: grouped thousands, up to two decimals. */
-export const formatValue: ValueFormat = (value) => formatNumber(value, { decimals: 0, maxDecimals: 2 });
+/** Decimals needed to tell apart values that are `step` apart (0 for whole steps, capped at 8). */
+export function decimalsForStep(step: number): number {
+  if (!Number.isFinite(step) || step <= 0) return 0;
+  // 0.25 → 2, 0.5 → 1, 0.0005 → 4; the epsilon absorbs binary noise such as 0.30000000000000004
+  for (let decimals = 0; decimals <= 8; decimals += 1) {
+    const scaled = step * 10 ** decimals;
+    if (Math.abs(scaled - Math.round(scaled)) < 1e-6 * Math.max(1, scaled)) return decimals;
+  }
+  return 8;
+}
+
+/**
+ * Default value text: grouped thousands, up to two decimals. A value below 1
+ * keeps two significant digits instead (0.0004, not "0"), so a small ratio is
+ * never shown as nothing.
+ */
+export const formatValue: ValueFormat = (value) => {
+  const abs = Math.abs(value);
+  const maxDecimals = abs > 0 && abs < 1 ? Math.min(8, Math.max(2, Math.ceil(-Math.log10(abs)) + 1)) : 2;
+  return formatNumber(value, { decimals: 0, maxDecimals });
+};
 
 /** `12500` → `"12.5K"`, `1250000` → `"1.25M"`. */
 export const formatCompact: ValueFormat = (value) => {
@@ -136,12 +156,74 @@ export const formatCompact: ValueFormat = (value) => {
   if (abs >= 1_000_000_000) return `${formatNumber(value / 1_000_000_000, { decimals: 0, maxDecimals: 2 })}B`;
   if (abs >= 1_000_000) return `${formatNumber(value / 1_000_000, { decimals: 0, maxDecimals: 2 })}M`;
   if (abs >= 1_000) return `${formatNumber(value / 1_000, { decimals: 0, maxDecimals: 1 })}K`;
-  return formatNumber(value, { decimals: 0, maxDecimals: 2 });
+  return formatValue(value);
 };
 
-/** Axis ticks read in full below 10,000 and compact on an axis that reaches it — one style per axis. */
-export function axisFormatFor(domain: readonly [number, number]): ValueFormat {
-  return Math.max(Math.abs(domain[0]), Math.abs(domain[1])) >= 10_000 ? formatCompact : formatValue;
+/**
+ * A formatter that can also be told how far its axis reaches, so every tick on
+ * one axis shares a style (0 / 5K / 10K, never 5,000 beside 10K), and how far
+ * apart its ticks are, so neighbours never round to the same text. It is still
+ * a plain `(value) => string`, so it works anywhere a `ValueFormat` does.
+ */
+export interface AxisAwareFormat extends ValueFormat {
+  forAxis: (reach: number, step?: number) => ValueFormat;
+}
+
+/**
+ * Build an axis-aware formatter from `style(value, reach, step)`; without an
+ * axis the value is its own reach and `step` is undefined.
+ */
+export function axisAware(style: (value: number, reach: number, step?: number) => string): AxisAwareFormat {
+  return Object.assign((value: number) => style(value, Math.abs(value)), {
+    forAxis: (reach: number, step?: number) => (value: number) => style(value, reach, step),
+  });
+}
+
+/** Default axis text: in full below 10,000 and compact on an axis that reaches it. */
+export const formatAxis: AxisAwareFormat = axisAware((value, reach, step) => {
+  if (reach >= 10_000) return formatCompact(value);
+  if (step === undefined) return formatValue(value);
+  return formatNumber(value, { decimals: 0, maxDecimals: Math.max(2, decimalsForStep(step)) });
+});
+
+/**
+ * Axis text for money held in baisa, shown in rials: `0`, `2,500`, `12.5K`,
+ * `1.25M`. Pass as `valueFormat`; keep `formatOMR` / `money` for tooltips.
+ */
+export const formatAxisOMR: AxisAwareFormat = axisAware((baisa, reach) => {
+  const rials = baisa / BAISA_PER_OMR;
+  return reach / BAISA_PER_OMR >= 10_000 ? formatCompact(rials) : formatNumber(rials, { decimals: 0, maxDecimals: 3 });
+});
+
+/**
+ * The tick formatter for an axis spanning `domain`: the caller's (told the
+ * reach and tick step when it can use them) or the default.
+ */
+export function tickFormatFor(format: ValueFormat | undefined, domain: readonly [number, number], ticks?: readonly number[]): ValueFormat {
+  const reach = Math.max(Math.abs(domain[0]), Math.abs(domain[1]));
+  const step = ticks && ticks.length >= 2 ? Math.abs(ticks[1]! - ticks[0]!) : undefined;
+  const chosen: ValueFormat = format ?? formatAxis;
+  const forAxis = (chosen as Partial<AxisAwareFormat>).forAxis;
+  return typeof forAxis === 'function' ? forAxis(reach, step) : chosen;
+}
+
+/**
+ * Drop ticks until neighbours are at least `minGap` pixels apart, so tick
+ * labels never touch on a short or narrow axis. Zero survives when it is a
+ * tick (bars are read from it); `position` maps a tick to its pixel.
+ */
+export function thinTicks(ticks: readonly number[], position: (tick: number) => number, minGap: number): number[] {
+  if (ticks.length <= 2) {
+    if (ticks.length === 2 && Math.abs(position(ticks[1]!) - position(ticks[0]!)) < minGap) return [ticks.includes(0) ? 0 : ticks[0]!];
+    return [...ticks];
+  }
+  const spacing = Math.abs(position(ticks[1]!) - position(ticks[0]!));
+  if (spacing >= minGap) return [...ticks];
+  const stride = spacing > 0 ? Math.ceil(minGap / spacing) : ticks.length;
+  const zero = ticks.indexOf(0);
+  const offset = zero >= 0 ? zero % stride : 0;
+  const kept = ticks.filter((_, index) => index % stride === offset);
+  return kept.length ? kept : [ticks[zero >= 0 ? zero : 0]!];
 }
 
 /** Pixel-snap a 1px rule so it stays crisp at any device pixel ratio. */

@@ -15,7 +15,7 @@
  * After `length` digits the pad calls `onComplete` once and locks. It unlocks
  * (and empties) when the parent reports an `error` or changes `resetKey`.
  */
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { CircleAlert, Delete } from 'lucide-react';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -102,7 +102,8 @@ export function PinPad({
   };
 
   // A rejection: the parent set a (new) error, or still reports one after an attempt completed.
-  useEffect(() => {
+  // Resolved before paint, so an instant rejection never flashes the locked state.
+  useLayoutEffect(() => {
     const changed = lastError.current !== error;
     lastError.current = error;
     if (!error) return;
@@ -116,7 +117,7 @@ export function PinPad({
     }
   }, [error, pending, busy]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (lastResetKey.current === resetKey) return;
     lastResetKey.current = resetKey;
     entry.current = '';
@@ -191,7 +192,8 @@ export function PinPad({
             className={cn(
               'rounded-full border-2 transition-colors duration-100',
               large ? 'size-4' : 'size-3.5',
-              index < digits.length ? 'border-ink bg-ink' : showError ? 'border-bad' : 'border-line-strong',
+              // Empty dots say how many digits are expected, so their outline must be easy to see in both themes.
+              index < digits.length ? 'border-ink bg-ink' : showError ? 'border-bad' : 'border-ink-3',
             )}
           />
         ))}

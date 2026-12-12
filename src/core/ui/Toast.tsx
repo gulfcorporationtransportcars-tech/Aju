@@ -54,6 +54,17 @@ interface ToastRecord {
 const DEFAULT_DURATION_MS = 4000;
 const ERROR_DURATION_MS = 7000;
 const MAX_VISIBLE = 4;
+/** How often a toast whose time is up looks again while the pointer rests on the stack. */
+const HOVER_RECHECK_MS = 500;
+
+/** Whether the pointer is over any toast of the stack `card` belongs to. */
+function stackHovered(card: HTMLElement | null): boolean {
+  try {
+    return card?.parentElement?.matches(':hover') ?? false;
+  } catch {
+    return false;
+  }
+}
 
 const KIND_ICON: Record<ToastKind, LucideIcon> = {
   success: CircleCheck,
@@ -86,13 +97,20 @@ function ToastCard({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: s
   const { tr } = useI18n();
   const [paused, setPaused] = useState(false);
   const remaining = useRef(toast.durationMs);
+  const cardRef = useRef<HTMLDivElement>(null);
   const Icon = KIND_ICON[toast.kind];
   const isError = toast.kind === 'error';
 
   useEffect(() => {
     if (paused || toast.durationMs <= 0) return;
     const startedAt = Date.now();
-    const timer = window.setTimeout(() => onDismiss(toast.id), remaining.current);
+    const expire = () => {
+      // Nothing leaves while the pointer rests on the stack: a toast that vanished would shift
+      // the others, and the one being read would slide out from under the pointer.
+      if (stackHovered(cardRef.current)) timer = window.setTimeout(expire, HOVER_RECHECK_MS);
+      else onDismiss(toast.id);
+    };
+    let timer = window.setTimeout(expire, remaining.current);
     return () => {
       window.clearTimeout(timer);
       remaining.current = Math.max(800, remaining.current - (Date.now() - startedAt));
@@ -101,6 +119,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: s
 
   return (
     <div
+      ref={cardRef}
       role={isError ? 'alert' : 'status'}
       aria-live={isError ? 'assertive' : 'polite'}
       aria-atomic="true"
@@ -109,7 +128,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: s
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-surface py-3 ps-4 pe-2 text-ink shadow-overlay transition duration-200 ease-out starting:translate-y-2 starting:opacity-0"
+      className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-raised py-3 ps-4 pe-2 text-ink shadow-overlay transition duration-200 ease-out starting:translate-y-2 starting:opacity-0"
     >
       <Icon className={cn('mt-0.5 size-5 shrink-0', KIND_COLOR[toast.kind])} aria-hidden="true" />
       <div className="min-w-0 flex-1 py-px">

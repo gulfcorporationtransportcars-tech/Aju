@@ -12,6 +12,13 @@
    (2, 3, 4, 5) sit under 3:1 on white, so every chart ships a legend or
    labels plus the table view. Change a value here only after re-running the
    validator in both modes.
+
+   The neutral ("Other") grey can sit beside ANY slot or department accent,
+   so it is held to the all-pairs gates against the eight slots and the four
+   accents: normal-vision ΔE ≥ 15, CVD ΔE in the 6–8 band or better (legal
+   because "Other" always carries a gap, a legend entry and a label), and
+   3:1 on the surface. Light #8a838f: 16.4 / 15.0 / 6.1 / 3.67:1.
+   Dark #73685f: 18.5 / 22.6 / 6.9 / 3.11:1.
    ========================================================================== */
 :root {
   /* categorical — identity */
@@ -24,7 +31,7 @@
   --chart-7: #6a4ce2; /* violet */
   --chart-8: #ec4647; /* red */
   /* de-emphasis / "Other" — also the answer to a 9th series */
-  --chart-neutral: #7f8aa1;
+  --chart-neutral: #8a838f;
 
   /* label printed inside a fill */
   --chart-on-1: #ffffff;
@@ -67,7 +74,10 @@
   --chart-surface: var(--surface);
   --chart-grid: #e8ecf1;
   --chart-axis: #bfc7d4;
-  --chart-empty: #eef1f5;
+  /* outline of a heatmap cell with no value — hollow, so it can never be read as a step of the scale */
+  --chart-empty: #bfc7d4;
+  /* tone-on-tone ink of the print / forced-colours texture */
+  --chart-texture: rgb(0 0 0 / 0.32);
   --chart-ink: var(--ink);
   --chart-ink-2: var(--ink-2);
   --chart-ink-3: var(--ink-3);
@@ -82,7 +92,7 @@
   --chart-6: #0aac23;
   --chart-7: #9887ef;
   --chart-8: #eb6263;
-  --chart-neutral: #7d8aa5;
+  --chart-neutral: #73685f;
 
   --chart-on-4: #ffffff;
 
@@ -102,20 +112,25 @@
   --chart-div-neg-3: #faaca6;
   --chart-div-neg-2: #e94d4c;
   --chart-div-neg-1: #a51a23;
-  --chart-div-mid: #2a3550;
+  /* a true grey, as far from the red arm as from the blue one (ΔE 23 / 20); a navy tint leaned towards "above" */
+  --chart-div-mid: #2f333a;
   --chart-div-pos-1: #1757ac;
   --chart-div-pos-2: #338ced;
   --chart-div-pos-3: #9dc8f7;
 
   --chart-grid: #212c45;
   --chart-axis: #364568;
-  --chart-empty: #1b263c;
+  --chart-empty: #364568;
 }
 
 /* --------------------------------------------------------------------------
    SVG furniture. Text always wears a text ink, never a series colour.
    -------------------------------------------------------------------------- */
 .chart-svg {
+  /* Out of flow, so a chart never props its container open and can always shrink with it. */
+  position: absolute;
+  top: 0;
+  left: 0;
   display: block;
   overflow: visible;
   -webkit-tap-highlight-color: transparent;
@@ -168,12 +183,71 @@
 .chart-dim {
   opacity: 0.45;
 }
-@media (forced-colors: active) {
-  .chart-grid,
-  .chart-axis {
-    stroke: CanvasText;
+
+/* --------------------------------------------------------------------------
+   Print, forced colours and the texture channel.
+   HTML marks (swatches, segments, meter fills) are backgrounds, which
+   browsers drop on paper and repaint under forced colours — keep them.
+   Where hue cannot be trusted (a mono printer, a high-contrast theme, a
+   reader who asked for it) fills also carry a diagonal texture, 45° and its
+   135° mirror: alternating series on bars and segments, the arm's sign on a
+   diverging heatmap. Texture is never on by default. It is switched on by
+   print, by forced colours, or by stamping data-chart-texture="on" on any
+   ancestor of the charts (an accessibility setting would put it on <html>).
+   -------------------------------------------------------------------------- */
+.chart-fill {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.chart-texture {
+  display: none;
+}
+[data-chart-texture='on'] .chart-texture {
+  display: inline;
+}
+[data-chart-texture='on'] .chart-hatch-0 {
+  background-image: repeating-linear-gradient(45deg, var(--chart-texture) 0 2px, transparent 2px 6px);
+}
+[data-chart-texture='on'] .chart-hatch-1 {
+  background-image: repeating-linear-gradient(135deg, var(--chart-texture) 0 2px, transparent 2px 6px);
+}
+@media print, (forced-colors: active) {
+  .chart-texture {
+    display: inline;
   }
-  .chart-mark {
+  .chart-hatch-0 {
+    background-image: repeating-linear-gradient(45deg, var(--chart-texture) 0 2px, transparent 2px 6px);
+  }
+  .chart-hatch-1 {
+    background-image: repeating-linear-gradient(135deg, var(--chart-texture) 0 2px, transparent 2px 6px);
+  }
+}
+@media print {
+  /* Charts are laid out for the screen width; let them shrink to the page. */
+  .chart-svg {
+    max-width: 100%;
+    height: auto;
+  }
+}
+@media (forced-colors: active) {
+  :root,
+  .dark {
+    /* gaps and rings are cut in the surface colour — follow the forced page background */
+    --chart-surface: Canvas;
+  }
+  .chart-fill {
     forced-color-adjust: none;
+  }
+  .chart-tick,
+  .chart-label,
+  .chart-value {
+    fill: CanvasText;
+  }
+  .chart-grid {
+    stroke: GrayText;
+  }
+  .chart-axis,
+  .chart-reference {
+    stroke: CanvasText;
   }
 }

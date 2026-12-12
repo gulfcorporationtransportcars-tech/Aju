@@ -39,7 +39,7 @@ export interface Column<T> {
   cell: (row: T, index: number) => ReactNode;
   /** The column is sortable when provided. */
   sortValue?: (row: T) => string | number | null | undefined;
-  /** Use `end` for money and numbers. */
+  /** Use `end` for money and numbers: tabular figures, flush right in both languages so decimals line up. */
   align?: 'start' | 'end' | 'center';
   /** Hide the column under that breakpoint. */
   hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
@@ -72,7 +72,7 @@ export interface DataTableProps<T> {
   csv?: { filename: string; headers: string[]; row: (row: T) => (string | number | null | undefined)[] };
   /** Drop the border and background when the table sits inside a `Panel padding="none"`. */
   bare?: boolean;
-  /** CSS max-height of the scrolling area (e.g. `"24rem"`); the header stays pinned while rows scroll. */
+  /** CSS max-height of the scrolling area (e.g. `"24rem"`); the header and the totals row stay pinned while rows scroll. */
   maxHeight?: string;
   className?: string;
 }
@@ -87,7 +87,10 @@ const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 export function normalizeSearchText(text: string): string {
   return text
     .normalize('NFKD')
-    .replace(/[̀-ًͯ-ٰٟـ]/g, '')
+    // Combining marks are written as escapes so no editor can mangle them: Latin accents
+    // (0300–036F), Arabic harakat and the hamza / madda marks NFKD splits off (064B–065F),
+    // superscript alef (0670) and tatweel (0640).
+    .replace(/[\u0300-\u036f\u064b-\u065f\u0670\u0640]/g, '')
     .replace(/ٱ/g, 'ا')
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه')
@@ -113,7 +116,12 @@ const HIDE_BELOW = {
   xl: 'hidden xl:table-cell',
 } as const;
 
-const ALIGN = { start: 'text-start', end: 'text-end', center: 'text-center' } as const;
+/**
+ * `end` is the numeric alignment. Numbers are written left-to-right in both
+ * languages, so their decimal points only line up when the column is flush with
+ * the right-hand side: the inline end in English, the inline start in Arabic.
+ */
+const ALIGN = { start: 'text-start', end: 'tabular ltr:text-end rtl:text-start', center: 'text-center' } as const;
 
 /** Clicks on controls inside a row (buttons, links, menus) never count as a row click. */
 const ROW_CLICK_IGNORE =
@@ -195,7 +203,7 @@ export function DataTable<T>({
   const currentPage = Math.min(page, pageCount - 1);
   const firstIndex = paginated ? currentPage * pageSize : 0;
   const visible = paginated ? sorted.slice(firstIndex, firstIndex + pageSize) : sorted;
-  const showPagination = paginated && rows.length > pageSize;
+  const showPagination = paginated && rows.length > pageSize && total > 0;
   const hasTotals = columns.some((column) => column.footer !== undefined);
   const searching = query.trim().length > 0;
 
@@ -214,7 +222,11 @@ export function DataTable<T>({
 
   const handleRowClick = (event: MouseEvent<HTMLTableRowElement>, row: T) => {
     if (!onRowClick) return;
-    const control = (event.target as HTMLElement).closest(ROW_CLICK_IGNORE);
+    const target = event.target as HTMLElement;
+    // React events bubble through portals: a click inside a dialog, menu or listbox that a
+    // cell renders arrives here although it never touched the row.
+    if (!event.currentTarget.contains(target)) return;
+    const control = target.closest(ROW_CLICK_IGNORE);
     if (control && control !== event.currentTarget) return;
     // Releasing a text selection inside the row is not a click on the row.
     if (typeof window.getSelection === 'function' && (window.getSelection()?.toString() ?? '') !== '') return;
@@ -228,12 +240,20 @@ export function DataTable<T>({
     onRowClick(row);
   };
 
-  const cellPadding = dense ? 'px-3 py-1.5' : 'px-3 py-2.5';
+  // A little tighter sideways on phones so one more column fits before the table has to scroll.
+  const cellPadding = dense ? 'px-2.5 py-1.5 sm:px-3' : 'px-2.5 py-2.5 sm:px-3';
   const columnClass = (column: Column<T>) =>
-    cn(ALIGN[column.align ?? 'start'], column.align === 'end' && 'tabular', column.hideBelow && HIDE_BELOW[column.hideBelow], column.className);
+    cn(ALIGN[column.align ?? 'start'], column.hideBelow && HIDE_BELOW[column.hideBelow], column.className);
 
   return (
-    <div className={cn('min-w-0', !bare && 'overflow-hidden rounded-lg border border-line bg-surface', className)}>
+    <div
+      className={cn(
+        'min-w-0 overflow-hidden',
+        // Bare tables end flush with the panel that frames them, so they take its inner corner radius.
+        bare ? 'rounded-b-[calc(var(--radius-lg)-1px)]' : 'rounded-lg border border-line bg-surface',
+        className,
+      )}
+    >
       {search || toolbar || csv ? (
         <div className="no-print flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
           {search ? (
@@ -274,7 +294,7 @@ export function DataTable<T>({
                     scope="col"
                     aria-sort={column.sortValue ? (active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
                     className={cn(
-                      'sticky top-0 z-[1] border-b border-line bg-canvas px-3 py-2 text-xs font-semibold whitespace-nowrap text-ink-2',
+                      'sticky top-0 z-[1] border-b border-line bg-canvas px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-ink-2 sm:px-3',
                       columnClass(column),
                     )}
                   >
@@ -284,7 +304,8 @@ export function DataTable<T>({
                         onClick={() => toggleSort(column.key)}
                         className={cn(
                           'group -mx-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 font-semibold hover:text-ink',
-                          column.align === 'end' && 'flex-row-reverse',
+                          // Keep the label, not the icon, on the edge the values line up with.
+                          column.align === 'end' && 'ltr:flex-row-reverse',
                           active && 'text-ink',
                         )}
                       >
@@ -350,7 +371,11 @@ export function DataTable<T>({
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={cn('border-t border-line-strong bg-canvas font-semibold text-ink', cellPadding, columnClass(column))}
+                    className={cn(
+                      'sticky bottom-0 z-[1] border-t border-line-strong bg-canvas font-semibold text-ink',
+                      cellPadding,
+                      columnClass(column),
+                    )}
                   >
                     {column.footer}
                   </td>
@@ -364,7 +389,7 @@ export function DataTable<T>({
       {showPagination ? (
         <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-sm text-ink-2">
           <p aria-live="polite">
-            <span className="num">{total === 0 ? 0 : `${firstIndex + 1}–${firstIndex + visible.length}`}</span> {tr(m.of)}{' '}
+            <span className="num">{`${firstIndex + 1}–${firstIndex + visible.length}`}</span> {tr(m.of)}{' '}
             <span className="num">{total}</span>
           </p>
           <div className="no-print flex items-center gap-1">
