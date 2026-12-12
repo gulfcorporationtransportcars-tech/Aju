@@ -3,6 +3,7 @@
  * for how to call them from components).
  */
 import { todayISO, toOmanDate, type ExpiryStatus } from '@/core/date';
+import { roundBaisa } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import {
   EFFICIENCY_ALERT_DROP_PCT,
@@ -11,6 +12,7 @@ import {
   MAINTENANCE_RATE_WINDOW_DAYS,
   SERVICE_DUE_SOON_KM,
   type ComplianceDocType,
+  type Driver,
   type FuelLog,
   type LogisticsData,
   type MaintenanceJob,
@@ -18,7 +20,7 @@ import {
   type Period,
   type Vehicle,
 } from '../types';
-import { daysLeftOn, expiryStatusOn, inPeriod, lastDays } from './shared';
+import { currentDocument, daysLeftOn, expiryStatusOn, inPeriod, isExpiredOn, lastDays } from './shared';
 
 /* -------------------------------- compliance ------------------------------ */
 
@@ -40,11 +42,18 @@ export interface ComplianceItem {
   /** Vehicle document id (pass to `renewDocument`); `null` for driver documents. */
   docId: string | null;
   number: string;
+  /** Issue date of a vehicle document; `null` for driver documents (only their expiry is recorded). */
+  issueDate: ISODate | null;
   expiryDate: ISODate;
   /** Days until expiry; negative once expired. */
   daysLeft: number;
   /** `expired`, `critical` (≤ 7 days), `warning` (≤ 30 days) or `ok` as of the given day. */
   expiryStatus: ExpiryStatus;
+  /**
+   * The document has expired and `dispatchTrip` refuses its holder because of
+   * it: a vehicle's Mulkiya, a truck's insurance or a driver's licence.
+   */
+  blocksDispatch: boolean;
 }
 
 /** Every vehicle document and driver licence / ID card / port pass with its expiry status, soonest expiry first. */
@@ -64,9 +73,12 @@ export function complianceDocuments(data: LogisticsData, today: ISODate = todayI
         docType: document.type,
         docId: document.id,
         number: document.number,
+        issueDate: document.issueDate,
         expiryDate: document.expiryDate,
         daysLeft: daysLeftOn(document.expiryDate, today),
         expiryStatus: expiryStatusOn(document.expiryDate, today),
+        blocksDispatch:
+          isExpiredOn(document.expiryDate, today) && (document.type === 'mulkiya' || (document.type === 'insurance' && vehicle.kind === 'truck')),
       });
     }
   }
@@ -90,9 +102,11 @@ export function complianceDocuments(data: LogisticsData, today: ISODate = todayI
         docType: document.type,
         docId: null,
         number: document.number,
+        issueDate: null,
         expiryDate: document.expiry,
         daysLeft: daysLeftOn(document.expiry, today),
         expiryStatus: expiryStatusOn(document.expiry, today),
+        blocksDispatch: document.type === 'driving_license' && isExpiredOn(document.expiry, today),
       });
     }
   }
@@ -105,6 +119,37 @@ export function complianceDocuments(data: LogisticsData, today: ISODate = todayI
  */
 export function expiringDocuments(data: LogisticsData, withinDays = 30, today: ISODate = todayISO()): ComplianceItem[] {
   return complianceDocuments(data, today).filter((item) => item.daysLeft <= withinDays);
+}
+
+/**
+ * The most urgent document of each vehicle and driver (the one expiring
+ * soonest, or longest expired), keyed by vehicle / driver id — the "worst
+ * document" badge of the fleet and driver registers. Holders without any
+ * dated document have no entry.
+ */
+export function soonestExpiryByOwner(data: LogisticsData, today: ISODate = todayISO()): Map<string, ComplianceItem> {
+  const soonest = new Map<string, ComplianceItem>();
+  // `complianceDocuments` is sorted by expiry date, so the first item of each holder is its most urgent one.
+  for (const item of complianceDocuments(data, today)) if (!soonest.has(item.ownerId)) soonest.set(item.ownerId, item);
+  return soonest;
+}
+
+/**
+ * `true` when the vehicle's papers allow a dispatch as of `today`: a valid
+ * Mulkiya and, for a truck, valid insurance. A missing document counts as
+ * expired, exactly as `dispatchTrip` treats it.
+ */
+export function vehicleDocumentsValid(vehicle: Vehicle, today: ISODate = todayISO()): boolean {
+  const valid = (type: 'mulkiya' | 'insurance') => {
+    const document = currentDocument(vehicle, type);
+    return !!document && !isExpiredOn(document.expiryDate, today);
+  };
+  return valid('mulkiya') && (vehicle.kind === 'trailer' || valid('insurance'));
+}
+
+/** `true` when the driver's licence is valid as of `today` (an expired licence stops `dispatchTrip`). */
+export function driverLicenceValid(driver: Pick<Driver, 'licenseExpiry'>, today: ISODate = todayISO()): boolean {
+  return !isExpiredOn(driver.licenseExpiry, today);
 }
 
 /** How many documents are in each expiry state. */
@@ -167,6 +212,8 @@ export interface FuelFill {
   litres: number | null;
   /** Full-to-full consumption; `null` when it cannot be measured. */
   kmPerLitre: number | null;
+  /** Pump price of this fill in whole baisa per litre (gross, as paid). */
+  pricePerLitre: Baisa;
   /** The vehicle's trailing average before this fill; `null` until enough history exists. */
   trailingAverage: number | null;
   /** How far below the trailing average this fill is, in percent (negative = better). */
@@ -190,7 +237,16 @@ export function fuelSeries(logs: readonly FuelLog[]): FuelFill[] {
   let litresSinceFull = 0;
   for (const log of sorted) {
     litresSinceFull += log.litres;
-    const fill: FuelFill = { log, km: null, litres: null, kmPerLitre: null, trailingAverage: null, dropPct: null, alert: false };
+    const fill: FuelFill = {
+      log,
+      km: null,
+      litres: null,
+      kmPerLitre: null,
+      pricePerLitre: log.litres > 0 ? roundBaisa(log.cost / log.litres) : 0,
+      trailingAverage: null,
+      dropPct: null,
+      alert: false,
+    };
     if (log.fullTank) {
       if (lastFull) {
         const km = log.odometerKm - lastFull.odometerKm;
@@ -458,6 +514,40 @@ export function vehicleCostSummary(
     revenue,
     tripCosts,
   };
+}
+
+/** Running costs of every vehicle over a period (see `fleetCostSummary`). */
+export interface FleetCostSummary {
+  period: Period;
+  /** One row per truck and trailer, the highest running cost first. */
+  rows: VehicleCostSummary[];
+  totals: {
+    fuelCost: Baisa;
+    fuelLitres: number;
+    maintenanceCost: Baisa;
+    runningCost: Baisa;
+    /** Km covered by the trucks (trailers run with them and are not counted twice). */
+    km: number;
+    /** Fleet running cost per truck km in baisa; `null` when no km were recorded. */
+    costPerKm: number | null;
+  };
+}
+
+/** Fuel, maintenance and cost per km of every truck and trailer over a period, with fleet totals. */
+export function fleetCostSummary(data: LogisticsData, period: Period, today: ISODate = todayISO()): FleetCostSummary {
+  const rows = data.vehicles.map((vehicle) => vehicleCostSummary(data, vehicle.id, period, today));
+  const kinds = new Map(data.vehicles.map((vehicle) => [vehicle.id, vehicle.kind]));
+  const totals: FleetCostSummary['totals'] = { fuelCost: 0, fuelLitres: 0, maintenanceCost: 0, runningCost: 0, km: 0, costPerKm: null };
+  for (const row of rows) {
+    totals.fuelCost += row.fuelCost;
+    totals.fuelLitres += row.fuelLitres;
+    totals.maintenanceCost += row.maintenanceCost;
+    totals.runningCost += row.runningCost;
+    if (kinds.get(row.vehicleId) === 'truck') totals.km += row.km;
+  }
+  totals.costPerKm = totals.km > 0 ? totals.runningCost / totals.km : null;
+  rows.sort((a, b) => b.runningCost - a.runningCost || a.vehicleId.localeCompare(b.vehicleId));
+  return { period, rows, totals };
 }
 
 /** The fleet maintenance cost per km and what it was computed from. */
