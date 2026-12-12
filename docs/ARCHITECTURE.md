@@ -1,0 +1,246 @@
+# Darwas Al Hadithah LLC — Platform Architecture & Engineering Conventions
+
+Bilingual (Arabic RTL / English LTR) multi-sector operations & ERP platform for
+**درواس الحديثة ش م م | Darwas Al Hadithah LLC** (C.R. 1248706, TIN 1367238).
+
+This document is the contract for everyone (human or agent) writing code here.
+Read it fully before touching the codebase.
+
+## 1. Stack & commands
+
+| Concern | Choice |
+| --- | --- |
+| UI | React 19 + TypeScript (strict) + Vite |
+| Styling | Tailwind CSS v4 (tokens in `src/index.css`), logical (RTL-safe) utilities |
+| Routing | `react-router-dom` v7 (declarative `<Routes>`), one lazy chunk per workspace |
+| State / data layer | Zustand stores persisted to `localStorage` through `core/lib/persist.ts` |
+| Icons | `lucide-react` |
+| Charts | In-house SVG chart kit `src/core/charts` (no chart library) |
+| Tests | Vitest + Testing Library (unit), Playwright (e2e in `e2e/`) |
+
+```bash
+npm run dev          # http://localhost:5173
+npm run typecheck    # whole project
+npx tsc --noEmit -p tsconfig.logistics.json     # core + one sector (also: construction, restaurant, group, core)
+npm test             # vitest run
+npm run build        # typecheck + production build
+```
+
+## 2. Directory layout & ownership
+
+```
+src/
+  app/                 Router, landing page, login page, 404          (app shell)
+  core/                Shared backbone — imported by every sector
+    company.ts         Company + Oman regulatory profile, branches
+    types.ts           Lang, Msg, Baisa, ISODate, SectorId, WorkspaceId, Result
+    money.ts           Integer-baisa money engine, VAT, totals, allocation
+    date.ts            Oman time (UTC+4), fiscal year, expiry, formatting
+    settings.ts        Language, theme, VAT configuration (useSettings, useVat)
+    sectors.ts         Workspace registry (names, slugs, paths, icons)
+    numbering.ts       Document number sequences (nextDocNumber)
+    i18n/              defineMessages, useI18n, useT, common vocabulary
+    auth/              Users, roles, sign-in, PIN, RBAC, user administration
+    ledger/            Group ledger: postings, P&L, VAT summary, baseline
+    audit/             Immutable hash-chained audit trail
+    lib/               persist, ids, sha256, hooks, csv
+    ui/                UI kit (import everything from '@/core/ui')
+    charts/            Chart kit (import from '@/core/charts')
+    print/             A4 bilingual documents, 80mm thermal receipt, QR, amount in words
+    layout/            WorkspaceShell (sidebar, top bar, guards, sector switcher)
+  sectors/
+    logistics/         S13  — Fleet, dispatch & freight
+    construction/      S42 + S63 — Materials trading + contracting
+    restaurant/        S28  — POS, KDS, recipes, analytics
+  group/               Group Executive Portal (super-admin only)
+```
+
+**Dependency rule:** `core` never imports from `sectors` or `group`. A sector
+never imports from another sector. `group` may import sector `data/` modules
+(read-only) for consolidated reporting. Shared behaviour belongs in `core`.
+
+Each sector module is laid out as:
+
+```
+src/sectors/<sector>/
+  index.tsx            default export: the sector app (WorkspaceShell + nav + routes)
+  data/
+    types.ts           domain types
+    ledger.ts          defineLedgerCategories(...) for this sector
+    seed.ts            realistic bilingual Omani demo data (dates relative to today)
+    store.ts           Zustand store(s) + every business action (the only writers)
+    selectors.ts       pure derived-data functions (KPIs, aging, margins …)
+    messages.ts        shared sector vocabulary (statuses, entity names)
+    __tests__/         vitest unit tests for business rules
+  pages/<module>/      screens, one folder per module, with local components
+```
+
+## 3. Non-negotiable rules
+
+### 3.1 Money — Omani Rial, 3 decimals, integer baisa
+
+- Every monetary value is an **integer number of baisa** (`Baisa`, 1 OMR = 1000).
+  Never store or compute with floating-point rials.
+- Write literals with `omr(12.5)` → `12500`. Parse user input with `parseOMR`.
+- Display with `<Money value={baisa} />`, or `money()` / `amount()` from
+  `useI18n()`. Output is always exactly 3 decimals (`OMR 1,234.500` /
+  `1,234.500 ر.ع.`). Never call `toFixed` on money.
+- Quantity × price: `lineTotal(unitPrice, qty)`. Percentages: `percentOf`.
+  Splitting (bill split, cost allocation): `allocate` / `splitEvenly` — they
+  never lose a baisa.
+- VAT is configurable: read it with `useVat()` (components) or `getVatConfig()`
+  (store actions). Never hard-code `0.05` or `5`. Build document totals with
+  `computeTotals(lines, { vatEnabled, ratePct, discount, pricesIncludeVat })`.
+- Tax invoices and receipts must show `COMPANY.cr` and `COMPANY.tin`.
+
+### 3.2 Bilingual + RTL
+
+- UI strings: `defineMessages({ key: { en, ar } })` beside the component, read
+  with `const { tr } = useI18n()` → `tr(m.key, { n })`, or `const t = useT(m)`.
+  Generic words come from `common` (`@/core/i18n/common`). No bare string
+  literals in JSX for user-visible text — every string exists in both languages.
+- Data fields are stored as `<field>_ar` / `<field>_en` pairs (`name_ar`,
+  `name_en`, `description_ar` …). Read with `L(record)` / `L(record, 'description')`.
+  Forms that create bilingual records collect both languages (`BilingualInput`).
+- Layout must mirror automatically. Use **logical** Tailwind utilities only:
+  `ms-* me-* ps-* pe-* start-* end-* text-start text-end border-s border-e rounded-s rounded-e`.
+  Never `ml/mr/pl/pr/left/right/text-left/text-right`. Directional icons
+  (arrows, chevrons) take the `rtl-flip` class.
+- Numbers, money, document numbers, plates, phone numbers are wrapped in the
+  `num` utility (LTR isolate + tabular figures) — `<Money>` does this already.
+  Digits are Latin (0-9) in both languages.
+- Arabic typography: never apply letter-spacing (`tracking-*`) or `uppercase`
+  to text that can be Arabic; write real Arabic (، ؛ ؟), not transliteration.
+- Seed data is authentically Omani and fully bilingual (people, companies,
+  places, products).
+
+### 3.3 Dates
+
+- Calendar dates are `YYYY-MM-DD` Oman-local strings; instants are ISO UTC.
+  Use `todayISO()`, `nowISO()`, `daysFromToday(n)`, `minutesFromNow(n)`,
+  `daysUntil`, `expiryStatus`, `formatDaysLeft` from `@/core/date`. Format
+  through `useI18n()` (`date`, `dateTime`, `time`, `month`). Never
+  `toLocaleDateString()` and never `new Date().toISOString().slice(0, 10)`.
+- Fiscal year = calendar year, closing 31/12 (`fiscalYearOf`, `fiscalYearRange`).
+- Seed data dates are **relative to today** so alerts stay meaningful.
+
+### 3.4 Shared accounting core (group ledger)
+
+Every financial event posts to the group ledger so the Group Executive Portal
+P&L always agrees with sector screens:
+
+```ts
+// data/ledger.ts
+export const LEDGER = defineLedgerCategories('logistics', {
+  FREIGHT: { kind: 'revenue', en: 'Freight revenue', ar: 'إيرادات الشحن' },
+  FUEL:    { kind: 'direct_cost', en: 'Fuel', ar: 'الوقود' },
+  SALARIES:{ kind: 'overhead', en: 'Salaries & wages', ar: 'الرواتب والأجور' },
+});
+// in a store action
+postLedger({ sector: 'logistics', category: LEDGER.FREIGHT, amount: net, vat, ref: invoice.number, refType: 'freight_invoice' });
+```
+
+- `amount` is net of VAT and positive; `kind` (`revenue` / `direct_cost` /
+  `overhead`) decides the P&L side. `vat` = output VAT on revenue, input VAT on costs.
+- Revenue is recognised when the tax invoice / receipt is issued; costs when incurred.
+- Corrections: `reverseLedgerByRef(ref)` (void / cancel) — never edit history.
+- Seed: `seedLedgerOnce('<sector>-baseline', buildMonthlyBaseline({...}))` for
+  past months + `seedLedgerOnce('<sector>-current', [...])` for the seeded
+  documents of the current month. Financial KPIs on dashboards read the ledger
+  (`profitAndLoss`, `monthlyProfitAndLoss`, `totalsByCategory`).
+
+### 3.5 Audit trail
+
+Every state-changing business action calls `audit({ action, entity, entityId, summary: { en, ar }, meta })`
+(create / update / approve / reject / post / payment / status / void / discount / stock / shift …).
+The trail is append-only and hash-chained; there is no edit or delete.
+
+### 3.6 Stores
+
+- Zustand + `persist(…, persistConfig('<sector>-<name>', { version }))`.
+  Components never mutate state directly: all writes go through named store
+  actions that validate, update state, post to the ledger and write the audit entry.
+- Actions that can fail return `Result<T, ErrorCode>` (`ok(value)` / `err('code')`);
+  the UI maps error codes to bilingual messages.
+- Document numbers come from `nextDocNumber('WB')` (→ `WB-2026-00042`); after
+  seeding call `ensureDocSequence(prefix, lastSeededSeq)`.
+- Stores that must stay live between windows on the same device (POS ↔ KDS)
+  call `syncAcrossTabs(store)`.
+- IDs: `uid('trip')`. Deterministic seed randomness: `seededTools(seed)`.
+
+### 3.7 Access control
+
+- Roles live in `core/auth/roles.ts`. Navigation items and routes declare
+  `roles`; the shell enforces them. Inside pages use `useHasRole([...])` to
+  hide or disable actions, and re-check inside the store action when it matters
+  (approvals, voids, discounts). The super-admin passes every check.
+- Manager overrides (POS discount / void) use `verifyManagerPin(workspace, pin)`.
+
+### 3.8 Design system
+
+- Colour comes only from tokens: `bg-canvas bg-surface bg-raised bg-sunken`,
+  `text-ink text-ink-2 text-ink-3`, `border-line border-line-strong`,
+  `bg-accent text-accent-fg bg-accent-soft text-accent-ink hover:bg-accent-strong`,
+  status `text-good bg-good-soft`, `text-warn bg-warn-soft`, `text-bad bg-bad-soft`,
+  `text-info bg-info-soft`, brand `bg-brand text-brand-fg text-brass`.
+  No hex colours, no Tailwind palette colours (`bg-blue-500`), in components.
+  `accent` automatically becomes the department colour inside the shell.
+- Dark mode works through the same tokens — do not write `dark:` variants for
+  colours unless a token cannot express it.
+- Status is never colour alone: always icon + label (use `Badge`).
+- Surfaces are flat with hairline borders; shadows only on overlays
+  (`shadow-overlay`). Radius by hierarchy: controls `rounded-md`, panels
+  `rounded-lg`, overlays / POS tiles `rounded-xl`.
+- Typography: IBM Plex Sans Arabic for everything; `font-display` (Reem Kufi)
+  only for brand moments. Sentence case. No all-caps labels, no tracked-out
+  eyebrow labels, no meta strings joined with middle dots, no arrow characters
+  appended to button or link text.
+- Motion only answers a user action (open, close, confirm); respect
+  `prefers-reduced-motion`.
+- Desktop workspaces (logistics, construction, group) are dense (`text-sm`
+  tables); POS and KDS are touch-first (targets ≥ 48px, `size="touch"` buttons).
+- Accessibility floor: every control has an accessible name, visible focus,
+  keyboard operability, labels tied to inputs, and 4.5:1 text contrast.
+- Printing: wrap screen-only chrome in `no-print`; use the print kit for
+  documents (A4 bilingual letterhead, 80mm thermal receipt).
+
+### 3.9 Writing
+
+Plain verbs, sentence case, active voice. A button says what it does
+("Create waybill", "Record payment"), and the toast that follows uses the same
+word ("Waybill created"). Errors say what went wrong and how to fix it. Empty
+states invite the next action.
+
+## 4. Sector module contract
+
+```tsx
+// src/sectors/logistics/index.tsx
+import { WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '@/core/layout';
+
+const nav: WorkspaceNavItem[] = [
+  { to: '', label: m.dashboard, icon: LayoutDashboard },
+  { to: 'trips', label: m.trips, icon: Route, roles: ['logistics_manager', 'dispatcher'] },
+];
+const routes: WorkspaceRoute[] = [
+  { path: '', element: <DashboardPage /> },
+  { path: 'trips', element: <TripsPage />, roles: ['logistics_manager', 'dispatcher'] },
+  { path: 'trips/:id', element: <TripDetailPage />, roles: ['logistics_manager', 'dispatcher'] },
+];
+export default function LogisticsApp() {
+  return <WorkspaceShell workspace="logistics" nav={nav} routes={routes} homeByRole={{ dispatcher: 'trips' }} />;
+}
+```
+
+The shell provides: authentication guard, department guard, role guard per
+route, sidebar, top bar (live Oman clock, language toggle, theme toggle, user
+menu), the super-admin "Switch sector / Group consolidated view" switcher, and
+`data-sector` accent theming. Pages render only their own content, starting
+with `<PageHeader>`.
+
+## 5. Production notes
+
+The data layer is local-first (browser storage) so the platform runs with no
+server and is ready to wrap as a desktop app. To move to a hosted multi-device
+deployment, replace the storage adapter in `core/lib/persist.ts` and the
+credential check in `core/auth` with your API — store actions are the only
+writers, so they are the natural seam for server calls.

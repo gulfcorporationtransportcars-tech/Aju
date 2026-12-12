@@ -1,0 +1,306 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans-arabic/300.css';
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/500.css';
+@import '@fontsource/ibm-plex-sans-arabic/600.css';
+@import '@fontsource/ibm-plex-sans-arabic/700.css';
+@import '@fontsource-variable/reem-kufi';
+@import './core/charts/charts.css';
+@import './core/print/print.css';
+
+/* Dark mode is driven by the `.dark` class on <html> (see core/settings.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   Design tokens
+   --------------------------------------------------------------------------
+   Identity: "Sur indigo" ink + brass on a cool limewash canvas. Each sector
+   re-tints the single `accent` family through [data-sector] — components are
+   written once against `accent-*` and inherit the department colour.
+   ========================================================================== */
+@theme inline {
+  --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --font-display: 'Reem Kufi Variable', 'IBM Plex Sans Arabic', ui-sans-serif, sans-serif;
+
+  /* surfaces */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-sunken: var(--sunken);
+  /* text */
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  /* hairlines */
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  /* group brand */
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-soft: var(--brand-soft);
+  --color-brass: var(--brass);
+  /* navigation rail (always deep indigo) */
+  --color-rail: var(--rail);
+  --color-rail-raised: var(--rail-raised);
+  --color-rail-ink: var(--rail-ink);
+  --color-rail-ink-2: var(--rail-ink-2);
+  --color-rail-line: var(--rail-line);
+  /* sector accent — set by [data-sector] */
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  /* status — always paired with an icon + label, never colour alone */
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-fill: var(--warn-fill);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  --shadow-overlay: var(--shadow-overlay-value);
+  --shadow-raised: var(--shadow-raised-value);
+}
+
+:root {
+  color-scheme: light;
+  --canvas: #f1f4f6;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --sunken: #e7ebf0;
+  --ink: #16213a;
+  --ink-2: #46516a;
+  --ink-3: #667089;
+  --line: #dce1e8;
+  --line-strong: #bfc7d4;
+
+  --brand: #1c2b4f;
+  --brand-fg: #ffffff;
+  --brand-soft: #e6eaf4;
+  --brass: #a67c2e;
+
+  --rail: #17233f;
+  --rail-raised: #223257;
+  --rail-ink: #e4e9f4;
+  --rail-ink-2: #9eabc6;
+  --rail-line: #2b3a60;
+
+  --accent: #1c2b4f;
+  --accent-strong: #131f3b;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6eaf4;
+  --accent-ink: #1c2b4f;
+
+  --good: #17754a;
+  --good-soft: #e2f3e9;
+  --warn: #8a5a00;
+  --warn-soft: #fdf1d3;
+  --warn-fill: #e5a823;
+  --bad: #b82e27;
+  --bad-soft: #fce8e6;
+  --info: #2459ad;
+  --info-soft: #e3edfb;
+
+  --overlay: rgb(16 24 44 / 0.45);
+  --shadow-overlay-value: 0 16px 40px -12px rgb(16 24 44 / 0.3), 0 2px 8px rgb(16 24 44 / 0.08);
+  --shadow-raised-value: 0 1px 2px rgb(16 24 44 / 0.06);
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: #0d1422;
+  --surface: #141d2f;
+  --raised: #1a2540;
+  --sunken: #0a0f1b;
+  --ink: #e9edf5;
+  --ink-2: #b5bfd2;
+  --ink-3: #8b97ae;
+  --line: #25314c;
+  --line-strong: #364568;
+
+  --brand: #91a9ea;
+  --brand-fg: #0d1630;
+  --brand-soft: #1b2748;
+  --brass: #d3ad5c;
+
+  --rail: #0a101c;
+  --rail-raised: #162038;
+  --rail-ink: #e4e9f4;
+  --rail-ink-2: #8f9cb8;
+  --rail-line: #1c2740;
+
+  --accent: #91a9ea;
+  --accent-strong: #a9bdf0;
+  --accent-fg: #0d1630;
+  --accent-soft: #1b2748;
+  --accent-ink: #a9bdf0;
+
+  --good: #4fc48c;
+  --good-soft: #11301f;
+  --warn: #f0c04f;
+  --warn-soft: #3a2d0b;
+  --warn-fill: #f0c04f;
+  --bad: #f47d75;
+  --bad-soft: #401a1b;
+  --info: #80b1f6;
+  --info-soft: #14284a;
+
+  --overlay: rgb(3 6 14 / 0.66);
+  --shadow-overlay-value: 0 18px 44px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
+  --shadow-raised-value: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* Sector accents: Gulf teal (logistics), girder amber (construction), pomegranate (restaurants). */
+[data-sector='logistics'] {
+  --accent: #0b6e78;
+  --accent-strong: #08565e;
+  --accent-fg: #ffffff;
+  --accent-soft: #dff1f2;
+  --accent-ink: #0a626b;
+}
+[data-sector='construction'] {
+  --accent: #a15f00;
+  --accent-strong: #824c00;
+  --accent-fg: #ffffff;
+  --accent-soft: #fbefd9;
+  --accent-ink: #8f5400;
+}
+[data-sector='restaurant'] {
+  --accent: #a3294a;
+  --accent-strong: #84203b;
+  --accent-fg: #ffffff;
+  --accent-soft: #fae6eb;
+  --accent-ink: #992645;
+}
+[data-sector='group'] {
+  --accent: #1c2b4f;
+  --accent-strong: #131f3b;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6eaf4;
+  --accent-ink: #1c2b4f;
+}
+.dark [data-sector='logistics'] {
+  --accent: #3bb6c1;
+  --accent-strong: #62c9d2;
+  --accent-fg: #04262a;
+  --accent-soft: #0e3237;
+  --accent-ink: #62c9d2;
+}
+.dark [data-sector='construction'] {
+  --accent: #e8a440;
+  --accent-strong: #f0b862;
+  --accent-fg: #2a1a00;
+  --accent-soft: #38290d;
+  --accent-ink: #f0b862;
+}
+.dark [data-sector='restaurant'] {
+  --accent: #ef7391;
+  --accent-strong: #f592aa;
+  --accent-fg: #3a0a18;
+  --accent-soft: #3d1521;
+  --accent-ink: #f592aa;
+}
+.dark [data-sector='group'] {
+  --accent: #91a9ea;
+  --accent-strong: #a9bdf0;
+  --accent-fg: #0d1630;
+  --accent-soft: #1b2748;
+  --accent-ink: #a9bdf0;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 0.9375rem;
+    line-height: 1.55;
+  }
+  /* Arabic script needs a little more leading than Latin. */
+  html[lang='ar'] body {
+    line-height: 1.7;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.25;
+    text-wrap: balance;
+  }
+  button,
+  [role='button'],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  /* Numbers, codes and Latin fragments keep their own direction inside Arabic text. */
+  .ltr-only,
+  input[type='number'],
+  input[type='tel'],
+  input[type='email'] {
+    direction: ltr;
+  }
+  html[dir='rtl'] input[type='number'],
+  html[dir='rtl'] input[type='tel'],
+  html[dir='rtl'] input[type='email'] {
+    text-align: right;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+/* Money and document numbers always read left-to-right, even inside RTL text. */
+@utility num {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+  white-space: nowrap;
+}
+
+/* Mirror directional icons (arrows, chevrons) in RTL. */
+@utility rtl-flip {
+  html[dir='rtl'] & {
+    transform: scaleX(-1);
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
