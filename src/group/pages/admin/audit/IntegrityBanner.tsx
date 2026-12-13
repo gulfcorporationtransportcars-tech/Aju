@@ -1,11 +1,12 @@
 /**
- * Integrity banner: recomputes the whole SHA-256 hash chain and says whether
- * the trail is intact, or which entry first fails. It re-runs when entries are
- * appended and on demand.
+ * Integrity banner: recomputes the SHA-256 hash chain of the whole history —
+ * every archive segment kept on the device, then the live trail — and says
+ * whether it is intact, or which entry first fails. It re-runs when entries
+ * are appended or archived, and on demand.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ShieldAlert, ShieldCheck, ShieldQuestion } from 'lucide-react';
-import { GENESIS_HASH, useAudit, verifyAuditChain, type ChainVerification } from '@/core/audit';
+import { GENESIS_HASH, useAudit, useAuditArchives, verifyAuditChain, verifyAuditHistory, type ChainVerification } from '@/core/audit';
 import { nowISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import type { ISODateTime } from '@/core/types';
@@ -22,35 +23,58 @@ interface Check {
   at: ISODateTime;
 }
 
+/** The whole history; if the archive cannot be walked at all, at least the live trail. */
+async function verifyEverything(): Promise<ChainVerification> {
+  try {
+    return await verifyAuditHistory();
+  } catch {
+    return verifyAuditChain();
+  }
+}
+
 export function IntegrityBanner() {
   const { tr, lang, time, num } = useI18n();
   const toast = useToast();
   const entries = useAudit((state) => state.entries);
   const anchorHash = useAudit((state) => state.anchorHash);
+  const archives = useAuditArchives();
   const [check, setCheck] = useState<Check | null>(null);
   const [busy, setBusy] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  /** Only the latest verification may report: an older one can finish after a newer one started. */
+  const run = useRef(0);
 
-  // Verify on arrival and whenever the trail grows (or is replaced by another window).
+  // Verify on arrival and whenever the trail grows, is archived, or is replaced by another window.
   useEffect(() => {
-    setCheck({ result: verifyAuditChain(entries, anchorHash), at: nowISO() });
-  }, [entries, anchorHash]);
+    const id = ++run.current;
+    void verifyEverything().then((result) => {
+      if (run.current === id) setCheck({ result, at: nowISO() });
+    });
+  }, [entries, anchorHash, archives]);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(
+    () => () => {
+      run.current += 1;
+      window.clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const verifyNow = useCallback(() => {
     setBusy(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      const state = useAudit.getState();
-      const result = verifyAuditChain(state.entries, state.anchorHash);
-      setCheck({ result, at: nowISO() });
-      setBusy(false);
-      if (result.valid) {
-        toast.success(tr(m.verifiedToast, { entries: countText(result.checked, ENTRY_COUNT, lang) }), { id: 'audit-verify' });
-      } else {
-        toast.error(tr(m.brokenToast, { seq: num(result.brokenAtSeq ?? 0) }), { id: 'audit-verify' });
-      }
+      const id = ++run.current;
+      void verifyEverything().then((result) => {
+        if (run.current !== id) return;
+        setCheck({ result, at: nowISO() });
+        setBusy(false);
+        if (result.valid) {
+          toast.success(tr(m.verifiedToast, { entries: countText(result.checked, ENTRY_COUNT, lang) }), { id: 'audit-verify' });
+        } else {
+          toast.error(tr(m.brokenToast, { seq: num(result.brokenAtSeq ?? 0) }), { id: 'audit-verify' });
+        }
+      });
     }, MANUAL_CHECK_MS);
   }, [toast, tr, lang, num]);
 
@@ -73,6 +97,7 @@ export function IntegrityBanner() {
   const first = entries[0];
   const last = entries[entries.length - 1];
   const checkedAt = tr(m.checkedAt, { time: time(check.at) });
+  const archivedCount = archives.reduce((sum, archive) => sum + archive.count, 0);
 
   if (!result.valid) {
     const seq = num(result.brokenAtSeq ?? 0);
@@ -117,7 +142,13 @@ export function IntegrityBanner() {
           </span>
           <span>{checkedAt}</span>
         </p>
-        {anchorHash !== GENESIS_HASH ? <p className="mt-1">{tr(m.archiveNote, { seq: num(first.seq) })}</p> : null}
+        {archives.length > 0 ? (
+          <p className="mt-1" data-testid="banner-archive-note">
+            {tr(m.archiveVerified, { entries: countText(archivedCount, ENTRY_COUNT, lang), segments: num(archives.length) })}
+          </p>
+        ) : anchorHash !== GENESIS_HASH ? (
+          <p className="mt-1">{tr(m.archiveNote, { seq: num(first.seq) })}</p>
+        ) : null}
         {explanation}
       </Alert>
     </div>

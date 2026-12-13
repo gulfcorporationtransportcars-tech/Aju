@@ -4,7 +4,7 @@
  * of work done; section subtotals and grand totals; CSV export and the printable bill.
  */
 import { useMemo, useState } from 'react';
-import { Download, ListChecks, Pencil, Plus, Printer, SlidersHorizontal } from 'lucide-react';
+import { Download, ListChecks, Plus, Printer, SlidersHorizontal } from 'lucide-react';
 import { formatAmount } from '@/core/money';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -23,7 +23,7 @@ import {
   matchesSearch,
   type Column,
 } from '@/core/ui';
-import { boqBudgetVsActual, costTypeLabels, unitLabels, useConstruction, vocab, type BoqBudgetRow, type BoqItem, type Project } from '@/sectors/construction/data';
+import { boqBudgetVsActual, unitLabels, useConstruction, vocab, type BoqBudgetRow, type BoqItem, type Project } from '@/sectors/construction/data';
 import { BoqItemFormModal } from '../components/BoqItemFormModal';
 import { BoqPreview } from '../components/documents';
 import { ProgressEditorModal } from '../components/ProgressEditorModal';
@@ -38,8 +38,9 @@ type TableRow =
   | { kind: 'item'; key: string; row: BoqBudgetRow }
   | { kind: 'subtotal'; key: string; group: BoqSectionGroup };
 
-const CONTRACT_COLUMNS = new Set(['code', 'description', 'unit', 'quantity', 'rate', 'amount', 'progress', 'workDone', 'actions']);
-const BUDGET_COLUMNS = new Set(['code', 'description', 'amount', 'material', 'labor', 'equipment', 'subcontract', 'budgetTotal', 'margin', 'actions']);
+const BUDGET_HEADER = { material: m.budgetMaterial, labor: m.budgetLabor, equipment: m.budgetEquipment, subcontract: m.budgetSubcontract } as const;
+const CONTRACT_COLUMNS = new Set(['code', 'description', 'unit', 'quantity', 'rate', 'amount', 'progress', 'workDone']);
+const BUDGET_COLUMNS = new Set(['code', 'description', 'amount', 'material', 'labor', 'equipment', 'subcontract', 'budgetTotal', 'margin']);
 
 export function BoqTab({ project }: { project: Project }) {
   const { tr, L, lang } = useI18n();
@@ -89,7 +90,7 @@ export function BoqTab({ project }: { project: Project }) {
     const money = (value: number) => <Money value={value} plain />;
     const budgetColumn = (type: (typeof BUDGET_TYPES)[number]): Column<TableRow> => ({
       key: type,
-      header: tr(costTypeLabels[type]),
+      header: tr(BUDGET_HEADER[type]),
       align: 'end',
       cell: (entry) => (entry.kind === 'section' ? null : money(entry.kind === 'item' ? entry.row.budget[type] : entry.group.budget[type])),
       footer: money(totals[type]),
@@ -98,7 +99,24 @@ export function BoqTab({ project }: { project: Project }) {
       {
         key: 'code',
         header: tr(m.itemCode),
-        cell: (entry) => (entry.kind === 'item' ? <span className="num font-medium">{entry.row.item.code}</span> : null),
+        // For the people who keep the bill, the item reference opens the item.
+        cell: (entry) => {
+          if (entry.kind !== 'item') return null;
+          const { item } = entry.row;
+          return canEdit ? (
+            <button
+              type="button"
+              onClick={() => setEditing(item)}
+              aria-label={tr(m.editBoqItem, { code: item.code })}
+              title={tr(m.editBoqItem, { code: item.code })}
+              className="num -mx-1 rounded-sm px-1 font-medium text-accent-ink underline-offset-2 hover:underline"
+            >
+              {item.code}
+            </button>
+          ) : (
+            <span className="num font-medium">{item.code}</span>
+          );
+        },
         className: 'w-px whitespace-nowrap',
       },
       {
@@ -142,21 +160,6 @@ export function BoqTab({ project }: { project: Project }) {
         cell: (entry) => (entry.kind === 'section' ? null : money(entry.kind === 'item' ? entry.row.item.amount : entry.group.amount)),
         footer: money(totals.amount),
       },
-      ...BUDGET_TYPES.map(budgetColumn),
-      {
-        key: 'budgetTotal',
-        header: tr(m.budgetTotal),
-        align: 'end',
-        cell: (entry) => (entry.kind === 'section' ? null : money(entry.kind === 'item' ? entry.row.budgetTotal : entry.group.budget.total)),
-        footer: money(totals.budget),
-      },
-      {
-        key: 'margin',
-        header: tr(m.plannedMargin),
-        align: 'end',
-        cell: (entry) => (entry.kind === 'section' ? null : money(entry.kind === 'item' ? entry.row.plannedMargin : entry.group.plannedMargin)),
-        footer: money(totals.margin),
-      },
       {
         key: 'progress',
         header: tr(vocab.progress),
@@ -184,18 +187,23 @@ export function BoqTab({ project }: { project: Project }) {
         cell: (entry) => (entry.kind === 'section' ? null : money(entry.kind === 'item' ? entry.row.workDone : entry.group.workDone)),
         footer: money(totals.workDone),
       },
+      ...BUDGET_TYPES.map(budgetColumn),
       {
-        key: 'actions',
-        header: '',
-        cell: (entry) =>
-          entry.kind === 'item' ? (
-            <IconButton icon={Pencil} size="sm" label={tr(m.editBoqItem, { code: entry.row.item.code })} onClick={() => setEditing(entry.row.item)} />
-          ) : null,
-        className: 'w-px',
+        key: 'budgetTotal',
+        header: tr(m.budgetTotal),
+        align: 'end',
+        cell: (entry) => (entry.kind === 'section' ? null : money(entry.kind === 'item' ? entry.row.budgetTotal : entry.group.budget.total)),
+        footer: money(totals.budget),
+      },
+      {
+        key: 'margin',
+        header: tr(m.plannedMargin),
+        align: 'end',
+        cell: (entry) => (entry.kind === 'section' ? null : money(entry.kind === 'item' ? entry.row.plannedMargin : entry.group.plannedMargin)),
+        footer: money(totals.margin),
       },
     ];
     return all.filter((column) => {
-      if (column.key === 'actions' && !canEdit) return false;
       // The margin the company plans to make is for the people who price and manage the contract.
       if (column.key === 'margin' && !canManageBoq) return false;
       if (view === 'contract') return CONTRACT_COLUMNS.has(column.key);

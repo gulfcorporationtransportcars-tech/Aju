@@ -30,7 +30,7 @@ type TableRow = { kind: 'item'; key: string; row: BoqBudgetRow } | { kind: 'unal
 const ALERT_RANK = { over_budget: 0, ahead_of_progress: 1, none: 2 } as const;
 
 export function BudgetTab({ project }: { project: Project }) {
-  const { tr, L, lang, money } = useI18n();
+  const { tr, L, lang } = useI18n();
   const data = useConstruction();
   const [params, setParams] = useUrlState();
   const [query, setQuery] = useState('');
@@ -86,7 +86,7 @@ export function BudgetTab({ project }: { project: Project }) {
         header: tr(vocab.boqItem),
         cell: (entry) =>
           entry.kind === 'item' ? (
-            <span className="flex max-w-80 min-w-52 flex-col">
+            <span className="flex max-w-60 min-w-44 flex-col">
               <span>
                 <span className="num font-medium">{entry.row.item.code}</span>
                 <span className="ms-2">{L(entry.row.item, 'description')}</span>
@@ -94,7 +94,7 @@ export function BudgetTab({ project }: { project: Project }) {
               <span className="text-xs text-ink-2">{L(entry.row.item, 'section')}</span>
             </span>
           ) : (
-            <span className="flex max-w-80 min-w-52 flex-col">
+            <span className="flex max-w-60 min-w-44 flex-col">
               <span className="font-medium">{tr(m.unallocatedTitle)}</span>
               <span className="text-xs text-ink-2">{tr(m.unallocatedBody)}</span>
             </span>
@@ -132,15 +132,13 @@ export function BudgetTab({ project }: { project: Project }) {
         header: tr(m.usedVsProgress),
         cell: (entry) =>
           entry.kind === 'item' ? (
-            <CostProgressBars className="min-w-44" usedPct={entry.row.usedPct} progressPct={entry.row.progressPct} alert={entry.row.alert} hasBudget={entry.row.budgetTotal > 0} />
+            <span className="flex min-w-40 flex-col items-start gap-1.5">
+              <CostProgressBars className="w-full" usedPct={entry.row.usedPct} progressPct={entry.row.progressPct} alert={entry.row.alert} hasBudget={entry.row.budgetTotal > 0} />
+              {entry.row.alert ? <BudgetAlertBadge kind={entry.row.alert} size="sm" /> : null}
+            </span>
           ) : null,
-        sortValue: (entry) => (entry.kind === 'item' ? entry.row.aheadPts : null),
-      },
-      {
-        key: 'alert',
-        header: tr(common.status),
-        cell: (entry) => (entry.kind === 'item' ? <BudgetAlertBadge kind={entry.row.alert} size="sm" /> : null),
-        sortValue: (entry) => (entry.kind === 'item' ? ALERT_RANK[entry.row.alert ?? 'none'] : null),
+        // Alerts first (over budget, then ahead of progress), then by how far cost runs ahead.
+        sortValue: (entry) => (entry.kind === 'item' ? ALERT_RANK[entry.row.alert ?? 'none'] * 1000 - entry.row.aheadPts : null),
       },
     ];
   }, [tr, L, totals, showOther]);
@@ -178,7 +176,7 @@ export function BudgetTab({ project }: { project: Project }) {
           label={tr(vocab.variance)}
           value={<Money value={variance} />}
           tone={variance < 0 ? 'bad' : 'good'}
-          hint={variance < 0 ? tr(m.overBy, { amount: money(-variance) }) : tr(m.underBy, { amount: money(variance) })}
+          hint={tr(m.varianceHint)}
         />
         <StatTile
           label={tr(m.alertItems)}
@@ -201,6 +199,7 @@ export function BudgetTab({ project }: { project: Project }) {
       <Panel title={tr(m.tabBudget)} subtitle={tr(m.budgetSubtitle)} padding="none">
         <DataTable
           bare
+          dense
           caption={tr(m.tabBudget)}
           columns={columns}
           rows={rows}

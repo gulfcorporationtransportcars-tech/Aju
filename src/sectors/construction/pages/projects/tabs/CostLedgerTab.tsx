@@ -153,12 +153,6 @@ export function CostLedgerTab({ project }: { project: Project }) {
         sortValue: ({ cost }) => cost.ref,
       },
       {
-        key: 'by',
-        header: tr(m.postedBy),
-        cell: ({ cost }) => <span className="whitespace-nowrap text-ink-2">{userName(cost.createdBy)}</span>,
-        hideBelow: 'xl',
-      },
-      {
         key: 'amount',
         header: tr(common.amountOmr),
         align: 'end',
@@ -167,7 +161,7 @@ export function CostLedgerTab({ project }: { project: Project }) {
         footer: <Money value={total} plain />,
       },
     ],
-    [tr, L, date, path, userName, total],
+    [tr, L, date, path, total],
   );
 
   /* -------------------------------- charts -------------------------------- */
@@ -192,7 +186,7 @@ export function CostLedgerTab({ project }: { project: Project }) {
   return (
     <div className="flex flex-col gap-4">
       {allRows.length > 0 ? (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <ChartCard
             title={tr(m.costByMonth)}
             legend={typeSeries}
