@@ -117,12 +117,6 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
     { key: 'type', header: tr(common.type), cell: ({ customer }) => <CustomerTypeBadge type={customer.type} size="sm" />, sortValue: ({ customer }) => customer.type },
     { key: 'tier', header: tr(m.tier), cell: ({ customer }) => <TierBadge tier={customer.priceTier} size="sm" />, sortValue: ({ customer }) => customer.priceTier, hideBelow: 'lg' },
     {
-      key: 'phone',
-      header: tr(common.phone),
-      cell: ({ customer }) => (customer.phone ? <span className="num">{customer.phone}</span> : <span className="text-ink-3">—</span>),
-      hideBelow: 'xl',
-    },
-    {
       key: 'limit',
       header: tr(t.limitOmr),
       align: 'end',
@@ -138,7 +132,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
         row.outstanding > 0 ? (
           <div>
             <Money value={row.outstanding} plain strong />
-            {row.overdue > 0 ? <p className="text-xs font-medium text-bad">{tr(t.overdueOf, { amount: money(row.overdue) })}</p> : null}
+            {row.overdue > 0 ? <p className="text-xs font-medium whitespace-nowrap text-bad">{tr(t.overdueOf, { amount: money(row.overdue) })}</p> : null}
           </div>
         ) : (
           <span className="text-ink-3">—</span>
@@ -156,7 +150,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
               <Money value={credit.available} plain strong />
               <span className="num text-xs text-ink-2">{tr(t.used, { pct: pct(credit.usagePct, 0) })}</span>
             </div>
-            <ProgressBar value={credit.usagePct} tone={creditTone(credit.usagePct)} size="sm" className="mt-1" label={tr(m.creditUsage, { pct: pct(credit.usagePct, 0) })} />
+            <ProgressBar value={credit.usagePct} tone={creditTone(credit.usagePct)} size="sm" className="mt-1" />
           </div>
         ) : (
           <span className="text-ink-3">—</span>
@@ -167,7 +161,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
       key: 'terms',
       header: tr(vocab.paymentTerms),
       cell: ({ customer }) =>
-        customer.type === 'credit' ? <span className="num">{daysText(customer.paymentTermsDays, lang)}</span> : <span className="text-ink-2">{tr(common.cash)}</span>,
+        customer.type === 'credit' ? <span className="whitespace-nowrap">{daysText(customer.paymentTermsDays, lang)}</span> : <span className="text-ink-2">{tr(common.cash)}</span>,
       sortValue: ({ customer }) => customer.paymentTermsDays,
       hideBelow: 'lg',
     },

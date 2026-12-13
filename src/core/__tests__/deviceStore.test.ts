@@ -673,6 +673,25 @@ describe('device store', () => {
       expect(heard).toEqual([K('scratch')]);
     });
 
+    it('starts again, without saving, when the browser restores a frozen copy of the page', async () => {
+      const device = windowOf();
+      await device.open();
+      device.storage.setItem(K('ledger'), 'as-it-was-when-the-page-was-left');
+      await tick();
+      // Meanwhile the device moved on (another window, or a reset).
+      backend.data.set(K('ledger'), 'what-the-device-holds-now');
+
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: false }));
+      expect(device.reload).not.toHaveBeenCalled();
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+      expect(device.reload).toHaveBeenCalledTimes(1);
+
+      // Whatever the stale page still does before it is replaced is not saved.
+      device.storage.setItem(K('ledger'), 'stale-write');
+      await tick();
+      expect(backend.data.get(K('ledger'))).toBe('what-the-device-holds-now');
+    });
+
     it('ignores messages it does not understand', async () => {
       const device = windowOf();
       await device.open();
@@ -687,39 +706,66 @@ describe('device store', () => {
   });
 
   describe('data left in localStorage by earlier versions', () => {
-    it('moves big keys into the database and cleans localStorage', async () => {
-      localStorage.setItem(K('settings'), '{"state":{"lang":"en"}}');
-      localStorage.setItem(K('auth'), 'users');
-      localStorage.setItem(K('numbering'), 'counters');
-      localStorage.setItem(K('ledger'), 'legacy-ledger');
-      localStorage.setItem(K('construction'), 'legacy-construction');
+    /** What a persisted store looks like in storage. */
+    const saved = (state: unknown, version = 1) => JSON.stringify({ state, version });
+
+    it('moves saved stores and archives into the database and cleans localStorage', async () => {
+      localStorage.setItem(K('settings'), saved({ lang: 'en' }));
+      localStorage.setItem(K('auth'), saved({ users: [] }));
+      localStorage.setItem(K('numbering'), saved({ counters: {} }));
+      localStorage.setItem(K('ledger'), saved({ entries: ['legacy'] }));
+      localStorage.setItem(K('construction'), saved({ invoices: ['legacy'] }, 3));
+      localStorage.setItem(K('reordered'), '{ "version": 2, "state": { "written": "by hand" } }');
       localStorage.setItem(`${COLD_PREFIX}audit-1`, 'legacy-segment');
       localStorage.setItem('not-ours', 'kept');
 
       const device = windowOf();
       await device.open();
 
-      expect(device.storage.getItem(K('ledger'))).toBe('legacy-ledger');
-      expect(device.storage.getItem(K('construction'))).toBe('legacy-construction');
-      expect(backend.data.get(K('ledger'))).toBe('legacy-ledger');
-      expect(backend.data.get(K('construction'))).toBe('legacy-construction');
+      expect(device.storage.getItem(K('ledger'))).toBe(saved({ entries: ['legacy'] }));
+      expect(device.storage.getItem(K('construction'))).toBe(saved({ invoices: ['legacy'] }, 3));
+      expect(backend.data.get(K('ledger'))).toBe(saved({ entries: ['legacy'] }));
+      expect(backend.data.get(K('construction'))).toBe(saved({ invoices: ['legacy'] }, 3));
+      expect(backend.data.has(K('reordered'))).toBe(true);
       expect(backend.data.get(`${COLD_PREFIX}audit-1`)).toBe('legacy-segment');
       expect(backend.transactions).toHaveLength(1); // moved together
       expect(Object.keys(localStorage).sort()).toEqual([K('auth'), K('numbering'), K('settings'), 'not-ours'].sort());
-      expect(device.storage.getItem(K('settings'))).toBe('{"state":{"lang":"en"}}');
-      expect(device.inspector.keys()).toEqual([K('auth'), K('construction'), K('ledger'), K('numbering'), K('settings')]);
+      expect(device.storage.getItem(K('settings'))).toBe(saved({ lang: 'en' }));
+      expect(device.inspector.keys()).toEqual([K('auth'), K('construction'), K('ledger'), K('numbering'), K('reordered'), K('settings')]);
       expect(health.problem()).toBeNull();
     });
 
+    it('leaves alone the small keys a module keeps in localStorage itself', async () => {
+      // The sign-in module reads and writes these directly; they are not saved stores.
+      const own = {
+        [K('last-session')]: JSON.stringify({ userId: 'usr_dh-0001', workspace: 'group', startedAt: '2026-12-12T08:00:00.000Z', method: 'password' }),
+        [K('signed-out')]: JSON.stringify({ userId: 'usr_rc-3002', at: 1 }),
+        [K('auth-throttle')]: JSON.stringify({ 'rc-3002': { fails: 3, lockedUntil: 0, lastFailAt: 1 } }),
+        [K('flag')]: '1',
+      };
+      for (const [key, value] of Object.entries(own)) localStorage.setItem(key, value);
+      localStorage.setItem(K('ledger'), saved({ entries: [] }));
+
+      const device = windowOf();
+      await device.open();
+
+      for (const [key, value] of Object.entries(own)) {
+        expect(localStorage.getItem(key)).toBe(value);
+        expect(backend.data.has(key)).toBe(false);
+      }
+      expect(localStorage.getItem(K('ledger'))).toBeNull();
+      expect(backend.data.has(K('ledger'))).toBe(true);
+    });
+
     it('keeps the database copy when both exist', async () => {
-      backend.data.set(K('ledger'), 'database-ledger');
+      backend.data.set(K('ledger'), saved({ entries: ['database'] }));
       backend.data.set(`${COLD_PREFIX}audit-1`, 'database-segment');
-      localStorage.setItem(K('ledger'), 'stale-local-ledger');
+      localStorage.setItem(K('ledger'), saved({ entries: ['stale-local'] }));
       localStorage.setItem(`${COLD_PREFIX}audit-1`, 'stale-local-segment');
 
       const device = windowOf();
       await device.open();
-      expect(device.storage.getItem(K('ledger'))).toBe('database-ledger');
+      expect(device.storage.getItem(K('ledger'))).toBe(saved({ entries: ['database'] }));
       expect(await device.getCold('audit-1')).toBe('database-segment');
       expect(localStorage.getItem(K('ledger'))).toBeNull();
       expect(localStorage.getItem(`${COLD_PREFIX}audit-1`)).toBeNull();
@@ -727,27 +773,28 @@ describe('device store', () => {
     });
 
     it('serves the data from memory and leaves localStorage alone when the database cannot take it yet', async () => {
-      localStorage.setItem(K('ledger'), 'legacy-ledger');
+      const ledger = saved({ entries: ['legacy'] });
+      localStorage.setItem(K('ledger'), ledger);
       backend.control.failWrites = true;
       const device = windowOf();
       await device.open();
 
       expect(device.backendKind()).toBe('fake');
-      expect(device.storage.getItem(K('ledger'))).toBe('legacy-ledger');
-      expect(localStorage.getItem(K('ledger'))).toBe('legacy-ledger');
+      expect(device.storage.getItem(K('ledger'))).toBe(ledger);
+      expect(localStorage.getItem(K('ledger'))).toBe(ledger);
       expect(health.problem()).toBe('full');
 
       backend.control.failWrites = false;
       device.storage.setItem(K('audit'), 'entry');
       await tick();
-      expect(backend.data.get(K('ledger'))).toBe('legacy-ledger');
+      expect(backend.data.get(K('ledger'))).toBe(ledger);
       expect(health.problem()).toBeNull();
 
       // The next start finds the database copy and removes the leftover.
       const next = windowOf();
       await next.open();
       expect(localStorage.getItem(K('ledger'))).toBeNull();
-      expect(next.storage.getItem(K('ledger'))).toBe('legacy-ledger');
+      expect(next.storage.getItem(K('ledger'))).toBe(ledger);
     });
   });
 
@@ -872,6 +919,25 @@ describe('device store', () => {
       device.storage.setItem(K('ledger'), 'fresh');
       await tick();
       expect(backend.data.get(K('ledger'))).toBe('fresh');
+    });
+
+    it('signs the windows out: the platform keys of sessionStorage go too', async () => {
+      const here = windowOf();
+      const there = windowOf();
+      await Promise.all([here.open(), there.open()]);
+      sessionStorage.setItem(K('session'), '{"userId":"usr_dh-0001"}');
+      sessionStorage.setItem('someone-else', 'kept');
+
+      here.reset(() => {});
+      expect(sessionStorage.getItem(K('session'))).toBeNull();
+      expect(sessionStorage.getItem('someone-else')).toBe('kept');
+
+      // The other window clears its own before it starts again.
+      sessionStorage.setItem(K('session'), '{"userId":"usr_rc-3002"}');
+      await drain();
+      expect(there.reload).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem(K('session'))).toBeNull();
+      sessionStorage.clear();
     });
 
     it('is synchronous in the localStorage fallback', async () => {

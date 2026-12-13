@@ -11,7 +11,7 @@ import { nowISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import type { ISODateTime } from '@/core/types';
 import { Alert, Button, useToast } from '@/core/ui';
-import { countText, ENTRY_COUNT } from '../shared/count';
+import { countText, ENTRY_COUNT, SEGMENT_COUNT } from '../shared/count';
 import { shortHash } from './lib';
 import { m } from './messages';
 
@@ -144,7 +144,7 @@ export function IntegrityBanner() {
         </p>
         {archives.length > 0 ? (
           <p className="mt-1" data-testid="banner-archive-note">
-            {tr(m.archiveVerified, { entries: countText(archivedCount, ENTRY_COUNT, lang), segments: num(archives.length) })}
+            {tr(m.archiveVerified, { entries: countText(archivedCount, ENTRY_COUNT, lang), segments: countText(archives.length, SEGMENT_COUNT, lang) })}
           </p>
         ) : anchorHash !== GENESIS_HASH ? (
           <p className="mt-1">{tr(m.archiveNote, { seq: num(first.seq) })}</p>

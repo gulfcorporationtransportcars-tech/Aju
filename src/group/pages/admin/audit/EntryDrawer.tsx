@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, CircleCheck, CircleX, Lock, ListFilter, UserRound } from 'lucide-react';
-import { GENESIS_HASH, useAudit, verifyAuditChain, type AuditEntry, type AuditMeta } from '@/core/audit';
+import { GENESIS_HASH, verifyAuditChain, type AuditEntry, type AuditMeta } from '@/core/audit';
 import { useAuth } from '@/core/auth';
 import { fiscalYearOf, fiscalYearRange, toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
@@ -22,6 +22,10 @@ import { m } from './messages';
 export interface EntryDrawerProps {
   /** Sequence number of the entry to show. */
   seq: number;
+  /** The entries on screen in chain order: the live trail, preceded by the archive when it is loaded. */
+  chain: readonly AuditEntry[];
+  /** Hash that precedes the first entry of `chain`. */
+  anchorHash: string;
   open: boolean;
   onClose: () => void;
   /** Open another entry of the chain. */
@@ -73,11 +77,9 @@ function Heading({ children }: { children: string }) {
   return <h3 className="mb-3 text-sm font-semibold text-ink">{children}</h3>;
 }
 
-export function EntryDrawer({ seq, open, onClose, onOpen, onFilterActor }: EntryDrawerProps) {
+export function EntryDrawer({ seq, chain: entries, anchorHash, open, onClose, onOpen, onFilterActor }: EntryDrawerProps) {
   const { tr, lang, date, time, num } = useI18n();
   const { path } = useWorkspace();
-  const entries = useAudit((state) => state.entries);
-  const anchorHash = useAudit((state) => state.anchorHash);
   const users = useAuth((state) => state.users);
 
   const found = useMemo(() => {
@@ -208,7 +210,7 @@ export function EntryDrawer({ seq, open, onClose, onOpen, onFilterActor }: Entry
                   const label = metaLabel(key);
                   return {
                     label: label ? (
-                      <span className="flex flex-col">
+                      <span className="flex flex-col items-start">
                         <span className="text-ink">{tr(label)}</span>
                         <span className="num text-xs text-ink-3">{key}</span>
                       </span>

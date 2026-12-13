@@ -7,10 +7,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Banknote,
   CircleCheck,
-  CreditCard,
-  Landmark,
   Minus,
   Plus,
   Printer,
@@ -45,7 +42,6 @@ import {
   Panel,
   SegmentedControl,
   Select,
-  Tabs,
   cn,
   matchesSearch,
   useToast,
@@ -106,8 +102,8 @@ const t = defineMessages({
   pricesAt: { en: 'Prices:', ar: 'الأسعار:' },
   decrease: { en: 'One less', ar: 'إنقاص واحد' },
   increase: { en: 'One more', ar: 'زيادة واحد' },
-  discountShort: { en: 'Disc. %', ar: 'خصم %' },
   payment: { en: 'Payment', ar: 'السداد' },
+  transfer: { en: 'Transfer', ar: 'تحويل' },
   tendered: { en: 'Cash received', ar: 'المبلغ المستلم' },
   tenderedHint: { en: 'Leave empty when the customer pays the exact amount.', ar: 'اتركه فارغاً إذا دفع العميل المبلغ بالضبط.' },
   exact: { en: 'Exact', ar: 'المبلغ بالضبط' },
@@ -357,23 +353,34 @@ export default function CounterPage() {
               </Button>
             </form>
 
-            <Tabs
-              className="mt-3"
-              variant="pills"
-              size="touch"
-              label={tr(t.categories)}
-              value={category}
-              onChange={setCategory}
-              tabs={[
-                { id: 'all' as CategoryFilter, label: tr(t.allCategories), testId: 'category-all' },
-                ...SKU_CATEGORIES.map((value) => ({ id: value as CategoryFilter, label: tr(skuCategoryLabels[value]), testId: `category-${value}` })),
-              ]}
-            />
+            {/* One swipeable row on tablets and phones; wraps where there is room for it. */}
+            <div
+              className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] xl:flex-wrap xl:overflow-visible xl:pb-0 [&::-webkit-scrollbar]:hidden"
+              role="group"
+              aria-label={tr(t.categories)}
+            >
+              {(['all', ...SKU_CATEGORIES] as CategoryFilter[]).map((value) => (
+                <Button
+                  key={value}
+                  size="lg"
+                  variant={category === value ? 'outline' : 'secondary'}
+                  aria-pressed={category === value}
+                  className={cn('shrink-0', category === value && 'bg-accent-soft')}
+                  onClick={() => setCategory(value)}
+                  data-testid={`category-${value}`}
+                >
+                  {value === 'all' ? tr(t.allCategories) : tr(skuCategoryLabels[value])}
+                </Button>
+              ))}
+            </div>
 
             {tiles.length === 0 ? (
               <EmptyState title={tr(t.nothingFound)} description={tr(t.nothingFoundBody)} />
             ) : (
-              <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" data-testid="counter-tiles">
+              <ul
+                className="scrollbar-thin mt-3 grid max-h-[34rem] grid-cols-2 gap-2 overflow-y-auto overscroll-contain pe-1 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                data-testid="counter-tiles"
+              >
                 {tiles.map((sku) => {
                   const out = sku.stockQty <= 0;
                   const unit = tr(unitLabels[sku.baseUnit]);
@@ -431,7 +438,7 @@ export default function CounterPage() {
           </Panel>
         </div>
 
-        <div id={CART_ID} className="flex min-w-0 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-0">
+        <div id={CART_ID} className="flex min-w-0 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-6.5rem)]">
           {lastSale ? (
             <div className="rounded-lg border border-good/25 bg-good-soft p-3.5" role="status" data-testid="last-sale">
               <div className="flex items-start gap-2">
@@ -472,101 +479,113 @@ export default function CounterPage() {
               ) : undefined
             }
             padding="none"
+            className="flex min-h-0 flex-col"
+            bodyClassName="flex min-h-0 flex-1 flex-col"
           >
-            <div className="flex flex-col gap-3 border-b border-line p-4">
-              <Field label={tr(t.customerOptional)} error={preview.customerError && customerId ? tr(errorMessage(preview.customerError)) : undefined}>
-                <Combobox
-                  options={customerOptions}
-                  value={customerId}
-                  onChange={chooseCustomer}
-                  placeholder={tr(t.walkInPlaceholder)}
-                  clearable
-                  inputSize="lg"
-                />
-              </Field>
-              {customerId ? null : (
-                <Field label={tr(t.buyerName)}>
-                  <Input inputSize="lg" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} maxLength={80} name="buyerName" />
+            <div className="scrollbar-thin min-h-0 flex-1 lg:overflow-y-auto lg:overscroll-contain">
+              <div className="flex flex-col gap-3 border-b border-line p-4">
+                <Field label={tr(t.customerOptional)} error={preview.customerError && customerId ? tr(errorMessage(preview.customerError)) : undefined}>
+                  <Combobox
+                    options={customerOptions}
+                    value={customerId}
+                    onChange={chooseCustomer}
+                    placeholder={tr(t.walkInPlaceholder)}
+                    clearable
+                    inputSize="lg"
+                  />
                 </Field>
+                {customerId ? null : (
+                  <Field label={tr(t.buyerName)}>
+                    <Input inputSize="lg" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} maxLength={80} name="buyerName" />
+                  </Field>
+                )}
+                <p className="flex items-center gap-2 text-[13px] text-ink-2">
+                  {tr(t.pricesAt)} <TierBadge tier={tier} size="sm" />
+                </p>
+              </div>
+
+              {lines.length === 0 ? (
+                <EmptyState icon={ShoppingCart} title={tr(t.emptyCart)} description={tr(t.emptyCartBody)} />
+              ) : (
+                <ul className="divide-y divide-line" data-testid="cart-lines">
+                  {lines.map((line) => {
+                    const sku = line.skuId ? skuById.get(line.skuId) : undefined;
+                    if (!sku || !line.unit) return null;
+                    return (
+                      <CartLine
+                        key={line.key}
+                        line={line}
+                        sku={sku}
+                        row={rows.get(line.key)}
+                        price={listPrice(sku, line.unit, tier)}
+                        onChange={(change) => patch(line.key, change)}
+                        onUnit={(unit) => patch(line.key, { unit, unitPrice: listPrice(sku, unit, tier), priceEdited: false })}
+                        onRemove={() => setLines((current) => current.filter((item) => item.key !== line.key))}
+                      />
+                    );
+                  })}
+                </ul>
               )}
-              <p className="flex items-center gap-2 text-[13px] text-ink-2">
-                {tr(t.pricesAt)} <TierBadge tier={tier} size="sm" />
-              </p>
+
+              {lines.length > 0 ? (
+                <div className="flex flex-col gap-4 border-t border-line p-4">
+                  <TotalsBlock totals={preview.totals} />
+
+                  <fieldset className="flex flex-col gap-3">
+                    <legend className="mb-2 text-sm font-semibold text-ink">{tr(t.payment)}</legend>
+                    <SegmentedControl
+                      block
+                      size="touch"
+                      label={tr(common.paymentMethod)}
+                      value={method}
+                      onChange={setMethod}
+                      options={[
+                        { value: 'cash', label: tr(paymentMethodLabels.cash), testId: 'pay-cash' },
+                        { value: 'card', label: tr(paymentMethodLabels.card), testId: 'pay-card' },
+                        { value: 'bank_transfer', label: tr(t.transfer), testId: 'pay-transfer' },
+                      ]}
+                    />
+                    {method === 'cash' ? (
+                      <>
+                        <Field label={tr(t.tendered)} hint={tenderShort ? undefined : tr(t.tenderedHint)} error={tenderShort ? tr(errorMessage('insufficient_tender')) : undefined}>
+                          <MoneyInput value={tendered} onChange={setTendered} inputSize="lg" name="tendered" />
+                        </Field>
+                        <div className="flex flex-wrap gap-2">
+                          <Button size="lg" onClick={() => setTendered(total)}>
+                            {tr(t.exact)}
+                          </Button>
+                          {cashSuggestions(total).map((value) => (
+                            <Button key={value} size="lg" onClick={() => setTendered(value)}>
+                              <span className="num">{money(value)}</span>
+                            </Button>
+                          ))}
+                        </div>
+                        {tendered !== null && !tenderShort ? (
+                          <p className="flex items-baseline justify-between gap-3 rounded-md bg-accent-soft px-3 py-2.5 text-accent-ink" data-testid="change-due">
+                            <span className="text-sm font-medium">{tr(t.changeDue)}</span>
+                            <Money value={tendered - total} strong className="text-lg" />
+                          </p>
+                        ) : null}
+                      </>
+                    ) : (
+                      <Field label={tr(t.reference)}>
+                        <Input ltr inputSize="lg" value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} name="reference" />
+                      </Field>
+                    )}
+                  </fieldset>
+
+                </div>
+              ) : null}
             </div>
 
-            {lines.length === 0 ? (
-              <EmptyState icon={ShoppingCart} title={tr(t.emptyCart)} description={tr(t.emptyCartBody)} />
-            ) : (
-              <ul className="divide-y divide-line" data-testid="cart-lines">
-                {lines.map((line) => {
-                  const sku = line.skuId ? skuById.get(line.skuId) : undefined;
-                  if (!sku || !line.unit) return null;
-                  return (
-                    <CartLine
-                      key={line.key}
-                      line={line}
-                      sku={sku}
-                      row={rows.get(line.key)}
-                      price={listPrice(sku, line.unit, tier)}
-                      onChange={(change) => patch(line.key, change)}
-                      onUnit={(unit) => patch(line.key, { unit, unitPrice: listPrice(sku, unit, tier), priceEdited: false })}
-                      onRemove={() => setLines((current) => current.filter((item) => item.key !== line.key))}
-                    />
-                  );
-                })}
-              </ul>
-            )}
-
             {lines.length > 0 ? (
-              <div className="flex flex-col gap-4 border-t border-line p-4">
-                <TotalsBlock totals={preview.totals} />
-
-                <fieldset className="flex flex-col gap-3">
-                  <legend className="mb-2 text-sm font-semibold text-ink">{tr(t.payment)}</legend>
-                  <SegmentedControl
-                    block
-                    size="touch"
-                    label={tr(common.paymentMethod)}
-                    value={method}
-                    onChange={setMethod}
-                    options={[
-                      { value: 'cash', label: tr(paymentMethodLabels.cash), icon: Banknote, testId: 'pay-cash' },
-                      { value: 'card', label: tr(paymentMethodLabels.card), icon: CreditCard, testId: 'pay-card' },
-                      { value: 'bank_transfer', label: tr(common.bankTransfer), icon: Landmark, testId: 'pay-transfer' },
-                    ]}
-                  />
-                  {method === 'cash' ? (
-                    <>
-                      <Field label={tr(t.tendered)} hint={tenderShort ? undefined : tr(t.tenderedHint)} error={tenderShort ? tr(errorMessage('insufficient_tender')) : undefined}>
-                        <MoneyInput value={tendered} onChange={setTendered} inputSize="lg" name="tendered" />
-                      </Field>
-                      <div className="flex flex-wrap gap-2">
-                        <Button size="lg" onClick={() => setTendered(total)}>
-                          {tr(t.exact)}
-                        </Button>
-                        {cashSuggestions(total).map((value) => (
-                          <Button key={value} size="lg" onClick={() => setTendered(value)}>
-                            <span className="num">{money(value)}</span>
-                          </Button>
-                        ))}
-                      </div>
-                      {tendered !== null && !tenderShort ? (
-                        <p className="flex items-baseline justify-between gap-3 rounded-md bg-accent-soft px-3 py-2.5 text-accent-ink" data-testid="change-due">
-                          <span className="text-sm font-medium">{tr(t.changeDue)}</span>
-                          <Money value={tendered - total} strong className="text-lg" />
-                        </p>
-                      ) : null}
-                    </>
-                  ) : (
-                    <Field label={tr(t.reference)}>
-                      <Input ltr inputSize="lg" value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} name="reference" />
-                    </Field>
-                  )}
-                </fieldset>
-
+              <div className="flex flex-col gap-3 border-t border-line p-4">
                 {preview.stockError ? <Alert tone="bad">{tr(errorMessage(preview.stockError))}</Alert> : null}
                 {error ? <Alert tone="bad">{error}</Alert> : null}
-
+                <p className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm font-medium text-ink-2">{tr(preview.totals.ratePct > 0 ? common.totalInclVat : common.total)}</span>
+                  <Money value={total} strong className="text-xl" />
+                </p>
                 <Button variant="primary" size="touch" block icon={CircleCheck} disabled={!canComplete} onClick={complete} data-testid="complete-sale">
                   {tr(t.complete)}
                 </Button>
@@ -680,6 +699,10 @@ function CartLine({ line, sku, row, price, onChange, onUnit, onRemove }: CartLin
           />
           <IconButton icon={Plus} size="lg" variant="secondary" label={`${tr(t.increase)}: ${name}`} onClick={() => onChange({ qty: roundQty(qty + 1) })} />
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] text-ink-2">{tr(common.discount)}</span>
         <NumberInput
           className="w-24"
           inputSize="lg"
@@ -689,7 +712,7 @@ function CartLine({ line, sku, row, price, onChange, onUnit, onRemove }: CartLin
           max={100}
           decimals={2}
           suffix="%"
-          placeholder={tr(t.discountShort)}
+          placeholder="0"
           aria-label={`${tr(m.discountPct)}: ${name}`}
         />
         <p className="ms-auto text-base font-semibold text-ink" data-testid={`cart-amount-${sku.code}`}>

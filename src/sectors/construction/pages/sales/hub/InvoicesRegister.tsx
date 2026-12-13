@@ -18,7 +18,7 @@ import {
   type InvoiceStatus,
   type SalesInvoice,
 } from '@/sectors/construction/data';
-import { InvoiceBadge, InvoiceKindBadge } from '../components/badges';
+import { InvoiceBadge } from '../components/badges';
 import { csvAmount, customerSearchText } from '../lib';
 import { m } from '../messages';
 
@@ -29,6 +29,7 @@ const t = defineMessages({
   filterKind: { en: 'Filter by sale type', ar: 'تصفية حسب نوع البيع' },
   emptyTitle: { en: 'No invoices yet', ar: 'لا توجد فواتير بعد' },
   emptyBody: { en: 'Invoices appear here when an order is invoiced or a counter sale is completed.', ar: 'تظهر الفواتير هنا عند فوترة أمر بيع أو إتمام بيع من المعرض.' },
+  dueOn: { en: 'Due {date}', ar: 'تستحق {date}' },
   noneMatch: { en: 'No invoices match these filters', ar: 'لا توجد فواتير مطابقة لهذه التصفية' },
 });
 
@@ -78,26 +79,32 @@ export function InvoicesRegister({ invoices, customers, canSell, onPay }: Invoic
       sortValue: (row) => row.number,
     },
     { key: 'date', header: tr(common.date), cell: (row) => <span className="tabular whitespace-nowrap">{date(row.date)}</span>, sortValue: (row) => row.date },
-    { key: 'kind', header: tr(t.kind), cell: (row) => <InvoiceKindBadge kind={row.kind} size="sm" />, sortValue: (row) => row.kind, hideBelow: 'lg' },
     {
       key: 'customer',
       header: tr(common.customer),
-      cell: (row) => <span className="block max-w-56 truncate">{buyerOf(row)}</span>,
+      cell: (row) => (
+        <div className="max-w-56">
+          <p className="truncate" dir="auto">
+            {buyerOf(row)}
+          </p>
+          <p className="text-xs text-ink-2">{tr(invoiceKindLabels[row.kind])}</p>
+        </div>
+      ),
       sortValue: (row) => buyerOf(row),
     },
     {
-      key: 'due',
-      header: tr(common.dueDate),
-      cell: (row) =>
-        row.paymentType === 'credit' ? (
-          <span className="tabular whitespace-nowrap">{date(row.dueDate)}</span>
-        ) : (
-          <span className="text-ink-2">{tr(m.cashInvoice)}</span>
-        ),
-      sortValue: (row) => row.dueDate,
-      hideBelow: 'md',
+      key: 'status',
+      header: tr(common.status),
+      cell: (row) => (
+        <div className="flex flex-col items-start gap-0.5">
+          <InvoiceBadge invoice={row} size="sm" />
+          {row.paymentType === 'credit' && invoiceBalance(row) > 0 ? (
+            <span className="text-xs whitespace-nowrap text-ink-2">{tr(t.dueOn, { date: date(row.dueDate) })}</span>
+          ) : null}
+        </div>
+      ),
+      sortValue: (row) => (row.paymentType === 'credit' && invoiceBalance(row) > 0 ? row.dueDate : `z${invoiceDisplayStatus(row, today)}`),
     },
-    { key: 'status', header: tr(common.status), cell: (row) => <InvoiceBadge invoice={row} size="sm" />, sortValue: (row) => invoiceDisplayStatus(row, today) },
     {
       key: 'total',
       header: tr(m.totalOmr),
@@ -105,15 +112,6 @@ export function InvoicesRegister({ invoices, customers, canSell, onPay }: Invoic
       cell: (row) => <Money value={row.totals.total} plain className={row.status === 'void' ? 'text-ink-3 line-through' : undefined} />,
       sortValue: (row) => row.totals.total,
       footer: <Money value={sum((invoice) => invoice.totals.total)} plain />,
-    },
-    {
-      key: 'paid',
-      header: tr(m.paidOmr),
-      align: 'end',
-      cell: (row) => <Money value={row.paidAmount} plain />,
-      sortValue: (row) => row.paidAmount,
-      footer: <Money value={sum((invoice) => invoice.paidAmount)} plain />,
-      hideBelow: 'lg',
     },
     {
       key: 'balance',

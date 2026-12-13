@@ -1,112 +1,37 @@
 /**
  * Persistence layer conventions.
  *
- * Every store is a Zustand store persisted to `localStorage` under the
- * `darwas:v1:<name>` key. This file is the only place that knows the storage
- * backend — swap `storage` here to move the data layer to IndexedDB, a
- * desktop (Electron/Tauri) file store or a remote API cache.
+ * Every store is a Zustand store persisted under the `darwas:v1:<name>` key
+ * through the device store (`deviceStore.ts`): the device database
+ * (IndexedDB) when it is open, `localStorage` otherwise — and always
+ * `localStorage` for the three small stores `settings`, `auth` and
+ * `numbering`. Stores still hydrate synchronously while their module is
+ * imported; `main.tsx` opens the device store before it imports the app.
+ *
+ * This file and `deviceStore.ts` are the only places that know the storage
+ * backend — swap the backend there to move the data layer to a desktop
+ * (Electron/Tauri) file store or a remote API cache.
  */
 import { useSyncExternalStore } from 'react';
-import { createJSONStorage, type PersistOptions, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, type PersistOptions } from 'zustand/middleware';
+import { deviceStorage, resetDeviceStore, subscribeDeviceKeys } from './deviceStore';
+import { storageProblem, subscribeStorageProblem, type StorageProblem } from './storageHealth';
 
 export const STORAGE_PREFIX = 'darwas:v1:';
 
 /* ------------------------------ storage health ---------------------------- */
 
 /**
- * `full`: the browser refused a write (quota exceeded), so recent changes are
- * held in memory only. `unavailable`: storage is disabled (private mode), so
- * nothing survives a reload.
+ * `full`: the device refused a write (quota exceeded, database closed), so
+ * recent changes are held in memory only. `unavailable`: storage is disabled
+ * (private mode), so nothing survives a reload.
  */
-export type StorageProblem = 'full' | 'unavailable';
-
-let problem: StorageProblem | null = null;
-const problemListeners = new Set<() => void>();
-
-function reportProblem(next: StorageProblem | null): void {
-  if (problem === next) return;
-  problem = next;
-  problemListeners.forEach((listener) => listener());
-}
-
-/** The current storage problem, or `null` when writes are reaching the device. */
-export function storageProblem(): StorageProblem | null {
-  return problem;
-}
-
-export function subscribeStorageProblem(listener: () => void): () => void {
-  problemListeners.add(listener);
-  return () => problemListeners.delete(listener);
-}
+export type { StorageProblem };
+export { storageProblem, subscribeStorageProblem };
 
 /** React hook over {@link storageProblem}; the shell shows a warning while it is set. */
 export function useStorageProblem(): StorageProblem | null {
   return useSyncExternalStore(subscribeStorageProblem, storageProblem, () => null);
-}
-
-/**
- * Wrap a `Storage` so a refused write never throws into the middle of a store
- * action: the in-memory state stays authoritative and the problem is reported.
- */
-function guardStorage(storage: Storage): StateStorage {
-  return {
-    getItem: (key) => {
-      try {
-        return storage.getItem(key);
-      } catch {
-        return null;
-      }
-    },
-    setItem: (key, value) => {
-      try {
-        storage.setItem(key, value);
-        if (problem === 'full') reportProblem(null);
-      } catch {
-        reportProblem('full');
-      }
-    },
-    removeItem: (key) => {
-      try {
-        storage.removeItem(key);
-      } catch {
-        /* nothing to remove from an unavailable store */
-      }
-    },
-  };
-}
-
-const memoryStore = new Map<string, string>();
-const memoryStorage: Storage = {
-  get length() {
-    return memoryStore.size;
-  },
-  clear: () => memoryStore.clear(),
-  getItem: (key) => memoryStore.get(key) ?? null,
-  key: (index) => Array.from(memoryStore.keys())[index] ?? null,
-  removeItem: (key) => void memoryStore.delete(key),
-  setItem: (key, value) => void memoryStore.set(key, value),
-};
-
-function resolveStorage(): Storage {
-  let local: Storage | null = null;
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) local = window.localStorage;
-  } catch {
-    /* private mode / storage disabled → fall back to memory */
-  }
-  if (!local) {
-    if (typeof window !== 'undefined') reportProblem('unavailable');
-    return memoryStorage;
-  }
-  try {
-    const probe = `${STORAGE_PREFIX}__probe`;
-    local.setItem(probe, '1');
-    local.removeItem(probe);
-  } catch {
-    // Readable but full: keep reading what is saved; refused writes are reported by the guard.
-    reportProblem('full');
-  }
-  return local;
 }
 
 /**
@@ -120,6 +45,10 @@ function resolveStorage(): Storage {
  *
  * Bump `version` whenever the persisted shape changes; old data is then
  * discarded and the store re-seeds (unless you pass a `migrate` function).
+ *
+ * A write never throws into a store action: the in-memory state stays
+ * authoritative, and a write the device refuses is reported through
+ * {@link storageProblem}.
  */
 export function persistConfig<S, P = S>(
   name: string,
@@ -133,7 +62,7 @@ export function persistConfig<S, P = S>(
   const config: PersistOptions<S, P> = {
     name: `${STORAGE_PREFIX}${name}`,
     version,
-    storage: createJSONStorage<P>(() => guardStorage(resolveStorage())),
+    storage: createJSONStorage<P>(() => deviceStorage),
   };
   if (partialize) config.partialize = partialize;
   config.migrate =
@@ -152,24 +81,30 @@ interface PersistApi {
 /**
  * Keep a persisted store in sync between browser tabs / windows on the same
  * device (e.g. the POS in one window and the Kitchen Display in another).
+ * Follows both homes of a store: the `storage` event for `localStorage` keys
+ * and the device store's notifications for database keys.
  */
 export function syncAcrossTabs(store: PersistApi): () => void {
   if (typeof window === 'undefined') return () => {};
-  const handler = (event: StorageEvent) => {
-    if (event.key && event.key === store.persist.getOptions().name) void store.persist.rehydrate();
+  const follow = (key: string | null) => {
+    if (key && key === store.persist.getOptions().name) void store.persist.rehydrate();
   };
-  window.addEventListener('storage', handler);
-  return () => window.removeEventListener('storage', handler);
+  const onStorage = (event: StorageEvent) => follow(event.key);
+  window.addEventListener('storage', onStorage);
+  const stopDevice = subscribeDeviceKeys(follow);
+  return () => {
+    window.removeEventListener('storage', onStorage);
+    stopDevice();
+  };
 }
 
-/** Wipe all platform data and reload into a freshly seeded demo environment. */
+/**
+ * Wipe all platform data — `localStorage`, the device database and its
+ * archives — and reload into a freshly seeded demo environment. Other
+ * windows of the device start again too.
+ */
 export function resetDemoData(redirectTo = '/'): void {
-  const storage = resolveStorage();
-  const keys: string[] = [];
-  for (let i = 0; i < storage.length; i++) {
-    const key = storage.key(i);
-    if (key && key.startsWith('darwas:')) keys.push(key);
-  }
-  keys.forEach((key) => storage.removeItem(key));
-  if (typeof window !== 'undefined') window.location.assign(redirectTo);
+  resetDeviceStore(() => {
+    if (typeof window !== 'undefined') window.location.assign(redirectTo);
+  });
 }

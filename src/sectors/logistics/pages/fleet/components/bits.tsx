@@ -42,6 +42,13 @@ import {
 import { serviceProgressPct } from '../lib';
 import { m } from '../messages';
 
+/**
+ * Two stacked lines in a numeric (`align: 'end'`) table column. Numbers are
+ * written left-to-right in both languages, so the stack sits flush right in
+ * both: the inline end in English and the inline start in Arabic.
+ */
+export const STACK_END = 'flex flex-col whitespace-nowrap ltr:items-end rtl:items-start';
+
 /** A vehicle's plate in the interface language, kept left-to-right. */
 export function Plate({ vehicle, className }: { vehicle: Pick<Vehicle, 'plate_ar' | 'plate_en'>; className?: string }) {
   const { L } = useI18n();
@@ -157,23 +164,57 @@ export function ServiceProgress({ vehicle, service, className }: { vehicle: Pick
   );
 }
 
+/** A corridor node's name without its bracketed qualifier: "Muscat (Rusayl logistics)" becomes "Muscat". */
+const shortName = (name: string): string => name.replace(/\s*\([^)]*\)\s*$/u, '').trim() || name;
+
 /** Localised name of a corridor node (the id itself when the node is unknown). */
-export function usePlaceName(): (id: string | null | undefined) => string {
+export function usePlaceName(): (id: string | null | undefined, short?: boolean) => string {
   const { L } = useI18n();
-  return (id) => {
+  return (id, short = false) => {
     const location = getLocation(id);
-    return location ? L(location) : (id ?? '');
+    if (!location) return id ?? '';
+    return short ? shortName(L(location)) : L(location);
   };
 }
 
-/** Origin, a direction arrow that mirrors in Arabic, destination. */
-export function RouteLabel({ originId, destinationId, className }: { originId: string; destinationId: string; className?: string }) {
+/**
+ * Origin, a direction arrow that mirrors in Arabic, destination. `short` drops
+ * bracketed qualifiers; `wrap` lets long names run onto a second line instead
+ * of being cut.
+ */
+export function RouteLabel({
+  originId,
+  destinationId,
+  short = false,
+  wrap = false,
+  className,
+}: {
+  originId: string;
+  destinationId: string;
+  short?: boolean;
+  wrap?: boolean;
+  className?: string;
+}) {
   const { tr } = useI18n();
   const place = usePlaceName();
-  const origin = place(originId);
-  const destination = place(destinationId);
+  const origin = place(originId, short);
+  const destination = place(destinationId, short);
+  if (wrap) {
+    return (
+      <span className={cn('relative min-w-0', className)}>
+        {origin}
+        <ArrowRight className="rtl-flip mx-1 inline-block size-3.5 shrink-0 align-[-0.15em] text-ink-3" aria-hidden="true" />
+        <span className="sr-only"> {tr(m.to)} </span>
+        {destination}
+      </span>
+    );
+  }
   return (
-    <span className={cn('inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle', className)} title={tr(m.routeFromTo, { from: origin, to: destination })}>
+    <span
+      // `relative` keeps the screen-reader-only word inside a horizontally scrolling table instead of widening the page.
+      className={cn('relative inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle', className)}
+      title={tr(m.routeFromTo, { from: place(originId), to: place(destinationId) })}
+    >
       <span className="min-w-0 truncate">{origin}</span>
       <ArrowRight className="rtl-flip size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
       <span className="sr-only">{tr(m.to)}</span>

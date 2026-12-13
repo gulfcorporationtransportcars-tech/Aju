@@ -4,7 +4,7 @@ import { CircleCheck } from 'lucide-react';
 import { MIN_PASSWORD_LENGTH, resetPassword, type User, type UserAdminError } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import { Alert, Button, Modal, useToast } from '@/core/ui';
+import { Alert, Button, Modal } from '@/core/ui';
 import { CredentialsCard } from './CredentialsCard';
 import { adminErrorField, adminErrorMessage } from './lib';
 import { m } from './messages';
@@ -14,7 +14,6 @@ const FORM_ID = 'password-reset-form';
 
 export function PasswordDialog({ user, open, onClose }: { user: User; open: boolean; onClose: () => void }) {
   const { tr, L } = useI18n();
-  const toast = useToast();
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [edited, setEdited] = useState(false);
@@ -36,7 +35,7 @@ export function PasswordDialog({ user, open, onClose }: { user: User; open: bool
     if (tooShort) return;
     const result = resetPassword(user.id, password);
     if (!result.ok) return setRefused(result.error);
-    toast.success(tr(m.passwordReset, { name: L(user) }));
+    // The dialog itself confirms and shows the new password once; a toast would cover its button on a phone.
     setDone(true);
   };
 

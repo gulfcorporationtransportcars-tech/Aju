@@ -1,5 +1,5 @@
 /** Shared hooks of the billing module: the signed-in role's permissions, joined rows and small formatters. */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useHasRole } from '@/core/auth';
 import { arabicDays, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
@@ -62,4 +62,15 @@ export function useTripsById(): Map<string, Trip> {
 export function useVehiclesById(): Map<string, Vehicle> {
   const vehicles = useLogistics((state) => state.vehicles);
   return useMemo(() => new Map(vehicles.map((vehicle) => [vehicle.id, vehicle])), [vehicles]);
+}
+
+/**
+ * Which fields of a form the user has already worked on. A required field is only called out as
+ * missing once it was touched; the submit button stays disabled while anything is invalid.
+ */
+export function useTouched<K extends string>(): { touched: (field: K) => boolean; touch: (field: K) => void } {
+  const [fields, setFields] = useState<ReadonlySet<K>>(() => new Set());
+  const touch = useCallback((field: K) => setFields((current) => (current.has(field) ? current : new Set(current).add(field))), []);
+  const touched = useCallback((field: K) => fields.has(field), [fields]);
+  return { touched, touch };
 }

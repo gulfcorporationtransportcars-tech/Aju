@@ -6,6 +6,7 @@
  */
 import type { Role } from '@/core/auth';
 import { addDays, currentFiscalYear, endOfMonth, fiscalYearOf, monthKey, startOfMonth } from '@/core/date';
+import { formatAmount } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import {
   ALL_TIME,
@@ -43,6 +44,9 @@ import {
  * and workshop registers (the fleet roles plus the freight accountant).
  */
 export const FLEET_COST_ROLES: readonly Role[] = [...LOGISTICS_ROLES.fleet, 'logistics_accountant'];
+
+/** An amount for a CSV cell: rials with exactly three decimals and no thousands separator. */
+export const csvMoney = (baisa: Baisa): string => formatAmount(baisa, { grouping: false });
 
 /* --------------------------------- periods --------------------------------- */
 

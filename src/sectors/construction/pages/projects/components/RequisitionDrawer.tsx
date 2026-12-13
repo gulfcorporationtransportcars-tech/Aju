@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Ban, Check, PackageCheck, PackageOpen, Printer, X } from 'lucide-react';
 import { daysBetween, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
+import { formatAmount } from '@/core/money';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import {
@@ -121,7 +122,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
       key: 'material',
       header: tr(m.material),
       cell: ({ line }) => (
-        <span className="flex max-w-72 min-w-44 flex-col">
+        <span className="flex max-w-64 min-w-40 flex-col">
           <span>{L(line)}</span>
           <Link to={path(`catalog/${line.skuId}`)} className="num w-fit text-xs text-accent-ink hover:underline">
             {line.skuCode}
@@ -149,12 +150,16 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
               </span>
             ),
           },
-          { key: 'unitCost', header: tr(m.avgCostNow), align: 'end', cell: (row) => <Money value={row.unitCost} plain />, hideBelow: 'sm' },
           {
             key: 'cost',
             header: tr(m.estimatedCost),
             align: 'end',
-            cell: (row) => <Money value={row.estimatedCost} plain />,
+            cell: (row) => (
+              <span className="flex flex-col ltr:items-end rtl:items-start">
+                <Money value={row.estimatedCost} plain />
+                <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.atAvgCost, { amount: ltr(formatAmount(row.unitCost)) })}</span>
+              </span>
+            ),
             footer: <Money value={estimate.estimatedCost} plain />,
           },
         ] satisfies Column<EstimateLine>[])
@@ -171,7 +176,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
           return (
             <span className="flex max-w-64 min-w-40 flex-col">
               <span>{line ? L(line) : row.skuId}</span>
-              <span className="num text-xs text-ink-2">{line?.skuCode}</span>
+              <span className="num self-start text-xs text-ink-2">{line?.skuCode}</span>
             </span>
           );
         },
@@ -187,9 +192,9 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
         header: tr(m.stockBeforeAfter),
         align: 'end',
         cell: (row) => (
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap" dir="ltr">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span className="num text-ink-2">{formatQty(row.stockBefore)}</span>
-            <ArrowRight className="size-3 shrink-0 text-ink-3" aria-label={tr(common.to)} />
+            <ArrowRight className="rtl-flip size-3 shrink-0 text-ink-3" aria-label={tr(common.to)} />
             <span className="num font-medium">{formatQty(row.stockAfter)}</span>
           </span>
         ),
@@ -333,7 +338,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
                 value: (
                   <span>
                     {userName(requisition.requestedBy)}
-                    <span className="num ms-2 font-normal text-ink-2">{date(requisition.date, 'short')}</span>
+                    <span className="tabular ms-2 font-normal text-ink-2">{date(requisition.date, 'short')}</span>
                   </span>
                 ),
               },
@@ -341,7 +346,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
                 label: tr(vocab.neededBy),
                 value: (
                   <span className="inline-flex flex-wrap items-center gap-2">
-                    <span className="num">{date(requisition.neededBy)}</span>
+                    <span className="tabular">{date(requisition.neededBy)}</span>
                     {lateDays > 0 ? (
                       <Badge tone="bad" size="sm">
                         {lateDays === 1 ? tr(m.neededLateOne) : tr(m.neededLate, { days: dayCount(lateDays) })}
@@ -393,7 +398,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
                       size="sm"
                       value={budgetUsedPct}
                       tone={overrun > 0 ? 'bad' : budgetUsedPct >= 90 ? 'warn' : 'accent'}
-                      label={`${tr(m.materialBudget, { code: estimate.budget.item.code })} ${ltr(formatPct(budgetUsedPct))}`}
+                      label={`${tr(m.materialBudget, { code: estimate.budget.item.code })} ${formatPct(budgetUsedPct)}`}
                     />
                     <KeyValue
                       className="mt-1"

@@ -60,18 +60,27 @@ syncAcrossTabs(useRestaurant);
 
 /**
  * The POS and the kitchen display are two windows writing the same stored
- * state. The storage event that brings one window's change to the other
+ * state. The notification that brings one window's change to the other
  * arrives a moment later, so an action taken in that moment would be computed
  * on stale data and overwrite what the other window just saved (a bump
- * undoing a payment). To close that gap every committed action stamps a small
+ * undoing a payment). Every committed action therefore stamps a small
  * revision marker next to the stored state; before an action runs, the window
  * reads the marker and, when another window has committed since it last
  * looked, loads the stored state first.
  *
- * The marker goes through the store's own storage adapter. While the storage
- * is unavailable or full (`storageProblem()`), or with an asynchronous
- * storage, nothing is stamped or reloaded: the window keeps working on its
- * in-memory state, which is then the only complete copy.
+ * The marker goes through the store's own storage adapter, so how much this
+ * closes the gap depends on where the device keeps the data:
+ *
+ *  - on `localStorage` (which every window reads synchronously) the other
+ *    window's state is loaded before the action runs — the gap is closed;
+ *  - in the device database the marker reaches this window together with the
+ *    state it belongs to, so nothing more can be loaded early and the check
+ *    costs nothing; closing the gap there needs the storage layer itself to
+ *    share a revision synchronously between windows.
+ *
+ * While the storage is unavailable or full (`storageProblem()`) nothing is
+ * stamped or reloaded: the window keeps working on its in-memory state,
+ * which is then the only complete copy.
  */
 interface MarkerStorage {
   getItem(name: string): unknown;
@@ -93,6 +102,10 @@ function readMarker(): string | null {
 }
 
 let seenMarker: string | null = readMarker();
+// Whatever loads the stored state (a change another window announced, a reload on demand) brings its marker along.
+useRestaurant.persist.onFinishHydration(() => {
+  seenMarker = readMarker();
+});
 
 /**
  * Before an action: if another window has committed since this one last

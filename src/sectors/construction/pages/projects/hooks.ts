@@ -3,8 +3,9 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { hasRole, isManager, useAuth, useCurrentUser, type Role } from '@/core/auth';
 import { arabicDays } from '@/core/date';
-import { useI18n } from '@/core/i18n';
+import { useI18n, type Msg } from '@/core/i18n';
 import { CAN } from '@/sectors/construction/data';
+import { arabicMonths } from './lib';
 
 /** What the signed-in role may do on these screens — the same role lists the store actions enforce. */
 export interface ProjectPermissions {
@@ -88,4 +89,16 @@ export function useUrlState(): [URLSearchParams, (patch: Record<string, string |
 export function useDayCount(): (count: number) => string {
   const { lang } = useI18n();
   return useCallback((count) => (lang === 'ar' ? arabicDays(count) : count === 1 ? '1 day' : `${count} days`), [lang]);
+}
+
+/** "12 months" / "12 شهراً" with the correct Arabic plural. */
+export function useMonthCount(): (count: number) => string {
+  const { lang } = useI18n();
+  return useCallback((count) => (lang === 'ar' ? arabicMonths(count) : count === 1 ? '1 month' : `${count} months`), [lang]);
+}
+
+/** A counted phrase: the singular message for exactly one, otherwise the plural message with `{n}`. */
+export function useCounted(): (count: number, one: Msg, many: Msg) => string {
+  const { tr } = useI18n();
+  return useCallback((count, one, many) => (count === 1 ? tr(one) : tr(many, { n: count })), [tr]);
 }

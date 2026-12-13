@@ -218,7 +218,8 @@ export default function ReceivablesPage() {
           <BarChart
             data={chartData}
             series={series}
-            height={220}
+            orientation="horizontal"
+            showValues
             legend={false}
             valueFormat={formatAxisOMR}
             tooltipFormat={money}

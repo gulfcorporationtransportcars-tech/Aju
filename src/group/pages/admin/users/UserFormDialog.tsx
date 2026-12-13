@@ -164,7 +164,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
       ...(pin ? { pin } : {}),
     });
     if (!result.ok) return setRefused(result.error);
-    toast.success(tr(m.userAdded));
+    // No toast here: the dialog turns into the confirmation, and on a phone a toast would cover its buttons.
     setCreated({ user: result.value, password: values.password, ...(pin ? { pin } : {}) });
   };
 

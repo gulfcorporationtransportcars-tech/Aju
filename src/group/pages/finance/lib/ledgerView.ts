@@ -11,7 +11,7 @@ import { isISODate } from './period';
 import { categoryLabel, LEDGER_KINDS } from './pnl';
 
 export type LedgerSource = LedgerEntry['source'];
-export const LEDGER_SOURCES: readonly LedgerSource[] = ['baseline', 'seed', 'live'];
+export const LEDGER_SOURCES: readonly LedgerSource[] = ['baseline', 'seed', 'live', 'compaction'];
 
 /** A ledger kind, or `cost` for both cost kinds together (direct costs and overheads). */
 export type KindFilter = LedgerKind | 'cost';
@@ -169,6 +169,8 @@ export function categoryOptions(
 const REF_TYPE_LABELS: Record<string, Msg> = {
   monthly_summary: { en: 'Monthly summary', ar: 'ملخص شهري' },
   daily_sales_summary: { en: 'Daily sales summary', ar: 'ملخص المبيعات اليومي' },
+  // written by the ledger itself when it folds a day's receipts into one posting
+  daily_summary: { en: 'Daily summary', ar: 'ملخص يومي' },
   // logistics
   freight_invoice: { en: 'Freight tax invoice', ar: 'فاتورة شحن ضريبية' },
   fuel_log: { en: 'Fuel fill-up', ar: 'تعبئة وقود' },
@@ -232,6 +234,17 @@ export function dimensionInfo(entry: Pick<LedgerEntry, 'dimension' | 'sector' | 
     return { kind: 'truck', code: value, name: value };
   }
   return { kind: 'other', code: value, name: value };
+}
+
+/* --------------------------------- posted by ------------------------------ */
+
+/**
+ * Who a posting is attributed to: an Employee ID, or nobody — seeds and
+ * automatic postings carry no user (some record the word "system").
+ */
+export function posterId(entry: Pick<LedgerEntry, 'postedBy'>): string | null {
+  const id = entry.postedBy?.trim();
+  return id && id.toLowerCase() !== 'system' ? id : null;
 }
 
 /* --------------------------------- reversals ------------------------------ */

@@ -122,7 +122,7 @@ export function AcceptQuotationDialog({ open, onClose, quotation, onAccepted }: 
             </Field>
           </div>
           {isCredit ? (
-            <CreditPosition credit={credit} withDocument />
+            <CreditPosition credit={credit} withDocument exceedNote={tr(m.exceedOnAccept)} />
           ) : (
             <KeyValue
               columns={1}

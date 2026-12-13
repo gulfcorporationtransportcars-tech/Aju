@@ -158,10 +158,10 @@ export const m = defineMessages({
     ar: 'يعمل هذا التثبيت على بيانات تجريبية محفوظة في هذا المتصفح، ولا يُرسل شيء إلى أي خادم.',
   },
   storageUsed: { en: 'Storage used', ar: 'المساحة المستخدمة' },
-  storageOf: { en: '{used} of about {quota}', ar: '{used} من أصل نحو {quota}' },
+  storageSummary: { en: 'saved on this device in {n} data stores', ar: 'محفوظة على هذا الجهاز في {n} من مخازن البيانات' },
   storageNote: {
-    en: 'Sizes are counted in stored characters. Browsers usually allow a site about 5 MB.',
-    ar: 'تُحسب الأحجام بعدد الأحرف المحفوظة. تسمح المتصفحات عادةً بنحو 5 ميغابايت للموقع.',
+    en: 'Sizes are counted in saved characters, as each store is written to the device.',
+    ar: 'تُحسب الأحجام بعدد الأحرف المحفوظة كما يُكتب كل مخزن على الجهاز.',
   },
   storageCaption: { en: 'Storage used by each data store', ar: 'المساحة التي يستخدمها كل مخزن بيانات' },
   store: { en: 'Data store', ar: 'مخزن البيانات' },

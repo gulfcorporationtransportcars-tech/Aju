@@ -1,13 +1,13 @@
 /** The job-card table shared by the workshop register and the vehicle file: open jobs first, then history. */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck, FolderOpen, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { CheckCheck, FolderOpen, MoreHorizontal, Pencil, SearchX, Trash2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
-import { Button, DataTable, DropdownMenu, IconButton, Money, type Column } from '@/core/ui';
-import { maintenanceStatus, maintenanceType, terms } from '@/sectors/logistics/data';
-import type { JobRow } from '../lib';
+import { Badge, Button, DataTable, DropdownMenu, EmptyState, IconButton, matchesSearch, Money, SearchInput, type Column } from '@/core/ui';
+import { MAINTENANCE_STATUS_TONE, maintenanceStatus, maintenanceType, terms } from '@/sectors/logistics/data';
+import { csvMoney, type JobRow } from '../lib';
 import { m } from '../messages';
 import { MaintenanceStatusBadge, MaintenanceTypeBadge, Plate } from './bits';
 import { useDaysOpenText, type JobActions } from './JobActions';
@@ -32,23 +32,34 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
   const { tr, L, num, date } = useI18n();
   const { path } = useWorkspace();
   const daysOpen = useDaysOpenText();
+  const { complete, edit, cancel, view } = actions;
+
+  // The search is applied here rather than inside the table, so the totals always match the rows on show.
+  const [query, setQuery] = useState('');
+  const searching = query.trim() !== '';
+  const visible = useMemo(() => (searching ? rows.filter((row) => matchesSearch(row.searchText, query)) : rows), [rows, query, searching]);
 
   const totals = useMemo(() => {
     let labour = 0;
     let parts = 0;
-    for (const { job } of rows) {
+    for (const { job } of visible) {
       labour += job.labourCost;
       parts += job.partsCost;
     }
     return { labour, parts, total: labour + parts };
-  }, [rows]);
+  }, [visible]);
 
   const columns = useMemo<Column<JobRow>[]>(() => {
     const list: Column<JobRow>[] = [
       {
         key: 'number',
-        header: tr(m.colJobNo),
-        cell: ({ job }) => <span className="num font-medium text-accent-ink">{job.number}</span>,
+        header: tr(m.colJob),
+        cell: ({ job }) => (
+          <span className="flex flex-col items-start gap-1 whitespace-nowrap">
+            <span className="num font-medium text-accent-ink">{job.number}</span>
+            <MaintenanceTypeBadge type={job.type} size="sm" />
+          </span>
+        ),
         sortValue: ({ job }) => job.number,
       },
     ];
@@ -75,24 +86,24 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
         key: 'date',
         header: tr(m.colJobDate),
         cell: ({ job }) => (
-          <span className="flex flex-col whitespace-nowrap">
+          <span className="flex flex-col items-start gap-1 whitespace-nowrap">
             <span className="tabular">{date(job.completedDate ?? job.date)}</span>
-            {job.status === 'open' ? <span className="text-[13px] text-warn">{daysOpen(job)}</span> : null}
+            {job.status === 'open' ? (
+              <Badge tone={MAINTENANCE_STATUS_TONE.open} size="sm">
+                {daysOpen(job)}
+              </Badge>
+            ) : (
+              <MaintenanceStatusBadge status={job.status} size="sm" />
+            )}
           </span>
         ),
         sortValue: ({ job }) => job.completedDate ?? job.date,
       },
       {
-        key: 'type',
-        header: tr(common.type),
-        cell: ({ job }) => <MaintenanceTypeBadge type={job.type} size="sm" />,
-        sortValue: ({ job }) => tr(maintenanceType[job.type]),
-      },
-      {
         key: 'work',
         header: tr(m.colJobWork),
         cell: ({ job }) => (
-          <span className="flex max-w-64 min-w-40 flex-col">
+          <span className="flex max-w-56 min-w-40 flex-col">
             <span className="line-clamp-2" title={L(job, 'description')}>
               {L(job, 'description')}
             </span>
@@ -137,12 +148,6 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
         sortValue: ({ total }) => total,
         footer: <Money value={totals.total} plain />,
       },
-      {
-        key: 'status',
-        header: tr(common.status),
-        cell: ({ job }) => <MaintenanceStatusBadge status={job.status} size="sm" />,
-        sortValue: ({ job }) => (job.status === 'open' ? 0 : 1),
-      },
     );
     if (canManage) {
       list.push({
@@ -151,37 +156,51 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
         align: 'end',
         cell: ({ job }) =>
           job.status === 'open' ? (
-            <span className="inline-flex items-center justify-end gap-1">
-              <Button size="sm" variant="outline" icon={CheckCheck} onClick={() => actions.complete(job)} className="whitespace-nowrap">
-                {tr(m.completeJob)}
-              </Button>
-              <DropdownMenu
-                label={tr(m.rowActions, { name: job.number })}
-                trigger={<IconButton icon={MoreHorizontal} size="sm" label={tr(m.rowActions, { name: job.number })} />}
-                items={[
-                  { id: 'view', label: tr(m.viewJob), icon: FolderOpen, onSelect: () => actions.view(job) },
-                  { id: 'edit', label: tr(m.editJob), icon: Pencil, onSelect: () => actions.edit(job) },
-                  { separator: true },
-                  { id: 'cancel', label: tr(m.cancelJob), icon: Trash2, tone: 'danger', onSelect: () => actions.cancel(job) },
-                ]}
-              />
-            </span>
+            <DropdownMenu
+              label={tr(m.rowActions, { name: job.number })}
+              trigger={<IconButton icon={MoreHorizontal} size="sm" label={tr(m.rowActions, { name: job.number })} />}
+              items={[
+                { id: 'complete', label: tr(m.completeJob), icon: CheckCheck, onSelect: () => complete(job) },
+                { id: 'view', label: tr(m.viewJob), icon: FolderOpen, onSelect: () => view(job) },
+                { id: 'edit', label: tr(m.editJob), icon: Pencil, onSelect: () => edit(job) },
+                { separator: true },
+                { id: 'cancel', label: tr(m.cancelJob), icon: Trash2, tone: 'danger', onSelect: () => cancel(job) },
+              ]}
+            />
           ) : null,
       });
     }
     return list;
-  }, [tr, L, num, date, path, daysOpen, showVehicle, canManage, actions, totals]);
+  }, [tr, L, num, date, path, daysOpen, showVehicle, canManage, complete, edit, cancel, view, totals]);
 
   return (
     <DataTable
       caption={tr(m.jobsTitle)}
-      rows={rows}
+      rows={visible}
       rowKey={(row) => row.job.id}
       columns={columns}
-      onRowClick={(row) => actions.view(row.job)}
-      search={{ placeholder: tr(m.searchJobs), text: (row) => row.searchText }}
-      toolbar={toolbar}
-      empty={empty}
+      onRowClick={(row) => view(row.job)}
+      toolbar={
+        <>
+          <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchJobs)} aria-label={tr(m.searchJobs)} className="w-full sm:w-72" />
+          {toolbar}
+        </>
+      }
+      empty={
+        searching ? (
+          <EmptyState
+            icon={SearchX}
+            title={tr(common.noResults)}
+            action={
+              <Button size="sm" onClick={() => setQuery('')}>
+                {tr(common.clear)}
+              </Button>
+            }
+          />
+        ) : (
+          empty
+        )
+      }
       bare={bare}
       pageSize={pageSize}
       rowClassName={(row) => (row.job.status === 'open' ? 'bg-warn-soft/30' : undefined)}
@@ -213,10 +232,10 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
           L(job, 'description'),
           L(job, 'vendor'),
           job.odometerKm,
-          job.labourCost / 1000,
-          job.partsCost / 1000,
-          total / 1000,
-          job.vat / 1000,
+          csvMoney(job.labourCost),
+          csvMoney(job.partsCost),
+          csvMoney(total),
+          csvMoney(job.vat),
           tr(maintenanceStatus[job.status]),
         ],
       }}

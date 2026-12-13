@@ -24,7 +24,7 @@ import { m } from '../messages';
 
 /** Column template of the dense single-row layout (wide containers). */
 const ROW_GRID =
-  'grid grid-cols-2 items-end gap-2 @xl:grid-cols-4 @4xl:grid-cols-[minmax(14rem,1fr)_8.5rem_5.5rem_8.5rem_5.5rem_7.5rem_2.25rem]';
+  'grid grid-cols-2 items-end gap-2 @xl:grid-cols-4 @4xl:grid-cols-[minmax(14rem,1fr)_10.5rem_5.5rem_8.5rem_5.5rem_7.5rem_2.25rem]';
 
 export interface LineEditorProps {
   lines: readonly LineDraft[];

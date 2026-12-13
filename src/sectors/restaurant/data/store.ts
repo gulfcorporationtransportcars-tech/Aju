@@ -18,8 +18,8 @@
  */
 import { audit } from '@/core/audit';
 import { approvalPinLockSecondsRemaining, canAccessWorkspace, getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
-import { nowISO } from '@/core/date';
-import { postLedger, postLedgerMany, reverseLedgerByRef } from '@/core/ledger';
+import { addDays, nowISO, todayISO } from '@/core/date';
+import { compactLedger, postLedger, postLedgerMany, reverseLedgerByRef } from '@/core/ledger';
 import { uid } from '@/core/lib/ids';
 import { ensureDocSequence, nextDocNumber } from '@/core/numbering';
 import { getVatConfig } from '@/core/settings';
@@ -62,6 +62,7 @@ import type {
   VoidOrderError,
   WastageError,
 } from './errors';
+import { REF_TYPES, SECTOR } from './ledger';
 import * as admin from './rules/admin';
 import * as inventory from './rules/inventory';
 import * as kds from './rules/kds';
@@ -370,17 +371,45 @@ export function addCashMovement(shiftId: string, input: CashMovementInput): Resu
  * `force: true` with manager approval.
  */
 export function closeShift(shiftId: string, input: CloseShiftInput): Result<Shift, CloseShiftError> {
-  return run((tx) => shifts.closeShift(tx, shiftId, input));
+  const result = run((tx) => shifts.closeShift(tx, shiftId, input));
+  if (result.ok) compactReceiptPostings();
+  return result;
+}
+
+/**
+ * Days before today whose receipts keep their own ledger postings (so the
+ * ledger can be drilled down to the receipt and a refund reverses them by
+ * number). Earlier days are folded into daily summaries.
+ */
+export const LEDGER_DETAIL_DAYS = 1;
+
+/**
+ * Housekeeping for the group ledger, which is shared by the whole platform:
+ * a paid receipt posts three or four entries, so the receipt postings of
+ * earlier days are folded into one summary per day, category and branch
+ * (`compactLedger` — every total stays exactly as it was). A receipt whose
+ * postings were folded can still be refunded: the refund then posts mirror
+ * entries instead of reversing by number.
+ */
+function compactReceiptPostings(): void {
+  try {
+    compactLedger({ sector: SECTOR, refTypes: [REF_TYPES.receipt], before: addDays(todayISO(), -LEDGER_DETAIL_DAYS) });
+  } catch (error) {
+    // Housekeeping only: the postings stay as they are and are folded next time.
+    console.error('[restaurant] the receipt postings could not be folded into daily summaries', error);
+  }
 }
 
 /**
  * Housekeeping for the storage budget: fold closed orders that left the
- * retention window into the sales aggregates and trim old records. Runs on
- * load and whenever a shift is closed; safe to call at any time. Returns the
- * number of order documents archived.
+ * retention window into the sales aggregates, trim old records, and fold the
+ * receipt postings of earlier days in the group ledger into daily summaries.
+ * Runs on load and whenever a shift is closed; safe to call at any time.
+ * Returns the number of order documents archived.
  */
 export function archiveOldOrders(): number {
   const result = run((tx) => ({ ok: true as const, value: shifts.archiveOldOrders(tx) }));
+  compactReceiptPostings();
   return result.ok ? result.value : 0;
 }
 

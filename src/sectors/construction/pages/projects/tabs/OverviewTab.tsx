@@ -17,7 +17,7 @@ import {
   Vault,
   type LucideIcon,
 } from 'lucide-react';
-import { daysBetween, formatNumber, todayISO } from '@/core/date';
+import { daysBetween, formatDate, formatNumber, todayISO } from '@/core/date';
 import { BarChart, ChartCard, LineChart, chartTable, formatAxisOMR, type ChartDatum, type ChartSeries } from '@/core/charts';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -38,7 +38,7 @@ import {
   type ProjectSummary,
 } from '@/sectors/construction/data';
 import { HandoverBadge, RequisitionStatusBadge } from '../components/bits';
-import { usePermissions, useUserName } from '../hooks';
+import { useCounted, useDayCount, useMonthCount, usePermissions, useUserName } from '../hooks';
 import { formatPct, isOpenRequisition, ltr, signOf } from '../lib';
 import { m } from '../messages';
 
@@ -54,6 +54,9 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
   const { path } = useWorkspace();
   const data = useConstruction();
   const userName = useUserName();
+  const counted = useCounted();
+  const dayCount = useDayCount();
+  const monthCount = useMonthCount();
   const { canSeeBilling, canSeeSite } = usePermissions();
   const today = todayISO();
 
@@ -122,7 +125,8 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
 
   /* ----------------------------- progress trend --------------------------- */
   const trendSeries: ChartSeries[] = [{ id: 'progress', label: tr(m.completion), color: 'accent' }];
-  const trendData: ChartDatum[] = trend.map((point) => ({ key: point.date, label: date(point.date, 'short'), values: { progress: Number(point.progressPct.toFixed(1)) } }));
+  // Chart labels are drawn left to right, so the axis carries numeric dates (dd/mm/yyyy), the same in both languages.
+  const trendData: ChartDatum[] = trend.map((point) => ({ key: point.date, label: formatDate(point.date, 'en', 'short'), values: { progress: Number(point.progressPct.toFixed(1)) } }));
   const pctFormat = (value: number) => `${formatNumber(value, { maxDecimals: 1 })}%`;
 
   /* ------------------------------ record links ---------------------------- */
@@ -197,14 +201,14 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
             columns={1}
             dense
             items={[
-              { label: tr(vocab.advancePayment), value: tr(m.pctOfContract, { pct: ltr(formatPct(project.advancePct)) }) },
-              { label: tr(vocab.advanceRecovery), value: tr(m.pctOfEachCertificate, { pct: ltr(formatPct(project.advanceRecoveryPct)) }) },
-              { label: tr(vocab.retention), value: tr(m.pctOfEachCertificate, { pct: ltr(formatPct(project.retentionPct)) }) },
+              { label: tr(vocab.advancePayment), value: tr(m.pctOfContract, { pct: formatPct(project.advancePct) }) },
+              { label: tr(vocab.advanceRecovery), value: tr(m.pctOfEachCertificate, { pct: formatPct(project.advanceRecoveryPct) }) },
+              { label: tr(vocab.retention), value: tr(m.pctOfEachCertificate, { pct: formatPct(project.retentionPct) }) },
               ...(project.retentionCapPct !== undefined
-                ? [{ label: tr(m.retentionCapPct), value: tr(m.pctOfContract, { pct: ltr(formatPct(project.retentionCapPct)) }) }]
+                ? [{ label: tr(m.retentionCapPct), value: tr(m.pctOfContract, { pct: formatPct(project.retentionCapPct) }) }]
                 : []),
-              { label: tr(vocab.dlp), value: tr(m.monthsCount, { n: project.dlpMonths }) },
-              { label: tr(m.paymentTermsDays), value: tr(m.daysCount, { n: project.paymentTermsDays }) },
+              { label: tr(vocab.dlp), value: monthCount(project.dlpMonths) },
+              { label: tr(m.paymentTermsDays), value: dayCount(project.paymentTermsDays) },
             ]}
           />
         </Panel>
@@ -214,26 +218,26 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
             columns={1}
             dense
             items={[
-              { label: tr(vocab.startDate), value: <span className="num">{date(project.startDate)}</span> },
+              { label: tr(vocab.startDate), value: <span className="tabular">{date(project.startDate)}</span> },
               {
                 label: tr(vocab.handoverDate),
                 value: (
                   <span className="inline-flex flex-col items-end gap-1 rtl:items-start">
-                    <span className="num">{date(project.handoverDate)}</span>
+                    <span className="tabular">{date(project.handoverDate)}</span>
                     <HandoverBadge project={project} daysToHandover={summary.daysToHandover} size="sm" />
                   </span>
                 ),
               },
               {
                 label: tr(vocab.practicalCompletion),
-                value: project.practicalCompletionDate ? <span className="num">{date(project.practicalCompletionDate)}</span> : <span className="text-ink-2">{tr(m.notYet)}</span>,
+                value: project.practicalCompletionDate ? <span className="tabular">{date(project.practicalCompletionDate)}</span> : <span className="text-ink-2">{tr(m.notYet)}</span>,
               },
-              { label: tr(m.dlpEnds), value: dlpEnd ? <span className="num">{date(dlpEnd)}</span> : <span className="text-ink-2">{tr(m.notYet)}</span> },
+              { label: tr(m.dlpEnds), value: dlpEnd ? <span className="tabular">{date(dlpEnd)}</span> : <span className="text-ink-2">{tr(m.notYet)}</span> },
             ]}
           />
           <div className="mt-4 flex flex-col gap-3">
-            <ProgressBar value={elapsedPct} tone="neutral" label={tr(m.timeElapsed, { pct: ltr(formatPct(elapsedPct)) })} />
-            <ProgressBar value={summary.progressPct} label={tr(m.progressOf, { pct: ltr(formatPct(summary.progressPct)) })} />
+            <ProgressBar value={elapsedPct} tone="neutral" label={tr(m.timeElapsed, { pct: formatPct(elapsedPct) })} />
+            <ProgressBar value={summary.progressPct} label={tr(m.progressOf, { pct: formatPct(summary.progressPct) })} />
           </div>
           <h3 className="mt-5 mb-2 text-sm font-semibold text-ink">{tr(m.team)}</h3>
           <KeyValue
@@ -344,7 +348,7 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Users className="size-3.5 text-ink-3" aria-hidden="true" />
-                  {tr(m.manOnSite, { n: latestLog.manpower.reduce((sum, row) => sum + row.count, 0) })}
+                  {counted(latestLog.manpower.reduce((sum, row) => sum + row.count, 0), m.manOnSiteOne, m.manOnSite)}
                 </span>
                 <span>{tr(m.labourCostOfDay, { amount: money(latestLog.laborCost) })}</span>
               </div>
@@ -387,9 +391,9 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
                     className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-4 py-3 hover:bg-sunken/50 focus-visible:outline-offset-[-2px]"
                   >
                     <span className="flex min-w-0 flex-col">
-                      <span className="num text-sm font-medium text-accent-ink">{requisition.number}</span>
+                      <span className="num self-start text-sm font-medium text-accent-ink">{requisition.number}</span>
                       <span className="text-[13px] text-ink-2">
-                        {tr(vocab.neededBy)} <span className="num">{date(requisition.neededBy, 'short')}</span>
+                        {tr(vocab.neededBy)} <span className="tabular">{date(requisition.neededBy, 'short')}</span>
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">

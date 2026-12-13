@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Archive, FilterX, LockKeyhole, Sprout, Undo2, Zap, type LucideIcon } from 'lucide-react';
+import { Archive, FilterX, Layers, LockKeyhole, Sprout, Undo2, Zap, type LucideIcon } from 'lucide-react';
 import { useAuth, type User } from '@/core/auth';
 import { endOfMonth, startOfMonth, todayISO } from '@/core/date';
 import { pickLang, useI18n } from '@/core/i18n';
@@ -43,6 +43,7 @@ import {
   isSectorId,
   LEDGER_SOURCES,
   parseLedgerFilters,
+  posterId,
   writeLedgerFilters,
   ledgerSearchText,
   ledgerTotals,
@@ -56,7 +57,7 @@ import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from './messages';
 
 const PAGE_SIZE = 25;
 
-const SOURCE_ICON: Record<LedgerSource, LucideIcon> = { baseline: Archive, seed: Sprout, live: Zap };
+const SOURCE_ICON: Record<LedgerSource, LucideIcon> = { baseline: Archive, seed: Sprout, live: Zap, compaction: Layers };
 
 /** Sort key that keeps postings of one day in the order they were made. */
 const chronological = (entry: LedgerEntry) => `${entry.date}#${String(entry.seq).padStart(9, '0')}`;
@@ -118,8 +119,9 @@ export default function LedgerPage() {
   const userByEmployeeId = useMemo(() => new Map(users.map((user) => [user.employeeId, user])), [users]);
   const postedBy = useCallback((employeeId: string | undefined): User | undefined => (employeeId ? userByEmployeeId.get(employeeId) : undefined), [userByEmployeeId]);
   const postedByText = (entry: LedgerEntry) => {
-    const user = postedBy(entry.postedBy);
-    return user ? L(user) : (entry.postedBy ?? tr(fm.system));
+    const id = posterId(entry);
+    const user = postedBy(id ?? undefined);
+    return user ? L(user) : (id ?? tr(fm.system));
   };
   const selected = selectedId ? (reversals.byId.get(selectedId) ?? null) : null;
 
@@ -138,31 +140,32 @@ export default function LedgerPage() {
   const rangeIs = (range: { from: ISODate | ''; to: ISODate | '' }) => filters.from === range.from && filters.to === range.to;
 
   /* -------------------------------- columns -------------------------------- */
-  const hasReversals = useMemo(() => rows.some((entry) => entry.reversalOf || reversals.reversedBy.has(entry.id)), [rows, reversals]);
-  const reversalColumn: Column<LedgerEntry> = {
-      key: 'reversal',
-      header: tr(fm.reversal),
-      cell: (entry) => {
-        const original = entry.reversalOf ? reversals.byId.get(entry.reversalOf) : undefined;
-        const reversal = reversals.reversedBy.get(entry.id);
-        const pair = original ?? reversal;
-        if (!pair) return <span className="text-ink-3">—</span>;
-        const label = original ? tr(fm.reversalOf, { seq: original.seq }) : tr(fm.reversedBy, { seq: pair.seq });
-        return (
-          <button
-            type="button"
-            onClick={() => setSelectedId(pair.id)}
-            title={tr(fm.openPair, { seq: pair.seq })}
-            className="rounded-md text-start hover:opacity-80"
-          >
-            <Badge size="sm" tone="warn" icon={Undo2}>
-              {label}
-            </Badge>
-          </button>
-        );
-      },
-      sortValue: (entry) => (entry.reversalOf ? 2 : reversals.reversedBy.has(entry.id) ? 1 : null),
-    };
+  /** The marker that links the two halves of a reversal; it opens the other half. */
+  const reversalMarker = (entry: LedgerEntry) => {
+    const original = entry.reversalOf ? reversals.byId.get(entry.reversalOf) : undefined;
+    const pair = original ?? reversals.reversedBy.get(entry.id);
+    if (!pair) {
+      // A reversal whose original is no longer listed on its own still says what it is.
+      return entry.reversalOf ? (
+        <Badge size="sm" tone="warn" icon={Undo2} className="mt-1">
+          {tr(fm.reversal)}
+        </Badge>
+      ) : null;
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => setSelectedId(pair.id)}
+        title={tr(fm.openPair, { seq: pair.seq })}
+        className="mt-1 block rounded-md text-start hover:opacity-80"
+      >
+        <Badge size="sm" tone="warn" icon={Undo2}>
+          {original ? tr(fm.reversalOf, { seq: original.seq }) : tr(fm.reversedBy, { seq: pair.seq })}
+        </Badge>
+      </button>
+    );
+  };
+
   const columns: Column<LedgerEntry>[] = [
     {
       key: 'date',
@@ -200,11 +203,13 @@ export default function LedgerPage() {
       header: tr(fm.document),
       cell: (entry) => {
         const type = refTypeLabel(entry.refType, lang);
-        if (!entry.ref && !type) return <span className="text-ink-3">—</span>;
+        const marker = reversalMarker(entry);
+        if (!entry.ref && !type && !marker) return <span className="text-ink-3">—</span>;
         return (
           <>
             {entry.ref ? <span className="num block font-medium">{entry.ref}</span> : null}
             {type ? <span className="block text-xs text-ink-2">{type}</span> : null}
+            {marker}
           </>
         );
       },
@@ -257,14 +262,12 @@ export default function LedgerPage() {
             {tr(SOURCE_LABEL[entry.source])}
           </Badge>
           <span className="mt-0.5 block text-xs whitespace-nowrap text-ink-2" title={postedByText(entry)}>
-            {entry.postedBy ? <span className="num">{entry.postedBy}</span> : tr(fm.system)}
+            {posterId(entry) ? <span className="num">{posterId(entry)}</span> : tr(fm.system)}
           </span>
         </>
       ),
       sortValue: (entry) => `${entry.source} ${postedByText(entry)}`,
     },
-    // The marker column appears only when a posting in view is one half of a reversal pair.
-    ...(hasReversals ? [reversalColumn] : []),
   ];
 
   const kindOptions = [
@@ -310,10 +313,18 @@ export default function LedgerPage() {
             />
           </Field>
           <Field label={tr(fm.fromDate)}>
-            <DateInput value={filters.from} max={filters.to || undefined} onChange={(value) => setFilters({ from: value })} />
+            <DateInput
+              value={filters.from}
+              max={filters.to || undefined}
+              onChange={(value) => setFilters(value && filters.to && value > filters.to ? { from: value, to: value } : { from: value })}
+            />
           </Field>
           <Field label={tr(fm.toDate)}>
-            <DateInput value={filters.to} min={filters.from || undefined} onChange={(value) => setFilters({ to: value })} />
+            <DateInput
+              value={filters.to}
+              min={filters.from || undefined}
+              onChange={(value) => setFilters(value && filters.from && value < filters.from ? { from: value, to: value } : { to: value })}
+            />
           </Field>
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-x-4 gap-y-3">
@@ -393,7 +404,7 @@ export default function LedgerPage() {
               formatAmount(entry.amount, { grouping: false }),
               formatAmount(entry.vat, { grouping: false }),
               tr(SOURCE_LABEL[entry.source]),
-              entry.postedBy ?? '',
+              posterId(entry) ?? tr(fm.system),
               dateTime(entry.postedAt),
               entry.reversalOf ? (reversals.byId.get(entry.reversalOf)?.seq ?? '') : '',
             ],

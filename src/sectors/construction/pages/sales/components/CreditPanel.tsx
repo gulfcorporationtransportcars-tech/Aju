@@ -18,9 +18,11 @@ export interface CreditPositionProps {
   withDocument?: boolean;
   /** Hide the warning line (the caller shows its own). */
   quiet?: boolean;
+  /** What exceeding the limit means for the document being prepared; defaults to the sales-order wording. */
+  exceedNote?: string;
 }
 
-export function CreditPosition({ credit, withDocument = false, quiet = false }: CreditPositionProps) {
+export function CreditPosition({ credit, withDocument = false, quiet = false, exceedNote }: CreditPositionProps) {
   const { tr, pct } = useI18n();
   const showDocument = withDocument && credit.orderTotal > 0;
   const used = showDocument ? credit.wouldBe : credit.used;
@@ -52,7 +54,7 @@ export function CreditPosition({ credit, withDocument = false, quiet = false }: 
       <ProgressBar value={usagePct} tone={creditTone(usagePct)} label={tr(m.creditUsage, { pct: pct(usagePct, 0) })} />
       <KeyValue columns={1} dense items={rows} />
       {quiet ? null : showDocument && credit.wouldExceed ? (
-        <Alert tone="warn">{tr(m.wouldExceedWarn)}</Alert>
+        <Alert tone="warn">{exceedNote ?? tr(m.wouldExceedWarn)}</Alert>
       ) : credit.overLimit ? (
         <Alert tone="warn">{tr(m.alreadyOverLimit)}</Alert>
       ) : null}
@@ -69,10 +71,11 @@ export interface CustomerCardProps {
   linked?: boolean;
   /** Leave the over-limit warning to the caller. */
   quiet?: boolean;
+  exceedNote?: string;
 }
 
 /** Who the document is for: names, phone, tier, terms and — for credit accounts — the credit position. */
-export function CustomerCard({ customer, credit, withDocument = false, linked = true, quiet = false }: CustomerCardProps) {
+export function CustomerCard({ customer, credit, withDocument = false, linked = true, quiet = false, exceedNote }: CustomerCardProps) {
   const { tr, L, lang } = useI18n();
   const { path } = useWorkspace();
   const otherName = lang === 'ar' ? customer.name_en : customer.name_ar;
@@ -105,7 +108,7 @@ export function CustomerCard({ customer, credit, withDocument = false, linked = 
         <span className="text-[13px] text-ink-2">
           {customer.type === 'credit' ? (
             <>
-              {tr(vocab.paymentTerms)} <span className="num font-medium text-ink">{daysText(customer.paymentTermsDays, lang)}</span>
+              {tr(vocab.paymentTerms)} <span className="font-medium text-ink">{daysText(customer.paymentTermsDays, lang)}</span>
             </>
           ) : (
             tr(m.cashTerms)
@@ -113,7 +116,7 @@ export function CustomerCard({ customer, credit, withDocument = false, linked = 
         </span>
       </div>
       {customer.type === 'credit' && credit ? (
-        <CreditPosition credit={credit} withDocument={withDocument} quiet={quiet} />
+        <CreditPosition credit={credit} withDocument={withDocument} quiet={quiet} {...(exceedNote ? { exceedNote } : {})} />
       ) : (
         <p className="text-[13px] text-ink-2">{tr(m.cashCustomerNote)}</p>
       )}

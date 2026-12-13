@@ -6,9 +6,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { SearchX } from 'lucide-react';
-import { useAuditEntries } from '@/core/audit';
 import { useAuth } from '@/core/auth';
-import { todayISO } from '@/core/date';
+import { todayISO, toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useDebouncedValue, useDocumentTitle } from '@/core/lib/hooks';
@@ -33,6 +32,7 @@ import { AUDIT_DEPARTMENTS, departmentLabel, isDepartmentId } from '../shared/de
 import { ActionBadge } from './ActionBadge';
 import { ActivitySummary } from './ActivitySummary';
 import { EntryDrawer } from './EntryDrawer';
+import { ArchiveNotice } from './ArchiveNotice';
 import { IntegrityBanner } from './IntegrityBanner';
 import {
   ACTION_META,
@@ -54,6 +54,7 @@ import {
   type QuickFilter,
 } from './lib';
 import { m, QUICK_LABELS } from './messages';
+import { useAuditChain } from './useAuditChain';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const FILTER_KEYS = ['quick', 'department', 'action', 'actor', 'from', 'to', 'q'] as const;
@@ -77,7 +78,7 @@ function readFilters(params: URLSearchParams): AuditFilters {
 export default function AuditPage() {
   const { tr, lang, date, time, dateTime, num } = useI18n();
   const [params, setParam] = useQueryParams();
-  const entries = useAuditEntries();
+  const audit = useAuditChain();
   const users = useAuth((state) => state.users);
   useDocumentTitle(tr(m.title));
 
@@ -98,7 +99,7 @@ export default function AuditPage() {
     setParam(Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])));
   };
 
-  const rows = useMemo(() => indexAudit(entries), [entries]);
+  const rows = useMemo(() => indexAudit(audit.chain), [audit.chain]);
   const searching = filters.q.trim() !== '';
   const haystacks = useMemo(
     () => (searching ? new Map(rows.map((row) => [row.entry.seq, normalizeSearchText(auditSearchText(row.entry))])) : null),
@@ -149,7 +150,7 @@ export default function AuditPage() {
         key: 'time',
         header: tr(m.timeOman),
         cell: ({ entry }) => (
-          <time className="flex flex-col whitespace-nowrap" dateTime={entry.at}>
+          <time className="flex flex-col items-start whitespace-nowrap" dateTime={entry.at}>
             <span className="tabular text-ink">{date(entry.at)}</span>
             <span className="num text-[13px] text-ink-2">{time(entry.at)}</span>
           </time>
@@ -189,10 +190,10 @@ export default function AuditPage() {
         key: 'record',
         header: tr(m.record),
         cell: ({ entry }) => (
-          <span className="flex max-w-40 min-w-24 flex-col">
-            <span className="truncate text-ink">{tr(entityLabel(entry.entity))}</span>
+          <span className="flex max-w-40 min-w-24 flex-col items-start">
+            <span className="max-w-full truncate text-ink">{tr(entityLabel(entry.entity))}</span>
             {entry.entityId ? (
-              <span className="num truncate text-[13px] text-ink-2" title={entry.entityId}>
+              <span className="num max-w-full truncate text-[13px] text-ink-2" title={entry.entityId}>
                 {entry.entityId}
               </span>
             ) : null}
@@ -278,6 +279,7 @@ export default function AuditPage() {
     <>
       <PageHeader title={tr(m.title)} subtitle={tr(m.subtitle)} />
       <IntegrityBanner />
+      <ArchiveNotice audit={audit} />
 
       <div id="audit-log" className="mb-3 flex scroll-mt-4 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Tabs<QuickFilter>
@@ -379,11 +381,17 @@ export default function AuditPage() {
         }
       />
 
-      <ActivitySummary rows={rows} onSelectActor={filterActor} />
+      <ActivitySummary
+        rows={rows}
+        liveSince={audit.archiveStatus !== 'none' && audit.archiveStatus !== 'loaded' && audit.firstLive ? toOmanDate(audit.firstLive.at) : undefined}
+        onSelectActor={filterActor}
+      />
 
       {openSeq !== null ? (
         <EntryDrawer
           seq={openSeq}
+          chain={audit.chain}
+          anchorHash={audit.anchorHash}
           open
           onClose={() => setParam({ entry: '' })}
           onOpen={(seq) => setParam({ entry: String(seq) })}

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { ROLES, setUserActive, useAuth, useCurrentUser, type Role, type User } from '@/core/auth';
 import { getBranch } from '@/core/company';
+import { formatDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -66,6 +67,9 @@ import { PasswordDialog } from './PasswordDialog';
 import { PinDialog } from './PinDialog';
 import { UserDrawer } from './UserDrawer';
 import { UserFormDialog } from './UserFormDialog';
+
+/** dd/mm/yyyy, the same in both languages (as on printed documents): compact enough for a second line. */
+const numericDate = (value: string) => formatDate(value, 'en', 'short');
 
 type Tab = 'directory' | 'roles';
 type DialogKind = 'edit' | 'password' | 'pin' | 'toggle';
@@ -191,7 +195,7 @@ export default function UsersPage() {
         key: 'employeeId',
         header: tr(m.idAndEmail),
         cell: (user) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span className="num font-medium text-accent-ink">{user.employeeId}</span>
             <span className="num text-[13px] text-ink-2">{user.email}</span>
           </span>
@@ -268,7 +272,7 @@ export default function UsersPage() {
           <span className="flex flex-col whitespace-nowrap">
             {user.lastLoginAt ? <span className="tabular text-ink">{dateTime(user.lastLoginAt)}</span> : <span className="text-ink-3">{tr(m.neverSignedIn)}</span>}
             <span className="text-[13px] text-ink-2">
-              {tr(m.createdOn)} <span className="num">{date(user.createdAt, 'short')}</span>
+              {tr(m.createdOn)} <span className="num">{numericDate(user.createdAt)}</span>
             </span>
           </span>
         ),
@@ -321,7 +325,7 @@ export default function UsersPage() {
           tr(user.active ? common.active : common.inactive),
           tr(user.pinHash ? common.yes : common.no),
           user.lastLoginAt ? dateTime(user.lastLoginAt) : '',
-          date(user.createdAt, 'short'),
+          numericDate(user.createdAt),
         ];
       },
     }),

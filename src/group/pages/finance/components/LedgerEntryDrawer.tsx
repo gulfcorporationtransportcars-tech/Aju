@@ -4,7 +4,7 @@ import type { User } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { getLedgerCategory, type LedgerEntry } from '@/core/ledger';
 import { Alert, Badge, Button, Drawer, KeyValue, Money } from '@/core/ui';
-import { dimensionInfo, refTypeLabel, type ReversalIndex } from '../lib/ledgerView';
+import { dimensionInfo, posterId, refTypeLabel, type ReversalIndex } from '../lib/ledgerView';
 import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from '../messages';
 import { SectorChip } from './SectorChip';
 
@@ -21,11 +21,12 @@ export interface LedgerEntryDrawerProps {
 }
 
 export function LedgerEntryDrawer({ entry, reversals, postedBy, onClose, onOpen, onShowDocument }: LedgerEntryDrawerProps) {
-  const { tr, lang, L, date, dateTime } = useI18n();
+  const { tr, lang, L, date, dateTime, num } = useI18n();
   if (!entry) return null;
   const category = getLedgerCategory(entry.sector, entry.category);
   const dimension = dimensionInfo(entry, lang);
-  const user = postedBy(entry.postedBy);
+  const poster = posterId(entry);
+  const user = postedBy(poster ?? undefined);
   const original = entry.reversalOf ? reversals.byId.get(entry.reversalOf) : undefined;
   const reversal = reversals.reversedBy.get(entry.id);
   const dash = <span className="text-ink-3">—</span>;
@@ -73,6 +74,8 @@ export function LedgerEntryDrawer({ entry, reversals, postedBy, onClose, onOpen,
           </Alert>
         ) : null}
 
+        {entry.source === 'compaction' ? <Alert tone="info">{tr(fm.summaryExplained)}</Alert> : null}
+
         <KeyValue
           columns={2}
           items={[
@@ -103,14 +106,15 @@ export function LedgerEntryDrawer({ entry, reversals, postedBy, onClose, onOpen,
                 <>
                   {L(user)} <span className="num font-normal text-ink-2">{user.employeeId}</span>
                 </>
-              ) : entry.postedBy ? (
-                <span className="num">{entry.postedBy}</span>
+              ) : poster ? (
+                <span className="num">{poster}</span>
               ) : (
                 tr(fm.system)
               ),
             },
             { label: tr(fm.postedAt), value: <span className="tabular">{dateTime(entry.postedAt)}</span> },
             { label: tr(fm.entryId), value: <span className="num font-normal text-ink-2">{entry.id}</span> },
+            ...(entry.summaryOf !== undefined ? [{ label: tr(fm.summaryOf), value: <span className="num">{num(entry.summaryOf)}</span> }] : []),
           ]}
         />
 

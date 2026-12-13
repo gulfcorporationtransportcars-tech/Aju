@@ -98,18 +98,25 @@ export function IssueModal({ requisition, project, onClose, onIssued }: IssueMod
       key: 'material',
       header: tr(m.material),
       cell: (line) => (
-        <span className="flex max-w-72 min-w-44 flex-col">
+        <span className="flex max-w-72 min-w-36 flex-col sm:min-w-44">
           <span>{L(line.line)}</span>
-          <span className="num text-xs text-ink-2">{line.line.skuCode}</span>
+          <span className="num self-start text-xs text-ink-2">{line.line.skuCode}</span>
+          {/* On a phone the balance and stock columns are folded in here, so the quantity field stays in view. */}
+          <span className="mt-1 text-xs text-ink-2 sm:hidden">
+            {tr(m.balanceOnRequisition)} <Qty value={line.outstanding} unit={line.line.unit} className="text-ink" />
+            <br />
+            {tr(m.stockBefore)} <Qty value={line.onHand} className={line.onHand < line.outstanding ? 'font-medium text-warn' : 'text-ink'} />
+          </span>
         </span>
       ),
     },
-    { key: 'balance', header: tr(m.balanceOnRequisition), align: 'end', cell: (line) => <Qty value={line.outstanding} unit={line.line.unit} /> },
+    { key: 'balance', header: tr(m.balanceOnRequisition), align: 'end', cell: (line) => <Qty value={line.outstanding} unit={line.line.unit} />, hideBelow: 'sm' },
     {
       key: 'onHand',
       header: tr(m.stockBefore),
       align: 'end',
       cell: (line) => <Qty value={line.onHand} className={line.onHand < line.outstanding ? 'font-medium text-warn' : undefined} />,
+      hideBelow: 'sm',
     },
     {
       key: 'qty',

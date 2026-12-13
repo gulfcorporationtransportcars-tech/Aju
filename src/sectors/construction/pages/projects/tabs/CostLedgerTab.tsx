@@ -94,7 +94,7 @@ export function CostLedgerTab({ project }: { project: Project }) {
       {
         key: 'date',
         header: tr(common.date),
-        cell: ({ cost }) => <span className="num whitespace-nowrap">{date(cost.date, 'short')}</span>,
+        cell: ({ cost }) => <span className="tabular whitespace-nowrap">{date(cost.date, 'short')}</span>,
         sortValue: ({ cost }) => cost.date,
       },
       {
@@ -113,7 +113,7 @@ export function CostLedgerTab({ project }: { project: Project }) {
         cell: ({ item }) =>
           item ? (
             <span className="flex max-w-56 min-w-28 flex-col">
-              <span className="num font-medium">{item.code}</span>
+              <span className="num self-start font-medium">{item.code}</span>
               <span className="truncate text-xs text-ink-2" title={L(item, 'description')}>
                 {L(item, 'description')}
               </span>
@@ -141,7 +141,7 @@ export function CostLedgerTab({ project }: { project: Project }) {
                   {cost.ref}
                 </Link>
               ) : (
-                <span className="num font-medium">{cost.ref}</span>
+                <span className="num self-start font-medium">{cost.ref}</span>
               )}
               <span className="text-xs text-ink-2">
                 {tr(costSourceLabels[cost.source])}

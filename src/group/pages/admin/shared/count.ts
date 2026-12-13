@@ -29,6 +29,12 @@ export const ENTRY_COUNT: CountForms = {
   none: { en: 'No entries', ar: 'لا قيود' },
 };
 
+export const SEGMENT_COUNT: CountForms = {
+  en: ['archive segment', 'archive segments'],
+  ar: { one: 'مقطع أرشيف واحد', two: 'مقطعَي أرشيف', few: 'مقاطع أرشيف', many: 'مقطع أرشيف' },
+  none: { en: 'no archive segments', ar: 'لا مقاطع أرشيف' },
+};
+
 /**
  * "3 users" / "3 مستخدمين", with the Arabic number agreement: a word of its
  * own for one and two, the plural for 3–10, the accusative singular from 11,

@@ -40,7 +40,7 @@ import {
   type VehicleKind,
   type VehicleStatus,
 } from '@/sectors/logistics/data';
-import { NoDispatchBadge, Plate, ServiceProgress, VehicleStatusBadge } from './components/bits';
+import { NoDispatchBadge, Plate, ServiceProgress, STACK_END, VehicleStatusBadge } from './components/bits';
 import { VehicleFormDrawer } from './components/VehicleFormDrawer';
 import { VehicleStatusDialog } from './components/VehicleStatusDialog';
 import { useFleetPermissions, useVehicleRows } from './hooks';
@@ -139,7 +139,7 @@ export default function FleetPage() {
         header: tr(m.colCapacity),
         align: 'end',
         cell: ({ vehicle }) => (
-          <span className="flex flex-col whitespace-nowrap">
+          <span className={STACK_END}>
             <span>{tr(m.tonnesValue, { n: num(vehicle.capacityTons, vehicle.capacityTons % 1 ? 1 : 0) })}</span>
             {vehicle.capacityCbm > 0 ? <span className="text-[13px] text-ink-2">{tr(m.cbmValue, { n: num(vehicle.capacityCbm, vehicle.capacityCbm % 1 ? 1 : 0) })}</span> : null}
           </span>

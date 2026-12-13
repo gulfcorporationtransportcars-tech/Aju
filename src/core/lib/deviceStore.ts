@@ -92,7 +92,7 @@ export interface DeviceStore {
   putCold(key: string, value: string): Promise<void>;
   getCold(key: string): Promise<string | null>;
   listColdKeys(prefix?: string): Promise<string[]>;
-  /** Wipe every platform key (localStorage, database, cold keys), then call `done`. */
+  /** Wipe every platform key (localStorage, this window's sessionStorage, database, cold keys), then call `done`. */
   reset(done: () => void): void;
   backendKind(): DeviceBackendKind;
   readonly inspector: DeviceInspector;
@@ -106,6 +106,8 @@ export interface DeviceStoreDeps {
   openBackend: () => Promise<DeviceBackend>;
   /** `null` when windows cannot talk to each other — the store then stays on `localStorage`. */
   openChannel: () => DeviceChannel | null;
+  /** This window's `sessionStorage` (a reset clears the platform's keys there too), or `null`. */
+  session: () => Storage | null;
   report: (problem: StorageProblem | null) => void;
   problem: () => StorageProblem | null;
   /** Run `task` after `ms` in a later macrotask; returns a canceller. */
@@ -113,7 +115,12 @@ export interface DeviceStoreDeps {
   isHidden: () => boolean;
   /** Call `flush` whenever the page is hidden or unloaded; returns the unsubscriber. */
   onHide: (flush: () => void) => () => void;
-  /** Start again after another window wiped the device. */
+  /**
+   * Call `restart` when the browser brings this page back from its back/forward cache: the page was frozen
+   * with what it held then, and must not write that over what the device holds now. Returns the unsubscriber.
+   */
+  onRestore: (restart: () => void) => () => void;
+  /** Start the page again from what the device holds (after another window wiped it, or after a restore). */
   reload: () => void;
   /** How long opening (and loading) the database may take before falling back. */
   openTimeoutMs: number;
@@ -176,6 +183,13 @@ function defaultDeps(): DeviceStoreDeps {
     local: resolveLocalStorage,
     openBackend: () => openIndexedDbBackend(),
     openChannel: openBroadcastChannel,
+    session: () => {
+      try {
+        return typeof window === 'undefined' ? null : window.sessionStorage;
+      } catch {
+        return null;
+      }
+    },
     report: reportStorageProblem,
     problem: storageProblem,
     defer: (task, ms) => {
@@ -196,6 +210,14 @@ function defaultDeps(): DeviceStoreDeps {
         document.removeEventListener('visibilitychange', onVisibility);
       };
     },
+    onRestore: (restart) => {
+      if (typeof window === 'undefined') return () => {};
+      const onPageShow = (event: PageTransitionEvent) => {
+        if (event.persisted) restart();
+      };
+      window.addEventListener('pageshow', onPageShow);
+      return () => window.removeEventListener('pageshow', onPageShow);
+    },
     reload: () => {
       if (typeof window !== 'undefined') window.location.reload();
     },
@@ -209,6 +231,11 @@ function defaultDeps(): DeviceStoreDeps {
 
 const isQuotaError = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'QuotaExceededError';
+/** The envelope a persisted store is saved in: `{"state":…,"version":n}` (either key first). Checked without parsing megabytes. */
+const isSavedStore = (value: string): boolean =>
+  /^\{\s*"state"\s*:/.test(value.slice(0, 32))
+    ? /"version"\s*:\s*-?\d+\s*\}\s*$/.test(value.slice(-40))
+    : /^\{\s*"version"\s*:\s*-?\d+\s*,\s*"state"\s*:/.test(value.slice(0, 64));
 const isCold = (key: string) => key.startsWith(COLD_PREFIX);
 const coldKeyOf = (key: string) => (isCold(key) ? key : `${COLD_PREFIX}${key}`);
 const fullKeyOf = (key: string) => (key.startsWith(DEVICE_KEY_PREFIX) ? key : `${VERSIONED_PREFIX}${key}`);
@@ -227,6 +254,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
   let channel: DeviceChannel | null = null;
   let opening: Promise<void> | null = null;
   let stopHide: (() => void) | null = null;
+  let stopRestore: (() => void) | null = null;
 
   /** Warm keys, as last written here or last read from the database. */
   const warm = new Map<string, string>();
@@ -506,6 +534,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     } else if (message.type === 'reset') {
       if (!backend) return;
       seal();
+      clearWindowKeys();
       deps.reload();
     } else if (message.type === 'changed' && Array.isArray(message.keys)) {
       const keys = message.keys.filter((key): key is string => typeof key === 'string');
@@ -543,13 +572,19 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
 
   /* ---------------------------------- opening ------------------------------ */
 
-  /** Move what earlier versions left in `localStorage` into the database, then clean `localStorage`. */
+  /**
+   * Move what earlier versions (or a session without a database) left in
+   * `localStorage` into the database, then clean `localStorage`. Only saved
+   * stores and archives move: other small `darwas:` keys that a module keeps
+   * in `localStorage` itself (the sign-in throttle, the last session …) are
+   * not this layer's to take.
+   */
   async function migrateLegacy(target: DeviceBackend): Promise<void> {
     const legacy: Array<[string, string]> = [];
     for (const key of localKeys()) {
       if (LOCAL_ONLY.has(key)) continue;
       const value = localGet(key);
-      if (value !== null) legacy.push([key, value]);
+      if (value !== null && (isCold(key) || isSavedStore(value))) legacy.push([key, value]);
     }
     if (!legacy.length) return;
     try {
@@ -590,6 +625,10 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       channel = link;
       await migrateLegacy(candidate);
       stopHide = deps.onHide(() => void flushNow());
+      stopRestore = deps.onRestore(() => {
+        seal();
+        deps.reload();
+      });
     } catch {
       // Missing, blocked or broken database: every key stays in localStorage, exactly as before.
       backend = null;
@@ -654,8 +693,25 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
 
   /* ----------------------------------- reset ------------------------------- */
 
+  /** A reset signs the window out as well: what a module keeps per window (the session) lives in `sessionStorage`. */
+  function clearWindowKeys(): void {
+    try {
+      const session = deps.session();
+      if (!session) return;
+      const keys: string[] = [];
+      for (let i = 0; i < session.length; i++) {
+        const key = session.key(i);
+        if (key && key.startsWith(DEVICE_KEY_PREFIX)) keys.push(key);
+      }
+      for (const key of keys) session.removeItem(key);
+    } catch {
+      /* no session storage to clear */
+    }
+  }
+
   function reset(done: () => void): void {
     for (const key of localKeys()) localRemove(key);
+    clearWindowKeys();
     warm.clear();
     pending = new Map();
     failed.clear();
@@ -723,13 +779,16 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     await settled();
   };
 
+  /** A saved value wherever it lives — including small keys a module keeps in `localStorage` itself. */
+  const peek = (key: string): string | null => (inDatabase(key) && warm.has(key) ? warm.get(key)! : localGet(key));
+
   const inspector: DeviceInspector = {
     get backend() {
       return backendKind();
     },
-    get: (key) => storage.getItem(fullKeyOf(key)),
+    get: (key) => peek(fullKeyOf(key)),
     keys: savedKeys,
-    sizes: () => Object.fromEntries(savedKeys().map((key) => [key, storage.getItem(key)?.length ?? 0])),
+    sizes: () => Object.fromEntries(savedKeys().map((key) => [key, peek(key)?.length ?? 0])),
     flush,
     getCold,
     listColdKeys,
@@ -752,6 +811,8 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     dispose: () => {
       stopHide?.();
       stopHide = null;
+      stopRestore?.();
+      stopRestore = null;
       for (const cancel of Array.from(timers)) cancel();
       timers.clear();
       listeners.clear();
@@ -773,7 +834,16 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
 
 /* ------------------------------- the app's store -------------------------- */
 
-const device = createDeviceStore();
+/**
+ * One store per page — also when this module is evaluated twice (a dev server
+ * can serve one file under two addresses): a second copy would never be
+ * opened and would quietly write the big keys to `localStorage`. Unit tests
+ * keep the usual module semantics: a fresh module is a fresh store.
+ */
+const INSTANCE = Symbol.for('darwas.deviceStore');
+const page = globalThis as typeof globalThis & { [INSTANCE]?: DeviceStore };
+const device: DeviceStore =
+  typeof window === 'undefined' || import.meta.env?.MODE === 'test' ? createDeviceStore() : (page[INSTANCE] ??= createDeviceStore());
 
 /**
  * Open the device database and load it into memory. Await this once, before
@@ -805,7 +875,11 @@ export const getCold = (key: string): Promise<string | null> => device.getCold(k
 /** Full cold keys that start with `prefix` (given with or without `darwas:v1:archive:`), in key order. */
 export const listColdKeys = (prefix = ''): Promise<string[]> => device.listColdKeys(prefix);
 
-/** Wipe every platform key on this device — localStorage, database and cold keys — then call `done`. */
+/**
+ * Wipe every platform key on this device — localStorage, the database and its
+ * cold keys, and this window's sessionStorage (so the window is signed out) —
+ * then call `done`. Other windows of the device are told to start again.
+ */
 export const resetDeviceStore = (done: () => void): void => device.reset(done);
 
 /** Where the big keys live right now: `indexeddb`, or `localStorage` / `memory` in the fallback. */

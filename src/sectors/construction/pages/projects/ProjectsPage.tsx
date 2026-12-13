@@ -44,7 +44,7 @@ import {
 } from '@/sectors/construction/data';
 import { BudgetAlertBadge, HandoverBadge, ProjectStatusBadge } from './components/bits';
 import { ProjectFormModal } from './components/ProjectFormModal';
-import { usePermissions, useUrlState } from './hooks';
+import { useCounted, usePermissions, useUrlState } from './hooks';
 import { LIST_SEP, PROJECT_STATUSES, formatPct, ltr, signOf } from './lib';
 import { m } from './messages';
 
@@ -78,6 +78,7 @@ export default function ProjectsPage() {
   const [params, setParams] = useUrlState();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  const counted = useCounted();
   useDocumentTitle(tr(m.registryTitle));
 
   const status: StatusFilter = isStatus(params.get('status')) ? (params.get('status') as ProjectStatus) : 'all';
@@ -178,7 +179,7 @@ export default function ProjectsPage() {
         header: tr(vocab.contractValue),
         align: 'end',
         cell: (summary) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col ltr:items-end rtl:items-start">
             <Money value={summary.revisedContractValue} plain />
             {summary.approvedVariations !== 0 ? (
               <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.originalValue, { amount: ltr(formatAmount(summary.contractValue)) })}</span>
@@ -193,7 +194,7 @@ export default function ProjectsPage() {
         header: tr(vocab.handoverDate),
         cell: (summary) => (
           <span className="flex flex-col items-start gap-1">
-            <span className="num whitespace-nowrap">{date(summary.project.handoverDate, 'short')}</span>
+            <span className="tabular whitespace-nowrap">{date(summary.project.handoverDate, 'short')}</span>
             <HandoverBadge project={summary.project} daysToHandover={summary.daysToHandover} size="sm" />
           </span>
         ),
@@ -205,7 +206,7 @@ export default function ProjectsPage() {
         header: tr(vocab.progress),
         cell: (summary) => (
           <span className="flex min-w-28 flex-col gap-1">
-            <span className="num text-[13px] font-medium">{formatPct(summary.progressPct)}</span>
+            <span className="num self-start text-[13px] font-medium">{formatPct(summary.progressPct)}</span>
             <ProgressBar size="sm" value={summary.progressPct} />
           </span>
         ),
@@ -216,7 +217,7 @@ export default function ProjectsPage() {
         header: tr(m.costUsed),
         cell: (summary) => (
           <span className="flex min-w-32 flex-col items-start gap-1">
-            <span className="num text-[13px] font-medium">{summary.budget.total > 0 ? formatPct(summary.costUsedPct) : '—'}</span>
+            <span className="num self-start text-[13px] font-medium">{summary.budget.total > 0 ? formatPct(summary.costUsedPct) : '—'}</span>
             {summary.alertCount > 0 ? <BudgetAlertBadge kind={worst.get(summary.project.id) ?? 'ahead_of_progress'} size="sm" /> : null}
           </span>
         ),
@@ -300,13 +301,13 @@ export default function ProjectsPage() {
               hint={kpis.active > 0 ? tr(m.averageProgress, { pct: formatPct(kpis.averageProgress) }) : undefined}
               onClick={() => setParams({ status: 'active' })}
             />
-            <StatTile label={tr(m.contractsInHand)} value={<Money value={kpis.inHand} />} hint={tr(m.contractsInHandHint, { n: kpis.openCount })} />
+            <StatTile label={tr(m.contractsInHand)} value={<Money value={kpis.inHand} />} hint={counted(kpis.openCount, m.contractsInHandHintOne, m.contractsInHandHint)} />
             <StatTile label={tr(m.certifiedToDate)} value={<Money value={kpis.certified} />} hint={tr(m.receivedHint, { amount: money(kpis.received) })} />
             <StatTile
               label={tr(m.budgetAlerts)}
               value={kpis.alerts}
               tone={kpis.alerts === 0 ? 'good' : kpis.overBudget ? 'bad' : 'warn'}
-              hint={kpis.alerts === 0 ? tr(m.budgetAlertsNone) : tr(m.budgetAlertsHint, { n: kpis.alertProjects })}
+              hint={kpis.alerts === 0 ? tr(m.budgetAlertsNone) : counted(kpis.alertProjects, m.budgetAlertsHintOne, m.budgetAlertsHint)}
             />
           </div>
 
@@ -407,6 +408,7 @@ export default function ProjectsPage() {
 
 function ProjectCard({ summary, alert }: { summary: ProjectSummary; alert: BudgetAlertKind | null }) {
   const { tr, L, date, money } = useI18n();
+  const counted = useCounted();
   const { path } = useWorkspace();
   const { project } = summary;
   const href = path(`projects/${project.id}`);
@@ -438,9 +440,9 @@ function ProjectCard({ summary, alert }: { summary: ProjectSummary; alert: Budge
           </span>
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <CalendarDays className="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-            <span className="num">{date(project.startDate, 'short')}</span>
+            <span className="tabular">{date(project.startDate, 'short')}</span>
             <ArrowRight className="rtl-flip size-3 shrink-0 text-ink-3" aria-label={tr(common.to)} />
-            <span className="num">{date(project.handoverDate, 'short')}</span>
+            <span className="tabular">{date(project.handoverDate, 'short')}</span>
           </span>
           <HandoverBadge project={project} daysToHandover={summary.daysToHandover} size="sm" />
         </div>
@@ -467,7 +469,7 @@ function ProjectCard({ summary, alert }: { summary: ProjectSummary; alert: Budge
           {summary.alertCount > 0 ? (
             <Link to={`${href}?tab=budget&alerts=1`} className="mt-1.5 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md text-[13px] text-ink-2 hover:text-ink">
               <BudgetAlertBadge kind={alert ?? 'ahead_of_progress'} size="sm" />
-              <span className="underline underline-offset-2">{summary.alertCount === 1 ? tr(m.alertsCountOne) : tr(m.alertsCount, { n: summary.alertCount })}</span>
+              <span className="underline underline-offset-2">{counted(summary.alertCount, m.alertsCountOne, m.alertsCount)}</span>
             </Link>
           ) : hasBudget ? (
             <p className="mt-1.5">

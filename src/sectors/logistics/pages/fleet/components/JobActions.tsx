@@ -7,7 +7,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCheck, Pencil, Trash2 } from 'lucide-react';
 import { findUser } from '@/core/auth';
-import { daysBetween, todayISO } from '@/core/date';
+import { arabicDays, daysBetween, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -89,11 +89,11 @@ export function useJobActions(canManage: boolean): JobActions {
 
 /** How long an open job has been waiting, in words. */
 export function useDaysOpenText(): (job: MaintenanceJob) => string {
-  const { tr } = useI18n();
+  const { tr, lang } = useI18n();
   return (job) => {
     const days = daysBetween(job.date, todayISO());
     if (days <= 0) return tr(m.jobOpenedToday);
-    return tr(m.jobDaysOpen, { days: days === 1 ? tr(m.oneDay) : tr(m.dayCount, { n: days }) });
+    return tr(m.jobDaysOpen, { days: lang === 'ar' ? arabicDays(days) : days === 1 ? tr(m.oneDay) : tr(m.dayCount, { n: days }) });
   };
 }
 

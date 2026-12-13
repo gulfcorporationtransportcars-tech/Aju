@@ -1,9 +1,9 @@
 /** The one filter row above every finance report: fiscal year, period switch, and the month or the custom dates. */
-import { useI18n } from '@/core/i18n';
+import type { ReactNode } from 'react';
 import { fiscalMonths } from '@/core/date';
+import { useI18n } from '@/core/i18n';
 import { useMediaQuery } from '@/core/lib/hooks';
 import { DateInput, Field, SegmentedControl, Select, cn } from '@/core/ui';
-import type { ReactNode } from 'react';
 import { fiscalYearLabel, type PeriodMode } from '../lib/period';
 import type { PeriodState } from '../lib/usePeriod';
 import { fm, MODE_LABEL } from '../messages';
@@ -23,7 +23,8 @@ export function PeriodControls({ period, allowCustom = false, children, classNam
   const { selection, range, years, update } = period;
   const modes: PeriodMode[] = allowCustom ? ['fy', 'ytd', 'month', 'custom'] : ['fy', 'ytd', 'month'];
   const custom = selection.mode === 'custom';
-  // A custom range starts from the dates currently on screen.
+  // A custom range starts from the dates currently on screen. A bound moved past the other one takes it along,
+  // so the range is never backwards.
   const changeMode = (mode: PeriodMode) => update(mode === 'custom' ? { mode, from: range.from, to: range.to } : { mode });
 
   return (
@@ -62,10 +63,10 @@ export function PeriodControls({ period, allowCustom = false, children, classNam
       {custom ? (
         <>
           <Field label={tr(fm.fromDate)} className="w-[calc(50%-0.5rem)] sm:w-40">
-            <DateInput value={selection.from} max={selection.to} onChange={(value) => value && update({ from: value })} />
+            <DateInput value={selection.from} max={selection.to} onChange={(value) => value && update(value > selection.to ? { from: value, to: value } : { from: value })} />
           </Field>
           <Field label={tr(fm.toDate)} className="w-[calc(50%-0.5rem)] sm:w-40">
-            <DateInput value={selection.to} min={selection.from} onChange={(value) => value && update({ to: value })} />
+            <DateInput value={selection.to} min={selection.from} onChange={(value) => value && update(value < selection.from ? { from: value, to: value } : { to: value })} />
           </Field>
         </>
       ) : null}

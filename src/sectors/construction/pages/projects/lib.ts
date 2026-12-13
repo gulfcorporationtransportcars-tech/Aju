@@ -93,20 +93,30 @@ export const awaitsIssue = (requisition: Pick<Requisition, 'status'>): boolean =
 /** A stock or BOQ quantity: grouped, at most 3 decimals, no trailing zeros. */
 export const formatQty = (value: number): string => formatNumber(value, { maxDecimals: 3 });
 
-/** A percentage with at most one decimal: `55.7%`, `100%`. */
-export const formatPct = (value: number): string => `${formatNumber(value, { maxDecimals: 1 })}%`;
+/**
+ * Keep a figure in reading order inside an Arabic sentence (a leading sign or a trailing `%` would otherwise
+ * jump to the other side of the digits): wraps it in a left-to-right isolate.
+ */
+export const ltr = (text: string): string => `\u2066${text}\u2069`;
+
+/** A percentage with at most one decimal — `55.7%`, `100%` — safe to place inside text of either direction. */
+export const formatPct = (value: number): string => ltr(`${formatNumber(value, { maxDecimals: 1 })}%`);
 
 /** A signed amount for "variations +2,430.000" style hints (the figure itself is formatted by the caller). */
 export const signOf = (value: Baisa): '+' | '−' | '' => (value > 0 ? '+' : value < 0 ? '−' : '');
 
-/**
- * Keep a figure in reading order inside an Arabic sentence (a leading sign or a trailing unit would otherwise
- * jump to the other side): wraps it in a left-to-right isolate.
- */
-export const ltr = (text: string): string => `\u2066${text}\u2069`;
-
 /** The comma that joins two short facts on one line, in each language. */
 export const LIST_SEP = { en: ', ', ar: '، ' } as const;
+
+/** Arabic month count with the right plural: شهران for 2, أشهر for 3–10, شهراً for 11–99. */
+export function arabicMonths(count: number): string {
+  if (count === 1) return 'شهر واحد';
+  if (count === 2) return 'شهران';
+  const tail = count % 100;
+  if (tail >= 3 && tail <= 10) return `${count} أشهر`;
+  if (tail >= 11) return `${count} شهراً`;
+  return `${count} شهر`;
+}
 
 /* ----------------------------- cost-type order ---------------------------- */
 

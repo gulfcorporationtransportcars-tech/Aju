@@ -30,6 +30,11 @@ export const m = defineMessages({
   checking: { en: 'Verifying the hash chain…', ar: 'جارٍ التحقق من سلسلة التجزئة…' },
   lastEntry: { en: 'Last entry no. {seq}, hash', ar: 'آخر قيد رقم {seq}، تجزئته' },
   checkedAt: { en: 'Checked at {time}.', ar: 'تم التحقق الساعة {time}.' },
+  /** `{segments}` is a counted noun too: "2 archive segments" / "مقطعَي أرشيف". */
+  archiveVerified: {
+    en: 'This includes {entries} in {segments} kept on this device, verified link by link with the live log.',
+    ar: 'يشمل ذلك {entries} في {segments} على هذا الجهاز، وقد تم التحقق منها حلقةً حلقة مع السجل الحي.',
+  },
   archiveNote: {
     en: 'Older entries were archived; the retained chain starts at entry no. {seq} and continues from its recorded anchor.',
     ar: 'أُرشفت القيود الأقدم؛ تبدأ السلسلة المحفوظة من القيد رقم {seq} وتستمر من نقطة الارتكاز المسجّلة.',
@@ -41,6 +46,30 @@ export const m = defineMessages({
   verifyNow: { en: 'Verify now', ar: 'تحقّق الآن' },
   verifiedToast: { en: 'Chain verified: {entries}, none altered', ar: 'السلسلة سليمة: {entries} دون أي تغيير' },
   brokenToast: { en: 'Chain broken at entry no. {seq}', ar: 'السلسلة مكسورة عند القيد رقم {seq}' },
+
+  /* --------------------------------- archive -------------------------------- */
+  archiveTitle: { en: 'Older entries are in the archive', ar: 'القيود الأقدم محفوظة في الأرشيف' },
+  archiveBody: {
+    en: 'The log below starts at entry no. {seq}. {entries} recorded before it (no. {from} to {to}) are kept in the archive on this device.',
+    ar: 'يبدأ السجل أدناه من القيد رقم {seq}. أما {entries} المسجّلة قبله (من رقم {from} إلى {to}) فمحفوظة في الأرشيف على هذا الجهاز.',
+  },
+  archiveLoad: { en: 'Show archived entries', ar: 'عرض القيود المؤرشفة' },
+  archiveLoadedTitle: { en: 'Archived entries are shown', ar: 'القيود المؤرشفة معروضة' },
+  archiveLoadedBody: {
+    en: 'The log, the filters and the CSV export now cover the whole history: {entries} from the archive plus the live log.',
+    ar: 'يشمل السجل وعوامل التصفية وتصدير CSV الآن التاريخ كاملاً: {entries} من الأرشيف إضافةً إلى السجل الحي.',
+  },
+  archiveHide: { en: 'Hide archived entries', ar: 'إخفاء القيود المؤرشفة' },
+  archiveErrorTitle: { en: 'The archive could not be read', ar: 'تعذّرت قراءة الأرشيف' },
+  archiveErrorBody: {
+    en: 'An archive segment is missing from this device or cannot be read. Run "Verify now" to see which entry is affected, then try again.',
+    ar: 'أحد مقاطع الأرشيف مفقود من هذا الجهاز أو تتعذّر قراءته. اضغط «تحقّق الآن» لمعرفة القيد المتأثر ثم أعد المحاولة.',
+  },
+  archiveRetry: { en: 'Try again', ar: 'إعادة المحاولة' },
+  activityArchiveNote: {
+    en: 'The live log starts on {date}; earlier days of this period are in the archive. Show the archived entries to count them here.',
+    ar: 'يبدأ السجل الحي بتاريخ {date}، والأيام الأسبق من هذه الفترة في الأرشيف. اعرض القيود المؤرشفة لاحتسابها هنا.',
+  },
 
   /* --------------------------------- filters -------------------------------- */
   quickFilters: { en: 'Quick filters', ar: 'عوامل التصفية السريعة' },

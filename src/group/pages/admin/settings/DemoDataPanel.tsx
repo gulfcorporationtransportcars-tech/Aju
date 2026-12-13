@@ -1,31 +1,74 @@
 /** Demo data: how much browser storage each data store uses, and the reset to a fresh demo environment. */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
+import { loadAuditArchive, useAudit, useAuditArchives } from '@/core/audit';
+import { useAuth } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
-import { resetDemoData, useStorageProblem } from '@/core/lib/persist';
-import { Alert, Button, ConfirmDialog, DataTable, Panel, ProgressBar, useToast, type Column } from '@/core/ui';
-import { formatSize, storageUsage, storeLabel, TYPICAL_QUOTA_CHARS, type StoreUsage } from './lib';
+import { useLedger } from '@/core/ledger';
+import { resetDemoData, STORAGE_PREFIX, useStorageProblem } from '@/core/lib/persist';
+import { useNumbering } from '@/core/numbering';
+import { useSettings } from '@/core/settings';
+import { Alert, Button, ConfirmDialog, DataTable, Panel, useToast, type Column } from '@/core/ui';
+import { useConstruction } from '@/sectors/construction/data';
+import { useLogistics } from '@/sectors/logistics/data';
+import { useRestaurant } from '@/sectors/restaurant/data';
+import { formatSize, measureStores, mergeUsage, storageUsage, storeLabel, type PersistedStore, type StoreUsage } from './lib';
 import { m } from './messages';
 
+/** Every persisted store of the platform. A store added later still shows up while the data is in browser storage. */
+const STORES: readonly PersistedStore[] = [useAuth, useAudit, useLedger, useSettings, useNumbering, useLogistics, useConstruction, useRestaurant];
+
+/** What is in browser storage first, then what each store would save (the device may keep it in its database). */
 function readUsage(): StoreUsage[] {
+  let stored: StoreUsage[] = [];
   try {
-    return storageUsage(window.localStorage);
+    stored = storageUsage(window.localStorage);
   } catch {
-    return [];
+    /* storage is disabled: the stores are measured instead */
   }
+  return mergeUsage(stored, measureStores(STORES));
+}
+
+/** Size of each audit archive segment; a segment that cannot be read counts as empty. */
+async function readArchiveUsage(indexes: readonly number[]): Promise<StoreUsage[]> {
+  const sizes = await Promise.all(
+    indexes.map(async (index) => {
+      const key = `${STORAGE_PREFIX}archive:audit-${index}`;
+      try {
+        const entries = await loadAuditArchive(index);
+        return { key, name: key.slice(STORAGE_PREFIX.length), chars: key.length + JSON.stringify(entries).length };
+      } catch {
+        return { key, name: key.slice(STORAGE_PREFIX.length), chars: 0 };
+      }
+    }),
+  );
+  return sizes;
 }
 
 export function DemoDataPanel() {
-  const { tr, pct } = useI18n();
+  const { tr, pct, num } = useI18n();
   const toast = useToast();
   const problem = useStorageProblem();
-  const [usage, setUsage] = useState<StoreUsage[]>(readUsage);
+  const archives = useAuditArchives();
+  const [stores, setStores] = useState<StoreUsage[]>(readUsage);
+  const [archiveUsage, setArchiveUsage] = useState<StoreUsage[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [resetting, setResetting] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    void readArchiveUsage(archives.map((archive) => archive.index)).then((sizes) => {
+      if (!cancelled) setArchiveUsage(sizes);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [archives]);
+
+  const usage = useMemo(() => mergeUsage(stores, archiveUsage), [stores, archiveUsage]);
   const total = useMemo(() => usage.reduce((sum, store) => sum + store.chars, 0), [usage]);
   const refresh = useCallback(() => {
-    setUsage(readUsage());
+    setStores(readUsage());
     toast.info(tr(m.usageRefreshed), { id: 'storage-usage' });
   }, [toast, tr]);
 
@@ -35,7 +78,7 @@ export function DemoDataPanel() {
         key: 'store',
         header: tr(m.store),
         cell: (store) => (
-          <span className="flex min-w-0 flex-col">
+          <span className="flex min-w-0 flex-col items-start">
             <span className="text-ink">{tr(storeLabel(store.name))}</span>
             <span className="num text-xs text-ink-3">{store.key}</span>
           </span>
@@ -78,13 +121,10 @@ export function DemoDataPanel() {
     >
       <div className="flex flex-col gap-3 p-4">
         {problem ? <Alert tone={problem === 'full' ? 'bad' : 'warn'}>{tr(problem === 'full' ? m.storageFull : m.storageUnavailable)}</Alert> : null}
-        <ProgressBar
-          value={total}
-          max={TYPICAL_QUOTA_CHARS}
-          tone={total > TYPICAL_QUOTA_CHARS * 0.85 ? 'warn' : 'accent'}
-          label={`${tr(m.storageUsed)}: ${tr(m.storageOf, { used: formatSize(total), quota: formatSize(TYPICAL_QUOTA_CHARS) })}`}
-          showValue
-        />
+        <p className="text-sm text-ink" data-testid="storage-total">
+          <span className="num text-lg font-semibold">{formatSize(total)}</span>{' '}
+          <span className="text-ink-2">{tr(m.storageSummary, { n: num(usage.length) })}</span>
+        </p>
         <p className="text-[13px] text-ink-2">{tr(m.storageNote)}</p>
       </div>
       <div className="border-t border-line" data-testid="storage-usage">

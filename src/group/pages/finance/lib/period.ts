@@ -4,7 +4,7 @@
  * custom range — and the same period of the previous fiscal year it is
  * compared with. Pure functions; the URL is the only state.
  */
-import { addMonths, currentFiscalYear, endOfMonth, fiscalMonths, fiscalYearRange, formatDate, formatMonth } from '@/core/date';
+import { addMonths, endOfMonth, fiscalMonths, fiscalYearRange, formatDate, formatMonth } from '@/core/date';
 import type { ISODate, Lang, Msg } from '@/core/types';
 
 export type PeriodMode = 'fy' | 'ytd' | 'month' | 'custom';
@@ -249,9 +249,4 @@ export function periodTag(selection: PeriodSelection, range: DateRange): string 
     case 'custom':
       return `${range.from.replace(/-/g, '')}-${range.to.replace(/-/g, '')}`;
   }
-}
-
-/** Whether a fiscal year is the one in progress. */
-export function isCurrentFiscalYear(fy: number): boolean {
-  return fy === currentFiscalYear();
 }

@@ -27,7 +27,7 @@ import { boqBudgetVsActual, unitLabels, useConstruction, vocab, type BoqBudgetRo
 import { BoqItemFormModal } from '../components/BoqItemFormModal';
 import { BoqPreview } from '../components/documents';
 import { ProgressEditorModal } from '../components/ProgressEditorModal';
-import { usePermissions } from '../hooks';
+import { useCounted, usePermissions } from '../hooks';
 import { BUDGET_TYPES, formatPct, formatQty, groupBoqBySection, type BoqSectionGroup } from '../lib';
 import { m } from '../messages';
 
@@ -46,6 +46,7 @@ export function BoqTab({ project }: { project: Project }) {
   const { tr, L, lang } = useI18n();
   const data = useConstruction();
   const { canManageBoq } = usePermissions();
+  const counted = useCounted();
   const canEdit = canManageBoq && project.status !== 'closed';
   const [query, setQuery] = useState('');
   const [view, setView] = useState<ColumnView>('all');
@@ -127,7 +128,7 @@ export function BoqTab({ project }: { project: Project }) {
             return (
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-sm font-semibold text-ink">{L(entry.group, 'section')}</span>
-                <span className="text-xs font-normal text-ink-2">{tr(m.itemsCount, { n: entry.group.rows.length })}</span>
+                <span className="text-xs font-normal text-ink-2">{counted(entry.group.rows.length, m.itemsCountOne, m.itemsCount)}</span>
               </span>
             );
           }
@@ -169,7 +170,7 @@ export function BoqTab({ project }: { project: Project }) {
           return (
             <span className="flex min-w-36 items-center gap-1.5">
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="num text-[13px] font-medium">{formatPct(item.progressPct)}</span>
+                <span className="num self-start text-[13px] font-medium">{formatPct(item.progressPct)}</span>
                 <ProgressBar size="sm" value={item.progressPct} tone={item.progressPct >= 100 ? 'good' : 'accent'} />
               </span>
               {canEdit ? (
@@ -210,7 +211,7 @@ export function BoqTab({ project }: { project: Project }) {
       if (view === 'budget') return BUDGET_COLUMNS.has(column.key);
       return true;
     });
-  }, [tr, L, totals, progressOfTotals, canEdit, canManageBoq, view]);
+  }, [tr, L, counted, totals, progressOfTotals, canEdit, canManageBoq, view]);
 
   const exportCsv = () => {
     downloadCsv(

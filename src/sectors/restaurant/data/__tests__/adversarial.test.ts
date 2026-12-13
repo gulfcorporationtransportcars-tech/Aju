@@ -1530,15 +1530,62 @@ describe('across midnight and month end', () => {
 
     // Four days on the documents are folded into aggregates: not a figure moves.
     at('2027-02-05', 8);
+    const januaryBooks = profitAndLoss(ledger(), { sector: 'restaurant', ...january });
+    const februaryBooks = profitAndLoss(ledger(), { sector: 'restaurant', ...february });
+    const postingsBefore = ledger().length;
     expect(archiveOldOrders()).toBe(3);
     expect(data().orders).toEqual([]);
     expect(data().archive.map((day) => day.date)).toEqual([JAN31, FEB1]);
     expect(findOrderByNumberOrReceipt(data(), first.receiptNo!)).toBeUndefined();
+    // The receipt postings of those days are now daily summaries in the group ledger — same books, fewer lines.
+    expect(ledgerByRef(first.receiptNo!)).toEqual([]);
+    expect(ledgerByRef(second.receiptNo!)).toEqual([]);
+    expect(ledger().length).toBeLessThan(postingsBefore);
+    expect(ledger().filter((e) => e.refType === 'pos_receipt')).toEqual([]);
+    expect(ledger().filter((e) => e.source === 'compaction').every((e) => e.sector === 'restaurant' && e.refType === 'daily_summary' && e.dimension === 'BR1-MAWALEH')).toBe(true);
+    expect(profitAndLoss(ledger(), { sector: 'restaurant', ...january })).toEqual(januaryBooks);
+    expect(profitAndLoss(ledger(), { sector: 'restaurant', ...february })).toEqual(februaryBooks);
+    // The write-off of the refunded food is not a receipt posting: it keeps its own line.
+    expect(ledgerByRef(first.number).map((e) => [e.category, e.amount])).toEqual([['WASTAGE', 432]]);
+    expect(audits()[audits().length - 1]).toMatchObject({ action: 'post', entity: 'ledger', workspace: 'restaurant' });
     vi.setSystemTime(Date.parse(atOmanTime(FEB1, 12)));
     check();
     expect(nonIntegerMoney(persistedRestaurantState(data()))).toEqual([]);
     expect(zReport(data(), shiftA.id)).toMatchObject({ orders: 1, total: 2200 });
     expect(archiveOldOrders()).toBe(0);
+  });
+
+  it('still refunds a receipt whose ledger postings were folded into a daily summary', () => {
+    vi.useFakeTimers();
+    at('2027-03-10', 12);
+    const shift = shiftOpen(50_000);
+    const paid = must(payOrder(takeaway([BIRYANI]).id, [{ method: 'cash', amount: 2200 }]));
+    at('2027-03-12', 9);
+    expect(archiveOldOrders()).toBe(0); // the open shift still needs the document
+    expect(ledgerByRef(paid.receiptNo!)).toEqual([]);
+    expect(profitAndLoss(ledger(), { sector: 'restaurant' })).toMatchObject({ revenue: 2095, outputVat: 105, directCost: 432 });
+    // The guest comes back two days later: the refund cannot reverse by number any more and posts mirror entries.
+    must(voidOrder(paid.id, { reason: 'Allergic reaction reported' }));
+    expect(ledgerByRef(paid.receiptNo!).map((e) => [e.category, e.amount, e.vat, e.date]).sort()).toEqual(
+      [
+        ['FOOD_SALES', -2095, -105, '2027-03-12'],
+        ['FOOD_COST', -432, 0, '2027-03-12'],
+      ].sort(),
+    );
+    expect(profitAndLoss(ledger(), { sector: 'restaurant' })).toMatchObject({ revenue: 0, outputVat: 0, directCost: 432 }); // the food is wastage
+    expect(revenueOf(data(), { from: '2027-03-10', to: '2027-03-10' }).net).toBe(2095);
+    expect(revenueOf(data(), { from: '2027-03-12', to: '2027-03-12' }).net).toBe(-2095);
+    expect(errorOf(voidOrder(paid.id, { reason: 'Again' }))).toBe('order_already_void');
+    // Folding again changes nothing, and the mirror entries are folded with the day they belong to later on.
+    const lines = ledger().length;
+    archiveOldOrders();
+    expect(ledger()).toHaveLength(lines);
+    expect(must(closeShift(shift.id, { countedCash: 50_000 }))).toMatchObject({ expectedCash: 50_000, variance: 0 });
+    at('2027-03-20', 9);
+    archiveOldOrders();
+    expect(ledger().filter((e) => e.refType === 'pos_receipt')).toEqual([]);
+    expect(profitAndLoss(ledger(), { sector: 'restaurant', from: '2027-03-12', to: '2027-03-12' })).toMatchObject({ revenue: -2095, outputVat: -105, directCost: 0 });
+    expect(profitAndLoss(ledger(), { sector: 'restaurant', from: '2027-03-10', to: '2027-03-10' })).toMatchObject({ revenue: 2095, outputVat: 105, directCost: 432 });
   });
 
   it('refuses a document dated in the future', () => {

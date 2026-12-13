@@ -10,11 +10,14 @@ import {
   isSectorId,
   ledgerSearchText,
   ledgerTotals,
+  parseLedgerFilters,
+  posterId,
   refTypeLabel,
+  writeLedgerFilters,
   type LedgerFilters,
 } from '../lib/ledgerView';
 import { ledgerQuery, withQuery } from '../lib/links';
-import { registerTestCategories, sampleLedger } from './helpers';
+import { entry, registerTestCategories, sampleLedger } from './helpers';
 
 const NONE: LedgerFilters = { sector: '', kind: '', category: '', source: '', from: '', to: '', ref: '' };
 
@@ -73,6 +76,50 @@ describe('ledger filters', () => {
   });
 });
 
+describe('ledger filters in the address bar', () => {
+  const MONTH = { from: '2026-12-01', to: '2026-12-31' };
+  const parse = (query: string) => parseLedgerFilters(new URLSearchParams(query), MONTH);
+
+  it('opens on the current month when the link names no dates', () => {
+    expect(parse('')).toEqual({ ...NONE, ...MONTH });
+    expect(parse('sector=logistics&kind=cost')).toEqual({ ...NONE, ...MONTH, sector: 'logistics', kind: 'cost' });
+  });
+
+  it('looks a document up across every date', () => {
+    expect(parse('ref=FINV-2026-00002')).toEqual({ ...NONE, ref: 'FINV-2026-00002' });
+    expect(parse('ref=FINV-2026-00002&from=2026-02-01')).toEqual({ ...NONE, ref: 'FINV-2026-00002', from: '2026-02-01' });
+  });
+
+  it('honours sector, category, kind, source and dates from a report link', () => {
+    expect(parse('sector=construction&category=MATERIAL_SALES&kind=revenue&source=seed&from=2026-01-01&to=2026-03-31')).toEqual({
+      sector: 'construction',
+      kind: 'revenue',
+      category: 'MATERIAL_SALES',
+      source: 'seed',
+      from: '2026-01-01',
+      to: '2026-03-31',
+      ref: '',
+    });
+  });
+
+  it('treats an empty bound as "no bound" and drops values it does not know', () => {
+    expect(parse('from=&to=')).toEqual(NONE);
+    expect(parse('from=2026-02-30&to=2026-06-30')).toMatchObject({ from: '', to: '2026-06-30' });
+    expect(parse('sector=group&kind=profit&source=imported')).toMatchObject({ sector: '', kind: '', source: '' });
+  });
+
+  it('round-trips through the query string', () => {
+    const filters: LedgerFilters = { sector: 'restaurant', kind: 'cost', category: 'FOOD_COST', source: 'compaction', from: '', to: '2026-06-30', ref: 'RC 2026' };
+    const params = new URLSearchParams('fy=2026&sector=logistics');
+    writeLedgerFilters(params, filters);
+    expect(params.get('fy')).toBe('2026'); // parameters of other screens are left alone
+    expect(params.has('from')).toBe(true);
+    expect(parseLedgerFilters(params, MONTH)).toEqual(filters);
+    writeLedgerFilters(params, { ...NONE, ...MONTH });
+    expect(params.toString()).toBe('fy=2026&from=2026-12-01&to=2026-12-31');
+  });
+});
+
 describe('ledger wording', () => {
   const ledger = sampleLedger();
 
@@ -99,6 +146,21 @@ describe('ledger wording', () => {
     expect(dimensionInfo({ dimension: '4521 BR', sector: 'logistics', refType: 'fuel_log' }, 'en')!.kind).toBe('truck');
     expect(dimensionInfo({ dimension: 'CL-001', sector: 'logistics', refType: 'freight_invoice' }, 'en')!.kind).toBe('client');
     expect(dimensionInfo({ sector: 'logistics' }, 'en')).toBeNull();
+  });
+
+  it('attributes a posting to an employee, or to nobody for seeds and summaries', () => {
+    expect(posterId({ postedBy: 'LG-1004' })).toBe('LG-1004');
+    expect(posterId({ postedBy: 'system' })).toBeNull();
+    expect(posterId({})).toBeNull();
+  });
+
+  it('reads a daily summary written by the ledger like any other posting', () => {
+    const summary = entry({ sector: 'restaurant', category: 'FOOD_SALES', kind: 'revenue', amount: 420_000, vat: 21_000, date: '2026-03-07', source: 'compaction', refType: 'daily_summary', postedBy: 'system', summaryOf: 132 });
+    const withSummary = [...ledger, summary];
+    expect(applyLedgerFilters(withSummary, { ...NONE, source: 'compaction' })).toEqual([summary]);
+    expect(isLedgerSource('compaction')).toBe(true);
+    expect(refTypeLabel('daily_summary', 'ar')).toBe('ملخص يومي');
+    expect(ledgerTotals(withSummary).revenue).toBe(ledgerTotals(ledger).revenue + 420_000);
   });
 
   it('links a reversal and the posting it reverses', () => {

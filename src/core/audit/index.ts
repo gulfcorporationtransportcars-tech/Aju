@@ -235,7 +235,7 @@ export function seedAuditOnce(key: string, events: readonly AuditEvent[]): void 
 /* -------------------------------- archiving ------------------------------- */
 
 let archiving: Promise<void> | null = null;
-let archiveRetryAt = 0;
+let archiveRefusedAt: number | null = null;
 
 /**
  * Move the oldest live entries into one archive segment.
@@ -280,13 +280,15 @@ async function archiveOldest(): Promise<void> {
 
 function archiveOverflow(): Promise<void> {
   if (archiving) return archiving;
-  if (Date.now() < archiveRetryAt) return Promise.resolve();
+  // Shortly after a refusal: do not hammer a full device with every new entry.
+  if (archiveRefusedAt !== null && Math.abs(Date.now() - archiveRefusedAt) < ARCHIVE_RETRY_MS) return Promise.resolve();
   const run = async (): Promise<void> => {
     try {
       while (useAudit.getState().entries.length > AUDIT_LIVE_LIMIT) await archiveOldest();
+      archiveRefusedAt = null;
     } catch {
       // The device refused the segment. Nothing was dropped: the entries stay in the live trail until it takes one.
-      archiveRetryAt = Date.now() + ARCHIVE_RETRY_MS;
+      archiveRefusedAt = Date.now();
     }
   };
   archiving = run().finally(() => {

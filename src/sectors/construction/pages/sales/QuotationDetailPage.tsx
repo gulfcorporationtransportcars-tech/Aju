@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Copy, FileCheck2, Pencil, Printer, Send, XCircle } from 'lucide-react';
+import { Copy, FileCheck2, Pencil, Printer, Send, TriangleAlert, XCircle } from 'lucide-react';
 import { findUser, useHasRole } from '@/core/auth';
 import { todayISO } from '@/core/date';
 import { defineMessages, useI18n } from '@/core/i18n';
@@ -69,6 +69,7 @@ const t = defineMessages({
   decidedAt: { en: 'Decided', ar: 'تاريخ القرار' },
   reason: { en: 'Reason', ar: 'السبب' },
   notes: { en: 'Notes and terms', ar: 'الملاحظات والشروط' },
+  shortLine: { en: 'Less in stock than quoted', ar: 'المخزون أقل من الكمية المعروضة' },
   printTitle: { en: 'Quotation {number}', ar: 'عرض السعر {number}' },
 });
 
@@ -129,9 +130,12 @@ export default function QuotationDetailPage() {
       const onHand = floorQty(fromBaseQty(sku, sku.stockQty, line.unit));
       const short = Number.isFinite(onHand) && onHand < line.qty;
       return (
-        <span className={short ? 'font-medium whitespace-nowrap text-warn' : 'whitespace-nowrap'}>
-          <span className="num">{Number.isFinite(onHand) ? qtyText(onHand) : qtyText(sku.stockQty)}</span>{' '}
-          <span className={short ? undefined : 'text-ink-2'}>{tr(unitLabels[Number.isFinite(onHand) ? line.unit : sku.baseUnit])}</span>
+        <span className={short ? 'inline-flex items-center gap-1 font-medium whitespace-nowrap text-warn' : 'whitespace-nowrap'} title={short ? tr(t.shortLine) : undefined}>
+          {short ? <TriangleAlert className="size-3.5 shrink-0" aria-label={tr(t.shortLine)} /> : null}
+          <span>
+            <span className="num">{Number.isFinite(onHand) ? qtyText(onHand) : qtyText(sku.stockQty)}</span>{' '}
+            <span className={short ? undefined : 'text-ink-2'}>{tr(unitLabels[Number.isFinite(onHand) ? line.unit : sku.baseUnit])}</span>
+          </span>
         </span>
       );
     },
@@ -234,7 +238,7 @@ export default function QuotationDetailPage() {
           <div className="flex min-w-0 flex-col gap-4">
             <Panel title={tr(common.customer)}>
               {customer ? (
-                <CustomerCard customer={customer} {...(credit ? { credit } : {})} withDocument={live} quiet={!live} />
+                <CustomerCard customer={customer} {...(credit ? { credit } : {})} withDocument={live} exceedNote={tr(m.exceedOnAccept)} />
               ) : (
                 <p className="text-sm text-ink-2">—</p>
               )}

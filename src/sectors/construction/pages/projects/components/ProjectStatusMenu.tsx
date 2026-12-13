@@ -18,6 +18,7 @@ import {
   type Project,
   type ProjectStatus,
 } from '@/sectors/construction/data';
+import { useMonthCount } from '../hooks';
 import { m } from '../messages';
 
 type Step = 'start' | 'hold' | 'resume' | 'complete' | 'close';
@@ -28,6 +29,7 @@ export function ProjectStatusMenu({ project }: { project: Project }) {
   const { tr } = useI18n();
   const toast = useToast();
   const formId = useId();
+  const monthCount = useMonthCount();
   const ipcs = useConstruction((state) => state.ipcs);
   const [step, setStep] = useState<Step | null>(null);
   const [completionDate, setCompletionDate] = useState<ISODate | ''>(todayISO());
@@ -130,7 +132,7 @@ export function ProjectStatusMenu({ project }: { project: Project }) {
         onClose={close}
         size="md"
         title={tr(m.completeTitle, { code: project.code })}
-        description={tr(m.completeBody, { months: project.dlpMonths })}
+        description={tr(m.completeBody, { months: monthCount(project.dlpMonths) })}
         footer={
           <>
             <Button onClick={close}>{tr(common.cancel)}</Button>

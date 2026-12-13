@@ -60,10 +60,6 @@ const t = defineMessages({
   totalsPanel: { en: 'Totals', ar: 'الإجماليات' },
   saveDraft: { en: 'Save draft', ar: 'حفظ كمسودة' },
   saveAndSend: { en: 'Save and send', ar: 'حفظ وإرسال' },
-  exceedOnAccept: {
-    en: 'Accepting this quotation would take the account over its credit limit, so the order will need the manager’s approval.',
-    ar: 'قبول هذا العرض سيتجاوز الحد الائتماني للحساب، وسيحتاج أمر البيع إلى اعتماد المدير.',
-  },
   pickCustomerFirst: { en: 'Choose the customer to see their price tier, terms and credit position.', ar: 'اختر العميل ليظهر لك فئة السعر وشروط السداد والوضع الائتماني.' },
 });
 
@@ -198,10 +194,7 @@ export default function QuotationFormPage() {
                 <Combobox options={customerOptions} value={form.customerId} onChange={chooseCustomer} placeholder={tr(m.chooseCustomer)} clearable />
               </Field>
               {customer ? (
-                <>
-                  <CustomerCard customer={customer} {...(preview.credit ? { credit: preview.credit } : {})} withDocument quiet />
-                  {preview.credit?.wouldExceed ? <Alert tone="warn">{tr(t.exceedOnAccept)}</Alert> : null}
-                </>
+                <CustomerCard customer={customer} {...(preview.credit ? { credit: preview.credit } : {})} withDocument exceedNote={tr(m.exceedOnAccept)} />
               ) : (
                 <p className="text-sm text-ink-2">{tr(t.pickCustomerFirst)}</p>
               )}

@@ -8,6 +8,7 @@ import { common } from '@/core/i18n/common';
 import { percentOf } from '@/core/money';
 import { Alert, Button, Modal, Money, NumberInput, useToast } from '@/core/ui';
 import { certifiedIpcs, errorMessage, setBoqProgress, useConstruction, vocab, type BoqItem, type Project } from '@/sectors/construction/data';
+import { useCounted } from '../hooks';
 import { formatPct, ltr } from '../lib';
 import { m } from '../messages';
 
@@ -23,6 +24,7 @@ export function ProgressEditorModal({ open, onClose, project, items }: ProgressE
   const { tr, L, money } = useI18n();
   const toast = useToast();
   const formId = useId();
+  const counted = useCounted();
   const ipcs = useConstruction((state) => state.ipcs);
   const [draft, setDraft] = useState<Record<string, number | null>>(() => Object.fromEntries(items.map((item) => [item.id, item.progressPct])));
   const [failure, setFailure] = useState<string | null>(null);
@@ -58,13 +60,13 @@ export function ProgressEditorModal({ open, onClose, project, items }: ProgressE
       const result = setBoqProgress(item.id, pct);
       if (!result.ok) {
         setFailure(result.error);
-        if (saved > 0) toast.info(tr(m.progressSaved, { n: saved }));
+        if (saved > 0) toast.info(counted(saved, m.progressSavedCountOne, m.progressSaved));
         return;
       }
       saved += 1;
       last = { code: item.code, pct };
     }
-    toast.success(saved === 1 && last ? tr(m.progressSavedOne, { code: last.code, pct: ltr(formatPct(last.pct)) }) : tr(m.progressSaved, { n: saved }));
+    toast.success(saved === 1 && last ? tr(m.progressSavedOne, { code: last.code, pct: formatPct(last.pct) }) : tr(m.progressSaved, { n: saved }));
     onClose();
   };
 
@@ -116,7 +118,7 @@ export function ProgressEditorModal({ open, onClose, project, items }: ProgressE
                       ) : null}
                     </p>
                     {below ? (
-                      <p className="mt-0.5 text-[13px] font-medium text-warn">{tr(m.belowCertified, { pct: ltr(formatPct(certifiedPct)) })}</p>
+                      <p className="mt-0.5 text-[13px] font-medium text-warn">{tr(m.belowCertified, { pct: formatPct(certifiedPct) })}</p>
                     ) : null}
                   </div>
                   <input
@@ -157,7 +159,7 @@ export function ProgressEditorModal({ open, onClose, project, items }: ProgressE
             </span>
             {after !== before ? <span className="text-[13px]">{tr(m.progressChange, { amount: ltr(`${after > before ? '+' : '−'}${money(Math.abs(after - before))}`) })}</span> : null}
           </p>
-          {single ? null : <p className="text-[13px] text-ink-2">{tr(m.changedItems, { n: changed.length })}</p>}
+          {single ? null : <p className="text-[13px] text-ink-2">{counted(changed.length, m.changedItemsOne, m.changedItems)}</p>}
         </div>
       </form>
     </Modal>

@@ -170,7 +170,7 @@ export function BudgetTab({ project }: { project: Project }) {
         <StatTile
           label={tr(m.actualToDate)}
           value={<Money value={bva.totals.actual.total} />}
-          hint={bva.totals.budget.total > 0 ? tr(m.costUsedOf, { pct: ltr(formatPct(bva.totals.usedPct)) }) : undefined}
+          hint={bva.totals.budget.total > 0 ? tr(m.costUsedOf, { pct: formatPct(bva.totals.usedPct) }) : undefined}
         />
         <StatTile
           label={tr(vocab.variance)}

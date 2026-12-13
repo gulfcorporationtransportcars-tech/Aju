@@ -290,6 +290,7 @@ export default function OverviewPage() {
         <StatTile
           label={tr(fm.revenue)}
           icon={TrendingUp}
+          to={withQuery(path('ledger'), ledgerQuery({ kind: 'revenue', range }))}
           value={<Money value={group.revenue} />}
           delta={delta(group.revenue, before.revenue)}
           hint={hasComparison ? undefined : noComparison}
@@ -305,6 +306,7 @@ export default function OverviewPage() {
         <StatTile
           label={tr(fm.expenses)}
           icon={Wallet}
+          to={withQuery(path('ledger'), ledgerQuery({ kind: 'cost', range }))}
           value={<Money value={group.expenses} />}
           delta={delta(group.expenses, before.expenses, 'down')}
           hint={hasComparison ? undefined : noComparison}
@@ -320,6 +322,7 @@ export default function OverviewPage() {
         <StatTile
           label={tr(group.netProfit < 0 ? fm.netLoss : fm.netProfit)}
           icon={HandCoins}
+          to={withQuery(path('pnl'), query)}
           tone={group.netProfit < 0 ? 'bad' : 'accent'}
           value={<Money value={group.netProfit} />}
           delta={delta(group.netProfit, before.netProfit)}
@@ -336,6 +339,7 @@ export default function OverviewPage() {
         <StatTile
           label={tr(fm.netMargin)}
           icon={Percent}
+          to={withQuery(path('pnl'), query)}
           value={group.revenue ? pct(group.netMarginPct) : '—'}
           hint={
             marginChange === null ? (

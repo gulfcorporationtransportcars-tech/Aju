@@ -24,7 +24,7 @@ import {
 } from '@/sectors/logistics/data';
 import { useTermsLabel } from '../hooks';
 import { m } from '../messages';
-import { AmountRows } from './bits';
+import { AmountRows, DateText } from './bits';
 
 const t = defineMessages({
   description: {
@@ -58,7 +58,7 @@ export interface ContractInvoiceDialogProps {
 }
 
 export function ContractInvoiceDialog({ open, onClose, initialContractId, initialMonth, onCreated }: ContractInvoiceDialogProps) {
-  const { tr, L, month: formatMonth, date: formatDate } = useI18n();
+  const { tr, L, month: formatMonth } = useI18n();
   const toast = useToast();
   const vat = useVat();
   const termsLabel = useTermsLabel();
@@ -171,7 +171,7 @@ export function ContractInvoiceDialog({ open, onClose, initialContractId, initia
                   { label: tr(common.totalInclVat), value: <Money value={totals.total} />, strong: true },
                   {
                     label: tr(t.dueDate),
-                    value: <span className="num">{date && current.client ? formatDate(dueDateFor(date, current.client.paymentTermsDays), 'medium') : '—'}</span>,
+                    value: date && current.client ? <DateText value={dueDateFor(date, current.client.paymentTermsDays)} variant="medium" /> : '—',
                     note: current.client ? tr(t.dueNote, { terms: termsLabel(current.client.paymentTermsDays) }) : undefined,
                   },
                 ]}

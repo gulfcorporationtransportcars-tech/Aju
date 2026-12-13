@@ -28,7 +28,7 @@ import {
 import { useTermsLabel } from '../hooks';
 import { formatQuantity, waybillsText } from '../lib';
 import { m } from '../messages';
-import { AmountRows, RouteLabel } from './bits';
+import { AmountRows, DateText, RouteLabel } from './bits';
 
 const t = defineMessages({
   description: {
@@ -150,7 +150,7 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
       ),
       sortValue: (trip) => trip.waybillNo,
     },
-    { key: 'delivered', header: tr(m.deliveredOn), cell: (trip) => <span className="num">{formatDate(trip.deliveredAt, 'short')}</span>, sortValue: (trip) => trip.deliveredAt ?? '' },
+    { key: 'delivered', header: tr(m.deliveredOn), cell: (trip) => <DateText value={trip.deliveredAt} />, sortValue: (trip) => trip.deliveredAt ?? '' },
     { key: 'route', header: tr(m.route), cell: (trip) => <RouteLabel originId={trip.originId} destinationId={trip.destinationId} /> },
     {
       key: 'cargo',
@@ -252,7 +252,7 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
                     { label: tr(common.totalInclVat), value: <Money value={preview?.totals.total ?? 0} />, strong: true },
                     {
                       label: tr(t.dueDate),
-                      value: <span className="num">{date && client ? formatDate(dueDateFor(date, client.paymentTermsDays), 'medium') : '—'}</span>,
+                      value: date && client ? <DateText value={dueDateFor(date, client.paymentTermsDays)} variant="medium" /> : '—',
                       note: client ? tr(t.dueNote, { terms: termsLabel(client.paymentTermsDays) }) : undefined,
                     },
                   ]}

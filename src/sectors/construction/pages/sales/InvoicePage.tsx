@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Ban, HandCoins, Printer, ReceiptText } from 'lucide-react';
 import { findUser, useHasRole } from '@/core/auth';
+import { daysBetween, todayISO } from '@/core/date';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -14,10 +15,10 @@ import { useDocumentTitle } from '@/core/lib/hooks';
 import { PrintPreview } from '@/core/print';
 import {
   Alert,
+  Badge,
   Button,
   DataTable,
   EmptyState,
-  ExpiryBadge,
   Field,
   KeyValue,
   Modal,
@@ -44,6 +45,7 @@ import { CounterReceipt, InvoiceDocument } from './components/documents';
 import { TotalsBlock } from './components/LineEditor';
 import { LinesTable } from './components/LinesTable';
 import { PaymentDialog } from './components/PaymentDialog';
+import { daysText } from './lib';
 import { m } from './messages';
 
 const t = defineMessages({
@@ -63,6 +65,7 @@ const t = defineMessages({
   voided: { en: 'Tax invoice {number} voided', ar: 'تم إلغاء الفاتورة الضريبية {number}' },
   voidedTitle: { en: 'This invoice was voided', ar: 'هذه الفاتورة ملغاة' },
   voidedBy: { en: 'Voided on {date} by {name}.', ar: 'أُلغيت بتاريخ {date} بواسطة {name}.' },
+  lateBy: { en: '{days} late', ar: 'متأخرة {days}' },
   settlement: { en: 'Settlement', ar: 'السداد' },
   tendered: { en: 'Cash received', ar: 'المبلغ المستلم نقداً' },
   change: { en: 'Change given', ar: 'الباقي المردود' },
@@ -104,6 +107,7 @@ export default function InvoicePage() {
   const challans = data.challans.filter((challan) => invoice.challanIds.includes(challan.id));
   const balance = invoiceBalance(invoice);
   const isVoid = invoice.status === 'void';
+  const lateDays = balance > 0 ? daysBetween(invoice.dueDate, todayISO()) : 0;
   const counter = invoice.kind === 'counter';
   const nameOf = (employeeId: string | undefined) => {
     const user = findUser(employeeId);
@@ -181,7 +185,11 @@ export default function InvoicePage() {
         {isVoid ? (
           <Alert tone="bad" title={tr(t.voidedTitle)}>
             <p>{tr(t.voidedBy, { date: date(invoice.voidedAt), name: nameOf(invoice.voidedBy) })}</p>
-            {invoice.voidReason ? <p dir="auto">{invoice.voidReason}</p> : null}
+            {invoice.voidReason ? (
+              <p>
+                <bdi>{invoice.voidReason}</bdi>
+              </p>
+            ) : null}
             {invoice.refundedAmount ? (
               <p className="mt-1 font-medium text-ink">
                 {tr(vocab.refunded)} <Money value={invoice.refundedAmount} strong />
@@ -240,7 +248,16 @@ export default function InvoicePage() {
                     ? [
                         {
                           label: tr(common.dueDate),
-                          value: balance > 0 ? <ExpiryBadge date={invoice.dueDate} showDate warnDays={7} criticalDays={0} size="sm" /> : <span className="tabular">{date(invoice.dueDate)}</span>,
+                          value: (
+                            <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                              <span className="tabular">{date(invoice.dueDate)}</span>
+                              {lateDays > 0 ? (
+                                <Badge tone="bad" size="sm">
+                                  {tr(t.lateBy, { days: daysText(lateDays, lang) })}
+                                </Badge>
+                              ) : null}
+                            </span>
+                          ),
                         },
                       ]
                     : []),

@@ -6,7 +6,8 @@ import { useMemo } from 'react';
 import { todayISO } from '@/core/date';
 import { BarChart, ChartCard, chartTable, type ChartDatum, type ChartSeries } from '@/core/charts';
 import { useI18n } from '@/core/i18n';
-import { Avatar, Panel } from '@/core/ui';
+import type { ISODate } from '@/core/types';
+import { Alert, Avatar, Panel } from '@/core/ui';
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { AUDIT_DEPARTMENTS, departmentLabel, type DepartmentId } from '../shared/departments';
 import { activityByDay, actorRoleLabel, mostActiveUsers, type AuditRow } from './lib';
@@ -16,11 +17,16 @@ const WINDOW_DAYS = 14;
 
 export interface ActivitySummaryProps {
   rows: readonly AuditRow[];
+  /**
+   * Oman date of the first entry of the live trail while older entries sit in the archive and are not on
+   * screen: days before it are incomplete, and the summary says so.
+   */
+  liveSince?: ISODate;
   /** Filter the log to one user (clicking a name in "most active"). */
   onSelectActor: (actorId: string) => void;
 }
 
-export function ActivitySummary({ rows, onSelectActor }: ActivitySummaryProps) {
+export function ActivitySummary({ rows, liveSince, onSelectActor }: ActivitySummaryProps) {
   const { tr, lang, date, month, num } = useI18n();
   const today = todayISO();
 
@@ -54,6 +60,11 @@ export function ActivitySummary({ rows, onSelectActor }: ActivitySummaryProps) {
         </h2>
         <p className="mt-0.5 text-sm text-ink-2">{tr(m.activitySubtitle)}</p>
       </header>
+      {liveSince !== undefined && liveSince > first ? (
+        <Alert tone="warn" className="mb-3">
+          {tr(m.activityArchiveNote, { date: date(liveSince) })}
+        </Alert>
+      ) : null}
       <div className="grid gap-4 xl:grid-cols-3">
         <ChartCard
           className="xl:col-span-2"

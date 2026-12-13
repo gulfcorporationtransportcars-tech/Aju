@@ -3,7 +3,7 @@
  * group ledger, every invoice with its payment position, and the two ways to
  * issue one (from delivered waybills, or for a month of a client contract).
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Banknote, CalendarClock, FilePlus2, FileText, PackageCheck, Percent, ReceiptText } from 'lucide-react';
 import { defineMessages, useI18n } from '@/core/i18n';
@@ -37,7 +37,7 @@ import {
   type InvoiceDisplayStatus,
   type InvoiceSource,
 } from '@/sectors/logistics/data';
-import { ClientCell, InvoiceStatusBadge, PeriodFilter } from './components/bits';
+import { ClientCell, DateText, InvoiceStatusBadge, PeriodFilter } from './components/bits';
 import { ContractInvoiceDialog } from './components/ContractInvoiceDialog';
 import { InvoiceFromWaybillsDialog } from './components/InvoiceFromWaybillsDialog';
 import { useBillingPermissions, useDays, useInvoiceRows, useToday } from './hooks';
@@ -51,8 +51,8 @@ const t = defineMessages({
   },
   invoicedThisMonth: { en: 'Invoiced this month, net', ar: 'المفوتر هذا الشهر (الصافي)' },
   invoicedSplit: { en: 'Waybills {freight}, contracts {contract}', ar: 'بوالص {freight}، عقود {contract}' },
-  vatThisMonth: { en: 'VAT this month', ar: 'ضريبة القيمة المضافة هذا الشهر' },
-  vatHint: { en: 'Output VAT at {rate}%', ar: 'ضريبة المخرجات بنسبة {rate}%' },
+  vatThisMonth: { en: 'VAT this month', ar: 'ضريبة هذا الشهر' },
+  vatHint: { en: 'Output VAT at {rate}%', ar: 'ضريبة القيمة المضافة على المخرجات بنسبة {rate}%' },
   vatOff: { en: 'VAT is switched off', ar: 'الضريبة معطّلة' },
   outstanding: { en: 'Outstanding receivables', ar: 'الذمم القائمة' },
   openInvoices: { en: '{n} open invoices', ar: 'فواتير مفتوحة: {n}' },
@@ -75,6 +75,9 @@ const t = defineMessages({
   firstBody: { en: 'Issue the first invoice from delivered waybills.', ar: 'أصدر أول فاتورة من البوالص المسلّمة.' },
   totalsNote: { en: 'Totals leave out void invoices.', ar: 'المجاميع لا تشمل الفواتير الملغاة.' },
   contractMonth: { en: 'Contract, {month}', ar: 'عقد، {month}' },
+  vatShort: { en: 'VAT', ar: 'الضريبة' },
+  dueShort: { en: 'Due', ar: 'الاستحقاق' },
+  lateBy: { en: '{days} late', ar: 'منذ {days}' },
   csvSource: { en: 'Billed for', ar: 'موضوع الفاتورة' },
   csvClientCode: { en: 'Client code', ar: 'رمز العميل' },
 });
@@ -82,8 +85,18 @@ const t = defineMessages({
 const STATUS_FILTERS: readonly InvoiceDisplayStatus[] = ['unpaid', 'partially_paid', 'overdue', 'paid', 'void'];
 const isStatus = (value: string | null): value is InvoiceDisplayStatus => STATUS_FILTERS.includes(value as InvoiceDisplayStatus);
 
+/** Which "create invoice" dialog is open, with what it starts from. */
+type Creating = { kind: 'waybills'; clientId: string | null } | { kind: 'contract'; contractId: string | null; month: string | null };
+
+/** `?new=1&client=<id>` opens "Invoice waybills"; `?new=contract&contract=<id>&month=<YYYY-MM>` opens "Invoice contract month". */
+function creatingFrom(params: URLSearchParams): Creating | null {
+  const kind = params.get('new');
+  if (!kind) return null;
+  return kind === 'contract' ? { kind: 'contract', contractId: params.get('contract'), month: params.get('month') } : { kind: 'waybills', clientId: params.get('client') };
+}
+
 export default function InvoicesPage() {
-  const { tr, L, lang, date: formatDate, month: formatMonth, money } = useI18n();
+  const { tr, L, lang, month: formatMonth, money } = useI18n();
   useDocumentTitle(tr(m.invoicesTitle));
   const navigate = useNavigate();
   const { path } = useWorkspace();
@@ -103,10 +116,16 @@ export default function InvoicesPage() {
   const [source, setSource] = useState<InvoiceSource | ''>('');
   const [period, setPeriod] = useState<PeriodChoice>(ALL_DATES);
 
-  // The create dialogs follow the address: `?new=1&client=<id>` (waybills) and `?new=contract&contract=<id>`.
-  const creating = params.get('new');
-  const closeDialog = () => setParams({}, { replace: true });
-  const openDialog = (kind: '1' | 'contract') => setParams({ new: kind }, { replace: true });
+  // A link may ask for a create dialog (`?new=…`). The request is taken out of the address once it is
+  // honoured, so Back from the new invoice returns to the register and not into the dialog again.
+  const [creating, setCreating] = useState<Creating | null>(() => creatingFrom(params));
+  useEffect(() => {
+    const requested = creatingFrom(params);
+    if (!requested) return;
+    setCreating(requested);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
+  const closeDialog = () => setCreating(null);
   const created = (invoice: Invoice) => navigate(path(`billing/${invoice.id}`));
 
   const range = resolvePeriod(period, today);
@@ -154,24 +173,23 @@ export default function InvoicesPage() {
     {
       key: 'number',
       header: tr(terms.invoiceNo),
-      cell: (row) => <span className="num font-medium text-accent-ink">{row.invoice.number}</span>,
+      cell: (row) => (
+        <span className="flex flex-col">
+          <span className="num font-medium text-accent-ink">{row.invoice.number}</span>
+          <span className="text-xs whitespace-nowrap text-ink-2">{sourceText(row.invoice)}</span>
+        </span>
+      ),
       sortValue: (row) => row.invoice.number,
     },
-    { key: 'date', header: tr(common.date), cell: (row) => <span className="num">{formatDate(row.invoice.date, 'short')}</span>, sortValue: (row) => row.invoice.date },
+    { key: 'date', header: tr(common.date), cell: (row) => <DateText value={row.invoice.date} />, sortValue: (row) => row.invoice.date },
     {
       key: 'client',
       header: tr(terms.client),
-      cell: (row) => <ClientCell name={L(row.invoice.client)} code={row.invoice.client.code} className="max-w-56" />,
+      cell: (row) => <ClientCell name={L(row.invoice.client)} code={row.invoice.client.code} className="max-w-40 2xl:max-w-64" />,
       sortValue: (row) => L(row.invoice.client),
     },
-    {
-      key: 'source',
-      header: tr(m.source),
-      cell: (row) => <span className="whitespace-nowrap text-ink-2">{sourceText(row.invoice)}</span>,
-      sortValue: (row) => `${row.invoice.source} ${row.invoice.contractMonth ?? String(row.invoice.lines.length).padStart(4, '0')}`,
-    },
     { key: 'net', header: tr(m.net), align: 'end', cell: (row) => figure(row, row.net), sortValue: (row) => row.net, footer: <Money value={sum((row) => row.net)} plain /> },
-    { key: 'vat', header: tr(common.vat), align: 'end', cell: (row) => figure(row, row.vat), sortValue: (row) => row.vat, footer: <Money value={sum((row) => row.vat)} plain /> },
+    { key: 'vat', header: tr(t.vatShort), align: 'end', cell: (row) => figure(row, row.vat), sortValue: (row) => row.vat, footer: <Money value={sum((row) => row.vat)} plain /> },
     { key: 'total', header: tr(common.total), align: 'end', cell: (row) => figure(row, row.total), sortValue: (row) => row.total, footer: <Money value={sum((row) => row.total)} plain /> },
     { key: 'paid', header: tr(m.paidAmount), align: 'end', cell: (row) => figure(row, row.paid), sortValue: (row) => row.paid, footer: <Money value={sum((row) => row.paid)} plain /> },
     {
@@ -184,11 +202,11 @@ export default function InvoicesPage() {
     },
     {
       key: 'due',
-      header: tr(terms.dueDate),
+      header: tr(t.dueShort),
       cell: (row) => (
         <span className="flex flex-col">
-          <span className="num">{formatDate(row.invoice.dueDate, 'short')}</span>
-          {row.daysPastDue > 0 ? <span className="text-xs whitespace-nowrap text-bad">{tr(m.overdueBy, { days: days(row.daysPastDue) })}</span> : null}
+          <DateText value={row.invoice.dueDate} />
+          {row.daysPastDue > 0 ? <span className="text-xs whitespace-nowrap text-bad">{tr(t.lateBy, { days: days(row.daysPastDue) })}</span> : null}
         </span>
       ),
       sortValue: (row) => row.invoice.dueDate,
@@ -204,10 +222,10 @@ export default function InvoicesPage() {
         actions={
           canBill ? (
             <>
-              <Button icon={FileText} onClick={() => openDialog('contract')} data-testid="new-contract-invoice">
+              <Button icon={FileText} onClick={() => setCreating({ kind: 'contract', contractId: null, month: null })} data-testid="new-contract-invoice">
                 {tr(m.invoiceContractMonth)}
               </Button>
-              <Button variant="primary" icon={FilePlus2} onClick={() => openDialog('1')} data-testid="new-waybill-invoice">
+              <Button variant="primary" icon={FilePlus2} onClick={() => setCreating({ kind: 'waybills', clientId: null })} data-testid="new-waybill-invoice">
                 {tr(m.invoiceWaybills)}
               </Button>
             </>
@@ -250,7 +268,7 @@ export default function InvoicesPage() {
           icon={PackageCheck}
           tone={kpis.uninvoicedTrips > 0 ? 'warn' : 'good'}
           hint={kpis.uninvoicedTrips > 0 ? tr(t.uninvoicedValue, { amount: money(kpis.uninvoicedAmount) }) : tr(t.allInvoiced)}
-          onClick={canBill && kpis.uninvoicedTrips > 0 ? () => openDialog('1') : undefined}
+          onClick={canBill && kpis.uninvoicedTrips > 0 ? () => setCreating({ kind: 'waybills', clientId: null }) : undefined}
         />
       </div>
 
@@ -261,6 +279,7 @@ export default function InvoicesPage() {
         rowKey={(row) => row.invoice.id}
         onRowClick={(row) => navigate(path(`billing/${row.invoice.id}`))}
         initialSort={{ key: 'date', dir: 'desc' }}
+        dense
         toolbar={
           <>
             <SearchInput value={query} onChange={setQuery} placeholder={tr(t.searchPlaceholder)} aria-label={tr(t.searchPlaceholder)} className="w-full sm:w-64" />
@@ -331,7 +350,7 @@ export default function InvoicesPage() {
               description={tr(t.firstBody)}
               action={
                 canBill ? (
-                  <Button variant="primary" size="sm" onClick={() => openDialog('1')}>
+                  <Button variant="primary" size="sm" onClick={() => setCreating({ kind: 'waybills', clientId: null })}>
                     {tr(m.invoiceWaybills)}
                   </Button>
                 ) : undefined
@@ -354,9 +373,9 @@ export default function InvoicesPage() {
       />
       {hasVoid ? <p className="mt-2 text-[13px] text-ink-2">{tr(t.totalsNote)}</p> : null}
 
-      {creating === '1' && canBill ? <InvoiceFromWaybillsDialog open onClose={closeDialog} initialClientId={params.get('client')} onCreated={created} /> : null}
-      {creating === 'contract' && canBill ? (
-        <ContractInvoiceDialog open onClose={closeDialog} initialContractId={params.get('contract')} initialMonth={params.get('month')} onCreated={created} />
+      {creating?.kind === 'waybills' && canBill ? <InvoiceFromWaybillsDialog open onClose={closeDialog} initialClientId={creating.clientId} onCreated={created} /> : null}
+      {creating?.kind === 'contract' && canBill ? (
+        <ContractInvoiceDialog open onClose={closeDialog} initialContractId={creating.contractId} initialMonth={creating.month} onCreated={created} />
       ) : null}
     </>
   );

@@ -3,7 +3,7 @@
  * order or what the warehouse holds), vehicle plate, driver and receiver. Creating it deducts stock.
  */
 import { useEffect, useId, useMemo, useState } from 'react';
-import { PackageCheck } from 'lucide-react';
+import { PackageCheck, TriangleAlert } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -173,8 +173,11 @@ export function ChallanDialog({ open, onClose, order, onCreated }: ChallanDialog
                       <span className="num">{qtyText(row.toDeliver)}</span> <span className="text-ink-2">{unit}</span>
                     </td>
                     <td className="border-b border-line px-3 py-2 align-top ltr:text-end rtl:text-start">
-                      <span className={short ? 'font-medium text-bad' : undefined}>
-                        <span className="num">{qtyText(row.onHand ?? 0)}</span> <span className={short ? undefined : 'text-ink-2'}>{unit}</span>
+                      <span className={short ? 'inline-flex items-center gap-1 font-medium text-bad' : undefined}>
+                        {short ? <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+                        <span>
+                          <span className="num">{qtyText(row.onHand ?? 0)}</span> <span className={short ? undefined : 'text-ink-2'}>{unit}</span>
+                        </span>
                       </span>
                     </td>
                     <td className="border-b border-line px-3 py-2 align-top">

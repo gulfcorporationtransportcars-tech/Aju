@@ -53,7 +53,7 @@ export const m = defineMessages({
   resetPassword: { en: 'Reset password', ar: 'إعادة تعيين كلمة المرور' },
   setPin: { en: 'Set PIN', ar: 'تعيين رمز PIN' },
   changePin: { en: 'Change PIN', ar: 'تغيير رمز PIN' },
-  clearPin: { en: 'Clear PIN', ar: 'إلغاء رمز PIN' },
+  clearPin: { en: 'Clear PIN', ar: 'إزالة رمز PIN' },
   deactivate: { en: 'Deactivate', ar: 'تعطيل الحساب' },
   activate: { en: 'Activate', ar: 'تفعيل الحساب' },
   viewActivity: { en: 'View activity in the audit log', ar: 'عرض النشاط في سجل التدقيق' },
@@ -176,7 +176,7 @@ export const m = defineMessages({
   pinSaved: { en: 'PIN set for {name}', ar: 'تم تعيين رمز PIN للمستخدم {name}' },
   pinCurrentlySet: { en: 'A PIN is set for this user.', ar: 'لهذا المستخدم رمز PIN مفعّل.' },
   pinCurrentlyNone: { en: 'No PIN is set for this user.', ar: 'لا يوجد رمز PIN لهذا المستخدم.' },
-  clearPinTitle: { en: 'Clear the PIN of {name}?', ar: 'إلغاء رمز PIN للمستخدم {name}؟' },
+  clearPinTitle: { en: 'Clear the PIN of {name}?', ar: 'إزالة رمز PIN للمستخدم {name}؟' },
   clearPinBodySignin: {
     en: 'They will have to sign in with their Employee ID and password until a new PIN is set.',
     ar: 'سيسجّل الدخول بالرقم الوظيفي وكلمة المرور إلى أن يُعيَّن رمز جديد.',
@@ -185,10 +185,18 @@ export const m = defineMessages({
     en: 'They will not be able to approve overrides, voids or discounts by PIN until a new one is set.',
     ar: 'لن يتمكّن من اعتماد التجاوزات أو الإلغاءات أو الخصومات بالرمز إلى أن يُعيَّن رمز جديد.',
   },
-  pinCleared: { en: 'PIN cleared for {name}', ar: 'تم إلغاء رمز PIN للمستخدم {name}' },
+  pinCleared: { en: 'PIN cleared for {name}', ar: 'تمت إزالة رمز PIN للمستخدم {name}' },
 
   /* ------------------------------- user drawer ------------------------------ */
   fileTitle: { en: 'User file', ar: 'ملف المستخدم' },
+  accountStatus: { en: 'Account status', ar: 'حالة الحساب' },
+  statusActiveLine: { en: 'Active: this account can sign in.', ar: 'نشط: يستطيع هذا الحساب تسجيل الدخول.' },
+  statusInactiveLine: { en: 'Inactive: this account cannot sign in.', ar: 'غير نشط: لا يستطيع هذا الحساب تسجيل الدخول.' },
+  deactivateHint: {
+    en: 'Deactivating blocks sign-in and the approval PIN; records and history are kept.',
+    ar: 'التعطيل يوقف تسجيل الدخول ورمز الاعتماد، وتبقى السجلات والتاريخ محفوظة.',
+  },
+  activateHint: { en: 'Activating lets the employee sign in again with the existing password.', ar: 'التفعيل يتيح للموظف تسجيل الدخول مجدداً بكلمة المرور الحالية.' },
   profile: { en: 'Profile', ar: 'البيانات الأساسية' },
   access: { en: 'Access', ar: 'الصلاحيات' },
   canSignInTo: { en: 'Can sign in to', ar: 'يستطيع تسجيل الدخول إلى' },

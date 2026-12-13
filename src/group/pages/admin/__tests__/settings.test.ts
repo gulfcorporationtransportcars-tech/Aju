@@ -7,6 +7,8 @@ import {
   fiscalPosition,
   formatRate,
   formatSize,
+  measureStores,
+  mergeUsage,
   storageUsage,
   storeLabel,
   validateVatRate,
@@ -105,6 +107,29 @@ describe('storage usage', () => {
     expect(usage.map((store) => store.name)).toEqual(['ledger', 'auth', 'settings']);
     expect(usage[0]).toEqual({ key: 'darwas:v1:ledger', name: 'ledger', chars: 'darwas:v1:ledger'.length + 5000 });
     expect(storageUsage(fakeStorage({}))).toEqual([]);
+  });
+
+  it('measures a store as the text it saves under its key, honouring partialize', () => {
+    const plain = { getState: () => ({ a: 1, run: () => {} }), persist: { getOptions: () => ({ name: 'darwas:v1:plain', version: 2 }) } };
+    const partial = {
+      getState: () => ({ keep: 'yes', drop: 'x'.repeat(500) }),
+      persist: { getOptions: () => ({ name: 'darwas:v1:partial', version: 1, partialize: (state: { keep: string }) => ({ keep: state.keep }) }) },
+    };
+    const unnamed = { getState: () => ({}), persist: { getOptions: () => ({}) } };
+    const usage = measureStores([plain, partial as never, unnamed]);
+    expect(usage.map((store) => store.name).sort()).toEqual(['partial', 'plain']);
+    expect(usage.find((store) => store.name === 'plain')!.chars).toBe('darwas:v1:plain'.length + '{"state":{"a":1},"version":2}'.length);
+    expect(usage.find((store) => store.name === 'partial')!.chars).toBe('darwas:v1:partial'.length + '{"state":{"keep":"yes"},"version":1}'.length);
+  });
+
+  it('merges sources by key, the first source winning', () => {
+    const onDevice = [{ key: 'darwas:v1:auth', name: 'auth', chars: 900 }];
+    const measured = [
+      { key: 'darwas:v1:auth', name: 'auth', chars: 950 },
+      { key: 'darwas:v1:ledger', name: 'ledger', chars: 4000 },
+    ];
+    expect(mergeUsage(onDevice, measured)).toEqual([measured[1], onDevice[0]]);
+    expect(storeLabel('archive:audit-3').en).toBe('Audit archive, segment 3');
   });
 
   it('formats sizes and names stores', () => {

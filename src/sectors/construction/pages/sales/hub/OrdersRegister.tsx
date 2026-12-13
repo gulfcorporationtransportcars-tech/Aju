@@ -61,7 +61,6 @@ export function OrdersRegister({ orders, customers, canSell, canDispatch, onDeli
     [orders, status],
   );
   const totalValue = rows.reduce((sum, row) => sum + (row.order.status === 'cancelled' ? 0 : row.order.totals.total), 0);
-  const totalToDeliver = rows.reduce((sum, row) => sum + row.fulfilment.toDeliverValue, 0);
 
   const columns: Column<Row>[] = [
     {
@@ -88,21 +87,21 @@ export function OrdersRegister({ orders, customers, canSell, canDispatch, onDeli
       sortValue: ({ order }) => order.lpoNumber ?? '',
       hideBelow: 'md',
     },
-    { key: 'status', header: tr(common.status), cell: ({ order }) => <OrderBadge status={order.status} size="sm" />, sortValue: ({ order }) => order.status },
     {
-      key: 'delivered',
-      header: tr(t.deliveredPct),
-      cell: ({ order, fulfilment }) =>
-        order.status === 'cancelled' ? (
-          <span className="text-ink-3">—</span>
-        ) : (
-          <div className="flex w-28 items-center gap-2">
-            <ProgressBar value={fulfilment.deliveredPct} size="sm" className="flex-1" label={tr(t.deliveredPct)} />
-            <span className="num w-9 text-[13px] text-ink-2">{pct(fulfilment.deliveredPct, 0)}</span>
-          </div>
-        ),
+      key: 'status',
+      header: tr(common.status),
+      cell: ({ order, fulfilment }) => (
+        <div className="flex flex-col items-start gap-1">
+          <OrderBadge status={order.status} size="sm" />
+          {order.status === 'partially_delivered' ? (
+            <div className="flex w-32 items-center gap-2" title={tr(t.deliveredPct)}>
+              <ProgressBar value={fulfilment.deliveredPct} size="sm" className="flex-1" />
+              <span className="num text-xs text-ink-2">{pct(fulfilment.deliveredPct, 0)}</span>
+            </div>
+          ) : null}
+        </div>
+      ),
       sortValue: ({ fulfilment }) => fulfilment.deliveredPct,
-      hideBelow: 'lg',
     },
     {
       key: 'total',
@@ -111,15 +110,6 @@ export function OrdersRegister({ orders, customers, canSell, canDispatch, onDeli
       cell: ({ order }) => <Money value={order.totals.total} plain className={order.status === 'cancelled' ? 'text-ink-3 line-through' : undefined} />,
       sortValue: ({ order }) => order.totals.total,
       footer: <Money value={totalValue} plain />,
-    },
-    {
-      key: 'toDeliver',
-      header: tr(t.toDeliver),
-      align: 'end',
-      cell: ({ fulfilment }) => (fulfilment.toDeliverValue > 0 ? <Money value={fulfilment.toDeliverValue} plain /> : <span className="text-ink-3">—</span>),
-      sortValue: ({ fulfilment }) => fulfilment.toDeliverValue,
-      footer: <Money value={totalToDeliver} plain />,
-      hideBelow: 'xl',
     },
     {
       key: 'action',

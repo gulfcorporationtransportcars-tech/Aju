@@ -2,7 +2,8 @@
 import type { ReactNode } from 'react';
 import { ArrowRight, Ban, CircleCheck, CircleDashed, CircleDot, Clock, type LucideIcon } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
-import type { ISODate } from '@/core/types';
+import type { DateVariant } from '@/core/date';
+import type { ISODate, ISODateTime } from '@/core/types';
 import { Badge, cn, DateInput, Select } from '@/core/ui';
 import { INVOICE_DISPLAY_TONE, invoiceDisplayStatus, type InvoiceDisplayStatus } from '@/sectors/logistics/data';
 import { placeName, type PeriodChoice, type PeriodPreset } from '../lib';
@@ -24,6 +25,15 @@ export function InvoiceStatusBadge({ status, size }: { status: InvoiceDisplaySta
       {tr(invoiceDisplayStatus[status])}
     </Badge>
   );
+}
+
+/**
+ * A date in the interface language, kept on one line with tabular figures.
+ * Not the `num` class: an Arabic numeric date carries its own direction marks and must follow the text direction.
+ */
+export function DateText({ value, variant = 'short', className }: { value: ISODate | ISODateTime | null | undefined; variant?: DateVariant; className?: string }) {
+  const { date } = useI18n();
+  return <span className={cn('tabular whitespace-nowrap', className)}>{date(value, variant)}</span>;
 }
 
 /** Origin, a direction arrow that mirrors in Arabic, destination. */

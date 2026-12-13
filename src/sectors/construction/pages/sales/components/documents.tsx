@@ -163,7 +163,7 @@ function pricedColumns(lines: readonly PricedLine[]): DocTableColumn<PricedLine>
             header: { en: 'Disc. %', ar: 'الخصم %' },
             cell: (line: PricedLine) => (line.discountPct > 0 ? count(line.discountPct) : ''),
             align: 'end' as const,
-            width: '13mm',
+            width: '16mm',
           },
         ]
       : []),
@@ -175,7 +175,7 @@ function pricedColumns(lines: readonly PricedLine[]): DocTableColumn<PricedLine>
 function notesOf(text: string | undefined): ReactNode {
   if (!text) return undefined;
   return text.split('\n').map((line, index) => (
-    <p key={index} dir="auto">
+    <p key={index} dir="auto" className="text-start">
       {line}
     </p>
   ));
@@ -419,14 +419,7 @@ export function CounterReceipt({ invoice, customer }: { invoice: SalesInvoice; c
         unitPrice: line.unitPrice,
         total: line.amount,
         ...(line.discountPct > 0
-          ? {
-              modifiers: [
-                {
-                  name_en: `Discount ${formatNumber(line.discountPct, { maxDecimals: 2 })}%`,
-                  name_ar: `خصم ${formatNumber(line.discountPct, { maxDecimals: 2 })}%`,
-                },
-              ],
-            }
+          ? { note: `Discount ${formatNumber(line.discountPct, { maxDecimals: 2 })}% / خصم ${formatNumber(line.discountPct, { maxDecimals: 2 })}%` }
           : {}),
       }))}
       totals={invoice.totals}

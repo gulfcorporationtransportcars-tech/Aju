@@ -8,7 +8,7 @@ import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { WORKSPACES } from '@/core/sectors';
-import { Alert, Avatar, Badge, Button, Drawer, KeyValue, LinkButton } from '@/core/ui';
+import { Avatar, Badge, Button, Drawer, KeyValue, LinkButton } from '@/core/ui';
 import { ActionBadge } from '../audit/ActionBadge';
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { DepartmentChip, WorkspaceName } from '../shared/DepartmentChip';
@@ -92,16 +92,6 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
       description={<span className="num">{user.employeeId}</span>}
       footer={
         <>
-          <Button
-            variant={user.active ? 'danger' : 'secondary'}
-            icon={user.active ? UserX : UserCheck}
-            className="me-auto"
-            disabled={user.active && protection !== null}
-            onClick={onToggleActive}
-            data-testid="drawer-toggle-active"
-          >
-            {tr(user.active ? m.deactivate : m.activate)}
-          </Button>
           <Button icon={KeyRound} onClick={onPin} data-testid="drawer-pin">
             {tr(hasPin ? m.changePin : m.setPin)}
           </Button>
@@ -132,11 +122,35 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
           </div>
         </header>
 
-        {protection ? (
-          <Alert tone="info" icon={ShieldCheck} title={tr(m.protectedTitle)}>
-            {tr(protectedText)}
-          </Alert>
-        ) : null}
+        <section aria-labelledby="user-drawer-status">
+          <h4 id="user-drawer-status" className="mb-3 text-sm font-semibold text-ink">
+            {tr(m.accountStatus)}
+          </h4>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-line p-3.5">
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="text-sm font-medium text-ink">{tr(user.active ? m.statusActiveLine : m.statusInactiveLine)}</p>
+              {protection ? (
+                <p className="mt-1 flex items-start gap-1.5 text-[13px] text-ink-2">
+                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-info" aria-hidden="true" />
+                  <span>
+                    <span className="font-medium text-ink">{tr(m.protectedTitle)}.</span> {tr(protectedText)}
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-0.5 text-[13px] text-ink-2">{tr(user.active ? m.deactivateHint : m.activateHint)}</p>
+              )}
+            </div>
+            <Button
+              variant={user.active ? 'danger' : 'secondary'}
+              icon={user.active ? UserX : UserCheck}
+              disabled={user.active && protection !== null}
+              onClick={onToggleActive}
+              data-testid="drawer-toggle-active"
+            >
+              {tr(user.active ? m.deactivate : m.activate)}
+            </Button>
+          </div>
+        </section>
 
         <section aria-labelledby="user-drawer-profile">
           <h4 id="user-drawer-profile" className="mb-3 text-sm font-semibold text-ink">

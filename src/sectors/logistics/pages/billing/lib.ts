@@ -46,11 +46,6 @@ export function csvAmount(value: Baisa): string {
   return formatAmount(value, { grouping: false });
 }
 
-/** A rate in baisa (per km, per litre) as rials with three decimals: `31.6` → "0.032". */
-export function formatRate(baisa: number): string {
-  return (baisa / 1000).toFixed(3);
-}
-
 /** A waybill count in words, with the Arabic plural a native reader expects: "4 waybills" / "4 بوالص شحن". */
 export function waybillsText(count: number, lang: Lang): string {
   if (lang === 'en') return count === 1 ? '1 waybill' : `${count} waybills`;

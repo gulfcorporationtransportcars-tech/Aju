@@ -120,6 +120,10 @@ export const m = defineMessages({
     en: 'This takes the account over its credit limit. It can only be saved with the manager’s approval.',
     ar: 'هذا المستند يتجاوز الحد الائتماني للحساب، ولا يُحفظ إلا باعتماد المدير.',
   },
+  exceedOnAccept: {
+    en: 'Accepting this quotation would take the account over its credit limit, so the order will need the manager’s approval.',
+    ar: 'قبول هذا العرض سيتجاوز الحد الائتماني للحساب، وسيحتاج أمر البيع إلى اعتماد المدير.',
+  },
   alreadyOverLimit: { en: 'The account is already over its credit limit.', ar: 'الحساب متجاوز لحده الائتماني حالياً.' },
 
   // credit override dialog

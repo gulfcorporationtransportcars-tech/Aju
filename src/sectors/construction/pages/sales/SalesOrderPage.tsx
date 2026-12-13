@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Ban, Lock, Printer, ReceiptText, ShieldCheck, Truck } from 'lucide-react';
+import { Ban, Lock, Printer, ReceiptText, ShieldCheck, TriangleAlert, Truck } from 'lucide-react';
 import { findUser, useHasRole } from '@/core/auth';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -91,6 +91,7 @@ const t = defineMessages({
     en: 'The warehouse does not hold enough to deliver everything that remains. Deliver what is available, or wait for the next goods receipt.',
     ar: 'المخزون لا يكفي لتسليم كل الكميات المتبقية. سلّم المتوفر أو انتظر استلام البضاعة القادمة.',
   },
+  shortLine: { en: 'Less in stock than the order still needs', ar: 'المخزون أقل من الكمية المتبقية في الأمر' },
   toInvoiceNote: { en: 'Delivered quantities worth {amount} are waiting for their invoice.', ar: 'توجد كميات مسلَّمة بقيمة {amount} بانتظار الفوترة.' },
   summary: { en: 'Order summary', ar: 'ملخص الأمر' },
   toDeliverValue: { en: 'Still to deliver', ar: 'قيمة غير المسلَّم' },
@@ -204,8 +205,11 @@ export default function SalesOrderPage() {
               if (!row || row.onHand === undefined) return <span className="text-ink-3">—</span>;
               const short = row.toDeliver > 0 && row.onHand + 1e-6 < row.toDeliver;
               return (
-                <span className={short ? 'font-medium whitespace-nowrap text-bad' : 'whitespace-nowrap'}>
-                  <span className="num">{qtyText(row.onHand)}</span> <span className={short ? undefined : 'text-ink-2'}>{unitOf(line)}</span>
+                <span className={short ? 'inline-flex items-center gap-1 font-medium whitespace-nowrap text-bad' : 'whitespace-nowrap'} title={short ? tr(t.shortLine) : undefined}>
+                  {short ? <TriangleAlert className="size-3.5 shrink-0" aria-label={tr(t.shortLine)} /> : null}
+                  <span>
+                    <span className="num">{qtyText(row.onHand)}</span> <span className={short ? undefined : 'text-ink-2'}>{unitOf(line)}</span>
+                  </span>
                 </span>
               );
             },
@@ -295,15 +299,15 @@ export default function SalesOrderPage() {
           <Alert tone="info">{tr(t.toInvoiceNote, { amount: money(fulfilment.toInvoiceValue) })}</Alert>
         ) : null}
 
+        <Panel title={tr(m.lines)} padding="none">
+          <LinesTable caption={tr(m.lines)} lines={order.lines} extraColumns={progressColumns} />
+          <div className="border-t border-line p-4">
+            <TotalsBlock totals={order.totals} className="sm:ms-auto sm:w-80" />
+          </div>
+        </Panel>
+
         <div className="grid items-start gap-4 lg:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-            <Panel title={tr(m.lines)} padding="none">
-              <LinesTable caption={tr(m.lines)} lines={order.lines} extraColumns={progressColumns} />
-              <div className="border-t border-line p-4">
-                <TotalsBlock totals={order.totals} className="sm:ms-auto sm:w-80" />
-              </div>
-            </Panel>
-
             <Panel title={tr(t.linked)} padding="none">
               <div className="grid divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
                 <section className="p-4">
@@ -365,30 +369,10 @@ export default function SalesOrderPage() {
                 </section>
               </div>
             </Panel>
-          </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <Panel title={tr(t.summary)}>
-              <div className="flex flex-col gap-4">
-                <ProgressBar value={fulfilment.deliveredPct} label={tr(t.deliveredShare)} showValue />
-                <ProgressBar value={fulfilment.invoicedPct} label={tr(t.invoicedShare)} showValue tone="good" />
-                <KeyValue
-                  columns={1}
-                  dense
-                  items={[
-                    { label: tr(common.totalInclVat), value: <Money value={order.totals.total} strong /> },
-                    { label: tr(t.toDeliverValue), value: <Money value={fulfilment.toDeliverValue} /> },
-                    { label: tr(t.toInvoiceValue), value: <Money value={fulfilment.toInvoiceValue} /> },
-                  ]}
-                />
-              </div>
-            </Panel>
-            <Panel title={tr(common.customer)}>
-              {customer ? <CustomerCard customer={customer} {...(credit ? { credit } : {})} linked={canSell} /> : <p className="text-sm text-ink-2">—</p>}
-            </Panel>
             <Panel title={tr(t.details)}>
               <KeyValue
-                columns={1}
+                columns={3}
                 dense
                 items={[
                   { label: tr(m.orderDate), value: <span className="tabular">{date(order.date)}</span> },
@@ -417,6 +401,27 @@ export default function SalesOrderPage() {
                   ...(order.notes ? [{ label: tr(common.notes), value: <span dir="auto">{order.notes}</span> }] : []),
                 ]}
               />
+            </Panel>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4">
+            <Panel title={tr(t.summary)}>
+              <div className="flex flex-col gap-4">
+                <ProgressBar value={fulfilment.deliveredPct} label={tr(t.deliveredShare)} showValue />
+                <ProgressBar value={fulfilment.invoicedPct} label={tr(t.invoicedShare)} showValue tone="good" />
+                <KeyValue
+                  columns={1}
+                  dense
+                  items={[
+                    { label: tr(common.totalInclVat), value: <Money value={order.totals.total} strong /> },
+                    { label: tr(t.toDeliverValue), value: <Money value={fulfilment.toDeliverValue} /> },
+                    { label: tr(t.toInvoiceValue), value: <Money value={fulfilment.toInvoiceValue} /> },
+                  ]}
+                />
+              </div>
+            </Panel>
+            <Panel title={tr(common.customer)}>
+              {customer ? <CustomerCard customer={customer} {...(credit ? { credit } : {})} linked={canSell} /> : <p className="text-sm text-ink-2">—</p>}
             </Panel>
           </div>
         </div>

@@ -41,7 +41,7 @@ import {
 import { RequisitionStatusBadge } from './components/bits';
 import { RequisitionDrawer } from './components/RequisitionDrawer';
 import { RequisitionFormModal } from './components/RequisitionFormModal';
-import { useDayCount, usePermissions, useUrlState, useUserName } from './hooks';
+import { useCounted, useDayCount, usePermissions, useUrlState, useUserName } from './hooks';
 import { REQUISITION_STATUSES, awaitsIssue, isOpenRequisition, parseRequisitionTab, type RequisitionTab } from './lib';
 import { m } from './messages';
 
@@ -62,6 +62,7 @@ export default function RequisitionsPage() {
   const data = useConstruction();
   const userName = useUserName();
   const dayCount = useDayCount();
+  const counted = useCounted();
   const permissions = usePermissions();
   const [params, setParams] = useUrlState();
   const [query, setQuery] = useState('');
@@ -159,9 +160,16 @@ export default function RequisitionsPage() {
         key: 'number',
         header: tr(m.requisitionNo),
         cell: ({ requisition }) => (
-          <span className="flex flex-col">
-            <span className="num font-medium whitespace-nowrap text-accent-ink">{requisition.number}</span>
-            <span className="num text-xs text-ink-2">{date(requisition.date, 'short')}</span>
+          <span className="flex max-w-40 flex-col">
+            <span className="num self-start font-medium whitespace-nowrap text-accent-ink">{requisition.number}</span>
+            <span className="tabular text-xs text-ink-2">{date(requisition.date, 'short')}</span>
+            <span className="truncate text-xs text-ink-2" title={userName(requisition.requestedBy)}>
+              {userName(requisition.requestedBy)}
+            </span>
+            {/* On a phone the status column is off-screen, so the status rides along with the number. */}
+            <span className="mt-1 sm:hidden">
+              <RequisitionStatusBadge status={requisition.status} size="sm" />
+            </span>
           </span>
         ),
         sortValue: ({ requisition }) => requisition.number,
@@ -171,11 +179,11 @@ export default function RequisitionsPage() {
         header: tr(vocab.project),
         cell: ({ project }) =>
           project ? (
-            <span className="flex max-w-64 min-w-40 flex-col">
+            <span className="flex max-w-44 min-w-32 flex-col">
               <Link to={path(`projects/${project.id}`)} className="w-fit hover:text-accent-ink hover:underline">
                 {L(project)}
               </Link>
-              <span className="num text-xs text-ink-2">{project.code}</span>
+              <span className="num self-start text-xs text-ink-2">{project.code}</span>
             </span>
           ) : (
             '—'
@@ -187,8 +195,8 @@ export default function RequisitionsPage() {
         header: tr(vocab.boqItem),
         cell: ({ item }) =>
           item ? (
-            <span className="flex max-w-52 min-w-28 flex-col">
-              <span className="num font-medium">{item.code}</span>
+            <span className="flex max-w-36 min-w-20 flex-col">
+              <span className="num self-start font-medium">{item.code}</span>
               <span className="truncate text-xs text-ink-2" title={L(item, 'description')}>
                 {L(item, 'description')}
               </span>
@@ -197,14 +205,7 @@ export default function RequisitionsPage() {
             <span className="text-ink-2">{tr(m.noBoqItem)}</span>
           ),
         sortValue: ({ item }) => item?.code ?? null,
-        hideBelow: 'lg',
-      },
-      {
-        key: 'requestedBy',
-        header: tr(m.requestedBy),
-        cell: ({ requisition }) => <span className="whitespace-nowrap">{userName(requisition.requestedBy)}</span>,
-        sortValue: ({ requisition }) => userName(requisition.requestedBy),
-        hideBelow: 'xl',
+        hideBelow: 'md',
       },
       {
         key: 'neededBy',
@@ -213,7 +214,7 @@ export default function RequisitionsPage() {
           const late = isOpenRequisition(requisition) ? daysBetween(requisition.neededBy, today) : -1;
           return (
             <span className="flex flex-col items-start gap-1">
-              <span className="num whitespace-nowrap">{date(requisition.neededBy, 'short')}</span>
+              <span className="tabular whitespace-nowrap">{date(requisition.neededBy, 'short')}</span>
               {late > 0 ? (
                 <Badge tone="bad" size="sm">
                   {late === 1 ? tr(m.neededLateOne) : tr(m.neededLate, { days: dayCount(late) })}
@@ -229,70 +230,66 @@ export default function RequisitionsPage() {
         sortValue: ({ requisition }) => requisition.neededBy,
       },
       {
-        key: 'lines',
-        header: tr(m.lines),
-        align: 'end',
-        cell: ({ requisition }) => <span className="num">{requisition.lines.length}</span>,
-        sortValue: ({ requisition }) => requisition.lines.length,
-        hideBelow: 'sm',
-      },
-      {
         key: 'value',
         header: tr(m.valueAtAvgCost),
         align: 'end',
-        cell: ({ value }) => (value === null ? <span className="text-ink-3">—</span> : <Money value={value} plain />),
+        cell: ({ requisition, value }) => (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            {value === null ? <span className="text-ink-3">—</span> : <Money value={value} plain />}
+            <span className="text-xs whitespace-nowrap text-ink-2">{counted(requisition.lines.length, m.linesCountOne, m.linesCount)}</span>
+          </span>
+        ),
         sortValue: ({ value }) => value,
         footer: <Money value={totals.value} plain />,
       },
-      {
-        key: 'issued',
-        header: tr(m.issuedToDate),
-        align: 'end',
-        cell: ({ requisition }) => <Money value={requisition.issuedCost} plain />,
-        sortValue: ({ requisition }) => requisition.issuedCost,
-        footer: <Money value={totals.issued} plain />,
-        hideBelow: 'md',
-      },
+      ...(tab === 'approval'
+        ? []
+        : ([
+            {
+              key: 'issued',
+              header: tr(vocab.issued),
+              align: 'end',
+              cell: ({ requisition }) => <Money value={requisition.issuedCost} plain />,
+              sortValue: ({ requisition }) => requisition.issuedCost,
+              footer: <Money value={totals.issued} plain />,
+              hideBelow: 'md',
+            },
+          ] satisfies Column<Row>[])),
       {
         key: 'status',
         header: tr(common.status),
+        // Status and, under it, the next step the signed-in role can take on the row.
         cell: ({ requisition, estimate }) => (
-          <span className="flex flex-col items-start gap-1">
+          <span className="flex flex-col items-start gap-1.5">
             <RequisitionStatusBadge status={requisition.status} size="sm" />
             {isOpenRequisition(requisition) && !estimate.inStock ? (
               <Badge tone="warn" icon={PackageX} size="sm">
                 {tr(m.kpiShortOfStock)}
               </Badge>
             ) : null}
+            {permissions.canApprove && requisition.status === 'submitted' ? (
+              <Button size="sm" onClick={() => openDetail(requisition)}>
+                {tr(m.review)}
+              </Button>
+            ) : permissions.canIssue && awaitsIssue(requisition) ? (
+              <Button
+                size="sm"
+                icon={PackageOpen}
+                onClick={() => {
+                  setIssueFor(requisition.id);
+                  openDetail(requisition);
+                }}
+              >
+                {tr(m.issue)}
+              </Button>
+            ) : null}
           </span>
         ),
         sortValue: ({ requisition }) => REQUISITION_STATUSES.indexOf(requisition.status),
       },
-      {
-        key: 'action',
-        header: '',
-        cell: ({ requisition }) =>
-          permissions.canApprove && requisition.status === 'submitted' ? (
-            <Button size="sm" onClick={() => openDetail(requisition)}>
-              {tr(m.review)}
-            </Button>
-          ) : permissions.canIssue && awaitsIssue(requisition) ? (
-            <Button
-              size="sm"
-              icon={PackageOpen}
-              onClick={() => {
-                setIssueFor(requisition.id);
-                openDetail(requisition);
-              }}
-            >
-              {tr(m.issue)}
-            </Button>
-          ) : null,
-        className: 'w-px whitespace-nowrap',
-      },
     ],
     // `openDetail` only wraps the stable `setParams`, so it is not a dependency.
-    [tr, L, date, path, userName, dayCount, today, totals, permissions.canApprove, permissions.canIssue],
+    [tr, L, date, path, userName, dayCount, counted, today, totals, tab, permissions.canApprove, permissions.canIssue],
   );
 
   const filtering = Boolean(query.trim() || statusFilter || projectFilter);
@@ -356,7 +353,7 @@ export default function RequisitionsPage() {
             hint={awaitingIssue.length > 0 ? tr(m.kpiValueHint, { amount: money(kpis.issueValue) }) : undefined}
             onClick={() => setParams({ tab: 'issue', status: null })}
           />
-          <StatTile label={tr(m.kpiIssuedThisMonth)} value={<Money value={kpis.issuedThisMonth} />} icon={Truck} hint={tr(m.kpiIssuesHint, { n: kpis.issues })} />
+          <StatTile label={tr(m.kpiIssuedThisMonth)} value={<Money value={kpis.issuedThisMonth} />} icon={Truck} hint={counted(kpis.issues, m.kpiIssuesHintOne, m.kpiIssuesHint)} />
           <StatTile
             label={tr(m.kpiShortOfStock)}
             value={kpis.short}

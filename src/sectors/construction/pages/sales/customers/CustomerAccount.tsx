@@ -434,7 +434,7 @@ export function CustomerAccount({ account, canSell, canManage, onEdit }: Custome
                   ...(customer.vatin ? [{ label: tr(m.vatinNumber), value: <span className="num">{customer.vatin}</span> }] : []),
                   {
                     label: tr(vocab.paymentTerms),
-                    value: customer.type === 'credit' ? <span className="num">{daysText(customer.paymentTermsDays, lang)}</span> : tr(m.cashTerms),
+                    value: customer.type === 'credit' ? daysText(customer.paymentTermsDays, lang) : tr(m.cashTerms),
                   },
                   ...(customer.walkIn ? [] : [{ label: tr(t.since), value: <span className="tabular">{date(customer.createdAt)}</span> }]),
                 ]}
