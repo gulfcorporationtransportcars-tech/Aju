@@ -560,3 +560,36 @@ async function legacyDevice(browser: Browser): Promise<Record<string, string>> {
     await context.close();
   }
 }
+
+test.describe('device storage on a profile kept on disk', () => {
+  test('the café keeps its day across reloads (data read back from the device database)', async ({ browserName, baseURL }) => {
+    test.skip(browserName !== 'chromium', 'Chromium only');
+    const { chromium } = await import('@playwright/test');
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const dir = mkdtempSync(join(tmpdir(), 'darwas-profile-'));
+    const context = await chromium.launchPersistentContext(dir, { baseURL });
+    try {
+      const page = context.pages()[0] ?? (await context.newPage());
+      await page.goto('/login/restaurants-cafe');
+      const pinTab = page.getByTestId('login-tab-pin');
+      if (await pinTab.count()) await pinTab.click();
+      for (const digit of '1111') await page.getByTestId(`pin-key-${digit}`).click();
+      await page.waitForURL(/restaurants-cafe/);
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __darwasDeviceStore?: { backend: string } }).__darwasDeviceStore?.backend)).toBe('indexeddb');
+      for (let round = 0; round < 3; round++) {
+        // Everything is on disk before the reload, so the next load must read it back from the database.
+        await page.evaluate(() => (window as unknown as { __darwasDeviceStore: { flush(): Promise<void> } }).__darwasDeviceStore.flush());
+        await page.waitForTimeout(1500);
+        await page.reload();
+        await expect.poll(() => page.evaluate(() => (window as unknown as { __darwasDeviceStore?: { backend: string } }).__darwasDeviceStore?.backend)).toBe('indexeddb');
+        await expect(page.getByText(/could not be read|تعذّرت قراءة/)).toHaveCount(0);
+        await expect(page.getByTestId('storage-notice')).toHaveCount(0);
+      }
+    } finally {
+      await context.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

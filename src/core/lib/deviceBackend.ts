@@ -184,8 +184,11 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
       // Commit as soon as the last request is issued — a write without waiting for each request's callback, a read
       // too: a transaction that waits for this page to tell it to commit holds back every write queued behind it, and
       // when the page goes away first, the browser aborts them all.
+      // Reads are left to commit by themselves: on an on-disk Chromium profile an explicitly committed read of
+      // large values can complete without delivering its results. A read finishes on its own as soon as its
+      // requests do, so it holds nothing back for long.
       const done = () => {
-        if (typeof tx.commit !== 'function') return;
+        if (mode === 'readonly' || typeof tx.commit !== 'function') return;
         try {
           tx.commit();
         } catch {
@@ -223,6 +226,19 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
     });
   }
 
+  /**
+   * The result of a read, kept when its request succeeds. On a real on-disk profile, Chromium refuses
+   * `request.result` once a committed read-only transaction has completed ("The request has not finished"),
+   * so results are never read later from the request itself.
+   */
+  const kept = <T,>(request: IDBRequest<T>): { value: T | undefined } => {
+    const box: { value: T | undefined } = { value: undefined };
+    request.addEventListener('success', () => {
+      box.value = request.result;
+    });
+    return box;
+  };
+
   const coldRange = (prefix: string) => IDBKeyRange.bound(prefix, `${prefix}￿`, false, true);
   // Warm keys are everything outside [COLD_PREFIX, COLD_PREFIX + U+FFFF).
   const warmRanges = () => [IDBKeyRange.upperBound(COLD_PREFIX, true), IDBKeyRange.lowerBound(`${COLD_PREFIX}￿`)];
@@ -231,13 +247,13 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
     kind: 'indexeddb',
     getAll: () =>
       transact('readonly', (store, done) => {
-        const reads = warmRanges().map((range) => ({ keys: store.getAllKeys(range), values: store.getAll(range) }));
+        const reads = warmRanges().map((range) => ({ keys: kept(store.getAllKeys(range)), values: kept(store.getAll(range)) }));
         done();
         return () => {
           const entries: Array<[string, string]> = [];
           for (const read of reads) {
-            read.keys.result.forEach((key, i) => {
-              const value: unknown = read.values.result[i];
+            (read.keys.value ?? []).forEach((key, i) => {
+              const value: unknown = read.values.value?.[i];
               if (typeof key === 'string' && typeof value === 'string') entries.push([key, value]);
             });
           }
@@ -246,9 +262,9 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
       }),
     getMany: (keys) =>
       transact('readonly', (store, done) => {
-        const reads = keys.map((key) => store.get(key));
+        const reads = keys.map((key) => kept(store.get(key)));
         done();
-        return () => reads.map((read) => (typeof read.result === 'string' ? read.result : null));
+        return () => reads.map((read) => (typeof read.value === 'string' ? read.value : null));
       }),
     putMany: (entries, alsoDelete = []) =>
       transact('readwrite', (store, done) => {
@@ -312,9 +328,9 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
       }),
     getCold: (key) =>
       transact('readonly', (store, done) => {
-        const read = store.get(key);
+        const read = kept(store.get(key));
         done();
-        return () => (typeof read.result === 'string' ? read.result : null);
+        return () => (typeof read.value === 'string' ? read.value : null);
       }),
     putCold: (key, value) =>
       transact('readwrite', (store, done) => {
@@ -324,9 +340,9 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
       }),
     listColdKeys: (prefix) =>
       transact('readonly', (store, done) => {
-        const read = store.getAllKeys(coldRange(prefix));
+        const read = kept(store.getAllKeys(coldRange(prefix)));
         done();
-        return () => read.result.filter((key): key is string => typeof key === 'string');
+        return () => (read.value ?? []).filter((key): key is string => typeof key === 'string');
       }),
     close: () => {
       open = false;

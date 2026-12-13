@@ -719,6 +719,9 @@ test.describe('robustness', () => {
     const context = await chromium.launchPersistentContext(dir, { baseURL, viewport: TABLET });
     try {
       const page = context.pages()[0] ?? (await context.newPage());
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      page.on('console', (m) => console.log('DBGC', Math.round(performance.now()), m.type(), m.text().slice(0, 200)));
       await setLang(page, 'en');
       // The cashier lands on the till without another page load.
       await signInWithPin(page, CASHIER.pin ?? '1111');
@@ -731,21 +734,21 @@ test.describe('robustness', () => {
       const receiptNo = (await done.getByTestId('checkout-receipt-no').innerText()).match(/RC-\d{4}-\d+/)?.[0] ?? '';
       expect(receiptNo).not.toBe('');
       await page.waitForTimeout(1500);
-      for (let load = 0; load < 2; load++) {
+      for (let load = 0; load < 3; load++) {
         await page.goto(`${BASE}/orders?order=${receiptNo}`);
         await expect(page.getByTestId('user-menu')).toBeVisible();
-        // Either the day comes back with the receipt, or — when the device database did not open in time — the
-        // café says its data could not be read and records nothing. Never a fresh demo day without the receipt.
-        const unavailable = page.getByTestId('restaurant-data-unavailable');
-        const found = page.getByTestId('order-reprint');
-        await expect(unavailable.or(found)).toBeVisible();
-        if (await unavailable.isVisible()) {
-          // Nothing can be sold against the unread data: the till itself shows the notice.
-          await go(page, 'pos');
-          await expect(page.getByTestId('restaurant-data-unavailable')).toBeVisible();
-          await expect(page.getByTestId('pos')).toHaveCount(0);
-        }
+        console.log('DBG', load, await page.evaluate(() => JSON.stringify({ b: window.__darwasDeviceStore?.backend, s: window.__darwasDeviceStore?.sizes(), n: localStorage.getItem('darwas:v1:numbering') })));
+        // The day comes back from the device database with the receipt: no "could not be read" notice, no
+        // "this browser keeps no data" strip, and never a fresh demo day without the receipt.
+        await expect(page.getByTestId('order-reprint')).toBeVisible();
+        await expect(page.getByTestId('restaurant-data-unavailable')).toHaveCount(0);
+        await expect(page.getByTestId('storage-notice')).toHaveCount(0);
+        expect(await page.evaluate(() => window.__darwasDeviceStore?.backend)).toBe('indexeddb');
       }
+      // The till is usable after the reloads.
+      await go(page, 'pos');
+      await expect(page.getByTestId('pos')).toBeVisible();
+      expect(pageErrors).toEqual([]);
     } finally {
       await context.close();
       rmSync(dir, { recursive: true, force: true });
