@@ -35,6 +35,7 @@ import {
 import {
   createMarginContext,
   inPeriod,
+  lastDays,
   profitabilityBy,
   profitabilityDimension,
   terms,
@@ -104,6 +105,10 @@ const t = defineMessages({
   fuelNote: {
     en: 'Fuel marked "Est." is distance divided by the truck’s average consumption; "Actual" comes from fuel logs linked to the trip. Maintenance is distance times the fleet’s maintenance cost per km over the last 90 days.',
     ar: 'الوقود المشار إليه بكلمة «تقديري» هو المسافة مقسومة على متوسط استهلاك الشاحنة، و«فعلي» من تعبئات الوقود المرتبطة بالرحلة. الصيانة هي المسافة مضروبة في تكلفة صيانة الأسطول لكل كيلومتر خلال آخر 90 يوماً.',
+  },
+  fuelNoteSince: {
+    en: 'Fuel marked "Est." is distance divided by the truck’s average consumption; "Actual" comes from fuel logs linked to the trip. Maintenance is distance times the fleet’s maintenance cost per km since {date}, when the job cards on record start.',
+    ar: 'الوقود المشار إليه بكلمة «تقديري» هو المسافة مقسومة على متوسط استهلاك الشاحنة، و«فعلي» من تعبئات الوقود المرتبطة بالرحلة. الصيانة هي المسافة مضروبة في تكلفة صيانة الأسطول لكل كيلومتر منذ {date}، تاريخ بدء أوامر الصيانة المسجّلة.',
   },
   contractNote: {
     en: 'Trips under a monthly contract carry no freight of their own, so they show costs only. Their revenue is the contract invoice, counted in the breakdowns by client and by truck.',
@@ -203,11 +208,13 @@ export default function ProfitabilityPage() {
 /* ---------------------------- actual trip margins --------------------------- */
 
 function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeriod: (value: PeriodChoice) => void; today: string }) {
-  const { tr, L, lang, pct, num } = useI18n();
+  const { tr, L, lang, pct, num, date } = useI18n();
   const navigate = useNavigate();
   const { path } = useWorkspace();
   const data = useLogistics();
   const recordsStart = useRecordsStart('trips');
+  const fleetStart = useRecordsStart('fleet');
+  const fleetSince = fleetStart && fleetStart > lastDays(90, today).from ? fleetStart : null;
   const [clientId, setClientId] = useState('');
   const [billing, setBilling] = useState<BillingFilter>('spot');
   const [threshold, setThreshold] = useState<number | null>(DEFAULT_THRESHOLD);
@@ -477,7 +484,7 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
         }}
         empty={<EmptyState icon={Truck} title={tr(t.emptyTripsTitle)} description={tr(t.emptyTripsBody)} />}
       />
-      <p className="max-w-4xl text-[13px] text-ink-2">{tr(t.fuelNote)}</p>
+      <p className="max-w-4xl text-[13px] text-ink-2">{fleetSince ? tr(t.fuelNoteSince, { date: date(fleetSince, 'medium') }) : tr(t.fuelNote)}</p>
     </div>
   );
 }

@@ -164,7 +164,7 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
           ],
         },
       ]}
-      totals={<DocTotals totals={invoice.totals} extraRows={extraRows} />}
+      totals={<DocTotals totals={invoice.totals} extraRows={extraRows} hideSubtotal={!taxInvoice && invoice.totals.discount === 0} />}
       amountInWords={invoice.totals.total}
       notes={{
         en: `${taxInvoice ? '' : 'VAT was not charged on this invoice. '}Payment by bank transfer or cheque payable to ${COMPANY.name_en}. Please quote invoice ${wholeNumber} with your payment. Freight is carried under the company’s standard conditions of carriage.`,

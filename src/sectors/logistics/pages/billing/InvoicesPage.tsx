@@ -212,8 +212,8 @@ export default function InvoicesPage() {
       cell: (row) => <ClientCell name={L(row.invoice.client)} code={row.invoice.client.code} className="max-w-40 2xl:max-w-64" />,
       sortValue: (row) => L(row.invoice.client),
     },
-    { key: 'net', header: tr(m.net), align: 'end', hideBelowWidth: 1152, cell: (row) => figure(row, row.net), sortValue: (row) => row.net, footer: <Money value={sum((row) => row.net)} plain /> },
-    { key: 'vat', header: tr(t.vatShort), align: 'end', hideBelowWidth: 1152, cell: (row) => figure(row, row.vat), sortValue: (row) => row.vat, footer: <Money value={sum((row) => row.vat)} plain /> },
+    { key: 'net', header: tr(m.net), align: 'end', hideBelowWidth: 1024, cell: (row) => figure(row, row.net), sortValue: (row) => row.net, footer: <Money value={sum((row) => row.net)} plain /> },
+    { key: 'vat', header: tr(t.vatShort), align: 'end', hideBelowWidth: 1024, cell: (row) => figure(row, row.vat), sortValue: (row) => row.vat, footer: <Money value={sum((row) => row.vat)} plain /> },
     { key: 'total', header: tr(common.total), align: 'end', cell: (row) => figure(row, row.total), sortValue: (row) => row.total, footer: <Money value={sum((row) => row.total)} plain /> },
     { key: 'paid', header: tr(m.paidAmount), align: 'end', hideBelowWidth: 896, cell: (row) => figure(row, row.paid), sortValue: (row) => row.paid, footer: <Money value={sum((row) => row.paid)} plain /> },
     {

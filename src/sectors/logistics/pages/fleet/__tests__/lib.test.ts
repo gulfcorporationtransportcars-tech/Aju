@@ -9,12 +9,14 @@ import {
   compareJobRows,
   csvMoney,
   dayMonth,
+  defaultFleetPeriod,
   documentProblems,
   FLEET_COST_ROLES,
   monthlyFuelSpend,
   monthsBetween,
   needsRenewal,
   oneYearFrom,
+  partialMonth,
   periodFor,
   serviceProgressPct,
   summariseFleet,
@@ -230,5 +232,22 @@ describe('form validation', () => {
   it('writes money for a CSV cell with three decimals and no grouping', () => {
     expect(csvMoney(1234500)).toBe('1234.500');
     expect(csvMoney(0)).toBe('0.000');
+  });
+});
+
+describe('periods against the records on file', () => {
+  it('opens on 90 days only once the fleet records reach that far back', () => {
+    expect(defaultFleetPeriod('2026-11-13', '2026-12-13')).toBe('last_30');
+    expect(defaultFleetPeriod('2026-09-15', '2026-12-13')).toBe('last_90');
+    expect(defaultFleetPeriod('2025-01-01', '2026-12-13')).toBe('last_90');
+    expect(defaultFleetPeriod(null, '2026-12-13')).toBe('last_30');
+  });
+
+  it('marks the ends of a month the report window cuts', () => {
+    const window = { from: '2026-11-13', to: '2026-12-13' };
+    expect(partialMonth('2026-11', window)).toEqual({ from: '2026-11-13', to: null });
+    expect(partialMonth('2026-12', window)).toEqual({ from: null, to: '2026-12-13' });
+    expect(partialMonth('2026-10', { from: '2026-10-01', to: '2026-12-13' })).toEqual({ from: null, to: null });
+    expect(partialMonth('2026-12', { from: '2026-12-05', to: '2026-12-13' })).toEqual({ from: '2026-12-05', to: '2026-12-13' });
   });
 });

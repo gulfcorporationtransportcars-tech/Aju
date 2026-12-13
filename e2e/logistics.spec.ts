@@ -84,6 +84,12 @@ const tileValue = (page: Page, label: string | RegExp) => tile(page, label).loca
 /** The amount beside a label in a totals block (`<dt>` label, `<dd>` amount). */
 const amountRow = (scope: Locator, label: string | RegExp) => scope.locator('dl > div').filter({ has: scope.page().locator('dt', { hasText: label }) }).first().locator('dd');
 
+/**
+ * A document number as a plain-text message (a toast) carries it: kept whole with word joiners after its
+ * hyphens and isolated left to right, so the pattern allows those invisible marks.
+ */
+const codeIn = (code: string): RegExp => new RegExp(code.split('-').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('-[\u2060]?'));
+
 /** The day after an ISO date. */
 function nextDay(date: string): string {
   const next = new Date(`${date}T00:00:00Z`);
@@ -115,10 +121,15 @@ async function fillShipment(page: Page, shipment: ShipmentOptions): Promise<void
   await page.getByLabel('Cargo description (English)').fill(shipment.cargo?.en ?? 'Ceramic tiles on pallets');
   if (shipment.cargo?.ar) await page.getByLabel('Cargo description (Arabic)').fill(shipment.cargo.ar);
   await page.getByLabel(/^Weight/).fill(shipment.weightTons);
-  // Pickup defaults to today 08:00; the delivery is promised for the next evening whatever the clock says now.
-  const pickup = await page.getByLabel(/^Pickup date/).inputValue();
-  await page.getByLabel(/^Promised delivery date/).fill(nextDay(pickup));
-  await page.getByLabel(/^Delivery time/).fill('18:00');
+  // Pickup defaults to the next whole hour; the delivery is promised for the next evening whatever the clock says now.
+  // Each is one date and 24-hour time control (Oman time), never the browser's own 12-hour time field.
+  await expect(page.locator('input[type="time"]')).toHaveCount(0);
+  const pickup = await page.getByLabel('Pickup — date').inputValue();
+  await expect(page.getByLabel('Pickup — time')).toHaveValue(/^([01]\d|2[0-3]):00$/);
+  await page.getByLabel('Promised delivery — date').fill(nextDay(pickup));
+  await page.getByLabel('Promised delivery — time').fill('1800');
+  await page.getByLabel('Promised delivery — time').blur();
+  await expect(page.getByLabel('Promised delivery — time')).toHaveValue('18:00');
   if (shipment.freight) {
     await page.getByLabel('Freight charge (before VAT)').fill(shipment.freight);
     await page.getByLabel('Freight charge (before VAT)').blur();
@@ -293,13 +304,15 @@ test.describe('shipment to delivery', () => {
     await expect(page.getByTestId('status-log')).toContainText('At checkpoint or port');
     await expect(page.getByTestId('status-log')).toContainText('Port gate inspection');
 
-    // → Delivered, with the receiver's name and a drawn signature.
+    // → Delivered, with the receiver's name and a drawn signature. The receipt time is one date and 24-hour time control.
     await page.getByTestId('trip-action-deliver').first().click();
     await expect(dialog(page).locator('button[type="submit"]')).toBeDisabled();
+    await expect(dialog(page).locator('input[type="time"]')).toHaveCount(0);
+    await expect(dialog(page).getByLabel('Received at — time')).toHaveValue(/^([01]\d|2[0-3]):[0-5]\d$/);
     await dialog(page).getByLabel(/^Receiver name/).fill('Khalfan Al Maamari');
     await sign(page);
     await submitDialog(page);
-    await expect(toasts(page).filter({ hasText: waybill }).first()).toBeVisible();
+    await expect(toasts(page).filter({ hasText: codeIn(waybill) }).first()).toBeVisible();
     await expect(main(page).getByText('Delivered', { exact: true }).first()).toBeVisible();
     await expect(main(page)).toContainText('Khalfan Al Maamari');
     await expect(page.getByTestId('pod-signature')).toBeVisible();
@@ -331,6 +344,36 @@ test.describe('shipment to delivery', () => {
 
     await page.goto('/track/ZZZZZZZZZZ');
     await expect(page.getByText('No shipment found for this code')).toBeVisible();
+  });
+});
+
+test.describe('booking safely', () => {
+  test('a double click on "Book shipment" issues one waybill, and an unsaved shipment survives a reload', async ({ page }) => {
+    await signInAs(page, DISPATCHER);
+    await open(page, 'trips?view=list');
+    const count = main(page).getByText(/^\d+ trips$/).first();
+    const before = numberIn(await count.innerText());
+
+    await fillShipment(page, { origin: 'Nizwa', destination: 'Sur', weightTons: '8.5', freight: '250.5', consignee: { en: 'Draft Check Trading LLC' } });
+    // A reload brings the unsaved form back, with a way to start again.
+    await page.reload();
+    await expect(page.getByTestId('trip-draft-restored')).toBeVisible();
+    await expect(page.getByTestId('trip-draft-discard')).toBeVisible();
+    await expect(page.getByLabel('Consignee name (English)')).toHaveValue('Draft Check Trading LLC');
+    await expect(page.getByLabel('Promised delivery — time')).toHaveValue('18:00');
+
+    // Two quick clicks book one shipment: the second arrives while the first is saving.
+    await expect(page.getByTestId('trip-form-submit')).toBeEnabled();
+    await page.getByTestId('trip-form-submit').dblclick();
+    await expect(page).toHaveURL(/\/logistics\/trips\/(?!new)[^/?]+$/);
+    await expect(heading(page)).toHaveText(WAYBILL);
+    await open(page, 'trips?view=list');
+    await expect(count).toHaveText(`${before + 1} trips`);
+
+    // Booking it discarded the draft.
+    await open(page, 'trips/new');
+    await expect(page.getByTestId('trip-draft-restored')).toHaveCount(0);
+    await expect(page.getByLabel('Consignee name (English)')).toHaveValue('');
   });
 });
 
@@ -731,12 +774,18 @@ test.describe('command dashboard', () => {
 
     const active = numberIn(await tileValue(page, 'Active trips').innerText());
     expect(active).toBeGreaterThan(0);
-    // Live utilisation: trucks on a trip now over trucks in service.
+    // Live utilisation: trucks on a trip now over trucks in service, and the tile says what that base counts.
     const utilisation = tile(page, 'Fleet utilisation now');
-    const [, onTrip, inService] = (await utilisation.innerText()).match(/(\d+) of (\d+) trucks in service are on a trip/)!.map(Number);
+    const utilisationText = await utilisation.innerText();
+    const [, onTrip, inService] = utilisationText.match(/(\d+) of (\d+) trucks on a trip/)!.map(Number);
     await expect(tileValue(page, 'Fleet utilisation now')).toHaveText(`${Math.round((onTrip! / inService!) * 100)}%`);
+    expect(utilisationText).toMatch(new RegExp(`Trucks not out of service: ${inService}, in the workshop: \\d+`));
     await expect(tileValue(page, 'On-time delivery, last 30 days')).toHaveText(/^\d+(\.\d)?%$/);
-    await expect(tile(page, 'On-time delivery, last 30 days')).toContainText(/\d+ of \d+ deliveries on time/);
+    const onTime = tile(page, 'On-time delivery, last 30 days');
+    await expect(onTime).toContainText(/\d+ of \d+ deliveries on time/);
+    // The demo keeps 30 days of waybills: the 30 days before hold a handful, so no change is drawn against them.
+    await expect(onTime.getByTestId('on-time-not-comparable')).toHaveText(/^Deliveries on record in the previous 30 days: \d+, too few to compare with$/);
+    await expect(onTime).not.toContainText(/favourable change|pts/);
     expect(numberIn(await tileValue(page, 'Pending waybills').innerText())).toBeGreaterThanOrEqual(active);
     const fuelTile = tile(page, /^Fuel against freight revenue/);
     await expect(fuelTile.locator('p.font-semibold').first()).toHaveText(/^\d+(\.\d)?%$/);

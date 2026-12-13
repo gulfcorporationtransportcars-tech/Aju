@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { todayISO } from '@/core/date';
 import { omr } from '@/core/money';
 import { ALL_TIME, seedLogisticsData } from '@/sectors/logistics/data';
+import { isTaxInvoice, waybillLineText } from '../components/InvoiceDocument';
+import { balanceAfterPayment } from '../components/ReceiptDocument';
 import { buildInvoiceRows, csvAmount, formatQuantity, invoiceNet, isOpenPeriod, monthsBetween, placeName, resolvePeriod, shortPlaceName, waybillsText } from '../lib';
 
 describe('billing presentation helpers', () => {
@@ -71,5 +73,51 @@ describe('billing presentation helpers', () => {
     }
     const overdue = rows.filter((row) => row.displayStatus === 'overdue');
     expect(overdue.length).toBeGreaterThan(0);
+  });
+});
+
+describe('printed invoice and receipt', () => {
+  const data = seedLogisticsData();
+
+  it('prints a waybill line as route and cargo on short place names, keeping the stored wording without a trip', () => {
+    const invoice = data.invoices.find((item) => item.source === 'waybills' && item.lines.length >= 4)!;
+    const line = invoice.lines[0]!;
+    const trip = data.trips.find((item) => item.id === line.tripId)!;
+    const text = waybillLineText(line, trip);
+    expect(text.en).toBe(`${shortPlaceName(placeName(trip.originId, 'en'))} to ${shortPlaceName(placeName(trip.destinationId, 'en'))}: ${trip.cargo.description_en}, ${formatQuantity(trip.cargo.weightTons)} t`);
+    expect(text.ar).toContain(`${formatQuantity(trip.cargo.weightTons)} طن`);
+    // Shorter than the stored "Freight from … to … (…)" line, which repeated the full place names.
+    expect(text.en.length).toBeLessThan(line.description_en.length);
+    expect(waybillLineText(line, undefined)).toEqual({ en: line.description_en, ar: line.description_ar });
+  });
+
+  it('titles an invoice issued with VAT switched off as a plain invoice', () => {
+    const invoice = data.invoices[0]!;
+    expect(isTaxInvoice(invoice)).toBe(true);
+    expect(isTaxInvoice({ totals: { ...invoice.totals, vat: 0, ratePct: 0 } })).toBe(false);
+  });
+
+  it('gives each receipt the balance left on the invoice just after it', () => {
+    const base = data.invoices.find((item) => item.status !== 'void')!;
+    const pay = (id: string, amount: number, reversed = false) => ({
+      id,
+      receiptNo: `RCPT-${id}`,
+      date: base.date,
+      amount,
+      method: 'cash' as const,
+      reference: '',
+      recordedAt: '',
+      recordedBy: '',
+      reversedAt: reversed ? '2026-12-01T00:00:00.000Z' : null,
+      reversedBy: null,
+      reversalReason_ar: '',
+      reversalReason_en: '',
+    });
+    const invoice = { ...base, totals: { ...base.totals, total: omr(1000) }, payments: [pay('a', omr(300)), pay('b', omr(100), true), pay('c', omr(250))] };
+    expect(balanceAfterPayment(invoice, 'a')).toBe(omr(700));
+    // A reversed payment no longer counts for the receipts after it …
+    expect(balanceAfterPayment(invoice, 'c')).toBe(omr(450));
+    // … but its own receipt still shows what it took off at the time.
+    expect(balanceAfterPayment(invoice, 'b')).toBe(omr(600));
   });
 });

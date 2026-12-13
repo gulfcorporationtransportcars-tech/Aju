@@ -14,6 +14,7 @@ import { useVat } from '@/core/settings';
 import type { Baisa } from '@/core/types';
 import { Alert, Badge, Button, Combobox, Field, Money, MoneyInput, NumberInput, Panel, Select } from '@/core/ui';
 import {
+  lastDays,
   createMarginContext,
   defaultDriverAllowance,
   defaultGateFees,
@@ -25,7 +26,7 @@ import {
   useLogistics,
   vehicleType,
 } from '@/sectors/logistics/data';
-import { formatRate } from '@/sectors/logistics/shared';
+import { formatRate, useRecordsStart } from '@/sectors/logistics/shared';
 import { formatQuantity } from '../lib';
 import { AmountRows } from './bits';
 
@@ -76,7 +77,11 @@ const t = defineMessages({
   verdictHealthy: { en: 'Healthy margin', ar: 'هامش جيد' },
   fuelEstimate: { en: 'Fuel estimate', ar: 'تقدير الوقود' },
   fuelNote: { en: 'About {litres} L at {price} per litre ({kmpl} km/L)', ar: 'نحو {litres} لتر بسعر {price} للتر ({kmpl} كم/لتر)' },
-  maintenanceNote: { en: '{km} km at {rate} per km, fleet average of the last 90 days', ar: '{km} كم بمعدل {rate} للكيلومتر، متوسط الأسطول لآخر 90 يوماً' },
+  maintenanceNote: { en: '{km} km at about {rate} per km, fleet average of the last 90 days', ar: '{km} كم بمعدل {rate} تقريباً للكيلومتر، متوسط الأسطول لآخر 90 يوماً' },
+  maintenanceNoteSince: {
+    en: '{km} km at about {rate} per km, fleet average since {date} (the job cards on record)',
+    ar: '{km} كم بمعدل {rate} تقريباً للكيلومتر، متوسط الأسطول منذ {date} (أوامر الصيانة المسجّلة)',
+  },
   breakEvenNote: { en: 'Below this charge the trip loses money.', ar: 'دون هذه الأجور تخسر الرحلة.' },
   perUnit: { en: 'Per km and per tonne', ar: 'لكل كيلومتر ولكل طن' },
   costPerKm: { en: 'Cost per km', ar: 'التكلفة لكل كم' },
@@ -98,8 +103,11 @@ const DEFAULT_DESTINATION = 'sur';
 const DEFAULT_TARGET_PCT = 25;
 
 export function MarginCalculator() {
-  const { tr, L, lang, money, amount, num, pct, duration } = useI18n();
+  const { tr, L, lang, money, amount, num, pct, duration, date } = useI18n();
   const vat = useVat();
+  // The maintenance rate looks back 90 days; when the records are younger it says since when it counts.
+  const fleetStart = useRecordsStart('fleet');
+  const rateSince = fleetStart && fleetStart > lastDays(90).from ? fleetStart : null;
   const data = useLogistics();
   const context = useMemo(() => createMarginContext(data), [data]);
   const trucks = useMemo(() => data.vehicles.filter((vehicle) => vehicle.kind === 'truck'), [data.vehicles]);
@@ -363,7 +371,9 @@ export function MarginCalculator() {
                   {
                     label: tr(terms.maintenanceAllocation),
                     value: <Money value={estimate.maintenanceAllocation} />,
-                    note: tr(t.maintenanceNote, { km: formatQuantity(estimate.distanceKm), rate: rate(estimate.maintenancePerKm) }),
+                    note: rateSince
+                      ? tr(t.maintenanceNoteSince, { km: formatQuantity(estimate.distanceKm), rate: rate(estimate.maintenancePerKm), date: date(rateSince, 'medium') })
+                      : tr(t.maintenanceNote, { km: formatQuantity(estimate.distanceKm), rate: rate(estimate.maintenancePerKm) }),
                   },
                   ...(estimate.otherCosts > 0 ? [{ label: tr(terms.otherCosts), value: <Money value={estimate.otherCosts} /> }] : []),
                   { label: tr(terms.totalCost), value: <Money value={estimate.totalCost} />, strong: true },

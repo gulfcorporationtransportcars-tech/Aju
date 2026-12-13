@@ -157,16 +157,16 @@ export default function TripsPage() {
             }
           }
           const onlyCancelled = live === 0 && cancelled > 0;
+          // Block lines inside the cell, so they take the column's alignment (numbers flush right in both languages).
           return (
-            <span className="inline-flex flex-col items-end" data-testid="trips-weight-total">
+            <span className="block" data-testid="trips-weight-total">
               <span className="num">{formatQuantity(onlyCancelled ? cancelled : carried)}</span>
-              <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">
-                {onlyCancelled
-                  ? tr(m.weightTotalCancelled)
-                  : cancelled > 0
-                    ? tr(m.weightTotalWithoutCancelled, { t: ltr(formatQuantity(cancelled)) })
-                    : tr(m.weightTotal)}
+              <span className="block text-[12px] font-normal text-ink-2">
+                {tr(onlyCancelled ? m.weightTotalCancelled : cancelled > 0 ? m.weightTotalWithoutCancelled : m.weightTotal)}
               </span>
+              {!onlyCancelled && cancelled > 0 ? (
+                <span className="block text-[12px] font-normal whitespace-nowrap text-ink-2">{tr(m.weightCancelled, { t: ltr(formatQuantity(cancelled)) })}</span>
+              ) : null}
             </span>
           );
         },
