@@ -76,7 +76,11 @@ export function parseOMR(input: string): Baisa | null {
     .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d)))
     .replace(/٫/g, '.')
-    .replace(/[٬,\s]/g, '');
+    .replace(/\s/g, '');
+  // Thousands separators (`,` or `٬`) only between whole groups of three: "1,250.500" yes, "1,2,3" no.
+  const [wholePart = ''] = s.split('.');
+  if (/[,٬]/.test(wholePart) && !/^-?\d{1,3}([,٬]\d{3})+$/.test(wholePart)) return null;
+  s = s.replace(/[٬,]/g, '');
   if (!/^-?\d*(\.\d{0,3})?$/.test(s) || s === '-' || s === '.' || s === '-.') return null;
   const negative = s.startsWith('-');
   if (negative) s = s.slice(1);

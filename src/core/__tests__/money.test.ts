@@ -108,3 +108,17 @@ describe('money — integer baisa engine', () => {
     expect(totals.total).toBe(10000);
   });
 });
+
+describe('parseOMR and thousands separators', () => {
+  it('accepts separators only between whole groups of three', async () => {
+    const { parseOMR } = await import('../money');
+    expect(parseOMR('1,250.500')).toBe(1_250_500);
+    expect(parseOMR('12,345,678')).toBe(12_345_678_000);
+    expect(parseOMR('١٬٢٥٠٫٥')).toBe(1_250_500);
+    expect(parseOMR('-1,000')).toBe(-1_000_000);
+    expect(parseOMR('1,2,3')).toBeNull();
+    expect(parseOMR('12,50')).toBeNull();
+    expect(parseOMR(',500')).toBeNull();
+    expect(parseOMR('1 250.5')).toBe(1_250_500);
+  });
+});
