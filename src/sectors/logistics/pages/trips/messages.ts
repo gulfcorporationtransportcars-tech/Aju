@@ -276,6 +276,7 @@ export const m = defineMessages({
   notAssignedBody: { en: 'Assign a truck and a driver to dispatch this trip.', ar: 'أسند شاحنة وسائقاً لإرسال هذه الرحلة.' },
   notAssignedBodyReadOnly: { en: 'The dispatcher assigns a truck and a driver before dispatch.', ar: 'يُسند منسّق الرحلات شاحنة وسائقاً قبل الإرسال.' },
   openVehicleFile: { en: 'Open vehicle file', ar: 'فتح ملف المركبة' },
+  openDriverFile: { en: 'Open driver file', ar: 'فتح ملف السائق' },
   mulkiya: { en: 'Mulkiya', ar: 'الملكية' },
   insurance: { en: 'Insurance', ar: 'التأمين' },
   licence: { en: 'Licence', ar: 'الرخصة' },

@@ -408,7 +408,14 @@ function AssignmentPanel({ trip, permissions, actions }: { trip: Trip; permissio
                 link={{ to: path(`fleet/${trailer.id}`), label: tr(m.openVehicleFile) }}
               />
             ) : null}
-            {driver ? <ResourceBlock label={tr(terms.driver)} title={L(driver)} lines={driverLines(driver, live, tr)} /> : null}
+            {driver ? (
+              <ResourceBlock
+                label={tr(terms.driver)}
+                title={L(driver)}
+                lines={driverLines(driver, live, tr)}
+                link={{ to: path(`drivers?driver=${driver.id}`), label: tr(m.openDriverFile) }}
+              />
+            ) : null}
           </div>
 
           {capacityTons !== null ? (
