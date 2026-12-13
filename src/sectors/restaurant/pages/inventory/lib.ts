@@ -32,6 +32,9 @@ import {
   type WastageReason,
 } from '@/sectors/restaurant/data';
 
+/** Lots expiring within this many days count as "expiring" on the inventory screens and the sidebar badge. */
+export const EXPIRY_ALERT_DAYS = 3;
+
 /* -------------------------------------------------------------------------- */
 /*  Units                                                                     */
 /* -------------------------------------------------------------------------- */
