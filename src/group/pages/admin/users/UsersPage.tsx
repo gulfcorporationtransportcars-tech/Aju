@@ -88,7 +88,7 @@ function readFilters(params: URLSearchParams): UserFilters {
 }
 
 export default function UsersPage() {
-  const { tr, L, lang, date, dateTime, num } = useI18n();
+  const { tr, L, lang, dateTime, num } = useI18n();
   const { path } = useWorkspace();
   const navigate = useNavigate();
   const toast = useToast();
@@ -291,7 +291,7 @@ export default function UsersPage() {
         ),
       },
     ],
-    [tr, L, lang, date, dateTime, me?.id, menuFor],
+    [tr, L, lang, dateTime, me?.id, menuFor],
   );
 
   const csv = useMemo(
@@ -329,7 +329,7 @@ export default function UsersPage() {
         ];
       },
     }),
-    [tr, L, date, dateTime],
+    [tr, L, dateTime],
   );
 
   const showRole = (role: Role) => setParam({ tab: '', department: ROLES[role].workspace, role, status: '' });
