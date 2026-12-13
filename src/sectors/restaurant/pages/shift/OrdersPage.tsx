@@ -10,13 +10,13 @@
  * Deep links: `?order=<order or receipt number>` opens that order; `?status=open|paid|refunded|void` presets the status filter.
  */
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { FilterX, Percent, ReceiptText, SearchX } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { todayISO, toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { formatAmount } from '@/core/money';
 import { useVat } from '@/core/settings';
 import type { ISODate } from '@/core/types';
@@ -70,7 +70,7 @@ export default function OrdersPage() {
   const vat = useVat();
   const data = useRestaurant();
   const canExport = useHasRole(RESTAURANT_ROLES.reports);
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const today = todayISO();
 
   const linked = params.get('order');
@@ -125,14 +125,9 @@ export default function OrdersPage() {
   const voiding = voidingId ? (findOrder(data, voidingId) ?? null) : null;
   const filtersActive = query.trim() !== '' || preset !== 'today' || mode !== 'all' || status !== 'all' || tender !== 'all';
 
-  const patchParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    setParams(next, { replace: true });
-  };
+  /** Set or (with `null`) remove parameters of the address, starting from the address bar itself. */
+  const patchParams = (patch: Record<string, string | null>) =>
+    patchQuery(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])));
 
   const clearFilters = () => {
     setQuery('');

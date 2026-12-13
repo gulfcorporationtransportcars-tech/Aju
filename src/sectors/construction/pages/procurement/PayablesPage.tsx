@@ -187,6 +187,7 @@ export default function PayablesPage() {
     },
     {
       key: 'refs',
+      hideBelowWidth: 1024,
       header: tr(t.refs),
       cell: (bill) => (
         <div className="flex flex-col items-start text-[13px]">

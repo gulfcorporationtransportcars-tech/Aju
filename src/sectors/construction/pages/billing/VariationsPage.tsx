@@ -228,6 +228,7 @@ export default function VariationsPage() {
       },
       {
         key: 'completion',
+        hideBelowWidth: 1024,
         header: tr(m.colCompletion),
         cell: ({ variation }) =>
           variation.status === 'approved' ? (

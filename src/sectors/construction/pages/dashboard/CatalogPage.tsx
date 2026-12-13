@@ -165,6 +165,7 @@ export default function CatalogPage() {
       },
       {
         key: 'category',
+        hideBelowWidth: 1024,
         header: tr(m.colCategoryBin),
         cell: (sku) => (
           <span className="flex flex-col items-start">
@@ -181,6 +182,7 @@ export default function CatalogPage() {
       },
       {
         key: 'units',
+        hideBelowWidth: 1024,
         header: tr(m.colUnits),
         cell: (sku) => (
           <span className="flex flex-col items-start">

@@ -95,6 +95,8 @@ Options added after the kit review (they are not repeated in the sections below)
 - `NumberInput` with decimals reads a decimal comma (`7,5` → 7.5). `toPlainNumberText(text)` (`@/core/ui`) turns Arabic-Indic and
   Persian digits into Latin ones and drops direction marks, for PIN, phone or code fields read from a plain `Input`.
   `DocText` also keeps percentages (`5%`, `7.5%`) left to right inside Arabic text.
+- Printed A4 pages carry the page number ("2 / 3") at the foot of every page and, when one document is printed, its
+  document number at the other side, so a continuation page always says what it belongs to.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

@@ -113,6 +113,7 @@ export default function IpcsPage() {
       },
       {
         key: 'advance',
+        hideBelowWidth: 1024,
         header: tr(m.colAdvance),
         align: 'end',
         cell: (row) => <Money value={row.ipc.advanceRecovery} plain className="text-ink-2" />,

@@ -314,7 +314,7 @@ export default function ProjectsPage() {
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <Tabs
-              className="min-w-0 flex-1 basis-80"
+              className="min-w-0 flex-1 basis-[40rem]"
               variant="pills"
               label={tr(m.statusFilter)}
               tabs={tabs}

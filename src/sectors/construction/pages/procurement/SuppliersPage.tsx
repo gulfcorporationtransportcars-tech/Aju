@@ -109,6 +109,7 @@ export default function SuppliersPage() {
     },
     {
       key: 'categories',
+      hideBelowWidth: 1024,
       header: tr(t.categories),
       cell: (row) => (
         <div className="flex max-w-48 flex-wrap gap-1">
@@ -167,6 +168,7 @@ export default function SuppliersPage() {
     },
     {
       key: 'last',
+      hideBelowWidth: 1024,
       header: tr(t.lastOrder),
       cell: (row) => (row.lastOrderDate ? <span className="tabular whitespace-nowrap">{date(row.lastOrderDate)}</span> : <span className="text-ink-3">—</span>),
       sortValue: (row) => row.lastOrderDate,

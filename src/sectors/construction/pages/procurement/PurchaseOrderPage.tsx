@@ -265,6 +265,7 @@ export default function PurchaseOrderPage() {
     },
     {
       key: 'stock',
+      hideBelowWidth: 768,
       header: tr(t.stockNow),
       align: 'end',
       hideBelow: 'lg',
@@ -281,6 +282,7 @@ export default function PurchaseOrderPage() {
     },
     {
       key: 'cost',
+      hideBelowWidth: 768,
       header: tr(m.unitCost),
       align: 'end',
       cell: (line) => <Money value={line.unitCost} plain />,
@@ -307,7 +309,7 @@ export default function PurchaseOrderPage() {
     },
     { key: 'date', header: tr(m.receiptDate), cell: (grn) => <span className="tabular whitespace-nowrap">{date(grn.date)}</span> },
     { key: 'invoice', header: tr(vocab.supplierInvoiceNo), cell: (grn) => <span className="num">{grn.supplierInvoiceNo}</span>, hideBelow: 'md' },
-    { key: 'by', header: tr(m.receivedBy), cell: (grn) => userName(grn.receivedBy), hideBelow: 'lg' },
+    { key: 'by', hideBelowWidth: 768, header: tr(m.receivedBy), cell: (grn) => userName(grn.receivedBy), hideBelow: 'lg' },
     {
       key: 'total',
       header: tr(m.totalOmr),

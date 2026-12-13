@@ -356,7 +356,7 @@ export function DocumentSheet({
     </>
   );
   return (
-    <article className="print-paper doc-sheet font-sans" dir="ltr" lang="en" data-paper="a4">
+    <article className="print-paper doc-sheet font-sans" dir="ltr" lang="en" data-paper="a4" data-doc-number={number}>
       {/* Layout table: its header and footer groups repeat on every printed page, giving each page its margins and footer. */}
       <table className="doc-frame" role="presentation">
         <thead>

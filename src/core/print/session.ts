@@ -67,7 +67,21 @@ function slipHeightMm(element: HTMLElement | null): number {
 /** The default `@page` rule for a paper. A receipt gets a page exactly as tall as its content. */
 export function pageRuleFor(paper: PaperSize, content: HTMLElement | null): string {
   if (paper === 'receipt80') return `@page { size: 80mm ${slipHeightMm(content)}mm; margin: 0; }`;
-  return '@page { size: A4 portrait; margin: 0; }';
+  return a4PageRule(null);
+}
+
+/** A CSS string literal. */
+const cssString = (text: string) => `"${text.replace(/[\\"]/g, '\\$&').replace(/[\n\r]/g, ' ')}"`;
+
+/**
+ * A4: the 7mm band under each page carries the page number ("2 / 3") at the outer edge and, for a single
+ * document, its number at the other, so a continuation page always says what it belongs to. Paper is laid
+ * out left to right in both languages.
+ */
+function a4PageRule(docNumber: string | null): string {
+  const box = 'font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; font-size: 7pt; color: #4b5563; vertical-align: top; padding-top: 1.2mm;';
+  const number = docNumber ? `@bottom-left { content: ${cssString(docNumber)}; ${box} margin-left: 12mm; }` : '';
+  return `@page { size: A4 portrait; margin: 0 0 7mm 0; ${number} @bottom-right { content: counter(page) " / " counter(pages); ${box} margin-right: 12mm; } }`;
 }
 
 /** A selector that matches exactly `element`: a chain of `:nth-child()` steps down from the session host. */
@@ -114,7 +128,9 @@ export function pageStyleFor(paper: PaperSize, host: HTMLElement, content: HTMLE
     return rules.join('\n');
   }
   const pinned = pinnedFooter(host);
-  const rule = pageRuleFor(paper, content);
+  const sheets = Array.from(host.querySelectorAll<HTMLElement>('.doc-sheet'));
+  const docNumber = sheets.length === 1 ? (sheets[0]!.dataset.docNumber ?? null) : null;
+  const rule = paper === 'a4' ? a4PageRule(docNumber) : pageRuleFor(paper, content);
   return pinned ? `${rule}\n@media print { ${pathSelector(host, pinned)} { display: block; } }` : rule;
 }
 

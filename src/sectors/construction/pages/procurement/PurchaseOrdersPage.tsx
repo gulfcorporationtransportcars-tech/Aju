@@ -147,6 +147,7 @@ export default function PurchaseOrdersPage() {
     },
     {
       key: 'date',
+      hideBelowWidth: 1024,
       header: tr(m.orderDate),
       cell: (order) => <span className="tabular whitespace-nowrap">{date(order.date)}</span>,
       sortValue: (order) => order.date,
@@ -179,6 +180,7 @@ export default function PurchaseOrdersPage() {
     },
     {
       key: 'received',
+      hideBelowWidth: 1024,
       header: tr(m.receivedPct),
       cell: (order) => {
         if (order.status === 'draft' || order.status === 'pending_approval' || order.status === 'cancelled') return <span className="text-ink-3">—</span>;

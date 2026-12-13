@@ -26,7 +26,7 @@ import {
 } from '@/sectors/restaurant/data';
 import { m } from './messages';
 import { TENDER_ICON, ticketText } from './parts';
-import { OrderPaper, paperName } from './receipt';
+import { OrderPaper, paperName } from '@/sectors/restaurant/shared';
 import { VoidOrderModal } from './VoidOrderModal';
 
 export interface PaymentDoneOptions {

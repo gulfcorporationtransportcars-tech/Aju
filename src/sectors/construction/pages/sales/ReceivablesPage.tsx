@@ -165,6 +165,7 @@ export default function ReceivablesPage() {
     },
     {
       key: 'oldest',
+      hideBelowWidth: 1024,
       header: tr(t.oldestDue),
       cell: (row) => <span className={row.oldestDueDate < today ? 'tabular whitespace-nowrap text-bad' : 'tabular whitespace-nowrap'}>{date(row.oldestDueDate)}</span>,
       sortValue: (row) => row.oldestDueDate,

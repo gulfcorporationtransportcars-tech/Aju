@@ -873,9 +873,16 @@
     .print-host .doc-sheet {
       min-height: 0;
     }
-    /* A hair under the page height: a one-page document keeps its footer at the foot of the page without spilling onto a second one. */
+    /*
+      A hair under the page area: a one-page document keeps its footer at the foot of the page without spilling
+      onto a second one. The page area is A4 less the 7mm bottom margin that carries the page numbers and the
+      document number (session.ts writes those margin boxes).
+    */
     .print-host .doc-frame {
-      height: 296.6mm;
+      height: 289.6mm;
+    }
+    .print-host .doc-frame__foot {
+      padding-bottom: 0;
     }
     .print-host .doc-sheet + .doc-sheet,
     .print-host .rcpt + .rcpt {
@@ -895,7 +902,7 @@
       right: 0;
       bottom: 0;
       left: 0;
-      padding: 0 12mm 7mm;
+      padding: 0 12mm;
     }
   }
 }

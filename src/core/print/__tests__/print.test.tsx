@@ -689,7 +689,8 @@ describe('PrintPreview', () => {
     // Everything behind the preview is inert while it is open.
     expect(container).toHaveAttribute('inert');
     expect(dialog).not.toHaveAttribute('inert');
-    expect(pageRule()).toBe('@page { size: A4 portrait; margin: 0; }');
+    // A4 pages keep a 7mm band at the foot for the page number (and, for a single document, its number).
+    expect(pageRule()).toMatch(/^@page \{ size: A4 portrait; margin: 0 0 7mm 0;.*@bottom-right \{ content: counter\(page\) " \/ " counter\(pages\);/);
     // The toolbar and zoom controls never print.
     expect(within(dialog).getByRole('button', { name: 'Print / Save PDF' }).closest('.print-host__bar')).not.toBeNull();
     expect(within(dialog).getByRole('group', { name: 'Zoom 100%' })).toHaveClass('print-host__zoom');
@@ -789,7 +790,8 @@ describe('PrintPreview', () => {
     // 1113px = 294.5mm → rounded up, plus one millimetre of safety.
     expect(pageRuleFor('receipt80', content)).toBe('@page { size: 80mm 296mm; margin: 0; }');
     expect(pageRuleFor('receipt80', null)).toBe('@page { size: 80mm 200mm; margin: 0; }');
-    expect(pageRuleFor('a4', content)).toBe('@page { size: A4 portrait; margin: 0; }');
+    expect(pageRuleFor('a4', content)).toMatch(/^@page \{ size: A4 portrait; margin: 0 0 7mm 0;/);
+    expect(pageRuleFor('a4', content)).not.toContain('@bottom-left');
   });
 
   it('pins one shared footer to every page, and keeps in-flow footers when documents differ', () => {
@@ -809,7 +811,7 @@ describe('PrintPreview', () => {
     });
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveAttribute('data-print-pinned');
-    expect(pageRule()).toMatch(/^@page \{ size: A4 portrait; margin: 0; \}\n/);
+    expect(pageRule()).toMatch(/^@page \{ size: A4 portrait; margin: 0 0 7mm 0;[^\n]*\}\n/);
     expect(document.querySelector(pinnedRule()!)).toBe(dialog.querySelector('.doc-footer-pinned'));
 
     // A batch of documents with the same footer shares it: exactly one twin is shown, the first.
@@ -837,7 +839,9 @@ describe('PrintPreview', () => {
       fireEvent(window, new Event('beforeprint'));
     });
     expect(dialog).not.toHaveAttribute('data-print-pinned');
-    expect(pageRule()).toBe('@page { size: A4 portrait; margin: 0; }');
+    // Several documents in one job: page numbers only, no single document number at the foot.
+    expect(pageRule()).toMatch(/^@page \{ size: A4 portrait; margin: 0 0 7mm 0;/);
+    expect(pageRule()).not.toContain('@bottom-left');
     act(() => {
       fireEvent(window, new Event('afterprint'));
     });
@@ -899,7 +903,7 @@ describe('PrintPreview', () => {
     act(() => {
       fireEvent(window, new Event('afterprint'));
     });
-    expect(pageRule()).toBe('@page { size: A4 portrait; margin: 0; }');
+    expect(pageRule()).toMatch(/^@page \{ size: A4 portrait; margin: 0 0 7mm 0;/);
     expect(document.title).toBe('Darwas');
   });
 
@@ -1372,5 +1376,18 @@ describe('print review regressions', () => {
     expect(tail).not.toContainElement(screen.getByText('Lines'));
     // Custom notes get their own container, where each paragraph takes the direction of its text.
     expect(screen.getByText('ملاحظة مخصصة.').closest('.doc-notes__body')).not.toBeNull();
+  });
+});
+
+describe('A4 page foot', () => {
+  it('prints the page number on every page and, for a single document, its number with a safe CSS string', async () => {
+    const { pageStyleFor } = await import('../session');
+    const host = document.createElement('div');
+    host.innerHTML = '<article class="doc-sheet" data-doc-number=\'INV-2026-"7"\'></article>';
+    const rule = pageStyleFor('a4', host, null);
+    expect(rule).toContain('@bottom-left { content: "INV-2026-\\"7\\""');
+    expect(rule).toContain('@bottom-right { content: counter(page) " / " counter(pages);');
+    host.innerHTML += '<article class="doc-sheet" data-doc-number="INV-2026-8"></article>';
+    expect(pageStyleFor('a4', host, null)).not.toContain('@bottom-left');
   });
 });

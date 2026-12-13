@@ -1756,12 +1756,11 @@ describe('the POS and the kitchen display in two windows', () => {
   const KEY = `${STORAGE_PREFIX}restaurant`;
   type Stored = { state: { orders: Order[] }; version: number };
   const stored = (): Stored => JSON.parse(window.localStorage.getItem(KEY)!) as Stored;
-  /** What the other window does: change the saved state and stamp its revision — its storage event is still on its way. */
-  function otherWindowSaves(change: (state: Stored['state']) => void, revision: string): void {
+  /** What the other window does: change the saved state — its storage event is still on its way. */
+  function otherWindowSaves(change: (state: Stored['state']) => void): void {
     const saved = stored();
     change(saved.state);
     window.localStorage.setItem(KEY, JSON.stringify(saved));
-    window.localStorage.setItem(`${KEY}:rev`, JSON.stringify({ state: revision, version: 0 }));
   }
 
   it('never overwrites what the other window saved a moment ago', () => {
@@ -1773,7 +1772,7 @@ describe('the POS and the kitchen display in two windows', () => {
       const line = state.orders.find((o) => o.id === order.id)!.lines[0]!;
       line.status = 'ready';
       line.readyAt = new Date().toISOString();
-    }, 'kitchen-display:1');
+    });
     expect(orderById(order.id).lines[0]!.status).toBe('sent'); // … and this window has not heard yet
     // … when the waiter adds a line here.
     must(addLine(order.id, KARAK));
@@ -1784,7 +1783,7 @@ describe('the POS and the kitchen display in two windows', () => {
     otherWindowSaves((state) => {
       const saved = state.orders.find((o) => o.id === order.id)!;
       saved.status = 'paid';
-    }, 'second-till:1');
+    });
     expect(orderById(order.id).status).toBe('open');
     expect(errorOf(payOrder(order.id, [{ method: 'card', amount: 2500 }]))).toBe('order_not_open'); // no second receipt
     expect(errorOf(addLine(order.id, KARAK))).toBe('order_not_open');
@@ -1792,7 +1791,7 @@ describe('the POS and the kitchen display in two windows', () => {
     // Its own next action finds nothing new and simply goes ahead.
     const next = must(openOrder({ mode: 'takeaway' }));
     expect(stored().state.orders.map((o) => o.id)).toContain(next.id);
-    expect(JSON.parse(window.localStorage.getItem(`${KEY}:rev`)!).state).not.toBe('second-till:1');
+    expect(window.localStorage.getItem(`${KEY}:rev`)).toBeNull(); // no marker of its own: the core storage layer tracks revisions
   });
 
   it('keeps its own unsaved work when nothing else was saved', () => {
@@ -1800,7 +1799,7 @@ describe('the POS and the kitchen display in two windows', () => {
     const before = data();
     must(addLine(order.id, CAKE));
     expect(data()).not.toBe(before);
-    // A marker that did not change is not a reason to reload.
+    // A saved state that did not change is not a reason to reload.
     const state = data();
     expect(errorOf(addLine(order.id, { itemId: 'nothing' }))).toBe('item_not_found');
     expect(data()).toBe(state);

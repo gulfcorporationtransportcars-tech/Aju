@@ -54,6 +54,7 @@ export function LowStockAlerts({ rows, permissions, className }: { rows: readonl
       },
       {
         key: 'suggested',
+        hideBelowWidth: 1024,
         header: tr(m.suggestedOrder),
         align: 'end',
         cell: ({ sku, suggestedOrderQty }) => <Qty value={suggestedOrderQty} unit={sku.baseUnit} />,

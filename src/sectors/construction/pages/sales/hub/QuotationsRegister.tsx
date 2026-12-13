@@ -68,7 +68,7 @@ export function QuotationsRegister({ quotations, customers, orders, onAccept }: 
       ),
       sortValue: (row) => row.number,
     },
-    { key: 'date', header: tr(common.date), cell: (row) => <span className="tabular whitespace-nowrap">{date(row.date)}</span>, sortValue: (row) => row.date },
+    { key: 'date', hideBelowWidth: 1024, header: tr(common.date), cell: (row) => <span className="tabular whitespace-nowrap">{date(row.date)}</span>, sortValue: (row) => row.date },
     {
       key: 'customer',
       header: tr(common.customer),
@@ -88,7 +88,7 @@ export function QuotationsRegister({ quotations, customers, orders, onAccept }: 
       hideBelow: 'md',
     },
     { key: 'status', header: tr(common.status), cell: (row) => <QuotationBadge quotation={row} size="sm" />, sortValue: (row) => quotationStatus(row, today) },
-    { key: 'lines', header: tr(m.lines), align: 'end', cell: (row) => <span className="num">{row.lines.length}</span>, sortValue: (row) => row.lines.length, hideBelow: 'lg' },
+    { key: 'lines', hideBelowWidth: 1024, header: tr(m.lines), align: 'end', cell: (row) => <span className="num">{row.lines.length}</span>, sortValue: (row) => row.lines.length, hideBelow: 'lg' },
     {
       key: 'total',
       header: tr(m.totalOmr),

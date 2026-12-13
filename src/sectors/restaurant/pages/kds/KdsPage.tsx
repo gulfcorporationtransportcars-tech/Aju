@@ -7,13 +7,13 @@
  * changes the line's status there.
  */
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { BellRing, CircleCheckBig, ListChecks, PartyPopper, TriangleAlert, Undo2 } from 'lucide-react';
 import { useCurrentUser, useHasRole } from '@/core/auth';
 import { formatElapsed, toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle, useMediaQuery, useNow } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import type { Result } from '@/core/types';
 import { Alert, Button, cn, EmptyState, LanguageToggle, LinkButton, SegmentedControl, Tabs, ThemeToggle, useToast, type TabItem } from '@/core/ui';
 import {
@@ -80,7 +80,7 @@ export default function KdsPage() {
   const toast = useToast();
   const { path } = useWorkspace();
   const user = useCurrentUser();
-  const [params, setParams] = useSearchParams();
+  const [params, patchParams] = useQueryParams();
   const view = parseStationView(params.get('station')) ?? defaultStationView(user?.role);
   const now = useNow();
   const today = toOmanDate(now);
@@ -195,9 +195,7 @@ export default function KdsPage() {
   const paneId = useId();
 
   const selectView = (next: StationView) => {
-    const search = new URLSearchParams(params);
-    search.set('station', next);
-    setParams(search, { replace: true });
+    patchParams({ station: next });
     // The "handed over" notice belongs to the board it happened on.
     setServed(null);
   };

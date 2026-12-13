@@ -92,6 +92,7 @@ export default function RetentionPage() {
     },
     {
       key: 'terms',
+      hideBelowWidth: 1024,
       header: tr(m.colRetentionTerms),
       cell: (ledger) => (
         <span className="flex flex-col">
@@ -204,6 +205,7 @@ export default function RetentionPage() {
         ] satisfies Column<SubRow>[])),
     {
       key: 'certified',
+      hideBelowWidth: 1024,
       header: tr(m.colCertified),
       align: 'end',
       cell: ({ summary }) => <Money value={summary.certified} plain className="text-ink-2" />,
@@ -212,6 +214,7 @@ export default function RetentionPage() {
     },
     {
       key: 'rate',
+      hideBelowWidth: 1024,
       header: tr(m.colRate),
       align: 'end',
       cell: ({ summary }) => <Pct value={summary.order.retentionPct} />,

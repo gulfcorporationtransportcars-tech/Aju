@@ -13,7 +13,7 @@ import { Alert, Button, Modal } from '@/core/ui';
 import { errorMessage, findBranch, findOrder, findTable, markBillPrinted, useRestaurantQuery, type BillError } from '@/sectors/restaurant/data';
 import { m } from './messages';
 import { ticketText } from './parts';
-import { OrderPaper, paperName } from './receipt';
+import { OrderPaper, paperName } from '@/sectors/restaurant/shared';
 import type { CheckoutDialogProps } from './types';
 
 export function BillPreview({ orderId, open, onClose }: CheckoutDialogProps) {

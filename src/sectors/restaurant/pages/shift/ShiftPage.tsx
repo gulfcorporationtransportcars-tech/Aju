@@ -6,12 +6,12 @@
  * Deep links: `?tab=history` opens the history, `?z=<shift number>` opens that shift's Z-report.
  */
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { History, Vault } from 'lucide-react';
 import { useCurrentUser, useHasRole } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { PageHeader, Tabs } from '@/core/ui';
 import {
   RESTAURANT_ROLES,
@@ -45,7 +45,7 @@ export default function ShiftPage() {
   const user = useCurrentUser();
   const isManager = useHasRole(RESTAURANT_ROLES.approve);
   const data = useRestaurant();
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
 
   const branch = useMemo(() => findBranch(data), [data]);
   const shift = useMemo(() => currentShift(data), [data]);
@@ -66,14 +66,9 @@ export default function ShiftPage() {
   const [closing, setClosing] = useState(false);
   const [printJob, setPrintJob] = useState<PrintJob | null>(null);
 
-  const patchParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    setParams(next, { replace: true });
-  };
+  /** Set or (with `null`) remove parameters of the address, starting from the address bar itself. */
+  const patchParams = (patch: Record<string, string | null>) =>
+    patchQuery(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])));
 
   const showZReport = (target: Shift) => patchParams({ z: target.number });
 

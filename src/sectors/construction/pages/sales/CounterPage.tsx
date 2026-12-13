@@ -287,10 +287,11 @@ export default function CounterPage() {
         </Link>
       ),
     },
-    { key: 'time', header: tr(t.time), cell: (invoice) => <span className="num">{time(invoice.issuedAt)}</span> },
+    { key: 'time', hideBelowWidth: 640, header: tr(t.time), cell: (invoice) => <span className="num">{time(invoice.issuedAt)}</span> },
     { key: 'buyer', header: tr(t.buyer), cell: (invoice) => <span className="block max-w-40 truncate" dir="auto">{buyerOf(invoice)}</span>, hideBelow: 'sm' },
     {
       key: 'method',
+      hideBelowWidth: 640,
       header: tr(common.paymentMethod),
       cell: (invoice) =>
         invoice.status === 'void' ? (

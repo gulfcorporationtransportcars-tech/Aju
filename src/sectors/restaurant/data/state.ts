@@ -21,7 +21,7 @@ import { persist } from 'zustand/middleware';
 import { seedAuditOnce } from '@/core/audit';
 import { DEMO_MODE } from '@/core/auth/seed';
 import { seedLedgerOnce, useLedger } from '@/core/ledger';
-import { persistConfig, refreshFromOtherWindows as refreshStoresFromOtherWindows, storageProblem, syncAcrossTabs } from '@/core/lib/persist';
+import { persistConfig, refreshFromOtherWindows as refreshStoresFromOtherWindows, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence } from '@/core/numbering';
 import { buildSeedHistory } from './history';
 import { baseRestaurantData, BRANCH1_ID, buildRestaurantSeed, emptyRestaurantData, restaurantBaselineLedger } from './seed';
@@ -63,54 +63,25 @@ syncAcrossTabs(useRestaurant);
  * state. The notification that brings one window's change to the other
  * arrives a moment later, so an action taken in that moment would be computed
  * on stale data and overwrite what the other window just saved (a bump
- * undoing a payment). Every committed action therefore stamps a small
- * revision marker next to the stored state; before an action runs, the window
- * reads the marker and, when another window has committed since it last
- * looked, loads the stored state first.
+ * undoing a payment).
  *
- * The marker goes through the store's own storage adapter, so how much this
- * closes the gap depends on where the device keeps the data:
- *
- *  - on `localStorage` (which every window reads synchronously) the other
- *    window's state is loaded before the action runs — the gap is closed;
- *  - in the device database the marker reaches this window together with the
- *    state it belongs to, so nothing more can be loaded early and the check
- *    costs nothing; closing the gap there needs the storage layer itself to
- *    share a revision synchronously between windows.
- *
- * While the storage is unavailable or full (`storageProblem()`) nothing is
- * stamped or reloaded: the window keeps working on its in-memory state,
- * which is then the only complete copy.
+ * The core storage layer closes that gap on both of its backends: before
+ * every user action (and here, before every café action, for work that is
+ * not started by a tap) each store another window has saved since this
+ * window last looked is loaded on the spot. When two windows act in the very
+ * same instant, the storage layer takes one of the two actions back whole —
+ * state, ledger postings and audit entries together — and the shell tells the
+ * user to repeat it; a change is never kept in part.
  */
-interface MarkerStorage {
-  getItem(name: string): unknown;
-  setItem(name: string, value: { state: string; version: number }): unknown;
-}
-const markerStorage = (): MarkerStorage | undefined => useRestaurant.persist.getOptions().storage as unknown as MarkerStorage | undefined;
-const markerKey = (): string => `${useRestaurant.persist.getOptions().name ?? 'restaurant'}:rev`;
-const windowId = `${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 6).toString(36)}`;
-let commits = 0;
 
 /**
  * Before an action: take, synchronously, whatever another window of the
  * device has written to the café store, the ledger, the audit trail or any
- * other store this window holds — on either storage backend (the core's
- * `refreshFromOtherWindows`). Returns whether anything was refreshed.
+ * other store this window holds (the core's `refreshFromOtherWindows`).
+ * Returns whether anything was refreshed.
  */
 export function refreshFromOtherWindows(): boolean {
   return refreshStoresFromOtherWindows();
-}
-
-/** After an action has saved its state: stamp the marker so other windows know. */
-export function markCommitted(): void {
-  // The state did not reach the storage: other windows must not be told to load a copy that lacks it.
-  if (storageProblem() !== null) return;
-  const marker = `${windowId}:${++commits}`;
-  try {
-    markerStorage()?.setItem(markerKey(), { state: marker, version: 0 });
-  } catch {
-    /* a full storage refuses the stamp: the core's own revisions still tell the other windows */
-  }
 }
 
 /**

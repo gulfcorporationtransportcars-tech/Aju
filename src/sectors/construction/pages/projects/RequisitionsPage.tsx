@@ -196,6 +196,7 @@ export default function RequisitionsPage() {
       },
       {
         key: 'item',
+        hideBelowWidth: 1024,
         header: tr(vocab.boqItem),
         cell: ({ item }) =>
           item ? (

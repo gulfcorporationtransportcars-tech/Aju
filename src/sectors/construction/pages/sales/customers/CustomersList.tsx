@@ -159,6 +159,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
     },
     {
       key: 'terms',
+      hideBelowWidth: 1024,
       header: tr(vocab.paymentTerms),
       cell: ({ customer }) =>
         customer.type === 'credit' ? <span className="whitespace-nowrap">{daysText(customer.paymentTermsDays, lang)}</span> : <span className="text-ink-2">{tr(common.cash)}</span>,

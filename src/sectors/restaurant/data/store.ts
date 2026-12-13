@@ -69,7 +69,7 @@ import * as kds from './rules/kds';
 import * as menu from './rules/menu';
 import * as pos from './rules/pos';
 import * as shifts from './rules/shift';
-import { markCommitted, refreshFromOtherWindows, useRestaurant } from './state';
+import { refreshFromOtherWindows, useRestaurant } from './state';
 import { Tx, type Actor, type Rule, type TxEnv } from './tx';
 import type {
   AddLineInput,
@@ -166,7 +166,6 @@ function run<T, E extends string>(rule: Rule<T, E>): Result<T, E> {
   if (tx.changed) {
     try {
       useRestaurant.setState(tx.data, true);
-      markCommitted();
     } catch (error) {
       // The state is already updated in memory; only writing it to storage failed (quota). Keep trading —
       // the ledger and the audit trail must still record what happened.
