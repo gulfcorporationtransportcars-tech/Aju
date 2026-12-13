@@ -485,27 +485,6 @@ export default function CounterPage() {
             bodyClassName="flex min-h-0 flex-1 flex-col"
           >
             <div className="scrollbar-thin min-h-0 flex-1 lg:overflow-y-auto lg:overscroll-contain">
-              <div className="flex flex-col gap-3 border-b border-line p-4">
-                <Field label={tr(t.customerOptional)} error={preview.customerError && customerId ? tr(errorMessage(preview.customerError)) : undefined}>
-                  <Combobox
-                    options={customerOptions}
-                    value={customerId}
-                    onChange={chooseCustomer}
-                    placeholder={tr(t.walkInPlaceholder)}
-                    clearable
-                    inputSize="lg"
-                  />
-                </Field>
-                {customerId ? null : (
-                  <Field label={tr(t.buyerName)}>
-                    <Input inputSize="lg" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} maxLength={80} name="buyerName" />
-                  </Field>
-                )}
-                <p className="flex items-center gap-2 text-[13px] text-ink-2">
-                  {tr(t.pricesAt)} <TierBadge tier={tier} size="sm" />
-                </p>
-              </div>
-
               {lines.length === 0 ? (
                 <EmptyState icon={ShoppingCart} title={tr(t.emptyCart)} description={tr(t.emptyCartBody)} />
               ) : (
@@ -528,6 +507,27 @@ export default function CounterPage() {
                   })}
                 </ul>
               )}
+
+              <div className="flex flex-col gap-3 border-t border-line p-4">
+                <Field label={tr(t.customerOptional)} error={preview.customerError && customerId ? tr(errorMessage(preview.customerError)) : undefined}>
+                  <Combobox
+                    options={customerOptions}
+                    value={customerId}
+                    onChange={chooseCustomer}
+                    placeholder={tr(t.walkInPlaceholder)}
+                    clearable
+                    inputSize="lg"
+                  />
+                </Field>
+                {customerId ? null : (
+                  <Field label={tr(t.buyerName)}>
+                    <Input inputSize="lg" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} maxLength={80} name="buyerName" />
+                  </Field>
+                )}
+                <p className="flex items-center gap-2 text-[13px] text-ink-2">
+                  {tr(t.pricesAt)} <TierBadge tier={tier} size="sm" />
+                </p>
+              </div>
 
               {lines.length > 0 ? (
                 <div className="flex flex-col gap-4 border-t border-line p-4">

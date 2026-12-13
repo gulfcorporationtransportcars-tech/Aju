@@ -218,6 +218,7 @@ const STORE_LABELS: Record<string, Msg> = {
   construction: { en: 'Materials and construction data', ar: 'بيانات مواد البناء والمقاولات' },
   restaurant: { en: 'Restaurants and cafés data', ar: 'بيانات المطاعم والمقاهي' },
   'ui-rail': { en: 'Sidebar preference', ar: 'تفضيل الشريط الجانبي' },
+  'last-session': { en: 'Sign-in session', ar: 'جلسة الدخول' },
 };
 
 const ARCHIVE_NAME = /^archive:audit-(\d+)$/;

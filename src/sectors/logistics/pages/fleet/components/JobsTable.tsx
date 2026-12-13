@@ -9,7 +9,7 @@ import { Badge, Button, DataTable, DropdownMenu, EmptyState, IconButton, matches
 import { MAINTENANCE_STATUS_TONE, maintenanceStatus, maintenanceType, terms } from '@/sectors/logistics/data';
 import { csvMoney, type JobRow } from '../lib';
 import { m } from '../messages';
-import { MaintenanceStatusBadge, MaintenanceTypeBadge, Plate } from './bits';
+import { MaintenanceStatusBadge, MaintenanceTypeBadge, Plate, STACK_END } from './bits';
 import { useDaysOpenText, type JobActions } from './JobActions';
 
 export interface JobsTableProps {
@@ -144,7 +144,15 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
         key: 'total',
         header: tr(m.colJobTotal),
         align: 'end',
-        cell: ({ total }) => <Money value={total} plain strong />,
+        cell: ({ job, total }) =>
+          job.status === 'open' ? (
+            <span className={STACK_END}>
+              <Money value={total} plain strong />
+              <span className="text-[13px] text-ink-2">{tr(m.jobEstimateCaption)}</span>
+            </span>
+          ) : (
+            <Money value={total} plain strong />
+          ),
         sortValue: ({ total }) => total,
         footer: <Money value={totals.total} plain />,
       },

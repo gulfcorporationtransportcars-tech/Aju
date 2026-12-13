@@ -65,11 +65,12 @@ export default function DriversPage() {
   );
 
   const summary = useMemo(() => {
-    const counts = { available: 0, onTrip: 0, onLeave: 0, licences: 0, blocked: 0 };
+    const counts = { available: 0, onTrip: 0, onLeave: 0, documents: 0, licences: 0, blocked: 0 };
     for (const row of rows) {
       if (row.driver.status === 'available') counts.available += 1;
       else if (row.driver.status === 'on_trip') counts.onTrip += 1;
       else counts.onLeave += 1;
+      if (needsRenewal(row.worstDocument)) counts.documents += 1;
       if (expiryStatusOn(row.driver.licenseExpiry, today) !== 'ok') counts.licences += 1;
       if (!row.licenceValid) counts.blocked += 1;
     }
@@ -297,11 +298,11 @@ export default function DriversPage() {
           className={cn(status === 'on_leave' && activeTile)}
         />
         <StatTile
-          label={tr(m.tileLicences)}
-          value={summary.licences}
-          hint={tr(m.tileLicencesHint)}
+          label={tr(m.tileDriverDocuments)}
+          value={summary.documents}
+          hint={tr(m.tileDriverDocumentsHint, { n: summary.licences })}
           icon={IdCard}
-          tone={summary.licences > 0 ? 'warn' : 'good'}
+          tone={summary.documents > 0 ? 'warn' : 'good'}
           onClick={() => setFilter({ show: attention === 'attention' ? 'all' : 'attention', status: '' })}
           className={cn(attention === 'attention' && activeTile)}
         />
