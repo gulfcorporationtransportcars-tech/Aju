@@ -495,10 +495,12 @@ function CartTotals({ order, totals }: { order: Order; totals: OrderTotals }) {
   const { tr, num, L } = useI18n();
   const approver = order.discount ? findUser(order.discount.approvedBy) : undefined;
   const vat = useVat();
-  const rate = num(totals.ratePct, Number.isInteger(totals.ratePct) ? 0 : 2);
+  // A rate is written as the settings and the receipt write it: 5%, 7.5%, 7.25% (never 7.50%).
+  const pct = (value: number) => num(value, Number.isInteger(value) ? 0 : Number.isInteger(value * 10) ? 1 : 2);
+  const rate = pct(totals.ratePct);
   const inclusive = vat.menuPricesIncludeVat && totals.ratePct > 0;
   const discountLabel =
-    order.discount?.kind === 'percent' ? tr(m.discountPct, { pct: num(order.discount.value, Number.isInteger(order.discount.value) ? 0 : 2) }) : tr(rc.discount);
+    order.discount?.kind === 'percent' ? tr(m.discountPct, { pct: pct(order.discount.value) }) : tr(rc.discount);
   const list = (
     <dl className="border-t border-line px-3 pt-1.5 text-[15px] leading-6" data-testid="pos-cart-totals">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">

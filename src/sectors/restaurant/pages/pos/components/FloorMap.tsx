@@ -130,6 +130,9 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
   const roomy = height >= (round ? 132 : 104) && width >= (round ? 108 : 92);
   const medium = round ? height >= 96 && width >= 88 : height >= 62 && width >= 64;
   const guestsBesideIcon = status === 'occupied' && !roomy && width >= (round ? 88 : 72);
+  // A table too small to hold its running total (a two-seat round table) carries it — with the guests when they
+  // do not fit beside the icon either — on a tag just below it, so every occupied table shows timer, guests and total.
+  const tag = busy && !medium;
   const statusLabel = tr(TABLE_STATUS_LABELS[status]);
   const seats = countLabel(table.seats, SEAT_FORMS, lang);
   const marks = seatMarks(table);
@@ -213,6 +216,24 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
           ) : null}
         </>
       )}
+
+      {tag ? (
+        <span
+          aria-hidden="true"
+          data-testid={`pos-table-${table.label}-tag`}
+          className="pointer-events-none absolute left-1/2 z-10 flex -translate-x-1/2 items-center gap-1 rounded-full border border-line-strong bg-surface px-2 text-[15px] leading-6 font-semibold whitespace-nowrap text-ink shadow-sm"
+          style={{ top: 'calc(100% + 12px)' }}
+        >
+          {guestsBesideIcon || roomy ? null : (
+            <>
+              <UsersRound className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="num">{state.guests}</span>
+              <span className="text-ink-3">·</span>
+            </>
+          )}
+          <span className="num">{amount(state.total)}</span>
+        </span>
+      ) : null}
 
       {/* Corner marks (their meaning is in the legend and in the table's accessible name). */}
       {state.unsentCount > 0 ? <MarkDot icon={PencilLine} tone="accent" label={tr(m.unsentCount, { n: state.unsentCount })} className="absolute -end-2 -top-2" /> : null}

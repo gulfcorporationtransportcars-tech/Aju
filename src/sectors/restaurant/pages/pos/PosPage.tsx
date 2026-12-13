@@ -47,7 +47,7 @@ import { MODE_ICON } from './components/bits';
 import { Cart } from './components/Cart';
 import { GuestsModal } from './components/GuestsModal';
 import { ItemSheet, type ItemSheetChoice } from './components/ItemSheet';
-import { MenuPanel } from './components/MenuPanel';
+import { MENU_SEARCH_ID, MenuPanel } from './components/MenuPanel';
 import { OpenOrdersDrawer } from './components/OpenOrdersDrawer';
 import { orderIdentity } from './components/OrderCard';
 import { OrderContext } from './components/OrderContext';
@@ -232,6 +232,26 @@ export default function PosPage() {
     // Only a new link in the address bar decides this.
   }, [linked]);
 
+  /**
+   * Once the dialog that started an order has closed, its trigger (the table on the map, the "new order" button)
+   * may have left the screen with it, dropping the keyboard focus on the page itself: take it to the menu search,
+   * so a keyboard user carries on with the order instead of tabbing from the top of the page.
+   */
+  const focusMenuAfterDialog = () => {
+    let tries = 0;
+    const attempt = () => {
+      const active = document.activeElement;
+      const lost = !active || active === document.body || !active.isConnected;
+      const inDialog = !!active?.closest('[role="dialog"]');
+      if (lost) {
+        document.getElementById(MENU_SEARCH_ID)?.focus();
+        return;
+      }
+      if (inDialog && tries++ < 20) window.setTimeout(attempt, 50);
+    };
+    window.setTimeout(attempt, 50);
+  };
+
   const pickTable = (state: TableState) => {
     if (state.orderId) {
       recall(state.orderId);
@@ -250,6 +270,7 @@ export default function PosPage() {
     }
     setGuestsOpen(false);
     show(opened.value);
+    focusMenuAfterDialog();
   };
 
   const startOrder = () => {
@@ -329,6 +350,7 @@ export default function PosPage() {
     pendingItemId.current = null;
     show(saved);
     setStep('menu');
+    focusMenuAfterDialog();
     const item = pending ? useRestaurant.getState().items.find((i) => i.id === pending) : undefined;
     if (item) pickItem(item, saved.id);
   };

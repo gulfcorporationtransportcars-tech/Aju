@@ -24,6 +24,9 @@ import {
 import { draftUnitsByItem, itemHasOptions, matchesItem } from '../lib';
 import { m } from '../messages';
 
+/** Id of the menu search box: the till moves the keyboard focus to it once an order has been started. */
+export const MENU_SEARCH_ID = 'pos-menu-search';
+
 export interface MenuPanelProps {
   /** The order in the cart — its unsent quantities are shown on the tiles. */
   order: Order | null;
@@ -70,7 +73,7 @@ export function MenuPanel({ order, onPick, className }: MenuPanelProps) {
   return (
     <section aria-label={tr(m.menuRegion)} className={cn('flex min-h-0 min-w-0 flex-col', className)}>
       <div className="flex items-center gap-2 px-3 pt-2.5">
-        <SearchInput inputSize="touch" value={query} onChange={setQuery} placeholder={tr(m.searchMenu)} className="min-w-0 flex-1" />
+        <SearchInput id={MENU_SEARCH_ID} inputSize="touch" value={query} onChange={setQuery} placeholder={tr(m.searchMenu)} className="min-w-0 flex-1" />
         {mayMark ? (
           <Button
             size="touch"
