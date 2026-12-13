@@ -11,6 +11,7 @@ export const m = defineMessages({
   baristaShort: { en: 'Barista', ar: 'الباريستا' },
   allShort: { en: 'All', ar: 'الكل' },
   openTickets: { en: 'Open tickets: {n}', ar: 'التذاكر المفتوحة: {n}' },
+  openTicketsDelayed: { en: 'Open tickets: {n}, delayed: {late}', ar: 'التذاكر المفتوحة: {n}، المتأخرة: {late}' },
 
   // Counters and figures
   counters: { en: 'Tickets by state', ar: 'التذاكر حسب الحالة' },
@@ -36,8 +37,6 @@ export const m = defineMessages({
   startSound: { en: 'Start sound', ar: 'بدء الصوت' },
   testChime: { en: 'Test chime', ar: 'تجربة التنبيه' },
   testChimeHint: { en: 'Plays the new-ticket chime, then the delay alert.', ar: 'يُشغّل تنبيه التذكرة الجديدة ثم تنبيه التأخير.' },
-  soundEnabledToast: { en: 'Sound enabled', ar: 'تم تشغيل الصوت' },
-  soundDisabledToast: { en: 'Sound switched off', ar: 'تم إيقاف الصوت' },
   soundFailed: {
     en: 'The browser did not allow sound. Check that the device is not muted and try again.',
     ar: 'لم يسمح المتصفح بتشغيل الصوت. تأكد من أن الجهاز غير مكتوم ثم حاول مجدداً.',
@@ -65,7 +64,7 @@ export const m = defineMessages({
   allDayHint: { en: 'Portions still to prepare, across all tickets', ar: 'الكميات التي لم تُجهَّز بعد في جميع التذاكر' },
   allDayEmpty: { en: 'Nothing to prepare right now', ar: 'لا يوجد ما يُحضَّر الآن' },
   allDayTotal: { en: 'Total portions', ar: 'إجمالي الحصص' },
-  allDayStarted: { en: '{n} started', ar: 'بدأ تحضير {n}' },
+  allDayStarted: { en: 'Started', ar: 'بدأ تحضيره' },
   showAllDay: { en: 'Show the all-day totals', ar: 'إظهار إجمالي المطلوب' },
   hideAllDay: { en: 'Hide the all-day totals', ar: 'إخفاء إجمالي المطلوب' },
 

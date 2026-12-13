@@ -244,6 +244,30 @@ describe('device store', () => {
       expect(device.backendKind()).toBe('localStorage');
     });
 
+    it('warns that the session will not last when the database that holds the data of the device will not open', async () => {
+      // A device that has been running on the database: users and sequences in localStorage, the stores moved out.
+      localStorage.setItem(K('auth'), '{"state":{"users":[]},"version":1}');
+      localStorage.setItem(K('numbering'), '{"state":{"counters":{"INV-2026":12}},"version":1}');
+      localStorage.setItem(K('last-session'), '{"userId":"usr_dh-0001"}');
+      const device = windowOf({ openBackend: () => Promise.reject(new Error('UnknownError: Internal error opening backing store')) });
+      await device.open();
+      expect(device.backendKind()).toBe('localStorage');
+      expect(health.problem()).toBe('unavailable');
+    });
+
+    it('does not warn on a new device, nor on one that has always kept its stores in localStorage', async () => {
+      localStorage.setItem(K('settings'), '{"state":{"lang":"en"},"version":1}');
+      const fresh = windowOf({ openBackend: () => Promise.reject(new Error('no database')) });
+      await fresh.open();
+      expect(health.problem()).toBeNull();
+
+      localStorage.setItem(K('auth'), '{"state":{"users":[]},"version":1}');
+      localStorage.setItem(K('audit'), '{"state":{"entries":[]},"version":1}');
+      const always = windowOf({ openBackend: () => Promise.reject(new Error('no database')) });
+      await always.open();
+      expect(health.problem()).toBeNull();
+    });
+
     it('stays on localStorage when windows cannot talk to each other', async () => {
       const openBackend = vi.fn(async () => backend.api);
       const device = windowOf({ openChannel: () => null, openBackend });

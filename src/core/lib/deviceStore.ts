@@ -612,6 +612,16 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     }
   }
 
+  /**
+   * The device has been used (it has users or document sequences), yet none
+   * of its saved stores is in `localStorage`: they were moved to the database.
+   */
+  function dataLivesInDatabase(): boolean {
+    const keys = localKeys();
+    const used = keys.some((key) => LOCAL_ONLY.has(key) && key !== `${VERSIONED_PREFIX}settings`);
+    return used && !keys.some((key) => !LOCAL_ONLY.has(key) && !isCold(key) && isSavedStore(localGet(key) ?? ''));
+  }
+
   async function start(): Promise<void> {
     let link: DeviceChannel | null = null;
     let request: Promise<DeviceBackend> | null = null;
@@ -629,6 +639,9 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     } catch {
       // Missing, blocked or broken database: every key stays in localStorage, exactly as before.
       warm.clear();
+      // Unless this device's data is in the database that would not open: then this session starts from
+      // nothing and will be superseded by the database the next time it opens. Say so.
+      if (dataLivesInDatabase()) deps.report('unavailable');
       try {
         link?.close();
       } catch {
@@ -889,6 +902,9 @@ export const resetDeviceStore = (done: () => void): void => device.reset(done);
 
 /** Where the big keys live right now: `indexeddb`, or `localStorage` / `memory` in the fallback. */
 export const deviceBackendKind = (): DeviceBackendKind => device.backendKind();
+
+/** Characters saved per key, wherever the key lives (archives excluded) — for a storage usage display. */
+export const deviceStorageSizes = (): Record<string, number> => device.inspector.sizes();
 
 declare global {
   interface Window {

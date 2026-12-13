@@ -12,6 +12,9 @@
  *    revenue) or recoverable input VAT (on costs).
  *  - The ledger is append-only. Correct a mistake with `reverseLedgerEntry`
  *    (which posts a negative mirror entry) — never by editing.
+ *  - The one exception is `compactLedger`: a sector that posts hundreds of
+ *    receipts a day may fold its old receipt-level postings into daily
+ *    summaries. Every total stays exactly as it was, and the fold is audited.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
