@@ -11,12 +11,13 @@ import {
   errorMessage,
   insufficientStockSku,
   issueRequisition,
+  previewRequisitionIssue,
   unitLabels,
   useConstruction,
   type Project,
   type Requisition,
+  type RequisitionIssuePreviewLine,
 } from '@/sectors/construction/data';
-import { previewIssue, type IssuePreviewLine } from '../issuePreview';
 import { formatQty, ltr } from '../lib';
 import { m } from '../messages';
 import { Qty } from './bits';
@@ -38,7 +39,7 @@ export function IssueModal({ requisition, project, onClose, onIssued }: IssueMod
 
   // Start from what can actually leave the warehouse: the approved balance, limited to what is on hand.
   const [draft, setDraft] = useState<Record<string, number | null>>(() => {
-    const full = previewIssue(data, requisition);
+    const full = previewRequisitionIssue(data, requisition);
     return Object.fromEntries(full.lines.filter((line) => line.outstanding > 0).map((line) => [line.line.id, Math.min(line.outstanding, Math.max(0, line.onHand)) || null]));
   });
 
@@ -49,7 +50,7 @@ export function IssueModal({ requisition, project, onClose, onIssued }: IssueMod
         .map(([lineId, qty]) => ({ lineId, qty })),
     [draft],
   );
-  const preview = useMemo(() => previewIssue(data, requisition, quantities), [data, requisition, quantities]);
+  const preview = useMemo(() => previewRequisitionIssue(data, requisition, quantities), [data, requisition, quantities]);
   const rows = preview.lines.filter((line) => line.outstanding > 0);
   const onSite = project.status === 'active';
 
@@ -66,7 +67,7 @@ export function IssueModal({ requisition, project, onClose, onIssued }: IssueMod
     setFailure(null);
   };
 
-  const lineError = (line: IssuePreviewLine): string | undefined => {
+  const lineError = (line: RequisitionIssuePreviewLine): string | undefined => {
     if (!line.error) return undefined;
     if (line.error === 'exceeds_requested') return tr(m.errExceedsBalance, { qty: ltr(formatQty(line.outstanding)) });
     if (insufficientStockSku(line.error) !== undefined) return tr(m.errExceedsOnHand, { qty: ltr(formatQty(line.onHand)) });
@@ -93,7 +94,7 @@ export function IssueModal({ requisition, project, onClose, onIssued }: IssueMod
     if (issue) onIssued?.(issue.id);
   };
 
-  const columns: Column<IssuePreviewLine>[] = [
+  const columns: Column<RequisitionIssuePreviewLine>[] = [
     {
       key: 'material',
       header: tr(m.material),

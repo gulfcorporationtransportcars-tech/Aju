@@ -3,6 +3,7 @@
  * projects, BOQ, job cost, site requisitions, site logs, equipment, subcontracts.
  * Each rule is a function of a `Tx`; `store.ts` exposes them as live actions.
  */
+import { arabicDays } from '@/core/date';
 import { formatAmount, formatOMR, lineTotal, percentOf } from '@/core/money';
 import { err, ok, type Baisa, type ISODate, type Result } from '@/core/types';
 import {
@@ -68,6 +69,9 @@ import {
   stockShortfall,
   type PaymentError,
 } from './shared';
+
+/** "1 day" / "12 days" — the English twin of `arabicDays` for texts the data layer writes. */
+const englishDays = (count: number): string => `${count} ${count === 1 ? 'day' : 'days'}`;
 
 const PROJECT_TYPES = ['villa', 'commercial', 'infrastructure', 'fit_out'];
 const COST_TYPES: readonly CostType[] = ['material', 'labor', 'equipment', 'subcontract', 'other'];
@@ -1254,8 +1258,8 @@ export function releaseEquipment(
       ref: current.number,
       source: 'equipment',
       refId: current.id,
-      description_ar: `${equipment.name_ar} — ${days} يوم × ${formatAmount(current.dailyRate)}`,
-      description_en: `${equipment.name_en} — ${days} day(s) × ${formatAmount(current.dailyRate)}`,
+      description_ar: `${equipment.name_ar} — ${arabicDays(days)} × ${formatAmount(current.dailyRate)}`,
+      description_en: `${equipment.name_en} — ${englishDays(days)} × ${formatAmount(current.dailyRate)}`,
       createdBy: tx.userId,
     });
   }
@@ -1266,16 +1270,16 @@ export function releaseEquipment(
     ref: current.number,
     refType: 'equipment_allocation',
     dimension: project.code,
-    memo_en: `${equipment.code} on ${project.code}, ${days} day(s)`,
-    memo_ar: `${equipment.code} في المشروع ${project.code}، ${days} يوم`,
+    memo_en: `${equipment.code} on ${project.code}, ${englishDays(days)}`,
+    memo_ar: `${equipment.code} في المشروع ${project.code}، ${arabicDays(days)}`,
   });
   tx.log(
     'post',
     'equipment_allocation',
     current.number,
     {
-      en: `Released ${equipment.code} from ${project.code} after ${days} day(s) — ${formatOMR(cost, 'en')} posted to job cost`,
-      ar: `إخلاء المعدة ${equipment.code} من المشروع ${project.code} بعد ${days} يوم — قيد ${formatOMR(cost, 'ar')} على تكلفة المشروع`,
+      en: `Released ${equipment.code} from ${project.code} after ${englishDays(days)} — ${formatOMR(cost, 'en')} posted to job cost`,
+      ar: `إخلاء المعدة ${equipment.code} من المشروع ${project.code} بعد ${arabicDays(days)} — قيد ${formatOMR(cost, 'ar')} على تكلفة المشروع`,
     },
     { project: project.code, days, cost },
   );

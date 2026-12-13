@@ -114,29 +114,16 @@ export function SplitEvenly({ total, guests, onGuests, shares, collected, onColl
               const tender = collected[index] ?? null;
               const selected = index === active;
               return (
-                <li key={index} className={cn('flex min-h-16 items-center gap-3 py-2 ps-3 pe-2', selected && 'bg-accent-soft/60')} data-testid="split-share" data-paid={tender ? '' : undefined}>
-                  <span className={cn('num grid size-9 shrink-0 place-items-center rounded-full text-base font-bold', tender ? 'bg-good-soft text-good' : 'bg-sunken text-ink-2')}>{index + 1}</span>
-                  <span className="min-w-0 flex-1 leading-snug">
-                    <span className="block text-[15px] font-semibold text-ink">{tr(m.guestN, { n: index + 1 })}</span>
-                    <ShareStatus tender={tender} />
-                  </span>
-                  <Money value={share} strong tone="none" className="shrink-0 text-base text-ink" />
-                  {tender ? (
-                    <IconButton icon={Undo2} size="lg" label={tr(m.undoShare, { n: index + 1 })} onClick={() => onCollect(index, null)} className="size-12 shrink-0" data-testid="split-share-undo" />
-                  ) : mayCollect ? (
-                    <Button
-                      size="lg"
-                      variant={selected ? 'primary' : 'secondary'}
-                      aria-label={tr(m.takeShare, { n: index + 1 })}
-                      aria-pressed={selected}
-                      onClick={() => onActive(index)}
-                      className="h-12 shrink-0 px-3"
-                      data-testid="split-share-take"
-                    >
-                      {tr(m.takeShareShort)}
-                    </Button>
-                  ) : null}
-                </li>
+                <ShareRow
+                  key={index}
+                  index={index}
+                  share={share}
+                  tender={tender}
+                  selected={selected}
+                  mayCollect={mayCollect}
+                  onTake={() => onActive(index)}
+                  onUndo={() => onCollect(index, null)}
+                />
               );
             })}
           </ul>
@@ -167,6 +154,62 @@ export function SplitEvenly({ total, guests, onGuests, shares, collected, onColl
         ) : null}
       </div>
     </div>
+  );
+}
+
+interface ShareRowProps {
+  index: number;
+  share: Baisa;
+  tender: ShareTender | null;
+  selected: boolean;
+  mayCollect: boolean;
+  onTake: () => void;
+  onUndo: () => void;
+}
+
+/** One guest's share. Unpaid, the whole row is one big tap target that brings up its payment; paid, it can be undone. */
+function ShareRow({ index, share, tender, selected, mayCollect, onTake, onUndo }: ShareRowProps) {
+  const { tr } = useI18n();
+  const body = (
+    <>
+      <span className={cn('num grid size-9 shrink-0 place-items-center rounded-full text-base font-bold', tender ? 'bg-good-soft text-good' : 'bg-sunken text-ink-2')}>{index + 1}</span>
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="block text-[15px] font-semibold whitespace-nowrap text-ink">{tr(m.guestN, { n: index + 1 })}</span>
+        <ShareStatus tender={tender} />
+      </span>
+      <Money value={share} strong tone="none" className="shrink-0 text-base text-ink" />
+    </>
+  );
+  return (
+    <li className={cn('flex items-stretch', selected && 'bg-accent-soft/60')} data-testid="split-share" data-paid={tender ? '' : undefined}>
+      {!tender && mayCollect ? (
+        <button
+          type="button"
+          aria-label={tr(m.takeShare, { n: index + 1 })}
+          aria-pressed={selected}
+          onClick={onTake}
+          className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 ps-3 pe-2 text-start transition-colors hover:bg-accent-soft/40 active:bg-accent-soft"
+          data-testid="split-share-take"
+        >
+          {body}
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex h-11 shrink-0 items-center gap-1.5 rounded-md border px-3 text-[15px] font-semibold',
+              selected ? 'border-accent bg-accent text-accent-fg' : 'border-line-strong bg-surface text-ink',
+            )}
+          >
+            <HandCoins className="size-4 shrink-0" />
+            <span className="max-sm:hidden">{tr(m.takeShareShort)}</span>
+          </span>
+        </button>
+      ) : (
+        <div className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 ps-3 pe-2">
+          {body}
+          {tender ? <IconButton icon={Undo2} size="lg" label={tr(m.undoShare, { n: index + 1 })} onClick={onUndo} className="size-12 shrink-0" data-testid="split-share-undo" /> : null}
+        </div>
+      )}
+    </li>
   );
 }
 

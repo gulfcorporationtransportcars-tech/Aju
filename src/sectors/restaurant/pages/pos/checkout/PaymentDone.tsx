@@ -62,7 +62,8 @@ export function usePaymentDone(orderId: string | null, { onClose, onShowOrder }:
   const tenders = orderTenders(order);
   const totals = orderTotals(order, vat);
   const refunded = !!order.refund;
-  const guestChanges = order.payments.filter((payment) => payment.part && payment.method === 'cash');
+  // After an even split: which guest gets which change.
+  const guestChanges = order.payments.filter((payment) => payment.part && payment.method === 'cash' && (payment.change ?? 0) > 0);
   const paper = <OrderPaper order={order} kind="receipt" vat={vat} branch={branch} tableLabel={table?.table.label} />;
 
   const body = (
@@ -93,7 +94,7 @@ export function usePaymentDone(orderId: string | null, { onClose, onShowOrder }:
               <Money value={tenders.change} tone="none" />
             </p>
           ) : null}
-          {guestChanges.length > 1 ? (
+          {guestChanges.length > 0 ? (
             <ul className="mx-auto mt-3 flex max-w-xs flex-col gap-1 text-[15px]">
               {guestChanges.map((payment) => (
                 <li key={payment.id} className="flex items-baseline justify-between gap-3">

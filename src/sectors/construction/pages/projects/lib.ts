@@ -22,6 +22,7 @@ import { formatNumber } from '@/core/date';
 import type { Baisa } from '@/core/types';
 import type { Tone } from '@/core/ui';
 import type {
+  ConstructionData,
   BoqBudgetRow,
   BudgetAlertKind,
   CostType,
@@ -168,21 +169,31 @@ export function groupBoqBySection(rows: readonly BoqBudgetRow[]): BoqSectionGrou
 
 /* --------------------------- source-document links ------------------------ */
 
+/** The records a job-cost row's source document is found through (an equipment stay → its machine, a subcontract certificate → its work order). */
+export type CostSourceLookup = Pick<ConstructionData, 'equipmentAllocations' | 'subcontractPayments'>;
+
 /**
- * Workspace-relative path of the screen that holds a job-cost row's source document, or `null` when the row
- * has no document of its own to open (a direct expense voucher, a brought-forward balance).
+ * Workspace-relative path of the screen that opens a job-cost row's source document, or `null` when the row
+ * has no document of its own to open (a direct expense voucher, a brought-forward balance): the requisition, the
+ * daily site report, the machine whose stay was charged, the subcontract work order a certificate belongs to.
+ * Without `lookup` (or when the record is gone) an equipment or subcontract row opens the project's list.
  */
-export function costSourcePath(cost: Pick<ProjectCost, 'source' | 'projectId' | 'refId'>): string | null {
+export function costSourcePath(cost: Pick<ProjectCost, 'source' | 'projectId' | 'refId'>, lookup?: CostSourceLookup): string | null {
   const project = `project=${encodeURIComponent(cost.projectId)}`;
+  const ref = cost.refId;
   switch (cost.source) {
     case 'requisition':
-      return cost.refId ? `requisitions?${project}&mr=${encodeURIComponent(cost.refId)}` : `requisitions?${project}`;
+      return ref ? `requisitions?${project}&mr=${encodeURIComponent(ref)}` : `requisitions?${project}`;
     case 'site_log':
-      return `site-logs?${project}`;
-    case 'equipment':
-      return `equipment?${project}`;
-    case 'subcontract':
-      return `subcontracts?${project}`;
+      return ref ? `site-logs?${project}&log=${encodeURIComponent(ref)}` : `site-logs?${project}`;
+    case 'equipment': {
+      const stay = ref ? lookup?.equipmentAllocations.find((allocation) => allocation.id === ref) : undefined;
+      return stay ? `equipment?${project}&tab=history&machine=${encodeURIComponent(stay.equipmentId)}` : `equipment?${project}&tab=history`;
+    }
+    case 'subcontract': {
+      const certificate = ref ? lookup?.subcontractPayments.find((payment) => payment.id === ref) : undefined;
+      return certificate ? `subcontracts?${project}&order=${encodeURIComponent(certificate.orderId)}` : `subcontracts?${project}`;
+    }
     default:
       return null;
   }

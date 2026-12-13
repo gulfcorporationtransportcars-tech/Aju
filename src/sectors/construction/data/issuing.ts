@@ -18,7 +18,7 @@ import { roundQty } from './units';
 /** Why `issueRequisition` would refuse a line. */
 export type RequisitionIssueLineError = 'invalid_lines' | 'exceeds_requested' | InsufficientStockError;
 
-export interface RequisitionRequisitionIssuePreviewLine {
+export interface RequisitionIssuePreviewLine {
   line: RequisitionLine;
   sku?: Sku;
   /** Approved balance still to issue, base units. */
@@ -37,7 +37,7 @@ export interface RequisitionRequisitionIssuePreviewLine {
 }
 
 export interface RequisitionIssuePreview {
-  lines: RequisitionRequisitionIssuePreviewLine[];
+  lines: RequisitionIssuePreviewLine[];
   /** Cost the issue posts to the project's job cost — at average cost, no VAT. */
   total: Baisa;
   /** Lines the issue takes something from. */
@@ -74,7 +74,7 @@ export function previewRequisitionIssue(
   let total = 0;
   let lineCount = 0;
   let complete = true;
-  const lines = requisition.lines.map((line): RequisitionRequisitionIssuePreviewLine => {
+  const lines = requisition.lines.map((line): RequisitionIssuePreviewLine => {
     const sku = skus.get(line.skuId);
     const outstanding = Math.max(0, roundQty(line.qty - line.issuedQty));
     const onHand = sku?.stockQty ?? 0;

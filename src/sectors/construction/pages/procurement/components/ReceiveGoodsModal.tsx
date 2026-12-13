@@ -30,8 +30,16 @@ import {
   Textarea,
   useToast,
 } from '@/core/ui';
-import { errorMessage, receiveGoods, unitLabels, useConstruction, vocab, type Grn, type GrnLineInput } from '@/sectors/construction/data';
-import { previewGoodsReceipt } from '@/sectors/construction/data/receiving';
+import {
+  errorMessage,
+  previewGoodsReceipt,
+  receiveGoods,
+  unitLabels,
+  useConstruction,
+  vocab,
+  type Grn,
+  type GrnLineInput,
+} from '@/sectors/construction/data';
 import { usePermissions } from '../hooks';
 import { indexById, isReceivable, lineOutstanding } from '../lib';
 import { m } from '../messages';

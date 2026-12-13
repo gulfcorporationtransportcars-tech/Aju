@@ -15,6 +15,7 @@ import {
   Button,
   Combobox,
   DataTable,
+  DocText,
   EmptyState,
   Money,
   Panel,
@@ -127,13 +128,17 @@ export function CostLedgerTab({ project }: { project: Project }) {
       {
         key: 'description',
         header: tr(common.description),
-        cell: ({ cost }) => <span className="block max-w-80 min-w-48">{L(cost, 'description')}</span>,
+        cell: ({ cost }) => (
+          <span className="block max-w-80 min-w-48">
+            <DocText text={L(cost, 'description')} />
+          </span>
+        ),
       },
       {
         key: 'source',
         header: tr(m.sourceDocument),
         cell: ({ cost }) => {
-          const to = costSourcePath(cost);
+          const to = costSourcePath(cost, data);
           return (
             <span className="flex min-w-36 flex-col">
               {to ? (

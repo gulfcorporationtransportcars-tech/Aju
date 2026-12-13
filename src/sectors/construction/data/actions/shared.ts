@@ -1,7 +1,7 @@
 /** Building blocks shared by the business rules (internal). */
 import { roundBaisa, type DocumentTotals } from '@/core/money';
 import { err, ok, type Baisa, type ISODate, type ISODateTime, type Result } from '@/core/types';
-import { STOCK_EPSILON, coversStock, documentTotals, priceSalesLine, settlementStatus } from '../calc';
+import { coversStock, documentTotals, movingAverageCost, priceSalesLine, settlementStatus } from '../calc';
 import type { Tx, VatConfig } from '../tx';
 import type {
   InsufficientStockError,
@@ -77,10 +77,8 @@ export function moveStock(tx: Tx, skuId: string, move: StockMove): { before: Sku
   if (move.type === 'opening') {
     avgCost = unitCost;
   } else if ((move.type === 'grn' || move.type === 'return') && move.qty > 0) {
-    avgCost =
-      before.stockQty > STOCK_EPSILON && stockQty > 0
-        ? roundBaisa((before.stockQty * before.avgCost + value) / stockQty)
-        : roundBaisa(value / move.qty);
+    // The same moving-average arithmetic the goods-receipt preview shows (`calc.movingAverageCost`).
+    avgCost = movingAverageCost(before.stockQty, before.avgCost, move.qty, value);
   }
 
   const date = move.date ?? tx.today;

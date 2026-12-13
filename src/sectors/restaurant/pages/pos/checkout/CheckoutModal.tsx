@@ -110,7 +110,8 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
   const drafts = order.lines.filter((line) => line.status === 'draft').reduce((sum, line) => sum + line.qty, 0);
 
   let message: TenderMessage | null = null;
-  if (total === 0) message = { tone: 'info', text: tr(m.nothingToPay) };
+  if (!hasShift && mayPay) message = { tone: 'bad', text: tr(errorMessage('no_open_shift')) };
+  else if (total === 0) message = { tone: 'info', text: tr(m.nothingToPay) };
   else if (covered) message = { tone: 'good', text: tr(m.billCovered) };
   else if (reading.kind === 'invalid') message = { tone: 'bad', text: tr(common.invalidAmount) };
   else if (preview.error) message = { tone: 'bad', text: tr(errorMessage(preview.error)) };
