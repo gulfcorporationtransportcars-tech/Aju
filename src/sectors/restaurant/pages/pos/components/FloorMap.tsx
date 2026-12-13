@@ -13,8 +13,12 @@ import { countLabel, GUEST_FORMS, SEAT_FORMS, seatMarks, zoneBoxes } from '../li
 import { m } from '../messages';
 import { CountPill, Elapsed, TABLE_LOOK } from './bits';
 
-/** Smallest canvas on which every table of a usual floor plan is a 48px target; smaller screens scroll. */
-const MIN_CANVAS = { width: 560, height: 400 };
+/** Smallest plane on which every table of a usual floor plan is a 48px target; smaller screens scroll. */
+const MIN_PLANE = { width: 540, height: 380 };
+/** Room around the plane, in pixels: zone names above the first row of tables, chairs and count pills at the edges. */
+const INSET = { top: 34, side: 18, bottom: 18 };
+/** How far a zone's frame reaches beyond the tables it holds, in pixels (its name is written in the top band). */
+const ZONE_PAD = { top: 28, side: 14, bottom: 14 };
 
 function useElementSize<T extends HTMLElement>(): [React.RefObject<T | null>, { width: number; height: number }] {
   const ref = useRef<T>(null);
@@ -46,40 +50,43 @@ export interface FloorMapProps {
 }
 
 export function FloorMap({ tables, activeTableId, now, label, onPick }: FloorMapProps) {
-  const { tr } = useI18n();
-  const [canvasRef, canvas] = useElementSize<HTMLDivElement>();
+  const { tr, dir } = useI18n();
+  const [planeRef, plane] = useElementSize<HTMLDivElement>();
   const zones = useMemo(() => zoneBoxes(tables.map((state) => state.table)), [tables]);
 
   return (
     <div className="scrollbar-thin h-full min-h-0 overflow-auto overscroll-contain">
-      <div
-        ref={canvasRef}
-        dir="ltr"
-        role="group"
-        aria-label={label}
-        className="relative h-full w-full"
-        style={{ minWidth: MIN_CANVAS.width, minHeight: MIN_CANVAS.height }}
-      >
-        {zones.map((zone) => (
-          <div
-            key={zone.zone}
-            className="absolute rounded-xl border border-dashed border-line-strong bg-surface/70"
-            style={{ left: `${zone.x}%`, top: `${zone.y}%`, width: `${zone.w}%`, height: `${zone.h}%` }}
-          >
-            <span className="absolute start-2.5 top-1 max-w-[calc(100%-1.25rem)] truncate text-[15px] font-medium text-ink-2">{tr(TABLE_ZONE_LABELS[zone.zone])}</span>
-          </div>
-        ))}
-        {tables.map((state) => (
-          <TableTile
-            key={state.table.id}
-            state={state}
-            now={now}
-            active={state.table.id === activeTableId}
-            width={(state.table.w / 100) * canvas.width}
-            height={(state.table.h / 100) * canvas.height}
-            onPick={() => onPick(state)}
-          />
-        ))}
+      <div dir="ltr" role="group" aria-label={label} className="relative h-full w-full" style={{ minWidth: MIN_PLANE.width + 2 * INSET.side, minHeight: MIN_PLANE.height + INSET.top + INSET.bottom }}>
+        {/* The plane the 0–100 grid is drawn on; the inset leaves room for zone names and chairs at the edges. */}
+        <div ref={planeRef} className="absolute" style={{ left: INSET.side, right: INSET.side, top: INSET.top, bottom: INSET.bottom }}>
+          {zones.map((zone) => (
+            <div
+              key={zone.zone}
+              className="absolute rounded-xl border border-dashed border-line-strong bg-surface/70"
+              style={{
+                left: `calc(${zone.x}% - ${ZONE_PAD.side}px)`,
+                top: `calc(${zone.y}% - ${ZONE_PAD.top}px)`,
+                width: `calc(${zone.w}% + ${2 * ZONE_PAD.side}px)`,
+                height: `calc(${zone.h}% + ${ZONE_PAD.top + ZONE_PAD.bottom}px)`,
+              }}
+            >
+              <span dir={dir} className="absolute start-2.5 top-0.5 max-w-[calc(100%-1.25rem)] truncate text-[15px] font-medium text-ink-2">
+                {tr(TABLE_ZONE_LABELS[zone.zone])}
+              </span>
+            </div>
+          ))}
+          {tables.map((state) => (
+            <TableTile
+              key={state.table.id}
+              state={state}
+              now={now}
+              active={state.table.id === activeTableId}
+              width={(state.table.w / 100) * plane.width}
+              height={(state.table.h / 100) * plane.height}
+              onPick={() => onPick(state)}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

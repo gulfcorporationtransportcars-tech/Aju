@@ -225,7 +225,7 @@ export function phoneDigits(phone: string): number {
 
 export interface ZoneBox {
   zone: TableZone;
-  /** Percent of the floor canvas. */
+  /** Percent of the floor plane. */
   x: number;
   y: number;
   w: number;
@@ -233,13 +233,8 @@ export interface ZoneBox {
   tables: number;
 }
 
-const clampPct = (value: number): number => Math.min(100, Math.max(0, value));
-
-/**
- * The area each zone covers on the floor canvas: the bounding box of its tables, opened up by a margin (more at
- * the top, where the zone's name is written).
- */
-export function zoneBoxes(tables: readonly DiningTable[], margin = { x: 2.5, top: 5.5, bottom: 3 }): ZoneBox[] {
+/** The area each zone covers on the floor plane: the bounding box of its tables, in percent of the plane. */
+export function zoneBoxes(tables: readonly DiningTable[]): ZoneBox[] {
   const boxes = new Map<TableZone, { x1: number; y1: number; x2: number; y2: number; tables: number }>();
   for (const table of tables) {
     const box = boxes.get(table.zone);
@@ -254,11 +249,7 @@ export function zoneBoxes(tables: readonly DiningTable[], margin = { x: 2.5, top
       box.tables += 1;
     }
   }
-  return Array.from(boxes, ([zone, box]) => {
-    const x = clampPct(box.x1 - margin.x);
-    const y = clampPct(box.y1 - margin.top);
-    return { zone, x, y, w: clampPct(box.x2 + margin.x) - x, h: clampPct(box.y2 + margin.bottom) - y, tables: box.tables };
-  });
+  return Array.from(boxes, ([zone, box]) => ({ zone, x: box.x1, y: box.y1, w: box.x2 - box.x1, h: box.y2 - box.y1, tables: box.tables }));
 }
 
 export interface SeatMark {

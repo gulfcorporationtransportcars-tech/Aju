@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ListPlus, Plus, RotateCcw, Trash2 } from 'lucide-react';
-import { addDays, todayISO } from '@/core/date';
+import { addDays, formatNumber, todayISO } from '@/core/date';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useVat } from '@/core/settings';
@@ -87,6 +87,13 @@ const t = defineMessages({
   },
   removeLine: { en: 'Remove line {n}', ar: 'حذف البند {n}' },
   qtyRequired: { en: 'Enter a quantity above zero.', ar: 'أدخل كمية أكبر من صفر.' },
+  chooseSupplier: { en: 'Choose a supplier to continue.', ar: 'اختر المورّد للمتابعة.' },
+  chooseDate: { en: 'Set the expected delivery date.', ar: 'حدّد تاريخ التوريد المتوقع.' },
+  lineNeeds: { en: 'Line {n}: {problem}', ar: 'البند {n}: {problem}' },
+  stockLine: {
+    en: 'On hand {qty} {unit}, minimum {min}, reorder quantity {reorder}',
+    ar: 'المتوفر {qty} {unit}، الحد الأدنى {min}، كمية إعادة الطلب {reorder}',
+  },
   costRequired: { en: 'Enter the unit cost, or reset it to the list price.', ar: 'أدخل تكلفة الوحدة أو أعدها إلى سعر القائمة.' },
   listPrice: { en: 'Supplier list price', ar: 'سعر قائمة المورّد' },
   listPriceWas: { en: 'List price {price}', ar: 'سعر القائمة {price}' },
@@ -115,7 +122,7 @@ export interface PurchaseOrderFormModalProps {
 }
 
 export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved }: PurchaseOrderFormModalProps) {
-  const { tr, L, money, pct, lang } = useI18n();
+  const { tr, L, money, lang } = useI18n();
   const toast = useToast();
   const vat = useVat();
   const data = useConstruction();
@@ -129,7 +136,6 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
   const [lines, setLines] = useState<PoLineDraft[]>([emptyPoLine()]);
   const [notes, setNotes] = useState('');
   const [listedOnly, setListedOnly] = useState(true);
-  const [showErrors, setShowErrors] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const skus = useMemo(() => indexById(data.skus), [data.skus]);
@@ -141,7 +147,6 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
   useEffect(() => {
     if (!open) return;
     const state = useConstruction.getState();
-    setShowErrors(false);
     setError(null);
     setListedOnly(true);
     if (order) {
@@ -185,6 +190,16 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
   );
   const previewOf = useMemo(() => purchasePreviewByKey(lines, preview), [lines, preview]);
   const filled = filledPoLines(lines);
+  // The same lines costed at the supplier's list price, to tell a typed cost from the list and to offer a reset.
+  const listCostOf = useMemo(() => {
+    const drafts = filledPoLines(lines);
+    const listed = previewPurchase(
+      data,
+      { supplierId: supplierId ?? '', lines: drafts.map((line) => ({ skuId: line.skuId!, unit: line.unit!, qty: 1 })) },
+      vat,
+    );
+    return new Map(drafts.map((line, index) => [line.key, listed.lines[index]?.line?.unitCost]));
+  }, [data, supplierId, lines, vat]);
 
   const usedSkuIds = useMemo(() => new Set(filled.map((line) => line.skuId!)), [filled]);
   const skuOptions = useMemo(() => {
@@ -228,14 +243,10 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
   const addLowStock = () =>
     setLines((current) => [...current.filter((line) => line.skuId !== null), ...lowStockToAdd.map((row) => poLineForSku(row.sku, row.qty))]);
 
-  const supplierError = !supplier
-    ? tr(common.required)
-    : !supplier.active
-      ? tr(errorMessage('supplier_inactive'))
-      : null;
+  const supplierError = !supplier ? tr(t.chooseSupplier) : !supplier.active ? tr(errorMessage('supplier_inactive')) : null;
   const dateError =
     expectedDate === ''
-      ? tr(common.required)
+      ? tr(t.chooseDate)
       : order
         ? expectedDate < order.date
           ? tr(t.dateBeforeOrder)
@@ -243,21 +254,28 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
         : expectedDate < today
           ? tr(t.datePast)
           : null;
-  const missingCost = hasMissingCost(lines);
   const linesError = filled.length === 0 ? tr(t.noLines) : null;
-  const valid = !supplierError && !dateError && !linesError && !preview.lineError && !missingCost;
 
-  const lineErrorText = (line: PoLineDraft): string | null => {
+  /** What is wrong with a line, if anything — the text of the refusal the store would give. */
+  const lineProblem = (line: PoLineDraft): string | null => {
     const row = previewOf.get(line.key);
     if (!row) return null;
     if (line.costEdited && line.unitCost === null) return tr(t.costRequired);
     if (!row.error) return null;
-    if (row.error === 'invalid_lines') return line.qty === null && !showErrors ? null : tr(t.qtyRequired);
-    return tr(errorMessage(row.error));
+    return row.error === 'invalid_lines' ? tr(t.qtyRequired) : tr(errorMessage(row.error));
   };
+  const firstLineProblem = (() => {
+    for (const [index, line] of lines.entries()) {
+      const problem = lineProblem(line);
+      if (problem) return tr(t.lineNeeds, { n: index + 1, problem });
+    }
+    return null;
+  })();
+  const valid = !supplierError && !dateError && !linesError && !preview.lineError && !hasMissingCost(lines);
+  /** The first thing that keeps the order from being saved, said next to the totals. */
+  const blocker = supplierError ?? dateError ?? linesError ?? firstLineProblem;
 
   const save = (mode: 'draft' | 'submit') => {
-    setShowErrors(true);
     if (!valid || !supplierId || expectedDate === '') return;
     const input = { supplierId, expectedDate, lines: toPurchaseInputs(lines), notes };
     const result = order ? updatePurchaseOrder(order.id, input) : createPurchaseOrder(input);
@@ -302,10 +320,10 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
       footer={
         <>
           <Button onClick={onClose}>{tr(common.cancel)}</Button>
-          <Button type="submit" form={formId} disabled={showErrors && !valid} data-testid="po-save-draft">
+          <Button type="submit" form={formId} disabled={!valid} data-testid="po-save-draft">
             {tr(order ? common.saveChanges : m.saveDraft)}
           </Button>
-          <Button variant="primary" onClick={() => save('submit')} disabled={showErrors && !valid} data-testid="po-save-submit">
+          <Button variant="primary" onClick={() => save('submit')} disabled={!valid} data-testid="po-save-submit">
             {tr(m.saveAndSubmit)}
           </Button>
         </>
@@ -326,7 +344,7 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
           <Field
             label={tr(common.supplier)}
             required
-            error={showErrors || (supplier && !supplier.active) ? (supplierError ?? undefined) : undefined}
+            error={supplier && !supplier.active ? supplierError : undefined}
             hint={supplier ? tr(t.supplierFacts, { terms, lead: supplier.leadTimeDays > 0 ? dayCount(supplier.leadTimeDays) : tr(m.sameDay) }) : undefined}
           >
             <Combobox
@@ -340,7 +358,7 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
           <Field
             label={tr(vocab.expectedDate)}
             required
-            error={showErrors || expectedDate !== '' ? (dateError ?? undefined) : undefined}
+            error={expectedDate !== '' ? dateError : undefined}
             hint={tr(t.expectedHint)}
           >
             <DateInput
@@ -376,10 +394,12 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
             {lines.map((line, index) => {
               const sku = line.skuId ? skus.get(line.skuId) : undefined;
               const row = previewOf.get(line.key);
-              const lineError = lineErrorText(line);
+              const problem = lineProblem(line);
+              // A quantity that was never typed is named beside the totals, not shouted on the line.
+              const lineError = problem && !(row?.error === 'invalid_lines' && line.qty === null) ? problem : null;
               const listed = row?.listedUnitCost;
-              const shownCost = line.costEdited ? line.unitCost : (row?.line?.unitCost ?? null);
-              const listForUnit = sku && line.unit && listed !== undefined ? previewPurchase(data, { supplierId: supplierId ?? '', lines: [{ skuId: sku.id, unit: line.unit, qty: 1 }] }, vat).lines[0]?.line?.unitCost : undefined;
+              const listForUnit = listed !== undefined ? listCostOf.get(line.key) : undefined;
+              const shownCost = line.costEdited ? line.unitCost : (row?.line?.unitCost ?? listCostOf.get(line.key) ?? null);
               const differsFromList = line.costEdited && listForUnit !== undefined && line.unitCost !== listForUnit;
               const status = sku ? stockStatus(sku) : 'ok';
               return (
@@ -417,7 +437,7 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                         decimals={4}
                         disabled={!sku}
                         aria-label={`${tr(common.quantity)} ${index + 1}`}
-                        invalid={Boolean(sku) && row?.error === 'invalid_lines' && (line.qty !== null || showErrors)}
+                        invalid={Boolean(sku) && row?.error === 'invalid_lines' && line.qty !== null}
                       />
                     </div>
                     <div>
@@ -444,8 +464,12 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                   {sku ? (
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2">
                       <span>
-                        {tr(m.onHandLine, { qty: qtyText(sku.stockQty), unit: tr(unitLabels[sku.baseUnit]) })}، {tr(m.minLine, { qty: qtyText(sku.minStock) })}،{' '}
-                        {tr(m.reorderLine, { qty: qtyText(sku.reorderQty) })}
+                        {tr(t.stockLine, {
+                          qty: qtyText(sku.stockQty),
+                          unit: tr(unitLabels[sku.baseUnit]),
+                          min: qtyText(sku.minStock),
+                          reorder: qtyText(sku.reorderQty),
+                        })}
                       </span>
                       {status !== 'ok' ? (
                         <Badge tone={status === 'out' ? 'bad' : 'warn'} size="sm">
@@ -497,11 +521,6 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
               </Button>
             ) : null}
           </div>
-          {showErrors && linesError ? (
-            <p className="text-[13px] font-medium text-bad" role="alert">
-              {linesError}
-            </p>
-          ) : null}
         </section>
 
         <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
@@ -515,13 +534,20 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
               items={[
                 { label: tr(common.subtotal), value: <Money value={preview.subtotal} /> },
                 {
-                  label: supplier?.vatRegistered ? tr(m.inputVat, { rate: pct(vat.vatEnabled ? vat.ratePct : 0, 2).replace('%', '') }) : tr(m.inputVatPlain),
+                  label: supplier?.vatRegistered
+                    ? tr(m.inputVat, { rate: formatNumber(vat.vatEnabled ? vat.ratePct : 0, { maxDecimals: 2 }) })
+                    : tr(m.inputVatPlain),
                   value: <Money value={preview.vat} />,
                 },
                 { label: tr(m.totalInclVat), value: <Money value={preview.total} strong /> },
               ]}
             />
             {supplier && !supplier.vatRegistered ? <p className="pb-2 text-[13px] text-ink-2">{tr(m.noVatSupplier)}</p> : null}
+            {blocker ? (
+              <p className="border-t border-line py-2 text-[13px] text-ink-2" data-testid="po-form-blocker">
+                {blocker}
+              </p>
+            ) : null}
           </div>
         </div>
       </form>

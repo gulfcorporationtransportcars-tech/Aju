@@ -1,4 +1,5 @@
 /** Small display pieces shared by the procurement screens: status badges, quantities, item cells, cost changes. */
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowRight, ArrowUp, Clock, Minus } from 'lucide-react';
 import { todayISO } from '@/core/date';
@@ -93,7 +94,7 @@ export function SupplierName({ supplier, link, className }: { supplier: Supplier
 }
 
 /** "before → after" for a quantity or a cost; the arrow mirrors with the reading direction. */
-export function Change({ before, after }: { before: React.ReactNode; after: React.ReactNode }) {
+export function Change({ before, after }: { before: ReactNode; after: ReactNode }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 whitespace-nowrap">
       <span className="text-ink-2">{before}</span>

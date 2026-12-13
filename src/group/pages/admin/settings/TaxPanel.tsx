@@ -77,7 +77,7 @@ export function TaxPanel() {
   const menuNote = example.ratePct === 0 ? m.exampleOffNote : menuInclusive ? m.exampleInclusiveNote : m.exampleExclusiveNote;
 
   return (
-    <Panel id="tax" title={tr(m.taxTitle)} subtitle={tr(m.taxSubtitle)}>
+    <Panel id="tax" className="scroll-mt-4" title={tr(m.taxTitle)} subtitle={tr(m.taxSubtitle)}>
       <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
         <form id={FORM_ID} onSubmit={submit} noValidate className="flex min-w-0 flex-col gap-5">
           <div>

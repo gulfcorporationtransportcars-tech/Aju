@@ -302,7 +302,7 @@ export default function VatPage() {
           tone="warn"
           className="mb-4"
           action={
-            <LinkButton to={path('settings')} size="sm" icon={Settings}>
+            <LinkButton to={path('settings#tax')} size="sm" icon={Settings}>
               {tr(fm.taxSettings)}
             </LinkButton>
           }
@@ -315,7 +315,7 @@ export default function VatPage() {
         className="mb-4"
         title={tr(fm.vatRegistration)}
         actions={
-          <LinkButton to={path('settings')} size="sm" icon={Settings}>
+          <LinkButton to={path('settings#tax')} size="sm" icon={Settings}>
             {tr(fm.taxSettings)}
           </LinkButton>
         }
