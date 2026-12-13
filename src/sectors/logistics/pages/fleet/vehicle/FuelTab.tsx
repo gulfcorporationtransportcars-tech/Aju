@@ -55,7 +55,7 @@ export function FuelTab({ vehicle, canManage, fuel }: { vehicle: Vehicle; canMan
           label={tr(m.tileFlaggedFills)}
           value={report.totals.alerts}
           hint={latest && latest.kmPerLitre !== null ? tr(m.latestFillHint, { n: tr(m.kmPerLitreValue, { n: num(latest.kmPerLitre, 2) }) }) : undefined}
-          icon={TriangleAlert}
+          icon={report.totals.alerts > 0 ? TriangleAlert : undefined}
           tone={summary?.hasActiveAlert ? 'warn' : report.totals.alerts > 0 ? 'neutral' : 'good'}
         />
       </div>

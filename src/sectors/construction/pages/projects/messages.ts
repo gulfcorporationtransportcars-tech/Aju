@@ -52,7 +52,7 @@ export const m = defineMessages({
   boqTotal: { en: 'Bill of quantities total', ar: 'إجمالي جدول الكميات' },
   boqDiffers: {
     en: 'The bill of quantities differs from the contract value by {amount}.',
-    ar: 'إجمالي جدول الكميات يختلف عن قيمة العقد بمبلغ {amount}.',
+    ar: 'إجمالي جدول الكميات يختلف عن قيمة العقد بمبلغ {amount}',
   },
   daysRemaining: { en: '{n} days to handover', ar: 'باقٍ {days} على التسليم' },
   dayRemaining: { en: '1 day to handover', ar: 'باقٍ يوم واحد على التسليم' },
@@ -281,7 +281,7 @@ export const m = defineMessages({
   errRate: { en: 'Enter the contract rate in OMR.', ar: 'أدخل سعر الوحدة بالريال العُماني.' },
   budgetOverAmount: {
     en: 'The cost budget is {amount} more than the contract amount of this item.',
-    ar: 'موازنة التكلفة تزيد على قيمة البند بمبلغ {amount}.',
+    ar: 'موازنة التكلفة تزيد على قيمة البند بمبلغ {amount}',
   },
   boqItemAdded: { en: 'Item {code} added to the bill of quantities', ar: 'أُضيف البند {code} إلى جدول الكميات' },
   boqItemUpdated: { en: 'Item {code} updated', ar: 'تم تحديث البند {code}' },
@@ -471,7 +471,7 @@ export const m = defineMessages({
   budgetAfter: { en: 'Remaining after this requisition', ar: 'المتبقي بعد هذا الطلب' },
   budgetOverrun: {
     en: 'This requisition takes the material cost of {code} over its budget by {amount}.',
-    ar: 'هذا الطلب يجعل تكلفة مواد البند {code} تتجاوز موازنتها بمبلغ {amount}.',
+    ar: 'هذا الطلب يجعل تكلفة مواد البند {code} تتجاوز موازنتها بمبلغ {amount}',
   },
   errNeededBy: { en: 'Choose a date from today onwards.', ar: 'اختر تاريخاً من اليوم فصاعداً.' },
   submitRequisition: { en: 'Submit requisition', ar: 'إرسال الطلب' },
@@ -532,7 +532,7 @@ export const m = defineMessages({
   },
   approveBodyOverrun: {
     en: 'This takes the material cost of item {item} over its budget by {amount}.',
-    ar: 'هذا يجعل تكلفة مواد البند {item} تتجاوز موازنتها بمبلغ {amount}.',
+    ar: 'هذا يجعل تكلفة مواد البند {item} تتجاوز موازنتها بمبلغ {amount}',
   },
   approved: { en: 'Requisition {number} approved', ar: 'تم اعتماد الطلب {number}' },
   rejectTitle: { en: 'Reject {number}', ar: 'رفض الطلب {number}' },

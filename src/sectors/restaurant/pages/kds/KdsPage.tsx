@@ -15,7 +15,7 @@ import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle, useMediaQuery, useNow } from '@/core/lib/hooks';
 import type { Result } from '@/core/types';
-import { Alert, Button, cn, EmptyState, LanguageToggle, LinkButton, Tabs, ThemeToggle, useToast, type TabItem } from '@/core/ui';
+import { Alert, Button, cn, EmptyState, LanguageToggle, LinkButton, SegmentedControl, Tabs, ThemeToggle, useToast, type TabItem } from '@/core/ui';
 import {
   bumpTicket,
   errorMessage,
@@ -184,6 +184,7 @@ export default function KdsPage() {
   /* -------------------------------- layout ------------------------------- */
 
   const wide = useMediaQuery('(min-width: 1024px)');
+  const phone = !useMediaQuery('(min-width: 640px)');
   // Until the cook chooses, the totals panel is docked only where three columns of tickets still fit beside it.
   const roomy = useMediaQuery('(min-width: 1536px)');
   const allDayChoice = useKdsPrefs((s) => s.allDayOpen);
@@ -270,11 +271,25 @@ export default function KdsPage() {
   );
 
   return (
-    <div data-testid="kds-board" data-station-view={view} className="flex h-full min-h-0 flex-col bg-canvas">
+    // On a wide screen the lanes scroll side by side under a fixed header; on a narrow one the whole page scrolls.
+    <div data-testid="kds-board" data-station-view={view} className={cn('flex flex-col bg-canvas', wide ? 'h-full min-h-0' : 'min-h-full')}>
       <header className="shrink-0 border-b border-line bg-surface px-3 py-2 sm:px-4">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <StationHeading view={view} title={stationTitle} />
-          <Tabs<StationView> label={tr(m.stationSwitch)} variant="pills" size="touch" tabs={stationTabs} value={view} onChange={selectView} />
+          {phone ? (
+            // Three tabs with their counts do not fit a phone: equal segments instead, the counters sit right below.
+            <SegmentedControl<StationView>
+              label={tr(m.stationSwitch)}
+              size="touch"
+              block
+              className="w-full"
+              value={view}
+              onChange={selectView}
+              options={STATION_VIEWS.map((id) => ({ value: id, label: tr(STATION_SHORT_LABELS[id]), icon: STATION_ICONS[id], testId: `kds-station-${id}` }))}
+            />
+          ) : (
+            <Tabs<StationView> label={tr(m.stationSwitch)} variant="pills" size="touch" tabs={stationTabs} value={view} onChange={selectView} />
+          )}
           <div className="ms-auto flex flex-wrap items-center gap-2">
             <SoundControl />
             {wide ? (
@@ -337,7 +352,7 @@ export default function KdsPage() {
         </div>
       ) : (
         <>
-          <div className="shrink-0 border-b border-line bg-surface px-3">
+          <div className="sticky top-0 z-10 shrink-0 border-b border-line bg-surface px-3">
             <Tabs<Pane>
               label={tr(m.panes)}
               size="touch"
@@ -352,15 +367,15 @@ export default function KdsPage() {
               ]}
             />
           </div>
-          <div id={paneId} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
+          <div id={paneId} role="tabpanel" className="flex flex-1 flex-col">
             {pane === 'allDay' ? (
               <AllDayPanel rows={allDay} showStation={view === 'all'} className="flex-1" />
             ) : pane === 'ready' ? (
-              <Lane label={tr(m.readyLane)} className="flex-1" testId="kds-ready-lane" stack>
+              <Lane label={tr(m.readyLane)} className="flex-1" testId="kds-ready-lane" stack flow>
                 {readyLane}
               </Lane>
             ) : (
-              <Lane label={tr(m.inProgress)} className="flex-1">
+              <Lane label={tr(m.inProgress)} className="flex-1" flow>
                 {activeLane}
               </Lane>
             )}
@@ -390,7 +405,8 @@ function OpenBadge({ counts }: { counts: KdsStationCounts }) {
     <span
       title={late ? tr(m.openTicketsDelayed, { n: counts.active, late: counts.delayed }) : tr(m.openTickets, { n: counts.active })}
       className={cn(
-        'inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-full px-2 text-[15px] font-semibold',
+        // `relative` keeps the screen-reader text inside the badge, so the tab strip can clip it when it scrolls.
+        'relative inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-full px-2 text-[15px] font-semibold',
         late ? 'bg-bad text-surface' : 'bg-sunken text-ink-2',
       )}
     >
@@ -441,17 +457,19 @@ interface LaneProps {
   heading?: ReactNode;
   /** One column of cards rather than a grid. */
   stack?: boolean;
+  /** Grow with the cards and let the page scroll, instead of scrolling inside the lane. */
+  flow?: boolean;
   testId?: string;
   className?: string;
   children: ReactNode;
 }
 
-/** A scrolling column of the board. */
-function Lane({ label, heading, stack = false, testId, className, children }: LaneProps) {
+/** A column of the board. */
+function Lane({ label, heading, stack = false, flow = false, testId, className, children }: LaneProps) {
   return (
-    <section aria-label={label} data-testid={testId} className={cn('flex min-h-0 flex-col', className)}>
+    <section aria-label={label} data-testid={testId} className={cn('flex flex-col', !flow && 'min-h-0', className)}>
       {heading}
-      <div className={cn('scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-3', stack && 'flex flex-col gap-3')}>{children}</div>
+      <div className={cn('flex-1 p-3', !flow && 'scrollbar-thin min-h-0 overflow-y-auto overscroll-contain', stack && 'flex flex-col gap-3')}>{children}</div>
     </section>
   );
 }

@@ -286,7 +286,7 @@ function TicketLine({ line, interactive, showReady, onToggle }: TicketLineProps)
       <span className="block min-w-0 flex-1">
         <span className={cn('block text-[17px] leading-7 font-semibold', cancelled ? 'text-ink-3 line-through' : served || done ? 'text-ink-2' : 'text-ink')}>
           {name}
-          {sizeName ? <span className="ms-2 font-medium text-ink-2">{sizeName}</span> : null}
+          {sizeName ? <span className="font-medium text-ink-2"> {sizeName}</span> : null}
         </span>
         {line.modifiers.length > 0 ? (
           <span className={cn('mt-1 flex flex-wrap gap-1.5', cancelled && 'opacity-60')}>

@@ -58,7 +58,7 @@ export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle
               value: (
                 <span className="inline-flex flex-wrap items-baseline gap-x-2">
                   <span className="num">{L(vehicle, 'plate')}</span>
-                  <span className="num font-normal text-ink-2">{lang === 'ar' ? vehicle.plate_en : vehicle.plate_ar}</span>
+                  {vehicle.plate_en !== vehicle.plate_ar ? <span className="num font-normal text-ink-2">{lang === 'ar' ? vehicle.plate_en : vehicle.plate_ar}</span> : null}
                 </span>
               ),
             },
@@ -126,7 +126,9 @@ export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle
             {
               label: tr(m.lastService),
               value: vehicle.lastServiceDate
-                ? tr(m.lastServiceAt, { date: date(vehicle.lastServiceDate), km: num(vehicle.lastServiceOdometerKm) })
+                ? vehicle.lastServiceOdometerKm > 0
+                  ? tr(m.lastServiceAt, { date: date(vehicle.lastServiceDate), km: num(vehicle.lastServiceOdometerKm) })
+                  : date(vehicle.lastServiceDate)
                 : vehicle.lastServiceOdometerKm > 0
                   ? tr(m.lastServiceKmOnly, { km: num(vehicle.lastServiceOdometerKm) })
                   : tr(m.notRecorded),

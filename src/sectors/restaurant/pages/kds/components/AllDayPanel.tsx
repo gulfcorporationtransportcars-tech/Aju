@@ -37,7 +37,7 @@ export function AllDayPanel({ rows, showStation, id, className }: AllDayPanelPro
           <p className="text-base font-medium text-ink-2">{tr(m.allDayEmpty)}</p>
         </div>
       ) : (
-        <ul className="scrollbar-thin min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-contain">
+        <ul className="scrollbar-thin min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-contain max-lg:overflow-visible">
           {rows.map((row) => {
             const StationIcon = STATION_ICONS[row.station];
             return (
@@ -46,7 +46,7 @@ export function AllDayPanel({ rows, showStation, id, className }: AllDayPanelPro
                 <span className="min-w-0 flex-1">
                   <span className="block text-[17px] leading-7 font-semibold text-ink">
                     {L(row)}
-                    {row.size ? <span className="ms-2 font-medium text-ink-2">{L(row.size)}</span> : null}
+                    {row.size ? <span className="font-medium text-ink-2"> {L(row.size)}</span> : null}
                   </span>
                   {row.startedQty > 0 ? (
                     <span className="flex items-baseline gap-1.5 text-[15px] text-ink-2">

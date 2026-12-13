@@ -116,7 +116,7 @@ export default function FuelPage() {
           label={tr(m.tileAlerts)}
           value={alertTrucks}
           hint={tr(m.tileAlertsHint, { n: report.totals.alerts })}
-          icon={TriangleAlert}
+          icon={alertTrucks > 0 ? TriangleAlert : undefined}
           tone={alertTrucks > 0 ? 'warn' : 'good'}
         />
       </div>
