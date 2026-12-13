@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Map as MapIcon, PanelLeftOpen } from 'lucide-react';
 import { ltr, useI18n } from '@/core/i18n';
-import { useMediaQuery } from '@/core/lib/hooks';
+import { useDocumentTitle, useMediaQuery } from '@/core/lib/hooks';
 import { useQueryParams } from '@/core/lib/query';
 import { useVat } from '@/core/settings';
 import { cn, ConfirmDialog, IconButton, Money, Tabs, useToast } from '@/core/ui';
@@ -76,6 +76,7 @@ interface DetailsState {
 export default function PosPage() {
   const i18n = useI18n();
   const { tr, lang } = i18n;
+  useDocumentTitle(tr(m.pageTitle));
   const toast = useToast();
   const vat = useVat();
   const wide = useMediaQuery('(min-width: 1024px)');
@@ -453,6 +454,7 @@ export default function PosPage() {
   if (wide) {
     return (
       <div className="flex h-full min-h-0 flex-col" data-testid="pos" data-layout="wide">
+        <h1 className="sr-only">{tr(m.pageTitle)}</h1>
         <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2">
           <ModeSwitch mode={mode} onChange={changeMode} className="min-w-0" />
           <span className="min-w-0 flex-1" />
@@ -484,6 +486,7 @@ export default function PosPage() {
   const units = order ? lineCounts(order) : null;
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="pos" data-layout="stack">
+      <h1 className="sr-only">{tr(m.pageTitle)}</h1>
       <Tabs<Step>
         variant="underline"
         size="touch"

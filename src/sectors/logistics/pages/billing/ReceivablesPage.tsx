@@ -5,13 +5,15 @@
  * balance, printable on A4, with a quick "Record payment" on each open invoice.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Banknote, CalendarClock, CircleCheck, FilePlus2, HandCoins, Hourglass, Printer, ReceiptText, ScrollText, TriangleAlert, Wallet, X } from 'lucide-react';
-import { BarChart, ChartCard, chartTable, formatAxisOMR, type ChartDatum, type ChartSeries } from '@/core/charts';
+import { BarChart, ChartCard, chartTable, formatAxisOMR, type ChartColor, type ChartDatum, type ChartSeries } from '@/core/charts';
 import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
+import { scrollToInPage } from '@/core/lib/scroll';
 import { PrintPreview } from '@/core/print';
 import {
   Alert,
@@ -19,6 +21,7 @@ import {
   Button,
   Combobox,
   DataTable,
+  DocText,
   EmptyState,
   Field,
   KeyValue,
@@ -116,6 +119,12 @@ const t = defineMessages({
 });
 
 const STATEMENT_PRESETS: readonly PeriodPreset[] = ['all', 'fy', 'last90', 'last30', 'custom'];
+/**
+ * Aging reads as severity, not as five unrelated categories: grey for what is not yet due, then yellow, orange
+ * and red as the debt ages, and violet (the step past red on a UV-index style scale) for more than 90 days.
+ * Pinned on purpose, so "31–60 days" can never take a reassuring green.
+ */
+const AGING_COLOR: Record<AgingBucket, ChartColor> = { current: 'neutral', d1_30: 4, d31_60: 2, d61_90: 8, d90_plus: 7 };
 /** Short column headings of the aging table; the full wording is in the chart legend and the CSV file. */
 const BUCKET_SHORT = defineMessages({
   current: { en: 'Not yet due', ar: 'غير مستحقة' },
@@ -129,7 +138,7 @@ export default function ReceivablesPage() {
   const { tr, L, lang, date: formatDate, money, pct } = useI18n();
   useDocumentTitle(tr(m.receivablesTitle));
   const { path } = useWorkspace();
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const { canBill } = useBillingPermissions();
   const days = useDays();
   const termsLabel = useTermsLabel();
@@ -145,14 +154,13 @@ export default function ReceivablesPage() {
   const [paying, setPaying] = useState<string | null>(null);
   const [printing, setPrinting] = useState(false);
 
-  const selectClient = (id: string | null) => setParams(id ? { client: id } : {}, { replace: true });
+  const selectClient = (id: string | null) => patchQuery({ client: id ?? '' });
 
-  // Bring the statement into view when a client is chosen (from the table, the chart or a link).
+  // Bring the statement into view when a client is chosen (from the table, the chart or a link), inside the page
+  // area only, so the top bar stays where it is.
   const statementRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!clientId) return;
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    statementRef.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    if (clientId) scrollToInPage(statementRef.current);
   }, [clientId]);
 
   const range = resolvePeriod(period, today);
@@ -174,7 +182,7 @@ export default function ReceivablesPage() {
 
   /* --------------------------------- chart -------------------------------- */
 
-  const series: ChartSeries[] = AGING_BUCKETS.map((bucket) => ({ id: bucket, label: tr(agingBucketLabel[bucket]) }));
+  const series: ChartSeries[] = AGING_BUCKETS.map((bucket) => ({ id: bucket, label: tr(agingBucketLabel[bucket]), color: AGING_COLOR[bucket] }));
   const chartData: ChartDatum[] = aging.rows.map((row) => ({
     key: row.clientId,
     label: L(row),
@@ -317,7 +325,17 @@ export default function ReceivablesPage() {
         </Link>
       ),
     },
-    { key: 'description', header: tr(common.description), hideBelow: 'md', cell: (entry) => <span className="text-ink-2">{L(entry, 'description')}</span> },
+    {
+      key: 'description',
+      header: tr(common.description),
+      hideBelow: 'md',
+      // Written by the data layer ("Payment received for FINV-2026-00567"): the document number stays whole in Arabic.
+      cell: (entry) => (
+        <span className="text-ink-2">
+          <DocText text={L(entry, 'description')} />
+        </span>
+      ),
+    },
     {
       key: 'debit',
       header: tr(t.debit),

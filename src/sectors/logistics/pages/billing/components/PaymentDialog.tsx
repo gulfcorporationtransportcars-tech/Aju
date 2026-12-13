@@ -27,6 +27,10 @@ const t = defineMessages({
   description: { en: 'Invoice {number}, {client}', ar: 'الفاتورة {number}، {client}' },
   amount: { en: 'Amount received', ar: 'المبلغ المستلم' },
   amountRequired: { en: 'Enter the amount received (above zero).', ar: 'أدخل المبلغ المستلم (أكبر من صفر).' },
+  amountUnreadable: {
+    en: 'Write the amount in figures with at most three decimals, for example 250.500.',
+    ar: 'اكتب المبلغ بالأرقام بثلاث خانات عشرية على الأكثر، مثل 250.500.',
+  },
   payInFull: { en: 'Full balance', ar: 'كامل الرصيد' },
   paymentDate: { en: 'Payment date', ar: 'تاريخ الدفع' },
   dateRange: { en: 'Between the invoice date and today.', ar: 'بين تاريخ الفاتورة واليوم.' },
@@ -55,9 +59,16 @@ export function PaymentDialog({ invoice, open, onClose }: { invoice: Invoice; op
   const [date, setDate] = useState<ISODate | ''>(today);
   const [reference, setReference] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Text that is not an amount (four decimals, letters) reads as empty: tell the two apart.
+  const [unreadable, setUnreadable] = useState(false);
 
-  const amountError =
-    amount === null || amount <= 0 ? tr(t.amountRequired) : amount > balance ? tr(errorMessage('overpayment')) : undefined;
+  const amountError = unreadable
+    ? tr(t.amountUnreadable)
+    : amount === null || amount <= 0
+      ? tr(t.amountRequired)
+      : amount > balance
+        ? tr(errorMessage('overpayment'))
+        : undefined;
   const dateError = !date || date > today || date < invoice.date ? tr(t.dateInvalid) : undefined;
   const invalid = Boolean(amountError || dateError);
   const remaining = Math.max(0, balance - (amount ?? 0));
@@ -95,7 +106,7 @@ export function PaymentDialog({ invoice, open, onClose }: { invoice: Invoice; op
         {error ? <Alert tone="bad">{error}</Alert> : null}
         <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
           <Field label={tr(t.amount)} required error={amountError}>
-            <MoneyInput value={amount} onChange={setAmount} name="amount" />
+            <MoneyInput value={amount} onChange={setAmount} onUnreadableChange={setUnreadable} name="amount" />
           </Field>
           <Field label={tr(common.paymentMethod)} required>
             <Select
@@ -116,7 +127,7 @@ export function PaymentDialog({ invoice, open, onClose }: { invoice: Invoice; op
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => setAmount(balance)} disabled={amount === balance}>
+          <Button size="sm" onClick={() => setAmount(balance)} disabled={amount === balance && !unreadable}>
             {tr(t.payInFull)}
           </Button>
           <span className="text-[13px] text-ink-2">

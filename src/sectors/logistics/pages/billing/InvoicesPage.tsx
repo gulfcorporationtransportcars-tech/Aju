@@ -4,7 +4,7 @@
  * issue one (from delivered waybills, or for a month of a client contract).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Banknote, CalendarClock, FilePlus2, FileText, PackageCheck, Percent, ReceiptText } from 'lucide-react';
 import { formatNumber, monthKey } from '@/core/date';
 import { defineMessages, ltr, useI18n } from '@/core/i18n';
@@ -12,7 +12,7 @@ import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useLedgerEntries } from '@/core/ledger';
 import { useDocumentTitle } from '@/core/lib/hooks';
-import { useQueryUpdate } from '@/core/lib/query';
+import { useQueryParams, useQueryUpdate } from '@/core/lib/query';
 import { useVat } from '@/core/settings';
 import {
   Button,
@@ -105,7 +105,7 @@ export default function InvoicesPage() {
   useDocumentTitle(tr(m.invoicesTitle));
   const navigate = useNavigate();
   const { path } = useWorkspace();
-  const [params] = useSearchParams();
+  const [params] = useQueryParams();
   const updateQuery = useQueryUpdate();
   const { canBill } = useBillingPermissions();
   const recordsStart = useRecordsStart('invoices');

@@ -1,7 +1,7 @@
 /** Vehicle file, fuel: the truck's fill-ups with km/L per fill, a consumption chart against its average, and efficiency alerts. */
 import { useMemo } from 'react';
 import { Droplets, Fuel, Gauge, Plus, TriangleAlert } from 'lucide-react';
-import { ChartCard, chartTable, LineChart, type ChartDatum, type ChartSeries } from '@/core/charts';
+import { ChartCard, LineChart, type ChartDatum, type ChartSeries } from '@/core/charts';
 import { ltr, useI18n } from '@/core/i18n';
 import { Alert, Button, EmptyState, Money, Panel, StatTile } from '@/core/ui';
 import { ALL_TIME, useLogisticsQuery, type Vehicle } from '@/sectors/logistics/data';
@@ -16,21 +16,37 @@ export function FuelTab({ vehicle, canManage, fuel }: { vehicle: Vehicle; canMan
   const average = summary?.averageKmPerLitre ?? null;
   const latest = summary?.latest ?? null;
 
+  // Fills flagged for low efficiency get a series of their own in the warning colour: a lone flagged fill is a dot
+  // on the line, a run of them a highlighted stretch.
+  const measuredFills = useMemo(() => (summary ? summary.fills.filter((fill) => fill.kmPerLitre !== null) : []), [summary]);
+  const anyFlagged = measuredFills.some((fill) => fill.alert);
   const series = useMemo<ChartSeries[]>(
     () => [
       { id: 'kmpl', label: tr(m.seriesThisFill), color: 'accent' },
       { id: 'average', label: tr(m.seriesTruckAverage), color: 'neutral' },
+      ...(anyFlagged ? [{ id: 'flagged', label: tr(m.seriesFlaggedFill), color: 'warn' as const }] : []),
     ],
-    [tr],
+    [tr, anyFlagged],
   );
   const chartData = useMemo<ChartDatum[]>(() => {
-    if (!summary || average === null) return [];
+    if (average === null) return [];
     // The last 24 measured fills keep the chart readable on a phone.
-    return summary.fills
-      .filter((fill) => fill.kmPerLitre !== null)
-      .slice(-24)
-      .map((fill) => ({ key: fill.log.id, label: dayMonth(fill.log.date), values: { kmpl: Math.round((fill.kmPerLitre ?? 0) * 100) / 100, average: Math.round(average * 100) / 100 } }));
-  }, [summary, average]);
+    return measuredFills.slice(-24).map((fill) => {
+      const kmpl = Math.round((fill.kmPerLitre ?? 0) * 100) / 100;
+      const values: Record<string, number> = { kmpl, average: Math.round(average * 100) / 100 };
+      if (fill.alert) values.flagged = kmpl;
+      return { key: fill.log.id, label: dayMonth(fill.log.date), values };
+    });
+  }, [measuredFills, average]);
+  const chartTableView = {
+    headers: [tr(m.fillHeader), tr(m.seriesThisFill), tr(m.seriesTruckAverage), tr(m.alertHeader)],
+    rows: measuredFills.map((fill) => [
+      date(fill.log.date),
+      num(fill.kmPerLitre ?? 0, 2),
+      average !== null ? num(average, 2) : '—',
+      fill.alert ? tr(m.flaggedBelow, { pct: ltr(pct(fill.dropPct ?? 0, 0)) }) : '—',
+    ]),
+  };
   const lowest = chartData.reduce((min, datum) => Math.min(min, datum.values.kmpl ?? min, datum.values.average ?? min), Number.POSITIVE_INFINITY);
   const kmpl = (value: number) => num(value, 2);
 
@@ -63,13 +79,9 @@ export function FuelTab({ vehicle, canManage, fuel }: { vehicle: Vehicle; canMan
       {chartData.length >= 2 ? (
         <ChartCard
           title={tr(m.kmplChartTitle)}
-          subtitle={tr(m.kmplChartSubtitle)}
+          subtitle={anyFlagged ? `${tr(m.kmplChartSubtitle)}. ${tr(m.flaggedChartNote)}` : tr(m.kmplChartSubtitle)}
           legend={series}
-          table={chartTable(
-            summary!.fills.filter((fill) => fill.kmPerLitre !== null).map((fill) => ({ key: fill.log.id, label: date(fill.log.date), values: { kmpl: fill.kmPerLitre ?? 0, average: average ?? 0 } })),
-            series,
-            { categoryHeader: tr(m.fillHeader), format: kmpl },
-          )}
+          table={chartTableView}
         >
           <LineChart
             data={chartData}

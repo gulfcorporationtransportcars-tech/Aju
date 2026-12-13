@@ -151,11 +151,12 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
       sortValue: (trip) => trip.waybillNo,
     },
     { key: 'delivered', header: tr(m.deliveredOn), cell: (trip) => <DateText value={trip.deliveredAt} />, sortValue: (trip) => trip.deliveredAt ?? '' },
-    { key: 'route', header: tr(m.route), hideBelow: 'sm', cell: (trip) => <RouteLabel originId={trip.originId} destinationId={trip.destinationId} /> },
+    { key: 'route', header: tr(m.route), hideBelowWidth: 640, cell: (trip) => <RouteLabel originId={trip.originId} destinationId={trip.destinationId} /> },
     {
       key: 'cargo',
       header: tr(t.cargo),
-      hideBelow: 'md',
+      // The freight being billed must always show: the cargo text gives way first on a narrow dialog.
+      hideBelowWidth: 896,
       cell: (trip) => (
         <span className="block min-w-44 text-ink-2">
           {L(trip.cargo, 'description')}

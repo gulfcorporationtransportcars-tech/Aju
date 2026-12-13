@@ -1,11 +1,11 @@
 /** The job-card table shared by the workshop register and the vehicle file: open jobs first, then history. */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck, FolderOpen, MoreHorizontal, Pencil, SearchX, Trash2 } from 'lucide-react';
+import { CheckCheck, FolderOpen, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
-import { Badge, Button, DataTable, DropdownMenu, EmptyState, IconButton, matchesSearch, Money, SearchInput, type Column } from '@/core/ui';
+import { Badge, DataTable, DropdownMenu, IconButton, Money, type Column } from '@/core/ui';
 import { MAINTENANCE_STATUS_TONE, maintenanceStatus, maintenanceType, terms } from '@/sectors/logistics/data';
 import { csvMoney, type JobRow } from '../lib';
 import { m } from '../messages';
@@ -28,26 +28,16 @@ export interface JobsTableProps {
   pageSize?: number;
 }
 
+/** Net spend of the completed jobs among `rows` (open jobs carry estimates, not spend). */
+function spent(rows: readonly JobRow[], pick: (job: JobRow['job']) => number): number {
+  return rows.reduce((sum, row) => sum + (row.job.status === 'completed' ? pick(row.job) : 0), 0);
+}
+
 export function JobsTable({ rows, actions, canManage, showVehicle = false, toolbar, empty, csvName, bare, pageSize = 15 }: JobsTableProps) {
-  const { tr, L, num, date } = useI18n();
+  const { tr, L, num, date, money } = useI18n();
   const { path } = useWorkspace();
   const daysOpen = useDaysOpenText();
   const { complete, edit, cancel, view } = actions;
-
-  // The search is applied here rather than inside the table, so the totals always match the rows on show.
-  const [query, setQuery] = useState('');
-  const searching = query.trim() !== '';
-  const visible = useMemo(() => (searching ? rows.filter((row) => matchesSearch(row.searchText, query)) : rows), [rows, query, searching]);
-
-  const totals = useMemo(() => {
-    let labour = 0;
-    let parts = 0;
-    for (const { job } of visible) {
-      labour += job.labourCost;
-      parts += job.partsCost;
-    }
-    return { labour, parts, total: labour + parts };
-  }, [visible]);
 
   const columns = useMemo<Column<JobRow>[]>(() => {
     const list: Column<JobRow>[] = [
@@ -130,7 +120,7 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
         align: 'end',
         cell: ({ job }) => <Money value={job.labourCost} plain />,
         sortValue: ({ job }) => job.labourCost,
-        footer: <Money value={totals.labour} plain />,
+        footer: (shown) => <Money value={spent(shown, (job) => job.labourCost)} plain />,
       },
       {
         key: 'parts',
@@ -138,7 +128,7 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
         align: 'end',
         cell: ({ job }) => <Money value={job.partsCost} plain />,
         sortValue: ({ job }) => job.partsCost,
-        footer: <Money value={totals.parts} plain />,
+        footer: (shown) => <Money value={spent(shown, (job) => job.partsCost)} plain />,
       },
       {
         key: 'total',
@@ -154,7 +144,16 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
             <Money value={total} plain strong />
           ),
         sortValue: ({ total }) => total,
-        footer: <Money value={totals.total} plain />,
+        // What was spent: completed jobs. An open job's figures are an estimate and are said apart, not added in.
+        footer: (shown) => {
+          const estimates = shown.reduce((sum, row) => sum + (row.job.status === 'open' ? row.total : 0), 0);
+          return (
+            <span className={STACK_END}>
+              <Money value={spent(shown, (job) => job.labourCost + job.partsCost)} plain />
+              {estimates > 0 ? <span className="text-xs font-normal text-ink-2">{tr(m.openEstimatesNote, { amount: money(estimates) })}</span> : null}
+            </span>
+          );
+        },
       },
     );
     if (canManage) {
@@ -179,36 +178,18 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
       });
     }
     return list;
-  }, [tr, L, num, date, path, daysOpen, showVehicle, canManage, complete, edit, cancel, view, totals]);
+  }, [tr, L, num, date, money, path, daysOpen, showVehicle, canManage, complete, edit, cancel, view]);
 
   return (
     <DataTable
       caption={tr(m.jobsTitle)}
-      rows={visible}
+      rows={rows}
       rowKey={(row) => row.job.id}
       columns={columns}
       onRowClick={(row) => view(row.job)}
-      toolbar={
-        <>
-          <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchJobs)} aria-label={tr(m.searchJobs)} className="w-full sm:w-72" />
-          {toolbar}
-        </>
-      }
-      empty={
-        searching ? (
-          <EmptyState
-            icon={SearchX}
-            title={tr(common.noResults)}
-            action={
-              <Button size="sm" onClick={() => setQuery('')}>
-                {tr(common.clear)}
-              </Button>
-            }
-          />
-        ) : (
-          empty
-        )
-      }
+      search={{ placeholder: tr(m.searchJobs), text: (row) => row.searchText }}
+      toolbar={toolbar}
+      empty={empty}
       bare={bare}
       pageSize={pageSize}
       rowClassName={(row) => (row.job.status === 'open' ? 'bg-warn-soft/30' : undefined)}

@@ -3,7 +3,7 @@
  * measured: the km/L of this fill against the previous full fill, the truck's
  * recent average and the efficiency warning when the store raises one.
  */
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Gauge } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { ltr, useI18n } from '@/core/i18n';
@@ -329,10 +329,23 @@ function FuelResult({ open, onClose, result, onAnother }: { open: boolean; onClo
   const vehicle = useLogistics((state) => state.vehicles.find((entry) => entry.id === result.log.vehicleId));
   const fill = useLogisticsQuery((data) => fuelEfficiency(data, result.log.vehicleId).fills.find((entry) => entry.log.id === result.log.id), [result.log.id, result.log.vehicleId]);
   const measured = result.kmPerLitre !== null;
+  // The second click of a double-click on "Save fill-up" lands on whatever now sits under the pointer: ignore it,
+  // so the measured km/L stays on screen until it is dismissed on purpose.
+  const shownAt = useRef(performance.now());
+  const deliberate = (action: () => void) => (event: MouseEvent) => {
+    if (event.detail > 1 && performance.now() - shownAt.current < 1500) return;
+    action();
+  };
+  // A backdrop under the pointer gets the same treatment: the dialog only closes once the result had a moment on screen.
+  const closeSettled = () => {
+    if (performance.now() - shownAt.current < 600) return;
+    onClose();
+  };
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={closeSettled}
+      size="lg"
       title={tr(m.fillSavedTitle)}
       description={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -343,8 +356,8 @@ function FuelResult({ open, onClose, result, onAnother }: { open: boolean; onClo
       }
       footer={
         <>
-          <Button onClick={onAnother}>{tr(m.recordAnother)}</Button>
-          <Button variant="primary" onClick={onClose}>
+          <Button onClick={deliberate(onAnother)}>{tr(m.recordAnother)}</Button>
+          <Button variant="primary" onClick={deliberate(onClose)}>
             {tr(common.done)}
           </Button>
         </>

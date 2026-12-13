@@ -5,10 +5,12 @@
  * number of checkpoints.
  */
 import { useMemo, useState, type FormEvent } from 'react';
+import { CalendarClock } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { Alert, Button, Combobox, Field, Modal, Textarea, useToast, type ComboOption } from '@/core/ui';
 import { advanceTrip, errorMessage, LOCATIONS, locationKind, routePath, tripAction, type Trip } from '@/sectors/logistics/data';
+import { wholeCode } from '../lib';
 import { m } from '../messages';
 import { RouteLabel } from './TripBits';
 
@@ -39,9 +41,12 @@ export function AdvanceDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const { tr, L } = useI18n();
+  const { tr, L, dateTime } = useI18n();
   const toast = useToast();
   const path = useMemo(() => routePath(trip.originId, trip.destinationId), [trip.originId, trip.destinationId]);
+  const [openedAt] = useState(() => Date.now());
+  /** Leaving with the goods before the planned pickup: the store records the pickup as the departure. */
+  const leavesEarly = target === 'in_transit' && openedAt < Date.parse(trip.pickupAt);
   const [locationId, setLocationId] = useState<string | null>(() => defaultLocation(trip, target, path));
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +75,7 @@ export function AdvanceDialog({
       setError(tr(errorMessage(result.error)));
       return;
     }
-    toast.success(tr(target === 'in_transit' ? m.tripDeparted : m.tripAtCheckpoint, { waybill: trip.waybillNo }));
+    toast.success(tr(target === 'in_transit' ? m.tripDeparted : m.tripAtCheckpoint, { waybill: wholeCode(trip.waybillNo) }));
     onClose();
   };
 
@@ -96,6 +101,11 @@ export function AdvanceDialog({
     >
       <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-4">
         {error ? <Alert tone="bad">{error}</Alert> : null}
+        {leavesEarly ? (
+          <Alert tone="warn" icon={CalendarClock} title={tr(m.earlyDepartTitle, { time: dateTime(trip.pickupAt) })}>
+            <span data-testid="early-depart-note">{tr(m.earlyDepartBody)}</span>
+          </Alert>
+        ) : null}
         <Field
           label={tr(target === 'at_checkpoint' ? m.checkpointPlace : m.departedFrom)}
           hint={tr(target === 'at_checkpoint' ? m.checkpointPlaceHint : m.placeOptionalHint)}

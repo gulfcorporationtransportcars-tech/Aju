@@ -17,6 +17,7 @@ import {
   Badge,
   Button,
   cn,
+  DocText,
   EmptyState,
   ExpiryBadge,
   KeyValue,
@@ -203,7 +204,7 @@ function StatusPanel({ trip }: { trip: Trip }) {
 
       {cancelled ? (
         <Alert tone="bad" className="mt-4" title={tr(m.cancelledOn, { time: dateTime(trip.cancelledAt) })}>
-          {L(trip, 'cancelReason') || tr(m.noReasonGiven)}
+          {L(trip, 'cancelReason') ? <DocText text={L(trip, 'cancelReason')} /> : tr(m.noReasonGiven)}
         </Alert>
       ) : null}
 
@@ -234,7 +235,11 @@ function StatusPanel({ trip }: { trip: Trip }) {
                   <span className="tabular">{dateTime(event.at)}</span>
                   <span>{tr(m.recordedBy, { name: staffName(event.by) })}</span>
                 </p>
-                {note ? <p className="mt-1 rounded-md bg-sunken px-2.5 py-1.5 text-[13px] text-ink">{note}</p> : null}
+                {note ? (
+                  <p className="mt-1 rounded-md bg-sunken px-2.5 py-1.5 text-[13px] whitespace-pre-line text-ink">
+                    <DocText text={note} />
+                  </p>
+                ) : null}
               </div>
             </li>
           );
@@ -510,7 +515,7 @@ function PodPanel({ trip, permissions, actions }: { trip: Trip; permissions: Tri
                 value: <Badge tone={POD_CONDITION_TONE[pod.condition]}>{tr(podCondition[pod.condition])}</Badge>,
               },
               { label: tr(m.recordedByLabel), value: staffName(pod.recordedBy) },
-              ...(L(pod, 'remarks') ? [{ label: tr(m.remarks), value: L(pod, 'remarks') }] : []),
+              ...(L(pod, 'remarks') ? [{ label: tr(m.remarks), value: <DocText text={L(pod, 'remarks')} /> }] : []),
             ]}
           />
           <figure className="min-w-0">
@@ -617,7 +622,9 @@ function ShipmentPanel({ trip, permissions }: { trip: Trip; permissions: TripPer
         <>
           <hr className="my-4 border-line" />
           <p className="text-[13px] text-ink-2">{tr(m.specialInstructions)}</p>
-          <p className="mt-0.5 text-sm whitespace-pre-line text-ink">{L(trip, 'notes')}</p>
+          <p className="mt-0.5 text-sm whitespace-pre-line text-ink">
+            <DocText text={L(trip, 'notes')} />
+          </p>
         </>
       ) : null}
     </Panel>

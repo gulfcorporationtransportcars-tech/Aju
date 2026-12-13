@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useI18n } from '@/core/i18n';
 import { Alert, Button, ConfirmDialog, Field, Modal, Textarea, useToast } from '@/core/ui';
 import { cancelTrip, errorMessage, isActiveTrip, tripAction, type Trip } from '@/sectors/logistics/data';
+import { wholeCode } from '../lib';
 import { m } from '../messages';
 import { RouteLabel } from './TripBits';
 
@@ -32,7 +33,7 @@ export function CancelDialog({ trip, open, onClose }: { trip: Trip; open: boolea
       setError(tr(errorMessage(result.error)));
       return;
     }
-    toast.success(tr(m.tripCancelled, { waybill: trip.waybillNo }));
+    toast.success(tr(m.tripCancelled, { waybill: wholeCode(trip.waybillNo) }));
     onClose();
   };
 

@@ -12,6 +12,7 @@ import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import { useQueryParams } from '@/core/lib/query';
+import { scrollToInPage } from '@/core/lib/scroll';
 import { Badge, Button, Combobox, DataTable, EmptyState, Money, PageHeader, Panel, SegmentedControl, Select, StatTile, type Column } from '@/core/ui';
 import {
   fleetCostSummary,
@@ -29,12 +30,13 @@ import {
   type Vehicle,
   type VehicleCostSummary,
 } from '@/sectors/logistics/data';
+import { RecordsNotice, useRecordsStart } from '@/sectors/logistics/shared';
 import { Plate, ServiceProgress, VehicleStatusBadge } from './components/bits';
 import { useJobActions } from './components/JobActions';
 import { JobsTable } from './components/JobsTable';
 import { PeriodFilter } from './components/PeriodFilter';
 import { useFleetPermissions, usePeriodFilter } from './hooks';
-import { buildJobRows, csvMoney } from './lib';
+import { buildJobRows, csvMoney, defaultFleetPeriod } from './lib';
 import { m } from './messages';
 
 type StatusFilter = 'all' | MaintenanceStatus;
@@ -58,12 +60,13 @@ export default function WorkshopPage() {
   const [params, patchQuery] = useQueryParams();
   const { canManage } = useFleetPermissions();
   const jobs = useJobActions(canManage);
-  const filter = usePeriodFilter('last_90');
+  const today = todayISO();
+  const recordsStart = useRecordsStart('fleet');
+  const filter = usePeriodFilter(defaultFleetPeriod(recordsStart, today));
   useDocumentTitle(tr(m.workshopTitle));
 
   const vehicles = useLogistics((state) => state.vehicles);
   const maintenanceJobs = useLogistics((state) => state.maintenanceJobs);
-  const today = todayISO();
   const { period } = filter;
 
   /* -------------------------------- job cards -------------------------------- */
@@ -232,7 +235,7 @@ export default function WorkshopPage() {
           hint={tr(m.tileServiceDueHint, { n: overdue })}
           icon={Gauge}
           tone={overdue > 0 ? 'bad' : serviceRows.length > 0 ? 'warn' : 'good'}
-          onClick={() => document.getElementById('service-due')?.scrollIntoView({ block: 'start' })}
+          onClick={() => scrollToInPage(document.getElementById('service-due'))}
         />
       </div>
 
@@ -366,6 +369,7 @@ export default function WorkshopPage() {
           <PeriodFilter filter={filter} />
         </div>
       </div>
+      <RecordsNotice kind="fleet" period={period} recordsStart={recordsStart} className="mb-4" />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <StatTile
           label={tr(m.tileMaintenanceSpend)}

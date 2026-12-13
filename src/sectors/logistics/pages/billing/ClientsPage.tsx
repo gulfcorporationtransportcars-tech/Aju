@@ -40,6 +40,7 @@ import {
   type Client,
   type ClientBalance,
   type Trip,
+  type TripStatus,
 } from '@/sectors/logistics/data';
 import { AmountRows, DateText } from './components/bits';
 import { ClientFormDrawer } from './components/ClientFormDrawer';
@@ -113,6 +114,11 @@ const t = defineMessages({
   csvOverdue: { en: 'Overdue', ar: 'المتأخر' },
 });
 
+/** Statuses of a shipment that has left the shipper: dispatched, on the road or delivered. */
+const SHIPPED: ReadonlySet<TripStatus> = new Set<TripStatus>(['dispatched', 'in_transit', 'at_checkpoint', 'delivered']);
+/** When a shipment left: its dispatch, or the planned pickup for a record without one. */
+const shippedAt = (trip: Trip): string => trip.dispatchedAt ?? trip.pickupAt;
+
 interface ClientRow {
   client: Client;
   balance: ClientBalance | null;
@@ -137,11 +143,12 @@ export default function ClientsPage() {
   const [deactivating, setDeactivating] = useState<Client | null>(null);
 
   const rows = useMemo<ClientRow[]>(() => {
+    // The last shipment that actually left: a booking for tomorrow, or one later cancelled, is not a shipment.
     const lastTrip = new Map<string, Trip>();
     for (const trip of data.trips) {
-      if (trip.status === 'cancelled') continue;
+      if (!SHIPPED.has(trip.status)) continue;
       const current = lastTrip.get(trip.clientId);
-      if (!current || trip.pickupAt > current.pickupAt) lastTrip.set(trip.clientId, trip);
+      if (!current || shippedAt(trip) > shippedAt(current)) lastTrip.set(trip.clientId, trip);
     }
     return data.clients
       .map((client) => ({
@@ -272,7 +279,7 @@ export default function ClientsPage() {
       cell: (row) =>
         row.lastTrip ? (
           <span className="flex flex-col">
-            <DateText value={toOmanDate(row.lastTrip.pickupAt)} />
+            <DateText value={toOmanDate(shippedAt(row.lastTrip))} />
             <Link to={path(`trips/${row.lastTrip.id}`)} className="num text-xs text-accent-ink underline-offset-2 hover:underline">
               {row.lastTrip.waybillNo}
             </Link>
@@ -280,7 +287,7 @@ export default function ClientsPage() {
         ) : (
           <span className="text-ink-3">{tr(t.noShipment)}</span>
         ),
-      sortValue: (row) => row.lastTrip?.pickupAt ?? '',
+      sortValue: (row) => (row.lastTrip ? shippedAt(row.lastTrip) : ''),
     },
     ...(canBill
       ? ([
@@ -403,7 +410,7 @@ export default function ClientsPage() {
             row.client.email,
             L(row.client, 'address'),
             ...(canBill ? [row.client.paymentTermsDays, csvAmount(row.client.creditLimit), csvAmount(row.balance?.balance ?? 0), csvAmount(row.balance?.overdue ?? 0)] : []),
-            row.lastTrip ? toOmanDate(row.lastTrip.pickupAt) : '',
+            row.lastTrip ? toOmanDate(shippedAt(row.lastTrip)) : '',
             tr(row.client.active ? common.active : common.inactive),
           ],
         }}
@@ -497,7 +504,7 @@ export default function ClientsPage() {
                     label: tr(t.lastShipment),
                     value: viewing.lastTrip ? (
                       <Link to={path(`trips/${viewing.lastTrip.id}`)} className="text-accent-ink underline-offset-2 hover:underline">
-                        <span className="num">{viewing.lastTrip.waybillNo}</span> <DateText value={toOmanDate(viewing.lastTrip.pickupAt)} className="font-normal text-ink-2" />
+                        <span className="num">{viewing.lastTrip.waybillNo}</span> <DateText value={toOmanDate(shippedAt(viewing.lastTrip))} className="font-normal text-ink-2" />
                       </Link>
                     ) : (
                       tr(t.noShipment)

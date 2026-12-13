@@ -72,6 +72,25 @@ export function periodFor(key: PeriodKey, today: ISODate, custom: { from: ISODat
   }
 }
 
+/**
+ * The report period a fleet screen opens on: the last 90 days once the fill-ups and job cards on record reach
+ * that far back, otherwise the last 30 days, so the first view is never a "90-day" figure made of 30 days.
+ */
+export function defaultFleetPeriod(recordsStart: ISODate | null, today: ISODate): PeriodKey {
+  return recordsStart && recordsStart <= lastDays(90, today).from ? 'last_90' : 'last_30';
+}
+
+/**
+ * Which ends of a calendar month a report window cuts: `from` when the window starts after the 1st, `to` when
+ * it ends before the last day. A chart labels such a month as partial ("Nov 2026 (from 13 Nov)") rather than
+ * setting 18 days of spend beside a full month of the ledger.
+ */
+export function partialMonth(month: string, window: Period): { from: ISODate | null; to: ISODate | null } {
+  const first = `${month.slice(0, 7)}-01`;
+  const last = endOfMonth(first);
+  return { from: window.from > first && window.from <= last ? window.from : null, to: window.to < last && window.to >= first ? window.to : null };
+}
+
 /** `YYYY-MM` keys from one month to another, both included. */
 export function monthsBetween(fromKey: string, toKey: string): string[] {
   const months: string[] = [];

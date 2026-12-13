@@ -4,11 +4,11 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { SearchX, Trash2, TriangleAlert } from 'lucide-react';
+import { Trash2, TriangleAlert } from 'lucide-react';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
-import { Badge, Button, DataTable, EmptyState, IconButton, matchesSearch, Money, SearchInput, type Column } from '@/core/ui';
+import { Badge, DataTable, IconButton, Money, type Column } from '@/core/ui';
 import { terms, useLogistics } from '@/sectors/logistics/data';
 import { csvMoney, type FuelRow } from '../lib';
 import { m } from '../messages';
@@ -62,31 +62,28 @@ export interface FuelTableProps {
   pageSize?: number;
 }
 
+/** Litres, cost and the measured km/L of the fills on show (the footer follows the search box). */
+function fuelTotals(rows: readonly FuelRow[]): { litres: number; cost: number; kmPerLitre: number | null } {
+  let litres = 0;
+  let cost = 0;
+  let km = 0;
+  let measuredLitres = 0;
+  for (const { fill } of rows) {
+    litres += fill.log.litres;
+    cost += fill.log.cost;
+    if (fill.kmPerLitre !== null && fill.km !== null && fill.litres !== null) {
+      km += fill.km;
+      measuredLitres += fill.litres;
+    }
+  }
+  return { litres: Math.round(litres * 100) / 100, cost, kmPerLitre: measuredLitres > 0 ? km / measuredLitres : null };
+}
+
 export function FuelTable({ rows, actions, canManage, showVehicle = false, toolbar, empty, csvName, bare, pageSize = 15 }: FuelTableProps) {
   const { tr, L, num, pct, date, amount } = useI18n();
   const { path } = useWorkspace();
   const { remove } = actions;
 
-  // The search is applied here rather than inside the table, so the totals always match the rows on show.
-  const [query, setQuery] = useState('');
-  const searching = query.trim() !== '';
-  const visible = useMemo(() => (searching ? rows.filter((row) => matchesSearch(row.searchText, query)) : rows), [rows, query, searching]);
-
-  const totals = useMemo(() => {
-    let litres = 0;
-    let cost = 0;
-    let km = 0;
-    let measuredLitres = 0;
-    for (const { fill } of visible) {
-      litres += fill.log.litres;
-      cost += fill.log.cost;
-      if (fill.kmPerLitre !== null && fill.km !== null && fill.litres !== null) {
-        km += fill.km;
-        measuredLitres += fill.litres;
-      }
-    }
-    return { litres: Math.round(litres * 100) / 100, cost, kmPerLitre: measuredLitres > 0 ? km / measuredLitres : null };
-  }, [visible]);
 
   const columns = useMemo<Column<FuelRow>[]>(() => {
     const decimals = (value: number) => (value % 1 ? 1 : 0);
@@ -165,7 +162,7 @@ export function FuelTable({ rows, actions, canManage, showVehicle = false, toolb
           </span>
         ),
         sortValue: ({ fill }) => fill.log.litres,
-        footer: <span className="num">{num(totals.litres, 2)}</span>,
+        footer: (shown) => <span className="num">{num(fuelTotals(shown).litres, 2)}</span>,
       },
       {
         key: 'cost',
@@ -178,7 +175,7 @@ export function FuelTable({ rows, actions, canManage, showVehicle = false, toolb
           </span>
         ),
         sortValue: ({ fill }) => fill.log.cost,
-        footer: <Money value={totals.cost} plain />,
+        footer: (shown) => <Money value={fuelTotals(shown).cost} plain />,
       },
       {
         key: 'odometer',
@@ -207,7 +204,10 @@ export function FuelTable({ rows, actions, canManage, showVehicle = false, toolb
             <span className="text-ink-3">—</span>
           ),
         sortValue: ({ fill }) => fill.kmPerLitre,
-        footer: totals.kmPerLitre !== null ? <span className="num">{num(totals.kmPerLitre, 2)}</span> : '—',
+        footer: (shown) => {
+          const { kmPerLitre } = fuelTotals(shown);
+          return kmPerLitre !== null ? <span className="num">{num(kmPerLitre, 2)}</span> : '—';
+        },
       },
       {
         key: 'alert',
@@ -237,38 +237,20 @@ export function FuelTable({ rows, actions, canManage, showVehicle = false, toolb
       });
     }
     return list;
-  }, [tr, L, num, pct, date, amount, path, showVehicle, canManage, remove, totals]);
+  }, [tr, L, num, pct, date, amount, path, showVehicle, canManage, remove]);
 
   return (
     <DataTable
       caption={tr(m.fuelTitle)}
-      rows={visible}
+      rows={rows}
       rowKey={(row) => row.fill.log.id}
       columns={columns}
       bare={bare}
       pageSize={pageSize}
       rowClassName={(row) => (row.fill.alert ? 'bg-warn-soft/40' : undefined)}
-      toolbar={
-        <>
-          <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchFuel)} aria-label={tr(m.searchFuel)} className="w-full sm:w-72" />
-          {toolbar}
-        </>
-      }
-      empty={
-        searching ? (
-          <EmptyState
-            icon={SearchX}
-            title={tr(common.noResults)}
-            action={
-              <Button size="sm" onClick={() => setQuery('')}>
-                {tr(common.clear)}
-              </Button>
-            }
-          />
-        ) : (
-          empty
-        )
-      }
+      search={{ placeholder: tr(m.searchFuel), text: (row) => row.searchText }}
+      toolbar={toolbar}
+      empty={empty}
       csv={{
         filename: `${csvName}.csv`,
         headers: [

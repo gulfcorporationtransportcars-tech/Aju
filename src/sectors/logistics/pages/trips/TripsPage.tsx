@@ -6,7 +6,7 @@
 import { useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Clock, Columns3, List, Plus, Route, SlidersHorizontal } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDisclosure, useNow } from '@/core/lib/hooks';
@@ -144,7 +144,32 @@ export default function TripsPage() {
         align: 'end',
         cell: ({ trip }) => formatQuantity(trip.cargo.weightTons),
         sortValue: ({ trip }) => trip.cargo.weightTons,
-        footer: formatQuantity(filtered.reduce((sum, { trip }) => sum + (trip.status === 'cancelled' ? 0 : trip.cargo.weightTons), 0)),
+        // The rows shown (filters and search box): what was or will be carried, with cancelled loads named apart.
+        footer: (shown) => {
+          let carried = 0;
+          let cancelled = 0;
+          let live = 0;
+          for (const { trip } of shown) {
+            if (trip.status === 'cancelled') cancelled += trip.cargo.weightTons;
+            else {
+              carried += trip.cargo.weightTons;
+              live += 1;
+            }
+          }
+          const onlyCancelled = live === 0 && cancelled > 0;
+          return (
+            <span className="inline-flex flex-col items-end" data-testid="trips-weight-total">
+              <span className="num">{formatQuantity(onlyCancelled ? cancelled : carried)}</span>
+              <span className="text-[12px] font-normal whitespace-nowrap text-ink-2">
+                {onlyCancelled
+                  ? tr(m.weightTotalCancelled)
+                  : cancelled > 0
+                    ? tr(m.weightTotalWithoutCancelled, { t: ltr(formatQuantity(cancelled)) })
+                    : tr(m.weightTotal)}
+              </span>
+            </span>
+          );
+        },
         hideBelow: 'lg',
       },
       {
@@ -199,7 +224,7 @@ export default function TripsPage() {
         cell: ({ trip }) => <TripMenu trip={trip} actions={actions} canOperate={canOperate} />,
       },
     ],
-    [tr, L, lang, dayTime, filtered, now, actions, canOperate],
+    [tr, L, lang, dayTime, now, actions, canOperate],
   );
 
   const newShipment = canOperate ? (

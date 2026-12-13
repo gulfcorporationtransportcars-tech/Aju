@@ -11,6 +11,7 @@ import { useVat } from '@/core/settings';
 import type { Baisa } from '@/core/types';
 import { Alert, Button, Field, Modal, Money, MoneyInput, useToast } from '@/core/ui';
 import { errorMessage, terms, tripMargin, updateTripCosts, useLogisticsQuery, type Trip, type TripCostsPatch } from '@/sectors/logistics/data';
+import { wholeCode } from '../lib';
 import { m } from '../messages';
 import { AmountRows } from './AmountRows';
 
@@ -58,7 +59,7 @@ export function CostsDialog({ trip, open, onClose }: { trip: Trip; open: boolean
       setError(tr(errorMessage(result.error)));
       return;
     }
-    toast.success(tr(m.costsSaved, { waybill: trip.waybillNo }));
+    toast.success(tr(m.costsSaved, { waybill: wholeCode(trip.waybillNo) }));
     onClose();
   };
 

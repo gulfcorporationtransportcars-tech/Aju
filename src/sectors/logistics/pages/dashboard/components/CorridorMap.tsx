@@ -538,13 +538,13 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                           {/* The estimate comes from the route and the progress so far; the promise is what the client was told. */}
                           {marker.row.eta ? (
                             <div className="flex items-baseline justify-between gap-3 py-1.5" data-testid="map-popover-eta">
-                              <dt className="shrink-0 text-ink-2">{tr(terms.eta)}</dt>
-                              <dd className="min-w-0 text-end text-ink">{dateTime(marker.row.eta)}</dd>
+                              <dt className="min-w-0 text-ink-2">{tr(terms.eta)}</dt>
+                              <dd className="shrink-0 text-end whitespace-nowrap text-ink">{dateTime(marker.row.eta)}</dd>
                             </div>
                           ) : null}
                           <div className="flex items-baseline justify-between gap-3 py-1.5" data-testid="map-popover-promised">
-                            <dt className="shrink-0 text-ink-2">{tr(terms.promisedDelivery)}</dt>
-                            <dd className={cn('min-w-0 text-end', delayed ? 'font-medium text-bad' : 'text-ink')}>{dateTime(trip.promisedDeliveryAt)}</dd>
+                            <dt className="min-w-0 text-ink-2">{tr(terms.promisedDelivery)}</dt>
+                            <dd className={cn('shrink-0 text-end whitespace-nowrap', delayed ? 'font-medium text-bad' : 'text-ink')}>{dateTime(trip.promisedDeliveryAt)}</dd>
                           </div>
                         </dl>
                         <div className="mt-2 text-[13px] text-ink-2">

@@ -7,10 +7,10 @@ import { useState, type FormEvent } from 'react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import type { ISODate } from '@/core/types';
-import { Alert, Button, DateInput, Field, Input, Modal, Select, SignaturePad, Textarea, useToast } from '@/core/ui';
+import type { ISODateTime } from '@/core/types';
+import { Alert, Button, DateTimeInput, Field, Input, Modal, Select, SignaturePad, Textarea, useToast } from '@/core/ui';
 import { errorMessage, POD_CONDITIONS, podCondition, recordPod, terms, tripAction, type PodCondition, type Trip } from '@/sectors/logistics/data';
-import { fromLocalParts, shrinkSignature, toLocalParts } from '../lib';
+import { shrinkSignature, wholeCode } from '../lib';
 import { m } from '../messages';
 import { RouteLabel } from './TripBits';
 
@@ -19,14 +19,14 @@ const FORM_ID = 'trip-pod-form';
 const FUTURE_TOLERANCE_MS = 5 * 60_000;
 
 export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; onClose: () => void }) {
-  const { tr, L, dateTime } = useI18n();
+  const { tr, L, dateTime, lang } = useI18n();
   const toast = useToast();
   const [openedAt] = useState(() => Date.now());
   const [receiverName, setReceiverName] = useState('');
   const [receiverId, setReceiverId] = useState('');
   const [receiverPhone, setReceiverPhone] = useState('');
-  const [receivedDate, setReceivedDate] = useState<ISODate | ''>(() => toLocalParts(openedAt).date);
-  const [receivedTime, setReceivedTime] = useState(() => toLocalParts(openedAt).time);
+  /** Entered in Oman time to the minute: the minute the dialog opened until changed. */
+  const [typedAt, setTypedAt] = useState<ISODateTime | ''>(() => new Date(Math.floor(openedAt / 60_000) * 60_000).toISOString());
   /** Until the time is edited the delivery is stamped "now" by the store, not at the minute the dialog opened. */
   const [timeEdited, setTimeEdited] = useState(false);
   const [condition, setCondition] = useState<PodCondition>('good');
@@ -39,7 +39,6 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
 
   const lastStep = trip.statusHistory[trip.statusHistory.length - 1];
   const lastStepMs = lastStep ? Date.parse(lastStep.at) : null;
-  const typedAt = fromLocalParts(receivedDate, receivedTime);
   const typedMs = typedAt ? Date.parse(typedAt) : NaN;
   // The inputs carry minutes, the status log carries seconds: a time in the same minute as the last step means "right after it".
   const receivedMs = lastStepMs !== null && typedMs < lastStepMs && lastStepMs - typedMs < 60_000 ? lastStepMs : typedMs;
@@ -69,7 +68,7 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
         setError(tr(errorMessage(result.error)));
         return;
       }
-      toast.success(tr(m.podSaved, { waybill: trip.waybillNo }), { description: tr(m.podSavedDetail) });
+      toast.success(tr(m.podSaved, { waybill: wholeCode(trip.waybillNo) }), { description: tr(m.podSavedDetail) });
       onClose();
     } finally {
       setSaving(false);
@@ -138,33 +137,30 @@ export function PodDialog({ trip, open, onClose }: { trip: Trip; open: boolean; 
               options={POD_CONDITIONS.map((value) => ({ value, label: tr(podCondition[value]) }))}
             />
           </Field>
-          <Field
-            label={tr(m.receivedDate)}
-            error={timeInvalid ? tr(errorMessage('invalid_received_at')) : undefined}
-            hint={lastStep ? tr(m.lastStepAt, { time: dateTime(lastStep.at) }) : undefined}
-          >
-            <DateInput
-              value={receivedDate}
-              max={todayISO()}
-              onChange={(value) => {
-                setReceivedDate(value);
-                setTimeEdited(true);
-              }}
-            />
-          </Field>
-          <Field label={tr(m.receivedTime)} hint={tr(m.omanTimeHint)}>
-            <Input
-              type="time"
-              value={receivedTime}
-              invalid={timeInvalid}
-              ltr
-              onChange={(event) => {
-                setReceivedTime(event.target.value);
-                setTimeEdited(true);
-              }}
-            />
-          </Field>
         </div>
+        <Field
+          label={tr(m.receivedAt)}
+          error={timeInvalid ? tr(errorMessage('invalid_received_at')) : undefined}
+          hint={
+            <>
+              {tr(m.omanTimeHint)}
+              {lastStep ? <>{lang === 'ar' ? '، ' : ', '}{tr(m.lastStepAt, { time: dateTime(lastStep.at) })}</> : null}
+            </>
+          }
+        >
+          {/* Date and 24-hour time in one control: never later than today, never before the last recorded step. */}
+          <DateTimeInput
+            label={tr(m.receivedAt)}
+            value={typedAt}
+            max={todayISO()}
+            invalid={timeInvalid}
+            className="sm:max-w-md"
+            onChange={(value) => {
+              setTypedAt(value);
+              setTimeEdited(true);
+            }}
+          />
+        </Field>
         <Field
           label={tr(m.remarks)}
           required={condition !== 'good'}

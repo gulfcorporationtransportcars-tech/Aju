@@ -8,6 +8,7 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useI18n } from '@/core/i18n';
 import { ConfirmDialog, useToast } from '@/core/ui';
 import { errorMessage, unassignTrip, useLogistics, type Trip, type TripAction } from '@/sectors/logistics/data';
+import { wholeCode } from '../lib';
 import { m } from '../messages';
 import { AdvanceDialog } from './AdvanceDialog';
 import { AssignDialog } from './AssignDialog';
@@ -42,7 +43,7 @@ export function useTripActions(): TripActionsApi {
     const removeAssignment = () => {
       const result = unassignTrip(trip.id);
       close();
-      if (result.ok) toast.success(tr(m.assignmentRemoved, { waybill: trip.waybillNo }));
+      if (result.ok) toast.success(tr(m.assignmentRemoved, { waybill: wholeCode(trip.waybillNo) }));
       else toast.error(tr(errorMessage(result.error)));
     };
     switch (kind) {

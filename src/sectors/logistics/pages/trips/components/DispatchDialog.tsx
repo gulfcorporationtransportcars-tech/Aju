@@ -7,7 +7,7 @@
  * manager's approval PIN at the dispatcher's desk.
  */
 import { useState, type FormEvent } from 'react';
-import { ShieldAlert, ShieldCheck } from 'lucide-react';
+import { CalendarClock, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { approvalPinLockSecondsRemaining } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -28,12 +28,14 @@ import {
   type Trip,
 } from '@/sectors/logistics/data';
 import { useTripPermissions } from '../hooks';
-import { formatQuantity } from '../lib';
+import { formatQuantity, wholeCode } from '../lib';
 import { m } from '../messages';
 import { IssueList } from './IssueList';
 import { Plate, RouteLabel } from './TripBits';
 
 const FORM_ID = 'trip-dispatch-form';
+/** Dispatching this far ahead of the planned pickup is unusual enough to say what it means for the record. */
+const EARLY_DISPATCH_MS = 60 * 60_000;
 
 /** Issues fixed by renewing a document (rather than by choosing another truck or driver). */
 const DOCUMENT_CODES: ReadonlySet<DispatchIssueCode> = new Set([
@@ -58,10 +60,12 @@ export function DispatchDialog({
   /** Switch to the assignment dialog (offered when the checklist blocks the dispatch). */
   onChangeAssignment: () => void;
 }) {
-  const { tr, L } = useI18n();
+  const { tr, L, dateTime } = useI18n();
   const toast = useToast();
   const { path } = useWorkspace();
   const { canApprove } = useTripPermissions();
+  const [openedAt] = useState(() => Date.now());
+  const early = Date.parse(trip.pickupAt) - openedAt > EARLY_DISPATCH_MS;
   const readiness = useLogisticsQuery((data) => dispatchReadiness(data, trip), [trip]);
   const { truck, trailer, driver } = useLogisticsQuery((data) => tripResources(data, trip), [trip]);
   const [note, setNote] = useState('');
@@ -80,7 +84,7 @@ export function DispatchDialog({
       setError(tr(errorMessage(result.error)));
       return;
     }
-    toast.success(tr(overridden ? m.tripDispatchedOverride : m.tripDispatched, { waybill: trip.waybillNo }));
+    toast.success(tr(overridden ? m.tripDispatchedOverride : m.tripDispatched, { waybill: wholeCode(trip.waybillNo) }));
     onClose();
   };
 
@@ -193,6 +197,12 @@ export function DispatchDialog({
               ) : null}
             </section>
           )}
+
+          {!blocked && early ? (
+            <Alert tone="warn" icon={CalendarClock} title={tr(m.earlyDispatchTitle, { time: dateTime(trip.pickupAt) })}>
+              <span data-testid="early-dispatch-note">{tr(m.earlyDispatchBody)}</span>
+            </Alert>
+          ) : null}
 
           {!blocked ? (
             <Field label={tr(m.dispatchNote)} hint={tr(m.optionalNoteHint)}>

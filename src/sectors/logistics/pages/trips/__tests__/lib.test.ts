@@ -1,18 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { toOmanDate } from '@/core/date';
 import { seedLogisticsData, type Trip } from '@/sectors/logistics/data';
+import { clearDraft, readDraft, tripDraftKey, writeDraft } from '../draft';
 import {
   activeFilterCount,
   buildTripRows,
   filterTripRows,
   formatQuantity,
-  fromLocalParts,
   lastEnteredAt,
   lastPipelineStatus,
   NO_FILTERS,
   placeName,
   roundUpMinutes,
   shortPlaceName,
-  toLocalParts,
 } from '../lib';
 
 const NOW = Date.parse('2026-12-13T08:00:00.000Z');
@@ -36,32 +36,42 @@ describe('places', () => {
   });
 });
 
-describe('Oman-local date and time inputs', () => {
-  it('splits an instant into the Oman calendar date and HH:MM', () => {
-    expect(toLocalParts('2026-12-12T20:30:00.000Z')).toEqual({ date: '2026-12-13', time: '00:30' });
-    expect(toLocalParts('2026-12-13T09:05:00.000Z')).toEqual({ date: '2026-12-13', time: '13:05' });
-    expect(toLocalParts('not a date')).toEqual({ date: '', time: '' });
-  });
-
-  it('joins a date and a time back to the same instant', () => {
-    expect(fromLocalParts('2026-12-13', '00:30')).toBe('2026-12-12T20:30:00.000Z');
-    const instant = '2026-06-01T03:45:00.000Z';
-    const parts = toLocalParts(instant);
-    expect(fromLocalParts(parts.date, parts.time)).toBe(instant);
-  });
-
-  it('returns null while either part is missing or malformed', () => {
-    expect(fromLocalParts('', '08:00')).toBeNull();
-    expect(fromLocalParts('2026-12-13', '')).toBeNull();
-    expect(fromLocalParts('2026-12-13', '24:00')).toBeNull();
-    expect(fromLocalParts('2026-12-13', '08:60')).toBeNull();
-    expect(fromLocalParts('13/12/2026', '08:00')).toBeNull();
-  });
-
+describe('times', () => {
   it('rounds an instant up to the next step', () => {
     const base = Date.parse('2026-12-13T08:01:00.000Z');
     expect(new Date(roundUpMinutes(base, 15)).toISOString()).toBe('2026-12-13T08:15:00.000Z');
     expect(new Date(roundUpMinutes(Date.parse('2026-12-13T08:15:00.000Z'), 15)).toISOString()).toBe('2026-12-13T08:15:00.000Z');
+  });
+});
+
+describe('new-shipment draft', () => {
+  interface Form {
+    clientId: string | null;
+    pickupAt: string;
+  }
+  const isForm = (value: unknown): value is Form => !!value && typeof value === 'object' && 'clientId' in value && typeof (value as Form).pickupAt === 'string';
+  const key = tripDraftKey('usr_dispatcher');
+  afterEach(() => clearDraft(key));
+
+  it('is kept per person and comes back as it was saved', () => {
+    expect(key).toBe('darwas:v1:logistics:trip-draft:usr_dispatcher');
+    expect(tripDraftKey(null)).toBeNull();
+    expect(readDraft(key, isForm)).toBeNull();
+    writeDraft(key, { clientId: 'cli_1', pickupAt: '2026-12-13T05:00:00.000Z' }, NOW);
+    expect(readDraft(key, isForm)).toEqual({ state: { clientId: 'cli_1', pickupAt: '2026-12-13T05:00:00.000Z' }, savedAt: new Date(NOW).toISOString() });
+    // Another person in the same window has a draft of their own.
+    expect(readDraft(tripDraftKey('usr_manager'), isForm)).toBeNull();
+    clearDraft(key);
+    expect(readDraft(key, isForm)).toBeNull();
+  });
+
+  it('ignores a damaged draft, one of another shape and one of an older version', () => {
+    sessionStorage.setItem(key!, '{not json');
+    expect(readDraft(key, isForm)).toBeNull();
+    sessionStorage.setItem(key!, JSON.stringify({ v: 1, savedAt: new Date(NOW).toISOString(), state: { pickupDate: '2026-12-13' } }));
+    expect(readDraft(key, isForm)).toBeNull();
+    sessionStorage.setItem(key!, JSON.stringify({ v: 0, savedAt: new Date(NOW).toISOString(), state: { clientId: null, pickupAt: '' } }));
+    expect(readDraft(key, isForm)).toBeNull();
   });
 });
 
@@ -94,10 +104,10 @@ describe('trip rows and filters', () => {
     const byRoute = filterTripRows(rows, { ...NO_FILTERS, originId: sample.originId, destinationId: sample.destinationId }, NOW);
     expect(byRoute.length).toBeGreaterThan(0);
     expect(byRoute.every((row) => row.trip.originId === sample.originId && row.trip.destinationId === sample.destinationId)).toBe(true);
-    const day = toLocalParts(sample.pickupAt).date;
+    const day = toOmanDate(sample.pickupAt);
     const onDay = filterTripRows(rows, { ...NO_FILTERS, from: day, to: day }, NOW);
     expect(onDay.some((row) => row.trip.id === sample.id)).toBe(true);
-    expect(onDay.every((row) => toLocalParts(row.trip.pickupAt).date === day)).toBe(true);
+    expect(onDay.every((row) => toOmanDate(row.trip.pickupAt) === day)).toBe(true);
     expect(activeFilterCount({ ...NO_FILTERS, clientId: 'x', from: day, delayedOnly: true })).toBe(3);
   });
 

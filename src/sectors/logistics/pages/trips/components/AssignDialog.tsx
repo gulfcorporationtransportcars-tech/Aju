@@ -4,6 +4,7 @@ import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { Alert, Button, Modal, useToast } from '@/core/ui';
 import { assignTrip, defaultDriverAllowance, errorMessage, getLogistics, tripAction, useLogistics, type Trip } from '@/sectors/logistics/data';
+import { wholeCode } from '../lib';
 import { m } from '../messages';
 import { AssignmentFields, checkAssignment, type AssignmentValue } from './AssignmentFields';
 import { RouteLabel } from './TripBits';
@@ -52,7 +53,7 @@ export function AssignDialog({ trip, open, onClose }: { trip: Trip; open: boolea
       setError(tr(errorMessage(result.error)));
       return;
     }
-    toast.success(tr(m.assignmentSaved, { waybill: trip.waybillNo }), blocking.length ? { description: tr(m.assignmentSavedWithIssues) } : undefined);
+    toast.success(tr(m.assignmentSaved, { waybill: wholeCode(trip.waybillNo) }), blocking.length ? { description: tr(m.assignmentSavedWithIssues) } : undefined);
     onClose();
   };
 

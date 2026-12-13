@@ -3,6 +3,7 @@ import { defineMessages } from '@/core/i18n';
 
 export const m = defineMessages({
   /* Regions and steps */
+  pageTitle: { en: 'Point of sale', ar: 'نقطة البيع' },
   steps: { en: 'Point-of-sale steps', ar: 'خطوات نقطة البيع' },
   stepOrder: { en: 'Order', ar: 'الطلب' },
   stepMenu: { en: 'Menu', ar: 'القائمة' },

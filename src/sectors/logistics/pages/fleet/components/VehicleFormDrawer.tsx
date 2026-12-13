@@ -9,6 +9,7 @@ import { currentFiscalYear, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { uid } from '@/core/lib/ids';
+import { scrollToInPage } from '@/core/lib/scroll';
 import type { ISODate } from '@/core/types';
 import { Alert, BilingualInput, Button, Combobox, DateInput, Drawer, Field, IconButton, Input, NumberInput, Select, useToast } from '@/core/ui';
 import {
@@ -188,7 +189,7 @@ export function VehicleFormDrawer({ open, onClose, vehicle, onSaved }: VehicleFo
         });
     if (!result.ok) {
       setRefusal(result.error);
-      if (!ERROR_FIELD[result.error]) requestAnimationFrame(() => alertRef.current?.scrollIntoView({ block: 'nearest' }));
+      if (!ERROR_FIELD[result.error]) requestAnimationFrame(() => scrollToInPage(alertRef.current));
       return;
     }
     toast.success(tr(editing ? m.vehicleUpdated : m.vehicleAdded, { plate: L(result.value, 'plate') }));

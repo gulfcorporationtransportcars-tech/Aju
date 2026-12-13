@@ -2,7 +2,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Wrench } from 'lucide-react';
 import { ShareBar } from '@/core/charts';
-import { todayISO } from '@/core/date';
+import { arabicDays, daysBetween, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Button, KeyValue, Money, Panel, ProgressBar } from '@/core/ui';
@@ -21,6 +21,7 @@ import {
   vehicleType,
   type Vehicle,
 } from '@/sectors/logistics/data';
+import { useRecordsStart } from '@/sectors/logistics/shared';
 import { RouteLabel, TripStatusBadge, useServiceText } from '../components/bits';
 import type { JobActions } from '../components/JobActions';
 import { serviceProgressPct } from '../lib';
@@ -28,6 +29,7 @@ import { m } from '../messages';
 
 export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle: Vehicle; canManage: boolean; canSeeCosts: boolean; jobs: JobActions }) {
   const { tr, L, lang, num, date, dateTime, money } = useI18n();
+  const dayCount = (count: number) => (lang === 'ar' ? arabicDays(count) : count === 1 ? tr(m.oneDay) : tr(m.dayCount, { n: count }));
   const { path } = useWorkspace();
   const serviceText = useServiceText();
   const today = todayISO();
@@ -38,6 +40,10 @@ export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle
   const drivers = useLogistics((state) => state.drivers);
   const costs = useLogisticsQuery((data) => vehicleCostSummary(data, vehicle.id, lastDays(90, today), today), [vehicle.id, today]);
   const consumption = useLogisticsQuery((data) => fuelEfficiency(data, vehicle.id, lastDays(90, today)), [vehicle.id, today]);
+  // Fill-ups and job cards may reach back less than 90 days: then the panel says since when it counts.
+  const recordsStart = useRecordsStart('fleet');
+  const shortRecord = recordsStart !== null && recordsStart > lastDays(90, today).from;
+  const recordedDays = recordsStart ? daysBetween(recordsStart, today) + 1 : 0;
 
   // The trip the vehicle is out on, else the one it ran most recently (cancelled trips aside).
   const current = trips.find((trip) => trip.status === 'dispatched' || trip.status === 'in_transit' || trip.status === 'at_checkpoint');
@@ -179,7 +185,7 @@ export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle
       </Panel>
 
       {canSeeCosts ? (
-        <Panel title={tr(m.costs90Title)}>
+        <Panel title={shortRecord && recordsStart ? tr(m.costsRecordedTitle, { date: date(recordsStart) }) : tr(m.costs90Title)}>
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div>
               <p className="text-[13px] text-ink-2">{tr(m.costRunning)}</p>
@@ -222,7 +228,10 @@ export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle
               { label: tr(m.costTrips), value: <span className="num">{costs.trips}</span> },
             ]}
           />
-          <p className="mt-4 text-[13px] text-ink-2">{tr(m.costsNote)}</p>
+          <p className="mt-4 text-[13px] text-ink-2">
+            {tr(m.costsNote)}
+            {shortRecord && recordsStart ? <> {tr(m.costsRecordedNote, { date: date(recordsStart), days: dayCount(recordedDays) })}</> : null}
+          </p>
         </Panel>
       ) : null}
     </div>

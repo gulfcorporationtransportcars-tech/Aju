@@ -25,6 +25,7 @@ import {
   useLogistics,
   vehicleType,
 } from '@/sectors/logistics/data';
+import { formatRate } from '@/sectors/logistics/shared';
 import { formatQuantity } from '../lib';
 import { AmountRows } from './bits';
 
@@ -74,7 +75,7 @@ const t = defineMessages({
   verdictThin: { en: 'Thin margin', ar: 'هامش ضعيف' },
   verdictHealthy: { en: 'Healthy margin', ar: 'هامش جيد' },
   fuelEstimate: { en: 'Fuel estimate', ar: 'تقدير الوقود' },
-  fuelNote: { en: '{litres} L at {price} per litre ({kmpl} km/L)', ar: '{litres} لتر بسعر {price} للتر ({kmpl} كم/لتر)' },
+  fuelNote: { en: 'About {litres} L at {price} per litre ({kmpl} km/L)', ar: 'نحو {litres} لتر بسعر {price} للتر ({kmpl} كم/لتر)' },
   maintenanceNote: { en: '{km} km at {rate} per km, fleet average of the last 90 days', ar: '{km} كم بمعدل {rate} للكيلومتر، متوسط الأسطول لآخر 90 يوماً' },
   breakEvenNote: { en: 'Below this charge the trip loses money.', ar: 'دون هذه الأجور تخسر الرحلة.' },
   perUnit: { en: 'Per km and per tonne', ar: 'لكل كيلومتر ولكل طن' },
@@ -183,8 +184,11 @@ export function MarginCalculator() {
     [lang, tr],
   );
 
-  /** A rate in baisa (per litre, per km) as a 3-decimal rial amount with its currency label. */
-  const rate = (baisa: number) => money(roundBaisa(baisa));
+  /**
+   * A rate in baisa (per litre, per km) with four decimals: rounded to three, "78.6 L at OMR 0.250" would not
+   * multiply back to the fuel estimate beside it.
+   */
+  const rate = (baisa: number) => formatRate(baisa, lang);
   const truckFuel = truckId ? context.truckFuel.get(truckId) : undefined;
   const truckHint = !truckId
     ? tr(t.truckHintFleet, { kmpl: num(context.fleetKmPerLitre, 2), price: rate(context.fleetCostPerLitre) })

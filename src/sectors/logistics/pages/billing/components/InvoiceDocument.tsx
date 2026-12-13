@@ -37,9 +37,10 @@ const dash = <span className="doc-num">—</span>;
 /** Keep a figure and its unit together so a row never ends with a stranded "30". */
 const glue = (text: string) => text.replace(/(\d)\s(?=[^\s\d(),،]{1,6}(?:[\s),،.]|$))/gu, '$1 ');
 
+/** Short enough to keep English and Arabic on one line of the facts grid. */
 function termsText(days: number): BiText {
-  if (days <= 0) return { en: 'Due on receipt', ar: 'تُستحق عند الاستلام' };
-  return { en: `Net ${days} days from the invoice date`, ar: `${days} يوماً من تاريخ الفاتورة` };
+  if (days <= 0) return { en: 'Due on receipt', ar: 'عند الاستلام' };
+  return { en: `Net ${days} days`, ar: `خلال ${days} يوماً` };
 }
 
 function stampFor(invoice: Invoice, today: ISODate): BiText | undefined {
@@ -134,7 +135,7 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
       {contract ? num(contract.number) : null}
     </>
   ) : (
-    <Bi en={`${waybillsText(invoice.lines.length, 'en')}, delivered`} ar={`${waybillsText(invoice.lines.length, 'ar')} مسلّمة`} />
+    <Bi en={waybillsText(invoice.lines.length, 'en')} ar={waybillsText(invoice.lines.length, 'ar')} />
   );
 
   const client = invoice.client;

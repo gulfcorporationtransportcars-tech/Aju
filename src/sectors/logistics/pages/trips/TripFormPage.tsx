@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, FileClock, Route } from 'lucide-react';
+import { ArrowLeftRight, FileClock, Route, X } from 'lucide-react';
 import { useCurrentUser } from '@/core/auth';
 import { todayISO, toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
@@ -272,9 +272,19 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
   const vat = useVat();
   const { canSeeFinance } = useTripPermissions();
   const data = useLogistics();
-  const [state, setState] = useState<FormState>(() => (trip ? stateOfTrip(trip) : newState()));
+  const user = useCurrentUser();
+  /** Only a new shipment keeps a draft: an edit starts from the saved trip every time. */
+  const draftKey = trip ? null : tripDraftKey(user?.id);
+  const [restored] = useState(() => readDraft(draftKey, isFormState));
+  const [draftNotice, setDraftNotice] = useState<ISODateTime | null>(() => restored?.savedAt ?? null);
+  const [state, setState] = useState<FormState>(() => (trip ? stateOfTrip(trip) : (restored?.state ?? newState())));
+  /** Something was typed or chosen since the form opened (or since the draft was discarded). */
+  const changed = useRef(false);
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [failure, setFailure] = useState<LogisticsErrorCode | null>(null);
+  /** Set the moment a save starts, so a second click before the page has moved on books nothing twice. */
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
   /** Charges whose text cannot be read as an amount: they would otherwise be saved as "no amount". */
   const [unreadable, setUnreadable] = useState<Partial<Record<ChargeKey, boolean>>>({});
   const flagUnreadable = (key: ChargeKey) => (bad: boolean) => setUnreadable((current) => ({ ...current, [key]: bad }));
@@ -287,25 +297,41 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
 
   const patch = (changes: Partial<FormState>) => {
     setFailure(null);
+    changed.current = true;
     setState((current) => ({ ...current, ...changes }));
+  };
+
+  // Keep the unsaved shipment for this person in this window (nothing is written before the first change).
+  useEffect(() => {
+    if (draftKey && changed.current && !submitting.current) writeDraft(draftKey, state);
+  }, [draftKey, state]);
+
+  const discardDraft = () => {
+    clearDraft(draftKey);
+    changed.current = false;
+    setDraftNotice(null);
+    setTouched({});
+    setFailure(null);
+    setState(newState());
   };
   const touch = (key: FieldKey) => setTouched((current) => (current[key] ? current : { ...current, [key]: true }));
 
   /* ------------------------------- derived -------------------------------- */
 
   const client = state.clientId ? data.clients.find((candidate) => candidate.id === state.clientId) : undefined;
-  const pickupAt = fromLocalParts(state.pickupDate, state.pickupTime);
-  const promisedAt = fromLocalParts(state.promisedDate, state.promisedTime);
+  const pickupAt = state.pickupAt || null;
+  const promisedAt = state.promisedAt || null;
+  const pickupDay = pickupAt ? toOmanDate(pickupAt) : '';
   const contracts = useMemo(
-    () => (state.clientId ? data.contracts.filter((contract) => contract.clientId === state.clientId && isContractActiveOn(contract, state.pickupDate || todayISO())) : []),
-    [data.contracts, state.clientId, state.pickupDate],
+    () => (state.clientId ? data.contracts.filter((contract) => contract.clientId === state.clientId && isContractActiveOn(contract, pickupDay || todayISO())) : []),
+    [data.contracts, state.clientId, pickupDay],
   );
   const underContract = state.contractId !== '';
   const sameEnds = state.originId !== null && state.originId === state.destinationId;
   const route = state.originId && state.destinationId && !sameEnds ? routeBetween(state.originId, state.destinationId) : null;
   const via = (route?.path ?? []).slice(1, -1);
   const stops = state.originId && state.destinationId ? gatedStops(state.originId, state.destinationId) : [];
-  const suggestion = suggestedDelivery(state.pickupDate, state.pickupTime, state.hours);
+  const suggestion = suggestedDelivery(state.pickupAt, state.hours);
 
   const cargo = useMemo<Cargo>(
     () => ({
@@ -407,28 +433,30 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
   const setRoute = (originId: string | null, destinationId: string | null) => {
     const next = originId && destinationId && originId !== destinationId ? routeBetween(originId, destinationId) : null;
     const hours = state.hoursEdited ? state.hours : (next?.hours ?? null);
-    const delivery = state.promisedEdited ? null : suggestedDelivery(state.pickupDate, state.pickupTime, hours);
+    const delivery = state.promisedEdited ? null : suggestedDelivery(state.pickupAt, hours);
     patch({
       originId,
       destinationId,
       distanceKm: state.distanceEdited ? state.distanceKm : (next?.km ?? null),
       hours,
       gateFees: state.gateFeesEdited ? state.gateFees : originId && destinationId ? defaultGateFees(originId, destinationId) : null,
-      ...(delivery ? { promisedDate: delivery.date, promisedTime: delivery.time } : {}),
+      ...(delivery ? { promisedAt: delivery } : {}),
     });
   };
 
-  const setPickup = (pickupDate: ISODate | '', pickupTime: string) => {
-    const delivery = state.promisedEdited ? null : suggestedDelivery(pickupDate, pickupTime, state.hours);
-    patch({ pickupDate, pickupTime, ...(delivery ? { promisedDate: delivery.date, promisedTime: delivery.time } : {}) });
+  const setPickup = (pickupAt: ISODateTime | '') => {
+    const delivery = state.promisedEdited ? null : suggestedDelivery(pickupAt, state.hours);
+    patch({ pickupAt, ...(delivery ? { promisedAt: delivery } : {}) });
   };
 
   const setHours = (hours: number | null) => {
-    const delivery = state.promisedEdited ? null : suggestedDelivery(state.pickupDate, state.pickupTime, hours);
-    patch({ hours, hoursEdited: true, ...(delivery ? { promisedDate: delivery.date, promisedTime: delivery.time } : {}) });
+    const delivery = state.promisedEdited ? null : suggestedDelivery(state.pickupAt, hours);
+    patch({ hours, hoursEdited: true, ...(delivery ? { promisedAt: delivery } : {}) });
   };
 
   const fail = (code: LogisticsErrorCode) => {
+    submitting.current = false;
+    setSaving(false);
     setFailure(code);
     toast.error(tr(errorMessage(code)));
     document.getElementById('workspace-main')?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -436,10 +464,14 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    // A second click (or Enter) while the first save is under way: the waybill is being booked already.
+    if (submitting.current) return;
     if (invalid || !state.clientId || !state.originId || !state.destinationId || !pickupAt || !promisedAt || state.distanceKm === null || state.weightTons === null) {
       setTouched({ client: true, shipperName: true, consigneeName: true, origin: true, destination: true, distance: true, description: true, weight: true, pickup: true, promised: true, charges: true, assignment: true });
       return;
     }
+    submitting.current = true;
+    setSaving(true);
     const cargoInput = {
       description_ar: state.description.ar,
       description_en: state.description.en,
@@ -479,7 +511,8 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
         });
         if (!assigned.ok) assignmentFailed = assigned.error;
       }
-      toast.success(tr(m.shipmentBooked, { waybill: booked.waybillNo }));
+      clearDraft(draftKey);
+      toast.success(tr(m.shipmentBooked, { waybill: wholeCode(booked.waybillNo) }));
       if (assignmentFailed) toast.warn(tr(m.bookedButNotAssigned), { description: tr(errorMessage(assignmentFailed)), durationMs: 9000 });
       navigate(path(`trips/${booked.id}`));
       return;
@@ -520,7 +553,7 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
       const priced = updateTripCosts(trip.id, costs);
       if (!priced.ok) return fail(priced.error);
     }
-    toast.success(tr(m.shipmentUpdated, { waybill: trip.waybillNo }));
+    toast.success(tr(m.shipmentUpdated, { waybill: wholeCode(trip.waybillNo) }));
     navigate(path(`trips/${trip.id}`));
   };
 
@@ -591,6 +624,24 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
           {failure ? (
             <Alert tone="bad" title={tr(m.couldNotSave)}>
               {tr(errorMessage(failure))}
+            </Alert>
+          ) : null}
+
+          {draftNotice ? (
+            <Alert
+              tone="info"
+              icon={FileClock}
+              title={tr(m.draftRestoredTitle)}
+              action={
+                <>
+                  <Button size="sm" onClick={discardDraft} data-testid="trip-draft-discard">
+                    {tr(m.discardDraft)}
+                  </Button>
+                  <IconButton icon={X} size="sm" label={tr(common.close)} onClick={() => setDraftNotice(null)} />
+                </>
+              }
+            >
+              <span data-testid="trip-draft-restored">{tr(m.draftRestoredBody, { time: dateTime(draftNotice) })}</span>
             </Alert>
           ) : null}
 
@@ -754,49 +805,29 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
           </Panel>
 
           <Panel title={tr(m.schedulePanel)} subtitle={tr(m.omanTimeHint)}>
-            <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label={tr(m.pickupDate)} required error={shown('pickup')}>
-                <DateInput
-                  value={state.pickupDate}
-                  disabled={locked}
-                  onChange={(pickupDate) => {
-                    touch('pickup');
-                    setPickup(pickupDate, state.pickupTime);
-                  }}
-                />
-              </Field>
-              <Field label={tr(m.pickupTime)} required>
-                <Input
-                  type="time"
-                  ltr
-                  value={state.pickupTime}
+            {/* One date and 24-hour time each, in Oman time: the kit control gives the instant the store keeps. */}
+            <div className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+              <Field label={tr(terms.pickup)} required error={shown('pickup')} hint={locked ? undefined : tr(m.timeEntryHint)}>
+                <DateTimeInput
+                  label={tr(terms.pickup)}
+                  value={state.pickupAt}
                   disabled={locked}
                   invalid={Boolean(shown('pickup'))}
-                  onChange={(event) => {
+                  onChange={(pickupAt) => {
                     touch('pickup');
-                    setPickup(state.pickupDate, event.target.value);
+                    setPickup(pickupAt);
                   }}
                 />
               </Field>
-              <Field label={tr(m.promisedDate)} required error={shown('promised')}>
-                <DateInput
-                  value={state.promisedDate}
-                  min={state.pickupDate || undefined}
-                  onChange={(promisedDate) => {
-                    touch('promised');
-                    patch({ promisedDate, promisedEdited: true });
-                  }}
-                />
-              </Field>
-              <Field label={tr(m.promisedTime)} required>
-                <Input
-                  type="time"
-                  ltr
-                  value={state.promisedTime}
+              <Field label={tr(terms.promisedDelivery)} required error={shown('promised')}>
+                <DateTimeInput
+                  label={tr(terms.promisedDelivery)}
+                  value={state.promisedAt}
+                  min={pickupDay || undefined}
                   invalid={Boolean(shown('promised'))}
-                  onChange={(event) => {
+                  onChange={(promisedAt) => {
                     touch('promised');
-                    patch({ promisedTime: event.target.value, promisedEdited: true });
+                    patch({ promisedAt, promisedEdited: true });
                   }}
                 />
               </Field>
@@ -805,13 +836,13 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-2">
                 <p>
                   {tr(m.suggestedDelivery, {
-                    time: dateTime(fromLocalParts(suggestion.date, suggestion.time)),
+                    time: dateTime(suggestion),
                     driving: duration((state.hours ?? 0) * 60),
                     handling: duration(HANDLING_HOURS * 60),
                   })}
                 </p>
-                {state.promisedEdited && (state.promisedDate !== suggestion.date || state.promisedTime !== suggestion.time) ? (
-                  <Button size="sm" variant="ghost" onClick={() => patch({ promisedDate: suggestion.date, promisedTime: suggestion.time, promisedEdited: false })}>
+                {state.promisedEdited && state.promisedAt !== suggestion ? (
+                  <Button size="sm" variant="ghost" onClick={() => patch({ promisedAt: suggestion, promisedEdited: false })}>
                     {tr(m.useSuggestedTime)}
                   </Button>
                 ) : null}
@@ -938,10 +969,11 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
           </Panel>
 
           <div className="flex flex-col gap-2">
-            <Button type="submit" variant="primary" size="lg" block disabled={invalid} data-testid="trip-form-submit">
+            <Button type="submit" variant="primary" size="lg" block disabled={invalid} loading={saving} data-testid="trip-form-submit">
               {editing ? tr(common.saveChanges) : tr(m.bookShipment)}
             </Button>
-            <LinkButton to={backTo} block>
+            {/* Cancelling a new shipment throws its draft away; leaving by any other way keeps it for later. */}
+            <LinkButton to={backTo} block onClick={() => clearDraft(draftKey)}>
               {tr(common.cancel)}
             </LinkButton>
             {invalid ? (

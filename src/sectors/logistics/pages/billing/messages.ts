@@ -56,6 +56,8 @@ export const m = defineMessages({
   invoiceCreated: { en: 'Invoice {number} created', ar: 'تم إنشاء الفاتورة {number}' },
   createInvoice: { en: 'Create invoice', ar: 'إنشاء الفاتورة' },
   printTaxInvoice: { en: 'Print tax invoice', ar: 'طباعة الفاتورة الضريبية' },
+  printInvoice: { en: 'Print invoice', ar: 'طباعة الفاتورة' },
+  printReceipt: { en: 'Print receipt {receipt}', ar: 'طباعة الإيصال {receipt}' },
   openStatement: { en: 'Open statement', ar: 'فتح كشف الحساب' },
 });
 
@@ -106,4 +108,18 @@ export const doc = defineMessages({
   accounts: { en: 'For the accounts department', ar: 'عن قسم الحسابات' },
   clientConfirmation: { en: 'Client confirmation of balance', ar: 'مصادقة العميل على الرصيد' },
   noTransactions: { en: 'No transactions in this period.', ar: 'لا توجد حركات في هذه الفترة.' },
+
+  // payment receipt
+  receipt: { en: 'Receipt', ar: 'إيصال استلام' },
+  receiptDate: { en: 'Date received', ar: 'تاريخ الاستلام' },
+  paymentMethod: { en: 'Payment method', ar: 'طريقة الدفع' },
+  receivedFrom: { en: 'Received from', ar: 'استلمنا من' },
+  receivedAgainst: { en: 'Received against', ar: 'مقابل' },
+  invoiceTotal: { en: 'Invoice total (OMR)', ar: 'إجمالي الفاتورة (ر.ع.)' },
+  thisReceipt: { en: 'This receipt (OMR)', ar: 'هذا الإيصال (ر.ع.)' },
+  amountReceived: { en: 'Amount received (OMR)', ar: 'المبلغ المستلم (ر.ع.)' },
+  balanceAfter: { en: 'Invoice balance after this receipt', ar: 'رصيد الفاتورة بعد هذا الإيصال' },
+  receivedForCompany: { en: 'Received for the company', ar: 'استلمه عن الشركة' },
+  paidBy: { en: 'Paid by', ar: 'المسدِّد' },
+  stampReversed: { en: 'Reversed', ar: 'معكوسة' },
 });

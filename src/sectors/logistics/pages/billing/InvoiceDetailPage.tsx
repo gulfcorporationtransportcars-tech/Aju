@@ -44,7 +44,8 @@ import {
   type Payment,
 } from '@/sectors/logistics/data';
 import { AmountRows, DateText, InvoiceStatusBadge, RouteLabel } from './components/bits';
-import { InvoicePrintPreview } from './components/InvoiceDocument';
+import { InvoicePrintPreview, isTaxInvoice } from './components/InvoiceDocument';
+import { ReceiptPrintPreview } from './components/ReceiptDocument';
 import { PaymentDialog } from './components/PaymentDialog';
 import { ReasonConfirmDialog } from './components/ReasonConfirmDialog';
 import { useBillingPermissions, useDays, useTermsLabel, useToday, useTripsById } from './hooks';
@@ -54,7 +55,13 @@ import { m } from './messages';
 const t = defineMessages({
   backToInvoices: { en: 'Freight invoices', ar: 'فواتير الشحن' },
   title: { en: 'Tax invoice {number}', ar: 'الفاتورة الضريبية {number}' },
+  titlePlain: { en: 'Invoice {number}', ar: 'الفاتورة {number}' },
   heading: { en: 'Tax invoice', ar: 'الفاتورة الضريبية' },
+  headingPlain: { en: 'Invoice', ar: 'الفاتورة' },
+  noVatNote: {
+    en: 'VAT was switched off when this invoice was issued, so it carries no VAT and prints as an invoice, not a tax invoice.',
+    ar: 'كانت ضريبة القيمة المضافة معطّلة عند إصدار هذه الفاتورة، فلا تتضمن ضريبة وتُطبع بعنوان «فاتورة» لا «فاتورة ضريبية».',
+  },
   notFoundTitle: { en: 'This invoice does not exist', ar: 'هذه الفاتورة غير موجودة' },
   notFoundBody: { en: 'It may belong to demo data that was reset. Open the register to find the invoice.', ar: 'ربما كانت ضمن بيانات تجريبية أُعيد ضبطها. افتح السجل للبحث عن الفاتورة.' },
   lines: { en: 'Invoice lines', ar: 'بنود الفاتورة' },
@@ -119,7 +126,7 @@ export default function InvoiceDetailPage() {
   const { tr } = useI18n();
   const { path } = useWorkspace();
   const invoice = useLogistics((state) => state.invoices.find((item) => item.id === id));
-  useDocumentTitle(invoice ? tr(t.title, { number: invoice.number }) : tr(t.notFoundTitle));
+  useDocumentTitle(invoice ? tr(isTaxInvoice(invoice) ? t.title : t.titlePlain, { number: invoice.number }) : tr(t.notFoundTitle));
 
   if (!invoice) {
     return (
@@ -156,6 +163,8 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
   const [printing, setPrinting] = useState(false);
   const [voiding, setVoiding] = useState(false);
   const [reversing, setReversing] = useState<Payment | null>(null);
+  const [printingReceipt, setPrintingReceipt] = useState<Payment | null>(null);
+  const taxInvoice = isTaxInvoice(invoice);
 
   const status = invoiceStatusOn(invoice, today);
   const paid = invoicePaid(invoice);
@@ -274,14 +283,18 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
       key: 'state',
       header: tr(common.actions),
       align: 'end',
-      cell: (payment) =>
-        payment.reversedAt ? (
-          <Badge tone="neutral" icon={Undo2} size="sm">
-            {tr(t.reversed)}
-          </Badge>
-        ) : canBill && !isVoid ? (
-          <IconButton icon={Undo2} size="sm" label={tr(t.reversePaymentOf, { receipt: payment.receiptNo })} onClick={() => setReversing(payment)} />
-        ) : null,
+      cell: (payment) => (
+        <span className="inline-flex items-center justify-end gap-1">
+          <IconButton icon={Printer} size="sm" label={tr(m.printReceipt, { receipt: payment.receiptNo })} onClick={() => setPrintingReceipt(payment)} data-testid={`print-receipt-${payment.receiptNo}`} />
+          {payment.reversedAt ? (
+            <Badge tone="neutral" icon={Undo2} size="sm">
+              {tr(t.reversed)}
+            </Badge>
+          ) : canBill && !isVoid ? (
+            <IconButton icon={Undo2} size="sm" label={tr(t.reversePaymentOf, { receipt: payment.receiptNo })} onClick={() => setReversing(payment)} />
+          ) : null}
+        </span>
+      ),
     },
   ];
 
@@ -295,7 +308,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
         back={{ to: path('billing'), label: tr(t.backToInvoices) }}
         title={
           <span className="inline-flex flex-wrap items-baseline gap-x-2">
-            {tr(t.heading)} <span className="num">{invoice.number}</span>
+            {tr(taxInvoice ? t.heading : t.headingPlain)} <span className="num">{invoice.number}</span>
           </span>
         }
         subtitle={L(invoice.client)}
@@ -316,7 +329,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
               </Button>
             ) : null}
             <Button icon={Printer} onClick={() => setPrinting(true)} data-testid="print-invoice">
-              {tr(m.printTaxInvoice)}
+              {tr(taxInvoice ? m.printTaxInvoice : m.printInvoice)}
             </Button>
             {canBill && !isVoid && balance > 0 ? (
               <Button variant="primary" icon={HandCoins} onClick={() => setPaying(true)} data-testid="record-payment">
@@ -327,6 +340,11 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
         }
       />
 
+      {!taxInvoice ? (
+        <Alert tone="info" className="mb-4">
+          {tr(t.noVatNote)}
+        </Alert>
+      ) : null}
       {isVoid ? (
         <Alert tone="warn" className="mb-4" title={tr(t.voidedBanner, { date: formatDate(invoice.voidedAt, 'medium'), user: userName(invoice.voidedBy, lang) })}>
           <span dir="auto">{L(invoice, 'voidReason')}</span>. {tr(t.voidedReleased)}
@@ -432,6 +450,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
 
       {paying ? <PaymentDialog invoice={invoice} open onClose={() => setPaying(false)} /> : null}
       <InvoicePrintPreview invoice={invoice} open={printing} onClose={() => setPrinting(false)} today={today} />
+      {printingReceipt ? <ReceiptPrintPreview invoice={invoice} payment={printingReceipt} open onClose={() => setPrintingReceipt(null)} /> : null}
       {voiding ? (
         <ReasonConfirmDialog
           open

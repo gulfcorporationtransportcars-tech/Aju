@@ -1,10 +1,10 @@
 /**
  * Presentation helpers of the trips module: joining a trip to its client,
- * truck and driver for tables and cards, the shared filter logic of the
- * board, the list and the waybill register, and the conversions between the
- * form's Oman-local date + time inputs and the instants the store keeps.
+ * truck and driver for tables and cards, and the shared filter logic of the
+ * board, the list and the waybill register. Dates and times are entered with
+ * the kit's `DateTimeInput`, which gives the instants the store keeps.
  */
-import { atOmanTime, toOmanDate } from '@/core/date';
+import { toOmanDate } from '@/core/date';
 import { matchesSearch } from '@/core/ui';
 import type { ISODate, ISODateTime } from '@/core/types';
 import {
@@ -19,30 +19,9 @@ import {
   type Vehicle,
 } from '@/sectors/logistics/data';
 
-export { formatQuantity, placeName, QUANTITY_DECIMALS, shortPlaceName } from '@/sectors/logistics/shared';
-
-const OMAN_OFFSET_MS = 4 * 60 * 60 * 1000;
+export { formatQuantity, placeName, QUANTITY_DECIMALS, shortPlaceName, wholeCode } from '@/sectors/logistics/shared';
 
 /* ------------------------------ date and time ----------------------------- */
-
-/** Oman-local calendar date and `HH:MM` of an instant, for a date input next to a time input. */
-export function toLocalParts(instant: ISODateTime | number): { date: ISODate; time: string } {
-  const ms = typeof instant === 'number' ? instant : Date.parse(instant);
-  if (!Number.isFinite(ms)) return { date: '', time: '' };
-  return { date: toOmanDate(ms), time: new Date(ms + OMAN_OFFSET_MS).toISOString().slice(11, 16) };
-}
-
-/** The instant of an Oman-local date + `HH:MM`, or `null` while either part is missing or malformed. */
-export function fromLocalParts(date: ISODate | '', time: string): ISODateTime | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
-  if (!match) return null;
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  if (hour > 23 || minute > 59) return null;
-  const instant = atOmanTime(date, hour, minute);
-  return Number.isFinite(Date.parse(instant)) ? instant : null;
-}
 
 /** Round an instant up to the next multiple of `stepMinutes` (a tidy default for a time input). */
 export function roundUpMinutes(ms: number, stepMinutes: number): number {

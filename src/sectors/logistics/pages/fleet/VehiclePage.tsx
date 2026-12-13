@@ -3,12 +3,13 @@
  * position, documents, fuel, workshop history and trips.
  */
 import { useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { FileText, Fuel, LayoutGrid, Pencil, RefreshCw, Route, SearchX, TriangleAlert, Wrench } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { Badge, Button, EmptyState, LinkButton, PageHeader, Tabs, type TabItem } from '@/core/ui';
 import { soonestExpiryByOwner, useLogistics, useLogisticsQuery, vehicleDocumentsValid, vehicleType } from '@/sectors/logistics/data';
 import { NoDispatchBadge, VehicleStatusBadge } from './components/bits';
@@ -32,7 +33,7 @@ export default function VehiclePage() {
   const { id } = useParams();
   const { tr, L } = useI18n();
   const { path } = useWorkspace();
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const { canManage, canSeeCosts } = useFleetPermissions();
   const vehicle = useLogistics((state) => state.vehicles.find((entry) => entry.id === id));
   const openJobs = useLogistics((state) => state.maintenanceJobs.reduce((count, job) => count + (job.vehicleId === id && job.status === 'open' ? 1 : 0), 0));
@@ -83,7 +84,7 @@ export default function VehiclePage() {
 
   const requested = params.get('tab');
   const tab: VehicleTab = tabs.some((item) => item.id === requested) ? (requested as VehicleTab) : 'overview';
-  const setTab = (next: VehicleTab) => setParams(next === 'overview' ? {} : { tab: next }, { replace: true });
+  const setTab = (next: VehicleTab) => patchQuery({ tab: next === 'overview' ? '' : next });
 
   return (
     <>
