@@ -8,7 +8,7 @@ import { SECTOR_IDS } from '@/core/sectors';
 import type { Baisa, ISODate, Lang, Msg, SectorId } from '@/core/types';
 import { normalizeSearchText } from '@/core/ui';
 import { isISODate } from './period';
-import { categoryLabel, LEDGER_KINDS } from './pnl';
+import { distinctCategoryLabels, LEDGER_KINDS } from './pnl';
 
 export type LedgerSource = LedgerEntry['source'];
 export const LEDGER_SOURCES: readonly LedgerSource[] = ['baseline', 'seed', 'live', 'compaction'];
@@ -159,8 +159,10 @@ export function categoryOptions(
   for (const entry of entries) note(entry.category, entry.kind, entry.sector);
   const order: Record<LedgerKind, number> = { revenue: 0, direct_cost: 1, overhead: 2 };
   const collator = new Intl.Collator(lang, { sensitivity: 'base' });
-  return Array.from(found, ([code, info]) => ({ code, kind: info.kind, label: categoryLabel(code, lang, info.sectors) }))
-    .filter((option) => matchesKind(option.kind, scope.kind))
+  const offered = Array.from(found, ([code, info]) => ({ key: code, code, kind: info.kind, sectors: info.sectors })).filter((option) => matchesKind(option.kind, scope.kind));
+  const labels = distinctCategoryLabels(offered, lang);
+  return offered
+    .map((option) => ({ code: option.code, kind: option.kind, label: labels.get(option.code) ?? option.code }))
     .sort((a, b) => order[a.kind] - order[b.kind] || collator.compare(a.label, b.label));
 }
 

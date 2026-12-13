@@ -57,7 +57,9 @@ export function RouteLabel({ originId, destinationId, short = true, className }:
 export function ClientCell({ name, code, className }: { name: string; code?: string; className?: string }) {
   return (
     <span className={cn('flex min-w-0 flex-col', className)}>
-      <span className="truncate font-medium text-ink">{name}</span>
+      <span className="truncate font-medium text-ink" title={name}>
+        {name}
+      </span>
       {code ? <span className="num text-xs text-ink-2">{code}</span> : null}
     </span>
   );

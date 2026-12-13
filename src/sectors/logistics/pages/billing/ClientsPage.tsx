@@ -74,7 +74,6 @@ const t = defineMessages({
   showActive: { en: 'Active', ar: 'النشطون' },
   showAll: { en: 'All', ar: 'الكل' },
   code: { en: 'Code', ar: 'الرمز' },
-  termsColumn: { en: 'Payment terms', ar: 'شروط السداد' },
   cr: { en: 'C.R. no.', ar: 'السجل التجاري' },
   contact: { en: 'Contact', ar: 'جهة الاتصال' },
   creditColumn: { en: 'Credit limit and terms', ar: 'الحد الائتماني والشروط' },

@@ -113,6 +113,7 @@ export const m = defineMessages({
   menuEmpty: { en: 'The menu is empty', ar: 'قائمة الطعام فارغة' },
   menuEmptyHint: { en: 'The manager adds categories and items under Menu.', ar: 'يضيف المدير الفئات والأصناف من شاشة قائمة الطعام.' },
   fromPrice: { en: 'From {price}', ar: 'من {price}' },
+  fromLabel: { en: 'From', ar: 'من' },
   hasOptions: { en: 'Has sizes or options', ar: 'له أحجام أو خيارات' },
   inOrder: { en: '{n} on this order, not sent yet', ar: '{n} في هذا الطلب ولم يُرسل بعد' },
   itemAria: { en: '{name}, {price}', ar: '{name}، {price}' },

@@ -105,8 +105,8 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
               ) : null}
             </p>
             {other && other !== L(customer) ? (
-              <p className="text-[13px] text-ink-2" dir="auto">
-                {other}
+              <p className="text-[13px] text-ink-2">
+                <bdi>{other}</bdi>
               </p>
             ) : null}
           </div>

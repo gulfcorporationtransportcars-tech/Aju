@@ -84,8 +84,8 @@ export function InvoicesRegister({ invoices, customers, canSell, onPay }: Invoic
       header: tr(common.customer),
       cell: (row) => (
         <div className="max-w-56">
-          <p className="truncate" dir="auto">
-            {buyerOf(row)}
+          <p className="truncate">
+            <bdi>{buyerOf(row)}</bdi>
           </p>
           <p className="text-xs text-ink-2">{tr(invoiceKindLabels[row.kind])}</p>
         </div>

@@ -382,8 +382,8 @@ export function InvoiceDocument({ invoice, customer, order, challanNumbers = [] 
       amountInWords={invoice.totals.total}
       notes={
         invoice.status === 'void' && invoice.voidReason ? (
-          <p dir="auto">
-            <Bi en={LABELS.voidReason.en} ar={LABELS.voidReason.ar} className="bi--inline" /> {invoice.voidReason}
+          <p>
+            <Bi en={LABELS.voidReason.en} ar={LABELS.voidReason.ar} className="bi--inline" /> <bdi>{invoice.voidReason}</bdi>
           </p>
         ) : undefined
       }

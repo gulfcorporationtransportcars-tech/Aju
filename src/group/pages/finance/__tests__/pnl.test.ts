@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { profitAndLoss } from '@/core/ledger';
 import { SECTOR_IDS } from '@/core/sectors';
-import { buildPnlMatrix, categoryLabel, entriesInRange, expenseStructure, groupPnl, linesOfKind, monthlyTrend, pctChange, ratioOrNull } from '../lib/pnl';
+import { buildPnlMatrix, categoryLabel, distinctCategoryLabels, entriesInRange, expenseStructure, groupPnl, linesOfKind, monthlyTrend, pctChange, ratioOrNull } from '../lib/pnl';
 import { buildStatement, rowChange, statementLayout } from '../lib/statement';
 import { entry, registerTestCategories, sampleLedger } from './helpers';
 
@@ -63,6 +63,23 @@ describe('statement matrix', () => {
     expect(categoryLabel('SALARIES', 'en', salaries.sectors)).toBe('Salaries and wages'); // the first sector's wording
     expect(categoryLabel('RENT', 'ar')).toBe('الإيجار');
     expect(categoryLabel('NOT_REGISTERED', 'ar')).toBe('Not registered');
+  });
+
+  it('tells apart two categories that different sectors word the same way', () => {
+    const statement = buildStatement(sampleLedger(), statementLayout({ range: Q1 }));
+    const label = (id: string) => statement.rows.find((row) => row.id === id)!.label;
+    // Arabic: both costs of sales read "تكلفة المواد المباعة", so each names its sector
+    expect(label('direct_cost:MATERIAL_COGS').ar).toBe('تكلفة المواد المباعة (مواد البناء والمقاولات)');
+    expect(label('direct_cost:FOOD_COST').ar).toBe('تكلفة المواد المباعة (المطاعم والمقاهي)');
+    // English wordings differ, so they stay as registered
+    expect(label('direct_cost:MATERIAL_COGS').en).toBe('Cost of materials sold');
+    expect(label('direct_cost:FOOD_COST').en).toBe('Food cost (COGS)');
+    // a code shared by sectors is one line and needs no suffix
+    expect(label('overhead:SALARIES').ar).toBe('الرواتب والأجور');
+    // one sector on its own has nothing to confuse
+    const cafes = buildStatement(sampleLedger(), statementLayout({ sector: 'restaurant', range: Q1 }));
+    expect(cafes.rows.find((row) => row.id === 'direct_cost:FOOD_COST')!.label.ar).toBe('تكلفة المواد المباعة');
+    expect(distinctCategoryLabels([{ key: 'a', code: 'FUEL', sectors: ['logistics'] }], 'ar').get('a')).toBe('الوقود');
   });
 
   it('leaves VAT-only lines out of the statement and sorts by the total column', () => {

@@ -236,13 +236,20 @@ export function MarginCalculator() {
                 required
                 error={!sameRoute && originId && destinationId && !(distanceKm && distanceKm > 0) ? (route ? tr(t.distanceRequired) : tr(t.distanceHintManual)) : undefined}
                 hint={
-                  route
-                    ? distanceKm === route.km
-                      ? tr(t.distanceHintRoute, { km: formatQuantity(route.km), hours: formatQuantity(route.hours, 1) })
-                      : tr(t.distanceHintEdited, { km: formatQuantity(route.km) })
-                    : originId && destinationId && !sameRoute
-                      ? tr(t.distanceHintManual)
-                      : undefined
+                  route ? (
+                    distanceKm === route.km ? (
+                      tr(t.distanceHintRoute, { km: formatQuantity(route.km), hours: formatQuantity(route.hours, 1) })
+                    ) : (
+                      <>
+                        {tr(t.distanceHintEdited, { km: formatQuantity(route.km) })}{' '}
+                        <button type="button" className="rounded-sm font-medium text-accent-ink underline underline-offset-2" onClick={() => changeDistance(route.km)}>
+                          {tr(t.useRouteDistance, { km: formatQuantity(route.km) })}
+                        </button>
+                      </>
+                    )
+                  ) : originId && destinationId && !sameRoute ? (
+                    tr(t.distanceHintManual)
+                  ) : undefined
                 }
               >
                 <NumberInput value={distanceKm} onChange={changeDistance} min={0} max={5000} step={1} decimals={1} suffix={tr(terms.km)} name="distanceKm" />

@@ -91,8 +91,8 @@ export function CustomerCard({ customer, credit, withDocument = false, linked = 
           <p className="font-semibold text-ink">{name}</p>
         )}
         {otherName && otherName !== name ? (
-          <p className="text-[13px] text-ink-2" dir="auto">
-            {otherName}
+          <p className="text-[13px] text-ink-2">
+            <bdi>{otherName}</bdi>
           </p>
         ) : null}
         {customer.phone ? (

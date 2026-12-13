@@ -16,10 +16,7 @@ export const m = defineMessages({
 
   // shared column and field labels
   invoiceDate: { en: 'Invoice date', ar: 'تاريخ الفاتورة' },
-  source: { en: 'Billed for', ar: 'موضوع الفاتورة' },
   net: { en: 'Net', ar: 'الصافي' },
-  netAmount: { en: 'Net amount', ar: 'المبلغ الصافي' },
-  totalInclVat: { en: 'Total incl. VAT', ar: 'الإجمالي شامل الضريبة' },
   paidAmount: { en: 'Paid', ar: 'المدفوع' },
   route: { en: 'Route', ar: 'المسار' },
   deliveredOn: { en: 'Delivered', ar: 'تاريخ التسليم' },
@@ -40,7 +37,7 @@ export const m = defineMessages({
   openInvoice: { en: 'Open invoice {number}', ar: 'فتح الفاتورة {number}' },
   openTrip: { en: 'Open waybill {number}', ar: 'فتح البوليصة {number}' },
   reason: { en: 'Reason', ar: 'السبب' },
-  goBack: { en: 'Go back', ar: 'تراجع' },
+  goBack: { en: 'Go back', ar: 'رجوع' },
 
   // period filter
   periodAll: { en: 'All dates', ar: 'كل التواريخ' },

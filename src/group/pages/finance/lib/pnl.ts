@@ -12,7 +12,7 @@ import {
   type LedgerKind,
   type ProfitAndLoss,
 } from '@/core/ledger';
-import { SECTOR_IDS } from '@/core/sectors';
+import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
 import type { Baisa, Lang, SectorId } from '@/core/types';
 import type { DateRange } from './period';
 
@@ -161,6 +161,33 @@ export function categoryLabel(code: string, lang: Lang, sectors?: readonly Secto
   if (any) return any[lang];
   // An unregistered code has no Arabic wording: a readable name beats the raw code in either language.
   return getLedgerCategory(candidates[0] ?? 'logistics', code).en;
+}
+
+/**
+ * Labels for several category lines shown side by side (a statement, a chart,
+ * a filter). Two sectors may word different categories the same way — the cost
+ * of goods sold of the materials trade and of the cafés — and a reader could
+ * not tell two such lines apart, so each is followed by the short name of the
+ * sector (or sectors) it belongs to.
+ */
+export function distinctCategoryLabels<K>(
+  lines: readonly { key: K; code: string; sectors?: readonly SectorId[] }[],
+  lang: Lang,
+): Map<K, string> {
+  const labels = new Map<K, string>();
+  const sameWording = new Map<string, number>();
+  for (const line of lines) {
+    const label = categoryLabel(line.code, lang, line.sectors);
+    labels.set(line.key, label);
+    sameWording.set(label, (sameWording.get(label) ?? 0) + 1);
+  }
+  for (const line of lines) {
+    const label = labels.get(line.key)!;
+    if ((sameWording.get(label) ?? 0) < 2 || !line.sectors || line.sectors.length === 0) continue;
+    const owners = [...line.sectors].sort((a, b) => SECTOR_ORDER[a] - SECTOR_ORDER[b]).map((sector) => WORKSPACES[sector].shortName[lang]);
+    labels.set(line.key, `${label} (${owners.join(lang === 'ar' ? '، ' : ', ')})`);
+  }
+  return labels;
 }
 
 /* --------------------------------- trends --------------------------------- */

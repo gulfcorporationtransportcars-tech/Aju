@@ -45,7 +45,7 @@ import { PeriodControls } from './components/PeriodControls';
 import { SectorChip } from '@/group/shared/SectorChip';
 import { ledgerQuery, withQuery } from './lib/links';
 import { comparisonLabel, fiscalYearShort, periodLabel } from './lib/period';
-import { categoryLabel, entriesInRange, expenseStructure, groupPnl, monthlyTrend, pctChange, type SectorPnl } from './lib/pnl';
+import { distinctCategoryLabels, entriesInRange, expenseStructure, groupPnl, monthlyTrend, pctChange, type SectorPnl } from './lib/pnl';
 import { usePeriod } from './lib/usePeriod';
 import { fm } from './messages';
 
@@ -141,9 +141,10 @@ export default function OverviewPage() {
   /* ----------------------------- expense structure ------------------------- */
   const expenseLines = useMemo(() => expenseStructure(slice, expenseSector || undefined), [slice, expenseSector]);
   const expenseSeries = sectorSeries.filter((series) => (expenseSector ? series.id === expenseSector : true));
+  const expenseLabels = useMemo(() => distinctCategoryLabels(expenseLines.map((line) => ({ key: line.code, code: line.code, sectors: line.sectors })), lang), [expenseLines, lang]);
   const expenseData: ChartDatum[] = expenseLines.map((line) => ({
     key: line.code,
-    label: categoryLabel(line.code, lang, line.sectors),
+    label: expenseLabels.get(line.code) ?? line.code,
     values: Object.fromEntries(expenseSeries.filter((series) => line.bySector[series.id as SectorId] !== 0).map((series) => [series.id, line.bySector[series.id as SectorId]])),
   }));
 

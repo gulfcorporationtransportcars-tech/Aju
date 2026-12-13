@@ -9,7 +9,7 @@ import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
 import type { Msg, SectorId } from '@/core/types';
 import { fm, KIND_SECTION, KIND_TOTAL } from '../messages';
 import { clipMonth, monthsInRange, type DateRange } from './period';
-import { buildPnlMatrix, categoryLabel, LEDGER_KINDS, linesOfKind, pctChange, type PnlColumn } from './pnl';
+import { buildPnlMatrix, distinctCategoryLabels, LEDGER_KINDS, linesOfKind, pctChange, type PnlColumn } from './pnl';
 
 /** More months than this and a single-sector statement shows the total only. */
 export const MAX_MONTH_COLUMNS = 12;
@@ -100,6 +100,10 @@ export function buildStatement(entries: readonly LedgerEntry[], layout: Statemen
     previous: previousAt >= 0 ? values[previousAt]! : null,
   });
 
+  // Lines that are zero everywhere are not shown, so they must not make a shown line look like a duplicate.
+  const shown = LEDGER_KINDS.flatMap((kind) => linesOfKind(matrix, kind, totalAt));
+  const labels = { en: distinctCategoryLabels(shown, 'en'), ar: distinctCategoryLabels(shown, 'ar') };
+
   const rows: StatementRow[] = [];
   for (const kind of LEDGER_KINDS) {
     const goodWhen = kind === 'revenue' ? 'up' : 'down';
@@ -110,7 +114,7 @@ export function buildStatement(entries: readonly LedgerEntry[], layout: Statemen
         type: 'category',
         kind,
         code: line.code,
-        label: { en: categoryLabel(line.code, 'en', line.sectors), ar: categoryLabel(line.code, 'ar', line.sectors) },
+        label: { en: labels.en.get(line.key) ?? line.code, ar: labels.ar.get(line.key) ?? line.code },
         ...split(line.values),
         goodWhen,
       });

@@ -75,7 +75,7 @@ const t = defineMessages({
   nextMonth: { en: 'Next month to invoice', ar: 'الشهر التالي للفوترة' },
   invoiceMonth: { en: 'Invoice month', ar: 'فوترة الشهر' },
   invoiceMonthOf: { en: 'Invoice {month} of contract {number}', ar: 'فوترة {month} للعقد {number}' },
-  upToDate: { en: 'Up to date', ar: 'لا شيء مستحق' },
+  upToDate: { en: 'Nothing to invoice yet', ar: 'لا شيء للفوترة حالياً' },
   startsOn: { en: 'Starts {month}', ar: 'يبدأ في {month}' },
   completed: { en: 'Fully invoiced', ar: 'مفوتر بالكامل' },
   stateActive: { en: 'Active', ar: 'سارٍ' },
