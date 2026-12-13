@@ -120,6 +120,27 @@ async function closeDone(page: Page): Promise<void> {
   await expect(page.getByTestId('checkout-done')).toBeHidden();
 }
 
+/**
+ * Every window the test opens is watched: an error or a React warning in the console fails the test (the till
+ * and the kitchen display open second windows of the same context).
+ */
+const consoleProblems = new WeakMap<object, string[]>();
+test.beforeEach(async ({ context }) => {
+  const problems: string[] = [];
+  consoleProblems.set(context, problems);
+  const watch = (page: Page) => {
+    page.on('console', (message) => {
+      if (message.type() === 'error' || (message.type() === 'warning' && /Warning:|React/.test(message.text()))) problems.push(message.text());
+    });
+    page.on('pageerror', (error) => problems.push(`page error: ${error.message}`));
+  };
+  context.pages().forEach(watch);
+  context.on('page', watch);
+});
+test.afterEach(async ({ context }) => {
+  expect(consoleProblems.get(context) ?? [], 'console errors and React warnings').toEqual([]);
+});
+
 /* -------------------------------------------------------------------------- */
 /*  Roles                                                                     */
 /* -------------------------------------------------------------------------- */
