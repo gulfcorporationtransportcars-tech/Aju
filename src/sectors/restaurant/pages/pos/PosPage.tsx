@@ -64,8 +64,15 @@ interface SheetState {
   itemId: string;
   /** Draft line being edited; `null` adds a new line. */
   lineId: string | null;
+  /** Order the sheet was opened for. */
+  orderId: string | null;
   /** Counts the openings so each one starts from a clean form. */
   opening: number;
+  /**
+   * The sheet was put away without adding (a tap outside it — on the top bar's language or theme switch, say):
+   * opening the same item for the same order again brings back the size, options, quantity and note chosen.
+   */
+  kept: boolean;
 }
 
 interface DetailsState {
@@ -266,7 +273,12 @@ export default function PosPage() {
   const openSheet = (itemId: string, lineId: string | null) => {
     // Toasts sit over the corner where a dialog keeps its buttons: clear them before one opens.
     toast.dismiss();
-    setSheet((current) => ({ itemId, lineId, opening: (current?.opening ?? 0) + 1 }));
+    const orderId = order?.id ?? null;
+    setSheet((current) =>
+      current?.kept && current.itemId === itemId && current.lineId === lineId && current.orderId === orderId
+        ? { ...current, kept: false }
+        : { itemId, lineId, orderId, opening: (current?.opening ?? 0) + 1, kept: false },
+    );
     setSheetOpen(true);
   };
 
@@ -332,6 +344,7 @@ export default function PosPage() {
       const refusal = addToOrder(choice);
       if (refusal) return refusal;
     }
+    setSheet((current) => (current ? { ...current, kept: false } : current));
     setSheetOpen(false);
     return null;
   };
@@ -441,7 +454,19 @@ export default function PosPage() {
           onDone={detailsDone}
         />
       ) : null}
-      {sheet ? <ItemSheet key={`sheet-${sheet.opening}`} open={sheetOpen} onClose={() => setSheetOpen(false)} itemId={sheet.itemId} line={sheetLine} onSubmit={submitSheet} /> : null}
+      {sheet ? (
+        <ItemSheet
+          key={`sheet-${sheet.opening}`}
+          open={sheetOpen}
+          onClose={() => {
+            setSheetOpen(false);
+            setSheet((current) => (current ? { ...current, kept: true } : current));
+          }}
+          itemId={sheet.itemId}
+          line={sheetLine}
+          onSubmit={submitSheet}
+        />
+      ) : null}
       <ConfirmDialog
         open={discardOpen}
         tone="danger"
