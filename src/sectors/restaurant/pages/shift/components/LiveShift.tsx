@@ -215,7 +215,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
           />
         </Panel>
 
-        <Panel title={tr(m.voidsAndRefunds)} subtitle={nothingVoided ? tr(m.nothingYet) : undefined} className="md:col-span-2 2xl:col-span-1">
+        <Panel title={tr(m.voidsAndRefunds)} subtitle={nothingVoided ? tr(m.nothingYet) : undefined} className={blind ? undefined : 'md:col-span-2 2xl:col-span-1'}>
           <KeyValue
             columns={1}
             dense
@@ -239,7 +239,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
               {
                 label: (
                   <>
-                    {tr(rc.refunds)} <span className="num text-ink-3">{`(${totals.refunds.count})`}</span>
+                    {tr(rc.refunds)} {blind ? null : <span className="num text-ink-3">{`(${totals.refunds.count})`}</span>}
                   </>
                 ),
                 // A refund may be paid in cash: its amount would give the cash away.
