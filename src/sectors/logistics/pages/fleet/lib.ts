@@ -4,9 +4,7 @@
  * service position, consumption, costs) come from the data-layer selectors;
  * nothing here re-derives them.
  */
-import type { Role } from '@/core/auth';
-import { addDays, addMonths, currentFiscalYear, endOfMonth, fiscalYearOf, monthKey, startOfMonth } from '@/core/date';
-import { formatAmount } from '@/core/money';
+import { currentFiscalYear, endOfMonth, fiscalYearOf, monthKey, startOfMonth } from '@/core/date';
 import type { Baisa, ISODate } from '@/core/types';
 import {
   ALL_TIME,
@@ -16,7 +14,6 @@ import {
   fiscalYearPeriod,
   fleetFuelEfficiency,
   lastDays,
-  LOGISTICS_ROLES,
   serviceStatus,
   soonestExpiryByOwner,
   VEHICLE_TYPE_KIND,
@@ -43,10 +40,7 @@ import {
  * Roles that see fuel and maintenance money: the roles that may open the fuel
  * and workshop registers (the fleet roles plus the freight accountant).
  */
-export const FLEET_COST_ROLES: readonly Role[] = [...LOGISTICS_ROLES.fleet, 'logistics_accountant'];
-
-/** An amount for a CSV cell: rials with exactly three decimals and no thousands separator. */
-export const csvMoney = (baisa: Baisa): string => formatAmount(baisa, { grouping: false });
+export { COST_ROLES as FLEET_COST_ROLES, csvMoney, oneYearFrom } from '@/sectors/logistics/shared';
 
 /* --------------------------------- periods --------------------------------- */
 
@@ -496,10 +490,4 @@ export function vehicleProblems(draft: VehicleDraft): Partial<Record<VehicleFiel
     seen.add(document.type);
   }
   return problems;
-}
-
-/** The date a renewed document would usually run to: one year after its issue date, less a day. */
-export function oneYearFrom(issueDate: ISODate): ISODate {
-  // `addMonths` clamps 29 February to the last day of February in a common year.
-  return addDays(addMonths(issueDate, 12), -1);
 }

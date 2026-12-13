@@ -4,11 +4,9 @@
  * files. Business rules stay in the data layer; nothing here writes state.
  */
 import { addDays, currentFiscalYear, fiscalYearRange, monthKey, startOfMonth } from '@/core/date';
-import { formatAmount } from '@/core/money';
 import type { Baisa, ISODate, Lang } from '@/core/types';
 import {
   ALL_TIME,
-  getLocation,
   invoiceBalance,
   invoiceDaysPastDue,
   invoicePaid,
@@ -19,32 +17,9 @@ import {
   type Period,
 } from '@/sectors/logistics/data';
 
-/* --------------------------------- places --------------------------------- */
-
-/** A corridor node's name without its bracketed qualifier: "Muscat (Rusayl logistics)" → "Muscat". */
-export function shortPlaceName(name: string): string {
-  return name.replace(/\s*\([^)]*\)\s*$/u, '').trim() || name;
-}
-
-/** Localised name of a corridor node (the id itself when the node is unknown). */
-export function placeName(id: string | null | undefined, lang: Lang, short = false): string {
-  const location = getLocation(id);
-  if (!location) return id ?? '';
-  const name = lang === 'ar' ? location.name_ar : location.name_en;
-  return short ? shortPlaceName(name) : name;
-}
+export { csvMoney as csvAmount, formatQuantity, placeName, shortPlaceName } from '@/sectors/logistics/shared';
 
 /* --------------------------------- numbers -------------------------------- */
-
-/** `24` → "24", `7.5` → "7.5", `12.345` → "12.35" (km, tonnes, litres). */
-export function formatQuantity(value: number, maxDecimals = 2): string {
-  return new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: maxDecimals }).format(value);
-}
-
-/** An amount for a CSV cell: rials with three decimals and no thousands separator, so a spreadsheet reads it as a number. */
-export function csvAmount(value: Baisa): string {
-  return formatAmount(value, { grouping: false });
-}
 
 /** A waybill count in words, with the Arabic plural a native reader expects: "4 waybills" / "4 بوالص شحن". */
 export function waybillsText(count: number, lang: Lang): string {

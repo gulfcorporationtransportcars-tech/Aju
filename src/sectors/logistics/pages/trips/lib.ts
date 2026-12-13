@@ -6,7 +6,7 @@
  */
 import { atOmanTime, toOmanDate } from '@/core/date';
 import { matchesSearch } from '@/core/ui';
-import type { ISODate, ISODateTime, Lang } from '@/core/types';
+import type { ISODate, ISODateTime } from '@/core/types';
 import {
   getLocation,
   isTripDelayed,
@@ -19,22 +19,9 @@ import {
   type Vehicle,
 } from '@/sectors/logistics/data';
 
+export { formatQuantity, placeName, QUANTITY_DECIMALS, shortPlaceName } from '@/sectors/logistics/shared';
+
 const OMAN_OFFSET_MS = 4 * 60 * 60 * 1000;
-
-/* --------------------------------- places --------------------------------- */
-
-/** A corridor node's name without its bracketed qualifier: "Muscat (Rusayl logistics)" → "Muscat". */
-export function shortPlaceName(name: string): string {
-  return name.replace(/\s*\([^)]*\)\s*$/u, '').trim() || name;
-}
-
-/** Localised name of a corridor node (the id itself when the node is unknown). */
-export function placeName(id: string | null | undefined, lang: Lang, short = false): string {
-  const location = getLocation(id);
-  if (!location) return id ?? '';
-  const name = lang === 'ar' ? location.name_ar : location.name_en;
-  return short ? shortPlaceName(name) : name;
-}
 
 /* ------------------------------ date and time ----------------------------- */
 
@@ -178,14 +165,6 @@ export function lastPipelineStatus(trip: Trip): TripStatus {
     if (status !== 'cancelled') return status;
   }
   return 'booked';
-}
-
-/** Tonnes, m³ and km are shown with up to this many decimals and no trailing zeros. */
-export const QUANTITY_DECIMALS = 2;
-
-/** `24` → "24", `7.5` → "7.5", `12.345` → "12.35". */
-export function formatQuantity(value: number, maxDecimals: number = QUANTITY_DECIMALS): string {
-  return new Intl.NumberFormat('en-US', { minimumFractionDigits: 0, maximumFractionDigits: maxDecimals }).format(value);
 }
 
 /** Shrink a signature image so every saved proof of delivery stays small in the persisted store. */

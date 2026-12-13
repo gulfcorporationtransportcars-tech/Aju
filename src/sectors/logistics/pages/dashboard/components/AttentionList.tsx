@@ -96,7 +96,7 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
                   </Link>
                   <span className="text-[13px] text-ink-2">{tr(m.attnPickup, { time: dayTime(item.trip.pickupAt) })}</span>
                 </div>
-                <RouteLabel origin={item.origin} destination={item.destination} className="text-[13px] text-ink" />
+                <RouteLabel originId={item.trip.originId} destinationId={item.trip.destinationId} wrap className="text-[13px] text-ink" />
                 <div className="mt-1 flex flex-col items-start gap-1">
                   {item.delayed ? (
                     <Badge tone="bad" icon={Clock} size="sm">

@@ -1,12 +1,10 @@
 /** Shared hooks of the trips module: joined trip rows and the signed-in user's permissions. */
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useHasRole } from '@/core/auth';
-import { addDays, todayISO, toOmanDate } from '@/core/date';
-import { useI18n } from '@/core/i18n';
 import type { ISODateTime } from '@/core/types';
 import { LOGISTICS_ROLES, useLogistics } from '@/sectors/logistics/data';
+import { useDayTime as useSharedDayTime } from '@/sectors/logistics/shared';
 import { buildTripRows, type TripRow } from './lib';
-import { m } from './messages';
 
 /** Every trip joined to its client, truck, trailer, driver and places (recomputed only when those change). */
 export function useTripRows(): TripRow[] {
@@ -42,16 +40,5 @@ export function useTripPermissions(): TripPermissions {
  * "Yesterday 23:10", otherwise the numeric date and the time (Oman time).
  */
 export function useDayTime(): (instant: ISODateTime | null | undefined) => string {
-  const { tr, date, time } = useI18n();
-  return useCallback(
-    (instant) => {
-      if (!instant) return '—';
-      const day = toOmanDate(instant);
-      const today = todayISO();
-      const label =
-        day === today ? tr(m.dayToday) : day === addDays(today, 1) ? tr(m.dayTomorrow) : day === addDays(today, -1) ? tr(m.dayYesterday) : date(instant, 'short');
-      return `${label} ${time(instant)}`;
-    },
-    [tr, date, time],
-  );
+  return useSharedDayTime({ capitalised: true });
 }

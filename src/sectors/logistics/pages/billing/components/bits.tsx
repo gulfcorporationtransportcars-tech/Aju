@@ -1,31 +1,14 @@
 /** Small display pieces shared by the finance screens: invoice status, route, client, period filter, amount rows. */
 import type { ReactNode } from 'react';
-import { ArrowRight, Ban, CircleCheck, CircleDashed, CircleDot, Clock, type LucideIcon } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import type { DateVariant } from '@/core/date';
 import type { ISODate, ISODateTime } from '@/core/types';
-import { Badge, cn, DateInput, Select } from '@/core/ui';
-import { INVOICE_DISPLAY_TONE, invoiceDisplayStatus, type InvoiceDisplayStatus } from '@/sectors/logistics/data';
-import { placeName, type PeriodChoice, type PeriodPreset } from '../lib';
+import { cn, DateInput, Select } from '@/core/ui';
+import { RouteLabel as SharedRouteLabel, type RouteLabelProps } from '@/sectors/logistics/shared';
+import type { PeriodChoice, PeriodPreset } from '../lib';
 import { m } from '../messages';
 
-/** One icon per invoice state, so the state never relies on colour alone. */
-export const INVOICE_STATUS_ICON: Record<InvoiceDisplayStatus, LucideIcon> = {
-  unpaid: CircleDashed,
-  partially_paid: CircleDot,
-  paid: CircleCheck,
-  overdue: Clock,
-  void: Ban,
-};
-
-export function InvoiceStatusBadge({ status, size }: { status: InvoiceDisplayStatus; size?: 'sm' | 'md' }) {
-  const { tr } = useI18n();
-  return (
-    <Badge tone={INVOICE_DISPLAY_TONE[status]} icon={INVOICE_STATUS_ICON[status]} size={size}>
-      {tr(invoiceDisplayStatus[status])}
-    </Badge>
-  );
-}
+export { INVOICE_STATUS_ICON, InvoiceStatusBadge } from '@/sectors/logistics/shared';
 
 /**
  * A date in the interface language, kept on one line with tabular figures.
@@ -36,21 +19,9 @@ export function DateText({ value, variant = 'short', className }: { value: ISODa
   return <span className={cn('tabular whitespace-nowrap', className)}>{date(value, variant)}</span>;
 }
 
-/** Origin, a direction arrow that mirrors in Arabic, destination. */
-export function RouteLabel({ originId, destinationId, short = true, className }: { originId: string; destinationId: string; short?: boolean; className?: string }) {
-  const { lang, tr } = useI18n();
-  return (
-    <span
-      className={cn('inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle', className)}
-      title={tr(m.routeFromTo, { from: placeName(originId, lang), to: placeName(destinationId, lang) })}
-    >
-      <span className="min-w-0 truncate">{placeName(originId, lang, short)}</span>
-      <ArrowRight className="rtl-flip size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-      <span className="sr-only">{tr(m.to)}</span>
-      {/* The destination keeps its name; a long origin gives way first. */}
-      <span className="max-w-[60%] shrink-0 truncate">{placeName(destinationId, lang, short)}</span>
-    </span>
-  );
+/** A route in a finance table: corridor names without their bracketed qualifiers unless asked otherwise. */
+export function RouteLabel({ short = true, ...props }: RouteLabelProps) {
+  return <SharedRouteLabel short={short} {...props} />;
 }
 
 /** A client's name with the account code underneath: the usual first column of a finance table. */

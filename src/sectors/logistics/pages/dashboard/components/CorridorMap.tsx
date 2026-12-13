@@ -509,7 +509,7 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                           <TripStatusBadge status={trip.status} size="sm" />
                           {delayed ? <DelayedBadge minutes={delayMinutes} size="sm" /> : null}
                         </div>
-                        <RouteLabel origin={origin} destination={destination} className="mt-2 font-medium" />
+                        <RouteLabel originId={trip.originId} destinationId={trip.destinationId} wrap className="mt-2 block font-medium" />
                         <dl className="mt-2 divide-y divide-line border-y border-line text-[13px]">
                           <div className="flex items-baseline justify-between gap-3 py-1.5">
                             <dt className="shrink-0 text-ink-2">{tr(terms.truck)}</dt>

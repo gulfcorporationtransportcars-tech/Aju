@@ -93,7 +93,7 @@ function LiveTripRow({ row, now }: { row: LiveTrip; now: number }) {
         </Link>
         {row.delayed ? <DelayedBadge minutes={row.delayMinutes} size="sm" /> : null}
       </div>
-      <RouteLabel origin={row.origin} destination={row.destination} className="mt-0.5 text-sm text-ink" />
+      <RouteLabel originId={trip.originId} destinationId={trip.destinationId} wrap className="mt-0.5 block text-sm text-ink" />
       <dl className="mt-1.5 grid grid-cols-1 gap-x-4 gap-y-1 text-[13px] text-ink-2 @sm:grid-cols-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <dt className="shrink-0">

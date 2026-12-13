@@ -4,8 +4,7 @@
  * and the geometry of the corridor map. Business rules stay in the data
  * layer — everything here joins, groups or lays out what its selectors return.
  */
-import type { Role } from '@/core/auth';
-import { addDays, addMonths, fiscalYearOf, monthKey, toOmanDate, type ExpiryStatus } from '@/core/date';
+import { addDays, fiscalYearOf, monthKey, toOmanDate, type ExpiryStatus } from '@/core/date';
 import type { LedgerEntry } from '@/core/ledger';
 import type { Baisa, ISODate, ISODateTime, Msg } from '@/core/types';
 import {
@@ -21,7 +20,6 @@ import {
   isExpiredOn,
   isTripDelayed,
   lastDays,
-  LOGISTICS_ROLES,
   onTimeDeliveryRate,
   receivablesAging,
   routePath,
@@ -45,12 +43,18 @@ import {
   type Vehicle,
 } from '@/sectors/logistics/data';
 
-/* ---------------------------------- roles ---------------------------------- */
+/* ------------------------- shared with the other modules ------------------------ */
 
-/** Revenue, receivables and invoicing figures: the roles that may open the billing screens. */
-export const FINANCE_ROLES: readonly Role[] = LOGISTICS_ROLES.billing;
-/** Fuel and maintenance money: the roles that may open the fuel and workshop registers. */
-export const COST_ROLES: readonly Role[] = ['logistics_manager', 'fleet_supervisor', 'logistics_accountant'];
+export {
+  COST_ROLES,
+  defaultRenewal,
+  FINANCE_ROLES,
+  oneYearFrom,
+  renewalFields,
+  renewalProblems,
+  type RenewalDraft,
+  type RenewalProblems,
+} from '@/sectors/logistics/shared';
 
 /* ---------------------------------- periods -------------------------------- */
 
@@ -431,51 +435,6 @@ export function summariseCompliance(rows: readonly ComplianceRow[], blocked: rea
     else summary.blocked.drivers += 1;
   }
   return summary;
-}
-
-/** The fields of the renew form. */
-export interface RenewalDraft {
-  number: string;
-  issueDate: ISODate | '';
-  expiryDate: ISODate | '';
-}
-
-/** One year after a date: the usual validity of a Mulkiya, an insurance policy or a pass. */
-export function oneYearFrom(date: ISODate): ISODate {
-  return addMonths(date, 12);
-}
-
-/**
- * A renewal as it usually goes: the same number, issued where the old validity
- * ends (or today, when it has lapsed) and valid for a year.
- */
-export function defaultRenewal(item: Pick<ComplianceItem, 'number' | 'expiryDate'>, today: ISODate): RenewalDraft {
-  const issueDate = item.expiryDate < today ? today : item.expiryDate;
-  return { number: item.number, issueDate, expiryDate: oneYearFrom(issueDate) };
-}
-
-/** Does this document carry a number / an issue date in the data layer? */
-export function renewalFields(item: Pick<ComplianceItem, 'ownerKind' | 'docType'>): { number: boolean; numberRequired: boolean; issueDate: boolean } {
-  if (item.ownerKind === 'vehicle') return { number: true, numberRequired: true, issueDate: true };
-  return { number: item.docType !== 'port_pass', numberRequired: item.docType === 'driving_license', issueDate: false };
-}
-
-export interface RenewalProblems {
-  number?: 'number_required' | 'license_required';
-  issueDate?: 'required';
-  expiryDate?: 'required';
-  dates?: 'invalid_dates';
-}
-
-/** What is wrong with a renewal before it is sent to the store (the store re-checks). */
-export function renewalProblems(item: Pick<ComplianceItem, 'ownerKind' | 'docType'>, draft: RenewalDraft): RenewalProblems {
-  const fields = renewalFields(item);
-  const problems: RenewalProblems = {};
-  if (fields.numberRequired && draft.number.trim() === '') problems.number = item.ownerKind === 'driver' ? 'license_required' : 'number_required';
-  if (fields.issueDate && draft.issueDate === '') problems.issueDate = 'required';
-  if (draft.expiryDate === '') problems.expiryDate = 'required';
-  if (fields.issueDate && draft.issueDate !== '' && draft.expiryDate !== '' && draft.issueDate > draft.expiryDate) problems.dates = 'invalid_dates';
-  return problems;
 }
 
 /* ------------------------------- corridor map ------------------------------- */

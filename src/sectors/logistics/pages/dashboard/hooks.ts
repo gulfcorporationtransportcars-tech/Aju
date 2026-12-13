@@ -1,13 +1,14 @@
 /** Shared hooks of the dashboard module: permissions, the dashboard clock and compact time wording. */
 import { useCallback, useMemo } from 'react';
 import { useHasRole } from '@/core/auth';
-import { addDays, arabicDays, todayISO, toOmanDate } from '@/core/date';
+import { arabicDays } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useNow } from '@/core/lib/hooks';
-import type { ISODateTime } from '@/core/types';
 import { LOGISTICS_ROLES } from '@/sectors/logistics/data';
-import { COST_ROLES, FINANCE_ROLES } from './lib';
+import { COST_ROLES, FINANCE_ROLES } from '@/sectors/logistics/shared';
 import { m } from './messages';
+
+export { useDayTime } from '@/sectors/logistics/shared';
 
 /** What the signed-in role sees and may do on the dashboard and the compliance register. */
 export interface DashboardPermissions {
@@ -32,25 +33,6 @@ export function useDashboardPermissions(): DashboardPermissions {
 /** The dashboard's clock: the figures, the board and the map refresh twice a minute. */
 export function useDashboardNow(): number {
   return useNow(30_000);
-}
-
-/**
- * A compact date and time for dense rows: "today 14:30", "tomorrow 07:00",
- * "yesterday 23:10", otherwise the numeric date and the time (Oman time).
- */
-export function useDayTime(): (instant: ISODateTime | null | undefined) => string {
-  const { tr, date, time } = useI18n();
-  return useCallback(
-    (instant) => {
-      if (!instant) return '—';
-      const day = toOmanDate(instant);
-      const today = todayISO();
-      const label =
-        day === today ? tr(m.dayToday) : day === addDays(today, 1) ? tr(m.dayTomorrow) : day === addDays(today, -1) ? tr(m.dayYesterday) : date(instant, 'short');
-      return `${label} ${time(instant)}`;
-    },
-    [tr, date, time],
-  );
 }
 
 /** "12m ago", "3h 5m ago", "4 days ago" — how long since something happened. */

@@ -1,46 +1,23 @@
 /** Small display pieces shared by the fleet screens: plate, status badges, service position, route, section heading. */
 import type { ReactNode } from 'react';
-import {
-  ArrowRight,
-  Ban,
-  CalendarOff,
-  CircleCheck,
-  CircleDot,
-  ClipboardCheck,
-  ClipboardList,
-  MapPin,
-  PackageCheck,
-  Send,
-  Settings2,
-  ShieldAlert,
-  Truck,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { CircleDot, ClipboardCheck, Settings2, ShieldAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { Badge, cn, ProgressBar } from '@/core/ui';
 import {
-  DRIVER_STATUS_TONE,
-  driverStatus,
-  getLocation,
   MAINTENANCE_STATUS_TONE,
   maintenanceStatus,
   maintenanceType,
   SERVICE_TONE,
-  TRIP_STATUS_TONE,
-  tripStatus,
-  VEHICLE_STATUS_TONE,
-  vehicleStatus,
-  type DriverStatus,
   type MaintenanceStatus,
   type MaintenanceType,
   type ServiceDue,
-  type TripStatus,
   type Vehicle,
-  type VehicleStatus,
 } from '@/sectors/logistics/data';
+import { placeName } from '@/sectors/logistics/shared';
 import { serviceProgressPct } from '../lib';
 import { m } from '../messages';
+
+export { DriverStatusBadge, NoDispatchBadge, Plate, RouteLabel, TripStatusBadge, VehicleStatusBadge } from '@/sectors/logistics/shared';
 
 /**
  * Two stacked lines in a numeric (`align: 'end'`) table column. Numbers are
@@ -48,57 +25,6 @@ import { m } from '../messages';
  * both: the inline end in English and the inline start in Arabic.
  */
 export const STACK_END = 'flex flex-col whitespace-nowrap ltr:items-end rtl:items-start';
-
-/** A vehicle's plate in the interface language, kept left-to-right. */
-export function Plate({ vehicle, className }: { vehicle: Pick<Vehicle, 'plate_ar' | 'plate_en'>; className?: string }) {
-  const { L } = useI18n();
-  return <span className={cn('num', className)}>{L(vehicle, 'plate')}</span>;
-}
-
-const VEHICLE_STATUS_ICON: Record<VehicleStatus, LucideIcon> = {
-  available: CircleCheck,
-  on_trip: Truck,
-  in_workshop: Wrench,
-  out_of_service: Ban,
-};
-
-export function VehicleStatusBadge({ status, size }: { status: VehicleStatus; size?: 'sm' | 'md' }) {
-  const { tr } = useI18n();
-  return (
-    <Badge tone={VEHICLE_STATUS_TONE[status]} icon={VEHICLE_STATUS_ICON[status]} size={size}>
-      {tr(vehicleStatus[status])}
-    </Badge>
-  );
-}
-
-const DRIVER_STATUS_ICON: Record<DriverStatus, LucideIcon> = { available: CircleCheck, on_trip: Truck, on_leave: CalendarOff };
-
-export function DriverStatusBadge({ status, size }: { status: DriverStatus; size?: 'sm' | 'md' }) {
-  const { tr } = useI18n();
-  return (
-    <Badge tone={DRIVER_STATUS_TONE[status]} icon={DRIVER_STATUS_ICON[status]} size={size}>
-      {tr(driverStatus[status])}
-    </Badge>
-  );
-}
-
-const TRIP_STATUS_ICON: Record<TripStatus, LucideIcon> = {
-  booked: ClipboardList,
-  dispatched: Send,
-  in_transit: Truck,
-  at_checkpoint: MapPin,
-  delivered: PackageCheck,
-  cancelled: Ban,
-};
-
-export function TripStatusBadge({ status, size }: { status: TripStatus; size?: 'sm' | 'md' }) {
-  const { tr } = useI18n();
-  return (
-    <Badge tone={TRIP_STATUS_TONE[status]} icon={TRIP_STATUS_ICON[status]} size={size}>
-      {tr(tripStatus[status])}
-    </Badge>
-  );
-}
 
 const MAINTENANCE_TYPE_ICON: Record<MaintenanceType, LucideIcon> = {
   service: Settings2,
@@ -123,16 +49,6 @@ export function MaintenanceStatusBadge({ status, size }: { status: MaintenanceSt
   return (
     <Badge tone={MAINTENANCE_STATUS_TONE[status]} size={size}>
       {tr(maintenanceStatus[status])}
-    </Badge>
-  );
-}
-
-/** "Cannot be dispatched" marker for a vehicle or driver whose papers stop `dispatchTrip`. */
-export function NoDispatchBadge({ subject, size, title }: { subject: 'vehicle' | 'driver'; size?: 'sm' | 'md'; title?: string }) {
-  const { tr } = useI18n();
-  return (
-    <Badge tone="bad" icon={Ban} size={size} title={title}>
-      {tr(subject === 'vehicle' ? m.cannotDispatchVehicle : m.cannotDispatchDriver)}
     </Badge>
   );
 }
@@ -164,63 +80,10 @@ export function ServiceProgress({ vehicle, service, className }: { vehicle: Pick
   );
 }
 
-/** A corridor node's name without its bracketed qualifier: "Muscat (Rusayl logistics)" becomes "Muscat". */
-const shortName = (name: string): string => name.replace(/\s*\([^)]*\)\s*$/u, '').trim() || name;
-
 /** Localised name of a corridor node (the id itself when the node is unknown). */
 export function usePlaceName(): (id: string | null | undefined, short?: boolean) => string {
-  const { L } = useI18n();
-  return (id, short = false) => {
-    const location = getLocation(id);
-    if (!location) return id ?? '';
-    return short ? shortName(L(location)) : L(location);
-  };
-}
-
-/**
- * Origin, a direction arrow that mirrors in Arabic, destination. `short` drops
- * bracketed qualifiers; `wrap` lets long names run onto a second line instead
- * of being cut.
- */
-export function RouteLabel({
-  originId,
-  destinationId,
-  short = false,
-  wrap = false,
-  className,
-}: {
-  originId: string;
-  destinationId: string;
-  short?: boolean;
-  wrap?: boolean;
-  className?: string;
-}) {
-  const { tr } = useI18n();
-  const place = usePlaceName();
-  const origin = place(originId, short);
-  const destination = place(destinationId, short);
-  if (wrap) {
-    return (
-      <span className={cn('relative min-w-0', className)}>
-        {origin}
-        <ArrowRight className="rtl-flip mx-1 inline-block size-3.5 shrink-0 align-[-0.15em] text-ink-3" aria-hidden="true" />
-        <span className="sr-only"> {tr(m.to)} </span>
-        {destination}
-      </span>
-    );
-  }
-  return (
-    <span
-      // `relative` keeps the screen-reader-only word inside a horizontally scrolling table instead of widening the page.
-      className={cn('relative inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle', className)}
-      title={tr(m.routeFromTo, { from: place(originId), to: place(destinationId) })}
-    >
-      <span className="min-w-0 truncate">{origin}</span>
-      <ArrowRight className="rtl-flip size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-      <span className="sr-only">{tr(m.to)}</span>
-      <span className="min-w-0 truncate">{destination}</span>
-    </span>
-  );
+  const { lang } = useI18n();
+  return (id, short = false) => placeName(id, lang, short);
 }
 
 /** A titled group of fields inside a long form. */
