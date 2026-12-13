@@ -344,7 +344,7 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
               const defaultExpiry = row?.perishable && row.shelfLifeDays && date ? addDays(date, row.shelfLifeDays) : null;
               return (
                 <div key={line.key} className="rounded-lg border border-line p-3" data-testid={`restock-line-${n}`}>
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                     <Field label={tr(m.formLineN, { n })} error={problem === 'ingredient' ? problemText(problem) : undefined}>
                       <Combobox
                         options={rows
@@ -355,7 +355,14 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
                         placeholder={tr(m.chooseIngredient)}
                       />
                     </Field>
-                    <IconButton icon={Trash2} label={tr(m.formRemoveLine, { n })} disabled={lines.length === 1} onClick={() => setLines((current) => current.filter((l) => l.key !== line.key))} />
+                    <IconButton
+                      icon={Trash2}
+                      label={tr(m.formRemoveLine, { n })}
+                      disabled={lines.length === 1}
+                      onClick={() => setLines((current) => current.filter((l) => l.key !== line.key))}
+                      // Level with the control, under the label row.
+                      className="mt-[26px]"
+                    />
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-[6.5rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.1fr)]">
                     <Field label={tr(m.formPacks)}>

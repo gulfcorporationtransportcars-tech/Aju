@@ -105,7 +105,7 @@ export function ItemFormDrawer({ mode, open, onClose }: ItemFormDrawerProps) {
   const [touched, setTouched] = useState<ReadonlySet<ItemField>>(new Set());
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set());
   const [copyRecipe, setCopyRecipe] = useState(true);
-  const [refusal, setRefusal] = useState<MenuItemError | 'recipe' | null>(null);
+  const [refusal, setRefusal] = useState<MenuItemError | null>(null);
 
   const source = mode.kind === 'add' ? null : mode.item;
   const sourceHasRecipe = !!source && recipes.some((recipe) => recipe.itemId === source.id);
@@ -209,7 +209,7 @@ export function ItemFormDrawer({ mode, open, onClose }: ItemFormDrawerProps) {
       }
     >
       <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-5">
-        {refusal && refusal !== 'recipe' ? <Alert tone="bad">{tr(errorMessage(refusal))}</Alert> : null}
+        {refusal ? <Alert tone="bad">{tr(errorMessage(refusal))}</Alert> : null}
 
         <FormSection title={tr(menu.sectionBasics)}>
           <Field label={tr(menu.itemCategory)} required error={shown('categoryId') ? tr(menu.categoryRequired) : undefined} className="max-w-sm">
@@ -373,8 +373,8 @@ export function ItemFormDrawer({ mode, open, onClose }: ItemFormDrawerProps) {
                 {tr(menu.recipeLink)}
               </LinkButton>
             </div>
-          ) : (
-            <p className="text-[13px] text-ink-2">{mode.kind === 'duplicate' && sourceHasRecipe ? null : tr(menu.recipeAfterSave)}</p>
+          ) : mode.kind === 'duplicate' && sourceHasRecipe ? null : (
+            <p className="text-[13px] text-ink-2">{tr(menu.recipeAfterSave)}</p>
           )}
         </FormSection>
       </form>

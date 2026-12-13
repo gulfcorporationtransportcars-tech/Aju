@@ -50,7 +50,7 @@ function MachineName({ equipment, onOpen }: { equipment: Equipment | undefined; 
   const { tr, L } = useI18n();
   if (!equipment) return <span className="text-ink-3">—</span>;
   return (
-    <span className="flex max-w-56 min-w-36 flex-col">
+    <span className="flex max-w-56 min-w-32 flex-col">
       <button type="button" onClick={() => onOpen(equipment.id)} className="w-fit text-start font-medium text-accent-ink hover:underline">
         {L(equipment)}
       </button>
@@ -83,7 +83,22 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
   }, [onSite]);
 
   const siteColumns = (accrued: number): Column<AllocationRow>[] => [
-    { key: 'machine', header: tr(m.machine), cell: ({ equipment }) => <MachineName equipment={equipment} onOpen={actions.openMachine} />, footer: tr(m.totalRow) },
+    {
+      key: 'machine',
+      header: tr(m.machine),
+      cell: ({ equipment, allocation }) => (
+        <span className="flex flex-col items-start gap-1.5">
+          <MachineName equipment={equipment} onOpen={actions.openMachine} />
+          {/* On a phone the action column is off-screen, so the action rides along with the machine. */}
+          {permissions.canRequestEquipment ? (
+            <Button size="sm" icon={Truck} className="sm:hidden" onClick={() => actions.release(allocation.id)}>
+              {tr(m.release)}
+            </Button>
+          ) : null}
+        </span>
+      ),
+      footer: tr(m.totalRow),
+    },
     {
       key: 'item',
       header: tr(m.chargeToItem),
@@ -117,7 +132,7 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
       },
       sortValue: ({ allocation }) => allocation.from,
     },
-    { key: 'days', header: tr(m.daysOnSite), align: 'end', cell: ({ days }) => <span className="num">{days}</span>, sortValue: ({ days }) => days },
+    { key: 'days', header: tr(m.daysOnSite), align: 'end', cell: ({ days }) => <span className="num">{days}</span>, sortValue: ({ days }) => days, hideBelow: 'sm' },
     {
       key: 'rate',
       header: tr(vocab.dailyRate),
@@ -144,6 +159,7 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
                 {tr(m.release)}
               </Button>
             ),
+            hideBelow: 'sm',
           },
         ] satisfies Column<AllocationRow>[])
       : []),
@@ -154,13 +170,23 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
     {
       key: 'machine',
       header: tr(m.machine),
-      cell: ({ equipment }) => (
-        <span className="flex flex-col items-start gap-1">
+      cell: ({ equipment, allocation }) => (
+        <span className="flex flex-col items-start gap-1.5">
           <MachineName equipment={equipment} onOpen={actions.openMachine} />
           {equipment && (equipment.status !== 'available' || !equipment.active) ? (
             <Badge tone="warn" icon={CircleAlert} size="sm">
               {tr(m.notFreeNow)}
             </Badge>
+          ) : null}
+          {permissions.canManageEquipment ? (
+            <span className="flex flex-wrap gap-2 sm:hidden">
+              <Button size="sm" variant="primary" icon={Check} onClick={() => actions.approve(allocation.id)}>
+                {tr(common.approve)}
+              </Button>
+              <Button size="sm" variant="danger" icon={X} onClick={() => actions.reject(allocation.id)}>
+                {tr(common.reject)}
+              </Button>
+            </span>
           ) : null}
         </span>
       ),
@@ -207,6 +233,7 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
                 </Button>
               </span>
             ),
+            hideBelow: 'sm',
           },
         ] satisfies Column<AllocationRow>[])
       : []),
