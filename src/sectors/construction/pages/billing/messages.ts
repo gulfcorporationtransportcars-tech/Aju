@@ -186,11 +186,11 @@ export const m = defineMessages({
   staleWorkToo: { en: 'The work figures have changed too.', ar: 'وتغيّرت كذلك أرقام الأعمال المنجزة.' },
   staleGrossAndTotal: {
     en: 'Recalculating now gives a gross of {gross} instead of {grossWas}, and a total receivable of {total} instead of {totalWas}.',
-    ar: 'إعادة الاحتساب الآن تعطي إجمالياً قدره {gross} بدلاً من {grossWas}، وإجمالي مستحق قدره {total} بدلاً من {totalWas}.',
+    ar: 'إعادة الاحتساب الآن تعطي إجمالياً قدره {gross} بدلاً من {grossWas}، وإجمالي مستحق قدره {total} بدلاً من {totalWas}',
   },
   staleTotalOnly: {
     en: 'Recalculating now gives a total receivable of {total} instead of {totalWas}.',
-    ar: 'إعادة الاحتساب الآن تعطي إجمالي مستحق قدره {total} بدلاً من {totalWas}.',
+    ar: 'إعادة الاحتساب الآن تعطي إجمالي مستحق قدره {total} بدلاً من {totalWas}',
   },
   staleSameAmounts: {
     en: 'The amounts stay the same; recalculating updates the progress the certificate shows.',

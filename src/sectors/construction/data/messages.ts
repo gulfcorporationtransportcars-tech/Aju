@@ -503,6 +503,10 @@ export const errorMessages: Record<PlainError, Msg> = {
     en: 'The VAT rate has changed since this certificate was calculated. Recalculate it before submitting it.',
     ar: 'تغيّرت نسبة ضريبة القيمة المضافة منذ احتساب هذا المستخلص. أعد احتسابه قبل تقديمه.',
   },
+  discount_approval_required: {
+    en: 'This discount or price needs the manager’s approval: more than the allowed discount, below cost or free of charge. Ask the manager to enter their PIN.',
+    ar: 'هذا الخصم أو السعر يحتاج إلى اعتماد المدير: خصم أكبر من المسموح أو بيع بأقل من التكلفة أو بلا مقابل. اطلب من المدير إدخال رمزه السري.',
+  },
 };
 
 const INSUFFICIENT_STOCK = 'insufficient_stock:';
