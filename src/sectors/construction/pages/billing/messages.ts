@@ -159,9 +159,50 @@ export const m = defineMessages({
     ar: 'قُدّم بتاريخ {date}. اعتمده بعد موافقة الاستشاري، أو اسحبه إلى مسودة إذا احتاج إلى تعديل.',
   },
   staleTitle: { en: 'Progress has moved since this certificate was calculated', ar: 'تغيّرت نسب الإنجاز منذ احتساب هذا المستخلص' },
-  staleBody: {
-    en: 'Recalculating now gives a gross of {fresh} instead of {stored}.',
-    ar: 'إعادة الاحتساب الآن تعطي إجمالياً قدره {fresh} بدلاً من {stored}.',
+  staleVariationsTitle: {
+    en: 'Approved variations have changed since this certificate was calculated',
+    ar: 'تغيّرت أوامر التغيير المعتمدة منذ احتساب هذا المستخلص',
+  },
+  stalePositionTitle: {
+    en: 'The advance or retention position has changed since this certificate was calculated',
+    ar: 'تغيّر رصيد الدفعة المقدمة أو المحتجزات منذ احتساب هذا المستخلص',
+  },
+  staleVatTitle: {
+    en: 'The VAT rate has changed since this certificate was calculated',
+    ar: 'تغيّرت نسبة ضريبة القيمة المضافة منذ احتساب هذا المستخلص',
+  },
+  staleVatRate: {
+    en: 'It was calculated with VAT at {old}; the rate in force now is {new}.',
+    ar: 'احتُسب بضريبة قيمة مضافة بنسبة {old}، والنسبة السارية الآن {new}.',
+  },
+  staleVatOff: {
+    en: 'It was calculated with VAT at {old}; VAT is no longer charged.',
+    ar: 'احتُسب بضريبة قيمة مضافة بنسبة {old}، ولم تعد الضريبة تُحتسب الآن.',
+  },
+  staleVatOn: {
+    en: 'It was calculated without VAT; VAT is now charged at {new}.',
+    ar: 'احتُسب بدون ضريبة قيمة مضافة، والضريبة تُحتسب الآن بنسبة {new}.',
+  },
+  staleWorkToo: { en: 'The work figures have changed too.', ar: 'وتغيّرت كذلك أرقام الأعمال المنجزة.' },
+  staleGrossAndTotal: {
+    en: 'Recalculating now gives a gross of {gross} instead of {grossWas}, and a total receivable of {total} instead of {totalWas}.',
+    ar: 'إعادة الاحتساب الآن تعطي إجمالياً قدره {gross} بدلاً من {grossWas}، وإجمالي مستحق قدره {total} بدلاً من {totalWas}.',
+  },
+  staleTotalOnly: {
+    en: 'Recalculating now gives a total receivable of {total} instead of {totalWas}.',
+    ar: 'إعادة الاحتساب الآن تعطي إجمالي مستحق قدره {total} بدلاً من {totalWas}.',
+  },
+  staleSameAmounts: {
+    en: 'The amounts stay the same; recalculating updates the progress the certificate shows.',
+    ar: 'تبقى المبالغ كما هي، وإعادة الاحتساب تحدّث نسب الإنجاز الظاهرة في المستخلص.',
+  },
+  staleSubmitFirst: {
+    en: 'Recalculate it before submitting it: a certificate goes to the client at the VAT rate in force.',
+    ar: 'أعد احتسابه قبل تقديمه، فالمستخلص يُقدَّم إلى المالك بنسبة الضريبة السارية.',
+  },
+  staleVatAtCertify: {
+    en: 'When it is certified, VAT is charged at the rate in force on that day, so the total receivable becomes {total} instead of {totalWas}. The work figures stay as submitted.',
+    ar: 'عند اعتماده تُحتسب الضريبة بالنسبة السارية يومها، فيصبح إجمالي المستحق {total} بدلاً من {totalWas}، وتبقى أرقام الأعمال كما قُدّمت.',
   },
   staleNothing: {
     en: 'At the current progress there is nothing left to certify. Update the BOQ progress, or discard this draft.',
@@ -213,6 +254,7 @@ export const m = defineMessages({
   lessRetention: { en: 'Less retention ({pct})', ar: 'يخصم: المحتجز ({pct})' },
   vatDisabled: { en: 'VAT not charged', ar: 'بدون ضريبة قيمة مضافة' },
   vatAt: { en: 'VAT {pct}', ar: 'ضريبة القيمة المضافة {pct}' },
+  vatOn: { en: 'VAT {pct} on {base}', ar: 'ضريبة القيمة المضافة {pct} على {base}' },
   advReceived: { en: 'Advance received', ar: 'الدفعة المقدمة المستلمة' },
   advRecoveredBefore: { en: 'Recovered before', ar: 'المسترد سابقاً' },
   advOutstandingAfter: { en: 'Outstanding after', ar: 'الرصيد بعد هذا المستخلص' },
