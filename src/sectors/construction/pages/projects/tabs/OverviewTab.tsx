@@ -360,8 +360,8 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
                 </div>
               ) : null}
               <p className="text-[13px] text-ink-2">
-                <span className="num">{latestLog.number}</span>
-                <span className="ms-2">{userName(latestLog.loggedBy)}</span>
+                <span className="num">{latestLog.number}</span>{' '}
+                <span className="ms-1">{userName(latestLog.loggedBy)}</span>
               </p>
             </div>
           ) : (

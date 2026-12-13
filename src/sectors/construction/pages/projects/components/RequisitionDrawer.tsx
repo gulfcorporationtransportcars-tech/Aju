@@ -337,8 +337,8 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
                 label: tr(m.requestedBy),
                 value: (
                   <span>
-                    {userName(requisition.requestedBy)}
-                    <span className="tabular ms-2 font-normal text-ink-2">{date(requisition.date, 'short')}</span>
+                    {userName(requisition.requestedBy)}{' '}
+                    <span className="tabular ms-1 font-normal text-ink-2">{date(requisition.date, 'short')}</span>
                   </span>
                 ),
               },

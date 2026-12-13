@@ -14,6 +14,7 @@ import type { Baisa, ISODate } from '@/core/types';
 import { Alert, Button, Checkbox, Combobox, DateInput, Field, Input, KeyValue, Modal, Money, MoneyInput, NumberInput, Select, useToast } from '@/core/ui';
 import {
   addFuelLog,
+  EFFICIENCY_ALERT_DROP_PCT,
   errorMessage,
   fuelEfficiency,
   fuelLinkableTrips,
@@ -381,6 +382,8 @@ function FuelResult({ open, onClose, result, onAnother }: { open: boolean; onClo
           <Alert tone="warn" title={tr(m.resultAlertTitle)}>
             {tr(m.resultAlertBody, { pct: pct(result.dropPct ?? 0, 0) })}
           </Alert>
+        ) : measured && result.dropPct !== null && result.dropPct <= -EFFICIENCY_ALERT_DROP_PCT ? (
+          <Alert tone="info">{tr(m.resultAbove, { pct: pct(Math.abs(result.dropPct), 0) })}</Alert>
         ) : measured && result.trailingAverage !== null ? (
           <Alert tone="good">{tr(m.resultInLine)}</Alert>
         ) : measured ? (

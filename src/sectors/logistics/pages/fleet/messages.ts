@@ -450,6 +450,10 @@ export const m = defineMessages({
     ar: 'أقل بنسبة {pct} من المتوسط الأخير لهذه الشاحنة. تأكد من صحة قراءة العداد واللترات، ثم افحص ضغط الإطارات والحمولة والتسريب وأسلوب القيادة.',
   },
   resultInLine: { en: 'In line with this truck’s recent average.', ar: 'ضمن المتوسط الأخير لهذه الشاحنة.' },
+  resultAbove: {
+    en: '{pct} better than this truck’s recent average. If that looks too good, check that no earlier fill-up is missing and that the odometer was read correctly.',
+    ar: 'أفضل بنسبة {pct} من المتوسط الأخير لهذه الشاحنة. إذا بدا الرقم مبالغاً فيه فتأكد من عدم وجود تعبئة سابقة غير مسجّلة ومن صحة قراءة العداد.',
+  },
   resultNoHistory: { en: 'The truck needs a few more full fills before its consumption can be compared.', ar: 'تحتاج الشاحنة إلى تعبئات كاملة أخرى قبل مقارنة استهلاكها.' },
   recordAnother: { en: 'Record another', ar: 'تسجيل تعبئة أخرى' },
   csvLogNo: { en: 'Log no.', ar: 'رقم التعبئة' },

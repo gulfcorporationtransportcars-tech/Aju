@@ -27,6 +27,19 @@ const day = (value: ISODate) => num(formatDate(value, 'en', 'short'));
 const figure = (value: Baisa) => num(formatAmount(value));
 const blank = <span className="doc-num">—</span>;
 
+/** Keep a document number inside a sentence on one line, left to right. */
+function withNumber(text: string, number: string): ReactNode {
+  const at = number ? text.indexOf(number) : -1;
+  if (at < 0) return text;
+  return (
+    <>
+      {text.slice(0, at)}
+      {num(number)}
+      {text.slice(at + number.length)}
+    </>
+  );
+}
+
 function termsText(days: number): BiText {
   if (days <= 0) return { en: 'Due on receipt', ar: 'تُستحق عند الاستلام' };
   return { en: `Net ${days} days from the invoice date`, ar: `${days} يوماً من تاريخ الفاتورة` };
@@ -57,8 +70,8 @@ export function StatementSheet({ client, statement, period, aging, today }: Stat
   const columns: DocTableColumn<StatementEntry>[] = [
     { key: 'date', header: doc.date, cell: (entry) => day(entry.date), width: '21mm' },
     { key: 'ref', header: doc.reference, cell: (entry) => num(entry.ref), width: '31mm' },
-    { key: 'en', header: { en: doc.description.en, ar: '' }, cell: (entry) => entry.description_en },
-    { key: 'ar', header: { en: '', ar: doc.description.ar }, cell: (entry) => entry.description_ar, align: 'end' },
+    { key: 'en', header: { en: doc.description.en, ar: '' }, cell: (entry) => withNumber(entry.description_en, entry.invoiceNumber) },
+    { key: 'ar', header: { en: '', ar: doc.description.ar }, cell: (entry) => withNumber(entry.description_ar, entry.invoiceNumber), align: 'end' },
     { key: 'debit', header: doc.debit, cell: (entry) => (entry.debit ? figure(entry.debit) : blank), align: 'end', width: '23mm' },
     { key: 'credit', header: doc.credit, cell: (entry) => (entry.credit ? figure(entry.credit) : blank), align: 'end', width: '23mm' },
     { key: 'balance', header: doc.balance, cell: (entry) => figure(entry.balance), align: 'end', width: '24mm' },

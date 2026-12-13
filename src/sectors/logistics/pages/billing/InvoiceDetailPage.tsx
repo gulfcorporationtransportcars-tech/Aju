@@ -67,6 +67,7 @@ const t = defineMessages({
   noPaymentsBody: { en: 'Record what the client pays against this invoice, in full or in part.', ar: 'سجّل ما يسدده العميل عن هذه الفاتورة، كلياً أو جزئياً.' },
   noPaymentsVoid: { en: 'A void invoice takes no payments.', ar: 'الفاتورة الملغاة لا تقبل دفعات.' },
   recordedBy: { en: 'Recorded by', ar: 'سجّلها' },
+  deliveredOn: { en: 'Delivered', ar: 'سُلّمت في' },
   reversed: { en: 'Reversed', ar: 'معكوسة' },
   reversedNote: { en: 'Reversed on {date}: {reason}', ar: 'عُكست في {date}: {reason}' },
   reversePayment: { en: 'Reverse payment', ar: 'عكس الدفعة' },
@@ -166,9 +167,9 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
 
   const lineColumns: Column<InvoiceLine>[] = [
     { key: 'no', header: tr(t.lineNo), cell: (_line, index) => <span className="num text-ink-2">{index + 1}</span>, className: 'w-10' },
-    { key: 'description', header: tr(common.description), cell: (line) => <span className="block min-w-48">{L(line, 'description')}</span> },
     ...(isContract
       ? ([
+          { key: 'description', header: tr(common.description), cell: (line) => <span className="block min-w-48">{L(line, 'description')}</span> },
           {
             key: 'contract',
             header: tr(terms.contract),
@@ -183,35 +184,42 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
           {
             key: 'waybill',
             header: tr(terms.waybillNo),
-            cell: (line) =>
-              line.tripId && trips.has(line.tripId) ? (
-                <Link
-                  to={path(`trips/${line.tripId}`)}
-                  aria-label={tr(m.openTrip, { number: line.waybillNo ?? '' })}
-                  className="num font-medium text-accent-ink underline-offset-2 hover:underline"
-                >
-                  {line.waybillNo}
-                </Link>
-              ) : (
-                <span className="num">{line.waybillNo ?? '—'}</span>
-              ),
+            cell: (line) => {
+              const trip = line.tripId ? trips.get(line.tripId) : undefined;
+              return (
+                <span className="flex flex-col">
+                  {trip ? (
+                    <Link
+                      to={path(`trips/${trip.id}`)}
+                      aria-label={tr(m.openTrip, { number: line.waybillNo ?? '' })}
+                      className="num font-medium text-accent-ink underline-offset-2 hover:underline"
+                    >
+                      {line.waybillNo}
+                    </Link>
+                  ) : (
+                    <span className="num font-medium">{line.waybillNo ?? '—'}</span>
+                  )}
+                  {trip?.deliveredAt ? (
+                    <span className="text-xs whitespace-nowrap text-ink-2">
+                      {tr(t.deliveredOn)} <DateText value={trip.deliveredAt} />
+                    </span>
+                  ) : null}
+                </span>
+              );
+            },
             sortValue: (line) => line.waybillNo ?? '',
           },
           {
-            key: 'route',
-            header: tr(m.route),
+            key: 'description',
+            header: tr(common.description),
             cell: (line) => {
               const trip = line.tripId ? trips.get(line.tripId) : undefined;
-              return trip ? <RouteLabel originId={trip.originId} destinationId={trip.destinationId} /> : '—';
-            },
-          },
-          {
-            key: 'delivered',
-            header: tr(m.deliveredOn),
-            hideBelow: 'md',
-            cell: (line) => {
-              const trip = line.tripId ? trips.get(line.tripId) : undefined;
-              return <DateText value={trip?.deliveredAt} />;
+              return (
+                <span className="flex min-w-48 flex-col gap-0.5">
+                  {trip ? <RouteLabel originId={trip.originId} destinationId={trip.destinationId} className="font-medium" /> : null}
+                  <span className="text-[13px] text-ink-2">{L(line, 'description')}</span>
+                </span>
+              );
             },
           },
         ] satisfies Column<InvoiceLine>[])),
@@ -222,16 +230,27 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
     {
       key: 'receipt',
       header: tr(terms.receiptNo),
-      cell: (payment) => <span className={payment.reversedAt ? 'num text-ink-3 line-through' : 'num font-medium'}>{payment.receiptNo}</span>,
+      cell: (payment) => (
+        <span className="flex flex-col">
+          <span className={payment.reversedAt ? 'num text-ink-3 line-through' : 'num font-medium'}>{payment.receiptNo}</span>
+          <span className="text-xs text-ink-2">
+            {tr(t.recordedBy)} {userName(payment.recordedBy, lang)}
+          </span>
+        </span>
+      ),
     },
     { key: 'date', header: tr(common.date), cell: (payment) => <DateText value={payment.date} /> },
-    { key: 'method', header: tr(common.paymentMethod), cell: (payment) => tr(paymentMethod[payment.method]) },
     {
-      key: 'reference',
-      header: tr(common.reference),
+      key: 'method',
+      header: tr(common.paymentMethod),
       cell: (payment) => (
-        <span className="flex min-w-32 flex-col">
-          <span dir="auto">{payment.reference || '—'}</span>
+        <span className="flex min-w-36 flex-col">
+          <span>{tr(paymentMethod[payment.method])}</span>
+          {payment.reference ? (
+            <span className="text-xs text-ink-2" dir="auto">
+              {payment.reference}
+            </span>
+          ) : null}
           {payment.reversedAt ? (
             <span className="text-xs text-ink-2">
               {tr(t.reversedNote, { date: formatDate(payment.reversedAt, 'short'), reason: L(payment, 'reversalReason') })}
@@ -240,7 +259,6 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
         </span>
       ),
     },
-    { key: 'by', header: tr(t.recordedBy), hideBelow: 'md', cell: (payment) => userName(payment.recordedBy, lang) },
     {
       key: 'amount',
       header: tr(common.amountOmr),

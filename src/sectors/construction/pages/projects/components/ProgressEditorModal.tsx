@@ -103,8 +103,8 @@ export function ProgressEditorModal({ open, onClose, project, items }: ProgressE
                 <li className="grid gap-x-4 gap-y-2 px-3 py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,13rem)_7rem_8.5rem] md:items-center">
                   <div className="min-w-0">
                     <p className="text-sm text-ink">
-                      <span className="num font-medium">{item.code}</span>
-                      <span className="ms-2">{L(item, 'description')}</span>
+                      <span className="num font-medium">{item.code}</span>{' '}
+                      <span className="ms-1">{L(item, 'description')}</span>
                     </p>
                     <p className="mt-0.5 text-[13px] text-ink-2">
                       {tr(m.currentPct)} <span className="num">{formatPct(item.progressPct)}</span>

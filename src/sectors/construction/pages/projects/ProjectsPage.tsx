@@ -160,8 +160,8 @@ export default function ProjectsPage() {
               {L(project)}
             </Link>
             <span className="text-[13px] text-ink-2">
-              <span className="num">{project.code}</span>
-              <span className="ms-2">{L(project, 'clientName')}</span>
+              <span className="num">{project.code}</span>{' '}
+              <span className="ms-1">{L(project, 'clientName')}</span>
             </span>
           </span>
         ),

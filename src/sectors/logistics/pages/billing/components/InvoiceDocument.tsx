@@ -96,7 +96,7 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
         ] satisfies DocTableColumn<InvoiceLine>[])
       : ([
           { key: 'waybill', header: doc.waybillNo, cell: (line) => (line.waybillNo ? num(line.waybillNo) : dash), width: '27mm' },
-          { key: 'route', header: doc.route, cell: (line) => routeCell(line.tripId ? trips.get(line.tripId) : undefined), width: '30mm' },
+          { key: 'route', header: doc.route, cell: (line) => routeCell(line.tripId ? trips.get(line.tripId) : undefined), width: '36mm' },
         ] satisfies DocTableColumn<InvoiceLine>[])),
     { key: 'amount', header: doc.amountOmr, cell: (line) => num(formatAmount(line.amount)), align: 'end', width: '24mm' },
   ];

@@ -88,8 +88,8 @@ export function BudgetTab({ project }: { project: Project }) {
           entry.kind === 'item' ? (
             <span className="flex max-w-60 min-w-44 flex-col">
               <span>
-                <span className="num font-medium">{entry.row.item.code}</span>
-                <span className="ms-2">{L(entry.row.item, 'description')}</span>
+                <span className="num font-medium">{entry.row.item.code}</span>{' '}
+                <span className="ms-1">{L(entry.row.item, 'description')}</span>
               </span>
               <span className="text-xs text-ink-2">{L(entry.row.item, 'section')}</span>
             </span>
