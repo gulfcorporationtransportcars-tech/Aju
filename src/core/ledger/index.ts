@@ -244,6 +244,162 @@ export function seedLedgerOnce(key: string, inputs: readonly LedgerInput[]): voi
   );
 }
 
+/* ------------------------------- compaction ------------------------------ */
+
+/** `refType` of the summary entries written by {@link compactLedger}. */
+export const DAILY_SUMMARY_REF_TYPE = 'daily_summary';
+
+const summaryMemo = (count: number): { memo_en: string; memo_ar: string } => ({
+  memo_en: `Daily summary of ${count} ${count === 1 ? 'posting' : 'postings'}`,
+  memo_ar: `ملخص يومي لعدد ${count} من القيود`,
+});
+
+/**
+ * Fold receipt-level postings into daily summaries, so a sector that posts
+ * hundreds of small documents a day does not grow the ledger without bound.
+ *
+ * Every entry of `sector` whose `refType` is listed and whose `date` is
+ * earlier than `before` (reversal entries included) is replaced by ONE
+ * summary entry per (`date`, `category`, `kind`, `dimension`): `amount` and
+ * `vat` are the exact integer sums, `refType` is `daily_summary`, there is no
+ * `ref`, `source` is `compaction`, `postedBy` is `system` and `summaryOf` is
+ * the number of postings it stands for. Totals by sector, category, kind,
+ * date and fiscal year are therefore identical before and after, and
+ * `profitAndLoss`, `totalsByCategory`, `monthlyProfitAndLoss` and
+ * `ledgerFiscalYears` read a summary like any other entry.
+ *
+ * Summaries are never folded into each other across days, and running the
+ * same compaction twice changes nothing. Postings that turn up later for a
+ * day that already has a summary (a back-dated entry, or the reversal of a
+ * posting that was folded earlier) are added to that day's summary.
+ *
+ * One audit entry records how many postings were folded into how many
+ * summaries; none is written when nothing was folded.
+ *
+ * IMPORTANT — which `refTypes` a sector may list. After compaction the
+ * individual postings of a document are gone: `reverseLedgerByRef(ref)`
+ * finds nothing and returns 0. List a `refType` only if the sector's own
+ * void / refund logic copes with that, by posting mirror entries when
+ * nothing could be reversed (the restaurant POS does: refunding a receipt
+ * that has no ledger entries posts negative mirror entries). A reversal is
+ * only folded together with the posting it reverses, so a document can never
+ * be reversed twice because of a compaction.
+ */
+export function compactLedger(opts: { sector: SectorId; refTypes: readonly string[]; before: ISODate }): {
+  removed: number;
+  added: number;
+} {
+  const { sector, before } = opts;
+  const refTypes = new Set(opts.refTypes);
+  const state = useLedger.getState();
+  const isSummary = (entry: LedgerEntry) => entry.source === 'compaction';
+
+  const folding = new Map<string, LedgerEntry>();
+  for (const entry of state.entries) {
+    if (entry.sector === sector && !isSummary(entry) && entry.refType !== undefined && refTypes.has(entry.refType) && entry.date < before) {
+      folding.set(entry.id, entry);
+    }
+  }
+  // A reversal whose original stays in the ledger stays too: without it the original would look un-reversed.
+  const present = new Set(state.entries.map((entry) => entry.id));
+  for (let settled = false; !settled; ) {
+    settled = true;
+    for (const entry of folding.values()) {
+      if (entry.reversalOf !== undefined && present.has(entry.reversalOf) && !folding.has(entry.reversalOf)) {
+        folding.delete(entry.id);
+        settled = false;
+      }
+    }
+  }
+  if (folding.size === 0) return { removed: 0, added: 0 };
+
+  interface Group {
+    date: ISODate;
+    category: string;
+    kind: LedgerKind;
+    dimension: string | undefined;
+    amount: Baisa;
+    vat: Baisa;
+    count: number;
+  }
+  const keyOf = (entry: Pick<LedgerEntry, 'date' | 'category' | 'kind' | 'dimension'>) =>
+    JSON.stringify([entry.date, entry.category, entry.kind, entry.dimension ?? null]);
+  const groups = new Map<string, Group>();
+  for (const entry of folding.values()) {
+    const key = keyOf(entry);
+    const group = groups.get(key);
+    if (group) {
+      group.amount += entry.amount;
+      group.vat += entry.vat;
+      group.count += 1;
+    } else {
+      groups.set(key, {
+        date: entry.date,
+        category: entry.category,
+        kind: entry.kind,
+        dimension: entry.dimension,
+        amount: entry.amount,
+        vat: entry.vat,
+        count: 1,
+      });
+    }
+  }
+
+  // The day may already have a summary from an earlier run: add to it instead of writing a second one.
+  const existing = new Map<string, LedgerEntry>();
+  for (const entry of state.entries) {
+    if (entry.sector === sector && isSummary(entry) && !existing.has(keyOf(entry))) existing.set(keyOf(entry), entry);
+  }
+  const postedAt = nowISO();
+  let seq = state.entries.length ? state.entries[state.entries.length - 1]!.seq : 0;
+  const updated = new Map<string, LedgerEntry>();
+  const created: LedgerEntry[] = [];
+  for (const [key, group] of groups) {
+    const prior = existing.get(key);
+    if (prior) {
+      const count = (prior.summaryOf ?? 1) + group.count;
+      updated.set(prior.id, { ...prior, amount: prior.amount + group.amount, vat: prior.vat + group.vat, summaryOf: count, ...summaryMemo(count), postedAt });
+    } else {
+      created.push({
+        id: uid('led'),
+        seq: ++seq,
+        date: group.date,
+        sector,
+        category: group.category,
+        kind: group.kind,
+        amount: group.amount,
+        vat: group.vat,
+        refType: DAILY_SUMMARY_REF_TYPE,
+        ...(group.dimension !== undefined ? { dimension: group.dimension } : {}),
+        ...summaryMemo(group.count),
+        source: 'compaction',
+        postedAt,
+        postedBy: SYSTEM_POSTER,
+        summaryOf: group.count,
+      });
+    }
+  }
+
+  useLedger.setState((current) => ({
+    ...current,
+    entries: [...current.entries.filter((entry) => !folding.has(entry.id)).map((entry) => updated.get(entry.id) ?? entry), ...created],
+  }));
+
+  const removed = folding.size;
+  const summaries = groups.size;
+  audit({
+    action: 'post',
+    entity: 'ledger',
+    workspace: sector,
+    summary: {
+      en: `Folded ${removed} ledger ${removed === 1 ? 'posting' : 'postings'} dated before ${before} into ${summaries} daily ${summaries === 1 ? 'summary' : 'summaries'}; totals are unchanged`,
+      ar: `دمج عدد ${removed} من قيود الدفتر المؤرخة قبل ${before} في عدد ${summaries} من الملخصات اليومية دون تغيير في الإجماليات`,
+    },
+    meta: { removed, added: created.length, updated: updated.size, before, refTypes: Array.from(refTypes).sort().join(',') },
+  });
+  return { removed, added: created.length };
+}
+
 /* ------------------------------- baseline -------------------------------- */
 
 export interface BaselineLine {

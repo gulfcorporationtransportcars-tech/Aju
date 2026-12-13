@@ -50,7 +50,7 @@ const t = defineMessages({
   selectAll: { en: 'Select all', ar: 'تحديد الكل' },
   selectedOf: { en: '{selected} of {total} selected', ar: 'تم تحديد {selected} من {total}' },
   cargo: { en: 'Cargo', ar: 'البضاعة' },
-  includeWaybill: { en: 'Include waybill {number}', ar: 'تضمين البوليصة {number}' },
+  includeWaybill: { en: 'Include waybill', ar: 'تضمين البوليصة' },
   dateHint: {
     en: 'Not before the latest delivery selected and not after today.',
     ar: 'لا يسبق آخر تسليم محدد ولا يتجاوز اليوم.',
@@ -67,6 +67,7 @@ const t = defineMessages({
 });
 
 const FORM_ID = 'invoice-from-waybills-form';
+const NO_TRIPS: readonly Trip[] = [];
 
 export interface InvoiceFromWaybillsDialogProps {
   open: boolean;
@@ -93,7 +94,7 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
 
   const requestedClient = initialClientId && !groups.some((item) => item.clientId === initialClientId) ? clients.find((client) => client.id === initialClientId) : undefined;
   const client = clients.find((item) => item.id === clientId);
-  const trips = group?.trips ?? [];
+  const trips = group?.trips ?? NO_TRIPS;
   const selectedIds = useMemo(() => trips.filter((trip) => selected.has(trip.id)).map((trip) => trip.id), [trips, selected]);
   const preview = useLogisticsQuery((data) => (clientId ? previewInvoiceFromTrips(data, clientId, selectedIds, vat) : null), [clientId, selectedIds, vat.vatEnabled, vat.ratePct]);
 
@@ -141,7 +142,7 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
           onChange={() => toggle(trip.id)}
           label={
             <>
-              <span className="sr-only">{tr(t.includeWaybill, { number: '' })}</span>
+              <span className="sr-only">{tr(t.includeWaybill)} </span>
               <span className="num font-medium">{trip.waybillNo}</span>
             </>
           }
@@ -157,7 +158,9 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
       hideBelow: 'md',
       cell: (trip) => (
         <span className="text-ink-2">
-          {L(trip.cargo, 'description')}، <span className="num">{formatQuantity(trip.cargo.weightTons)}</span> {tr(terms.tonnes)}
+          {L(trip.cargo, 'description')}
+          {lang === 'ar' ? '، ' : ', '}
+          <span className="num">{formatQuantity(trip.cargo.weightTons)}</span> {tr(terms.tonnes)}
         </span>
       ),
     },

@@ -36,6 +36,8 @@ import {
   projectTypeLabels,
   useConstruction,
   vocab,
+  type BudgetAlert,
+  type BudgetAlertKind,
   type Project,
   type ProjectStatus,
   type ProjectSummary,
@@ -52,10 +54,19 @@ type View = 'cards' | 'table';
 const STATUS_ORDER: Record<ProjectStatus, number> = { active: 0, on_hold: 1, planning: 2, completed: 3, closed: 4 };
 const isStatus = (value: string | null): value is ProjectStatus => value !== null && (PROJECT_STATUSES as readonly string[]).includes(value);
 
-/** Tone of the cost bar: red once over budget, amber while cost runs ahead of progress, otherwise quiet. */
+/** Tone of the cost bar: red once the project is over budget, amber while any alert is open, otherwise quiet. */
 function costTone(summary: ProjectSummary): Tone {
   if (summary.actual.total > summary.budget.total) return 'bad';
   return summary.alertCount > 0 ? 'warn' : 'neutral';
+}
+
+/** The most serious open alert of each project: an item over budget outranks cost running ahead of progress. */
+function worstAlerts(alerts: readonly BudgetAlert[]): Map<string, BudgetAlertKind> {
+  const worst = new Map<string, BudgetAlertKind>();
+  for (const alert of alerts) {
+    if (alert.kind === 'over_budget' || !worst.has(alert.project.id)) worst.set(alert.project.id, alert.kind);
+  }
+  return worst;
 }
 
 export default function ProjectsPage() {
@@ -102,9 +113,11 @@ export default function ProjectsPage() {
     [summaries, status, query],
   );
 
+  const alerts = useMemo(() => budgetAlerts(data), [data]);
+  const worst = useMemo(() => worstAlerts(alerts), [alerts]);
+
   const kpis = useMemo(() => {
     const dashboard = divisionDashboard(data);
-    const alerts = budgetAlerts(data);
     const open = summaries.filter(({ project }) => project.status === 'planning' || project.status === 'active' || project.status === 'on_hold');
     return {
       active: dashboard.activeProjects.length,
@@ -117,7 +130,7 @@ export default function ProjectsPage() {
       alertProjects: new Set(alerts.map((alert) => alert.project.id)).size,
       overBudget: alerts.some((alert) => alert.kind === 'over_budget'),
     };
-  }, [data, summaries]);
+  }, [data, summaries, alerts]);
 
   const totals = useMemo(
     () => ({
@@ -168,7 +181,7 @@ export default function ProjectsPage() {
           <span className="flex flex-col">
             <Money value={summary.revisedContractValue} plain />
             {summary.approvedVariations !== 0 ? (
-              <span className="text-xs text-ink-2">{tr(m.originalValue, { amount: ltr(formatAmount(summary.contractValue)) })}</span>
+              <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.originalValue, { amount: ltr(formatAmount(summary.contractValue)) })}</span>
             ) : null}
           </span>
         ),
@@ -204,9 +217,7 @@ export default function ProjectsPage() {
         cell: (summary) => (
           <span className="flex min-w-32 flex-col items-start gap-1">
             <span className="num text-[13px] font-medium">{summary.budget.total > 0 ? formatPct(summary.costUsedPct) : '—'}</span>
-            {summary.alertCount > 0 ? (
-              <BudgetAlertBadge kind={summary.actual.total > summary.budget.total ? 'over_budget' : 'ahead_of_progress'} size="sm" />
-            ) : null}
+            {summary.alertCount > 0 ? <BudgetAlertBadge kind={worst.get(summary.project.id) ?? 'ahead_of_progress'} size="sm" /> : null}
           </span>
         ),
         sortValue: (summary) => summary.costUsedPct,
@@ -228,7 +239,7 @@ export default function ProjectsPage() {
         footer: <Money value={totals.received} plain />,
       },
     ],
-    [tr, L, date, path, totals],
+    [tr, L, date, path, totals, worst],
   );
 
   const emptyFiltered = (
@@ -328,7 +339,7 @@ export default function ProjectsPage() {
             ) : (
               <div className="grid gap-4 xl:grid-cols-2">
                 {visible.map((summary) => (
-                  <ProjectCard key={summary.project.id} summary={summary} />
+                  <ProjectCard key={summary.project.id} summary={summary} alert={worst.get(summary.project.id) ?? null} />
                 ))}
               </div>
             )
@@ -394,7 +405,7 @@ export default function ProjectsPage() {
   );
 }
 
-function ProjectCard({ summary }: { summary: ProjectSummary }) {
+function ProjectCard({ summary, alert }: { summary: ProjectSummary; alert: BudgetAlertKind | null }) {
   const { tr, L, date, money } = useI18n();
   const { path } = useWorkspace();
   const { project } = summary;
@@ -446,25 +457,23 @@ function ProjectCard({ summary }: { summary: ProjectSummary }) {
             tone={costTone(summary)}
             label={hasBudget ? tr(m.costUsedOf, { pct: formatPct(summary.costUsedPct) }) : tr(m.noBudgetYet)}
           />
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
-            {summary.alertCount > 0 ? (
-              <Link to={`${href}?tab=budget`} className="rounded-md hover:opacity-80">
-                <BudgetAlertBadge kind={summary.actual.total > summary.budget.total ? 'over_budget' : 'ahead_of_progress'} size="sm" />
-                <span className="ms-2 underline-offset-2 hover:underline">
-                  {summary.alertCount === 1 ? tr(m.alertsCountOne) : tr(m.alertsCount, { n: summary.alertCount })}
-                </span>
-              </Link>
-            ) : hasBudget ? (
+          {hasBudget ? (
+            <p className="mt-1.5 text-[13px] text-ink-2">
+              {tr(m.actualOf, { amount: money(summary.actual.total) })}
+              {tr(LIST_SEP)}
+              {tr(m.budgetOf, { amount: money(summary.budget.total) })}
+            </p>
+          ) : null}
+          {summary.alertCount > 0 ? (
+            <Link to={`${href}?tab=budget&alerts=1`} className="mt-1.5 inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md text-[13px] text-ink-2 hover:text-ink">
+              <BudgetAlertBadge kind={alert ?? 'ahead_of_progress'} size="sm" />
+              <span className="underline underline-offset-2">{summary.alertCount === 1 ? tr(m.alertsCountOne) : tr(m.alertsCount, { n: summary.alertCount })}</span>
+            </Link>
+          ) : hasBudget ? (
+            <p className="mt-1.5">
               <BudgetAlertBadge kind={null} size="sm" />
-            ) : null}
-            {hasBudget ? (
-              <span>
-                {tr(m.actualOf, { amount: money(summary.actual.total) })}
-                {tr(LIST_SEP)}
-                {tr(m.budgetOf, { amount: money(summary.budget.total) })}
-              </span>
-            ) : null}
-          </div>
+            </p>
+          ) : null}
         </div>
       </div>
 

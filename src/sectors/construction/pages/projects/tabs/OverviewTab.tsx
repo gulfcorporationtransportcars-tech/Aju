@@ -199,13 +199,10 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
             items={[
               { label: tr(vocab.advancePayment), value: tr(m.pctOfContract, { pct: ltr(formatPct(project.advancePct)) }) },
               { label: tr(vocab.advanceRecovery), value: tr(m.pctOfEachCertificate, { pct: ltr(formatPct(project.advanceRecoveryPct)) }) },
-              {
-                label: tr(vocab.retention),
-                value:
-                  project.retentionCapPct !== undefined
-                    ? tr(m.capOfContract, { pct: ltr(formatPct(project.retentionPct)), cap: ltr(formatPct(project.retentionCapPct)) })
-                    : tr(m.pctOfEachCertificate, { pct: ltr(formatPct(project.retentionPct)) }),
-              },
+              { label: tr(vocab.retention), value: tr(m.pctOfEachCertificate, { pct: ltr(formatPct(project.retentionPct)) }) },
+              ...(project.retentionCapPct !== undefined
+                ? [{ label: tr(m.retentionCapPct), value: tr(m.pctOfContract, { pct: ltr(formatPct(project.retentionCapPct)) }) }]
+                : []),
               { label: tr(vocab.dlp), value: tr(m.monthsCount, { n: project.dlpMonths }) },
               { label: tr(m.paymentTermsDays), value: tr(m.daysCount, { n: project.paymentTermsDays }) },
             ]}
@@ -353,9 +350,10 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
               </div>
               <p className="text-sm text-ink">{L(latestLog, 'progress')}</p>
               {L(latestLog, 'issues') ? (
-                <Alert tone="warn" title={tr(m.issuesNoted)}>
-                  {L(latestLog, 'issues')}
-                </Alert>
+                <div className="rounded-md bg-canvas px-3 py-2">
+                  <p className="text-[13px] font-medium text-ink-2">{tr(m.issuesNoted)}</p>
+                  <p className="mt-0.5 text-sm text-ink">{L(latestLog, 'issues')}</p>
+                </div>
               ) : null}
               <p className="text-[13px] text-ink-2">
                 <span className="num">{latestLog.number}</span>
