@@ -658,7 +658,10 @@ test.describe('audit trail', () => {
       counted += count;
       for (const text of await tableRows(page).allInnerTexts()) expect(text).toContain(label);
     }
-    expect(counted).toBe(total);
+    // Whatever is left was recorded with nobody signed in ("System").
+    await department.selectOption('system');
+    await expect(page).toHaveURL(/department=system/);
+    expect(counted + (await auditCount(page))).toBe(total);
 
     // Action, on top of the department.
     await department.selectOption('restaurant');
@@ -677,7 +680,7 @@ test.describe('audit trail', () => {
     const cashier = STAFF['restaurants-cafe'][1]!;
     const user = page.getByRole('combobox', { name: 'Filter by user' });
     await user.click();
-    await user.fill(cashier.employeeId);
+    await user.fill(cashier.name);
     await page.locator('ul[role="listbox"]').getByRole('option', { name: new RegExp(cashier.employeeId) }).click();
     await expect(page).toHaveURL(new RegExp(`actor=${cashier.employeeId}`));
     const byCashier = await auditCount(page);
@@ -693,9 +696,10 @@ test.describe('audit trail', () => {
     const thatDay = await auditCount(page);
     expect(thatDay).toBeGreaterThan(0);
     expect(thatDay).toBeLessThanOrEqual(byCashier);
-    await page.getByLabel('To date').fill('2000-01-01');
-    await expect(main(page)).toContainText('No entries match');
-    await page.getByTestId('audit-clear').click();
+    // A period before the system went live has nothing, and says so.
+    await open(page, 'audit?from=2000-01-01&to=2000-01-31');
+    await expect(main(page)).toContainText('No entries match these filters');
+    await page.getByTestId('audit-clear').first().click();
     await expectAuditCount(page, total);
 
     // A user's file leads to their activity.
@@ -726,7 +730,7 @@ test.describe('audit trail', () => {
     await expect(drawer).toContainText('Read-only record. It cannot be edited or deleted.');
     await expect(page.getByTestId('entry-position')).toContainText(`of ${total.toLocaleString('en-US')} entries`);
     await expect(drawer.locator('code')).toHaveText([/^[0-9a-f]{64}$/, /^[0-9a-f]{64}$/]);
-    await expect(drawer).toContainText('This entry is linked to the one before it');
+    await expect(drawer).toContainText('Hash and link verified');
 
     // No control on the page or in the drawer edits or deletes anything.
     const controls = await page

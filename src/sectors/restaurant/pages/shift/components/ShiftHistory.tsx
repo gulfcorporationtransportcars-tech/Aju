@@ -1,6 +1,7 @@
 /** Past shifts with their sales and variance; a row opens the shift's Z-report for reading and reprinting. */
 import { History } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { common } from '@/core/i18n/common';
 import { formatAmount } from '@/core/money';
 import { Alert, DataTable, EmptyState, Money, Panel, type Column } from '@/core/ui';
 import { rc, type Shift, type ZReport } from '@/sectors/restaurant/data';
@@ -125,7 +126,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
                     tr(rc.expectedCash),
                     tr(rc.countedCash),
                     tr(rc.variance),
-                    tr(common_status),
+                    tr(common.status),
                   ],
                   row: (row) => {
                     const z = row.zReport;

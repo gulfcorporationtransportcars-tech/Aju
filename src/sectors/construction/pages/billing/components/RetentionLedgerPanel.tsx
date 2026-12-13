@@ -87,7 +87,7 @@ function ReleaseDialog({ ledger, row, onClose }: { ledger: RetentionLedger; row:
         <>
           <Button onClick={onClose}>{tr(common.cancel)}</Button>
           <Button type="submit" form={formId} variant="primary" icon={LockOpen} disabled={Boolean(dateError)} data-testid="retention-release-confirm">
-            {tr(m.releaseConfirm)}
+            {tr(m.releaseRetention)}
           </Button>
         </>
       }

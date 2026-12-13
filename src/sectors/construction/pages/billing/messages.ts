@@ -433,7 +433,6 @@ export const m = defineMessages({
   releaseAmount: { en: 'This release', ar: 'مبلغ هذا الإفراج' },
   releaseDate: { en: 'Date received', ar: 'تاريخ الاستلام' },
   releaseBeforeDue: { en: 'The release cannot be dated before it fell due ({date}).', ar: 'لا يمكن أن يسبق تاريخ الإفراج تاريخ استحقاقه ({date}).' },
-  releaseConfirm: { en: 'Record release', ar: 'تسجيل الإفراج' },
   retentionReleased: { en: 'Retention of {amount} released for {project}', ar: 'تم الإفراج عن محتجز بمبلغ {amount} للمشروع {project}' },
   subRetention: { en: 'Retention held from subcontractors', ar: 'محتجزات مقاولي الباطن لدينا' },
   subRetentionSubtitle: {

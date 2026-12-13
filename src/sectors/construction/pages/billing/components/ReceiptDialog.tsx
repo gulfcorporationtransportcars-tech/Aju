@@ -39,6 +39,8 @@ interface ReceiptDialogProps {
   openAmount: Baisa;
   /** Label of the button that fills in `openAmount`. */
   fillLabel: string;
+  /** Message shown when the amount typed is more than `openAmount`. */
+  overMessage: string;
   /** Earliest date the receipt can carry, with the message shown when it is earlier. */
   notBefore?: { date: ISODate; message: string };
   /** What is left after this receipt, named by `afterLabel`. */
@@ -63,6 +65,7 @@ function ReceiptDialog({
   summary,
   openAmount,
   fillLabel,
+  overMessage,
   notBefore,
   afterLabel,
   submitLabel,
@@ -93,7 +96,7 @@ function ReceiptDialog({
   }, [open, resetKey]);
 
   const amountError =
-    amount === null || amount <= 0 ? tr(m.amountRequired) : amount > openAmount ? tr(errorMessage('overpayment')) : null;
+    amount === null || amount <= 0 ? tr(m.amountRequired) : amount > openAmount ? overMessage : null;
   const dateError =
     date === ''
       ? tr(common.required)
@@ -213,6 +216,7 @@ export function IpcPaymentDialog({
       ]}
       openAmount={balance}
       fillLabel={tr(m.fullBalance)}
+      overMessage={tr(errorMessage('overpayment'))}
       {...(ipc.certifiedDate
         ? { notBefore: { date: ipc.certifiedDate, message: tr(m.paymentBeforeCertified, { date: date(ipc.certifiedDate) }) } }
         : {})}
@@ -245,15 +249,27 @@ export function AdvanceDialog({
   const remaining = Math.max(0, entitlement - project.advanceReceived);
 
   const columns: Column<Payment>[] = [
-    { key: 'date', header: tr(common.date), cell: (payment) => <span className="tabular whitespace-nowrap">{date(payment.date)}</span> },
-    { key: 'method', header: tr(common.paymentMethod), cell: (payment) => tr(paymentMethodLabels[payment.method]) },
     {
-      key: 'reference',
-      header: tr(common.reference),
-      cell: (payment) => (payment.reference ? <span className="num">{payment.reference}</span> : <span className="text-ink-3">—</span>),
-      hideBelow: 'sm',
+      key: 'date',
+      header: tr(common.date),
+      cell: (payment) => (
+        <span className="flex flex-col">
+          <span className="tabular whitespace-nowrap">{date(payment.date, 'short')}</span>
+          <span className="text-xs text-ink-2">{userName(payment.recordedBy)}</span>
+        </span>
+      ),
+      footer: tr(common.total),
     },
-    { key: 'by', header: tr(m.recordedBy), cell: (payment) => userName(payment.recordedBy), hideBelow: 'sm' },
+    {
+      key: 'method',
+      header: tr(common.paymentMethod),
+      cell: (payment) => (
+        <span className="flex flex-col">
+          <span>{tr(paymentMethodLabels[payment.method])}</span>
+          {payment.reference ? <span className="num self-start text-xs text-ink-2">{payment.reference}</span> : null}
+        </span>
+      ),
+    },
     {
       key: 'amount',
       header: tr(common.amountOmr),
@@ -277,6 +293,7 @@ export function AdvanceDialog({
       ]}
       openAmount={canRecord ? remaining : 0}
       fillLabel={tr(m.advanceAll)}
+      overMessage={tr(errorMessage('advance_exceeds_contract'))}
       afterLabel={tr(m.advanceStillDue)}
       submitLabel={tr(m.recordAdvance)}
       submitTestId="advance-submit"
