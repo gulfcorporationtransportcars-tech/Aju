@@ -128,7 +128,7 @@ npx playwright test --trace off                    # end-to-end tests in Chromiu
 E2E_PORT=4321 npx playwright test e2e/group.spec.ts --trace off   # one suite on a private port
 ```
 
-State at handover: the typecheck is clean, 2,111 unit tests pass, and all 126 end-to-end tests pass in Chromium
+State at handover: the typecheck is clean, 2,111 unit tests pass, and all 127 end-to-end tests pass in Chromium
 (gateway, each department, the group portal and device storage). Each workspace was built module by module, integrated,
 then audited independently for specification compliance and quality, fixed, and re-verified by a separate agent.
 
