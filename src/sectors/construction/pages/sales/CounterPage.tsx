@@ -398,7 +398,9 @@ export default function CounterPage() {
                       >
                         <span>
                           <span className="line-clamp-2 text-sm font-medium text-ink">{L(sku)}</span>
-                          <span className="num mt-0.5 block text-xs text-ink-2">{sku.code}</span>
+                          <span className="mt-0.5 block text-xs text-ink-2">
+                            <span className="num">{sku.code}</span>
+                          </span>
                         </span>
                         <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
                           <span className="text-sm">
@@ -438,7 +440,7 @@ export default function CounterPage() {
           </Panel>
         </div>
 
-        <div id={CART_ID} className="flex min-w-0 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-6.5rem)]">
+        <div id={CART_ID} className="flex min-w-0 scroll-mt-4 flex-col gap-4 lg:sticky lg:top-0 lg:max-h-[calc(100dvh-11rem)]">
           {lastSale ? (
             <div className="rounded-lg border border-good/25 bg-good-soft p-3.5" role="status" data-testid="last-sale">
               <div className="flex items-start gap-2">

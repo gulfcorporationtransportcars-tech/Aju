@@ -510,6 +510,28 @@ describe('device store', () => {
       expect(health.problem()).toBeNull();
     });
 
+    it('reconnects a window that only reads when it can no longer read', async () => {
+      const replacement = fakeBackend();
+      const openBackend = vi.fn<() => Promise<DeviceBackend>>().mockResolvedValueOnce(backend.api).mockResolvedValue(replacement.api);
+      const kitchen = windowOf({ openBackend: () => openBackend() });
+      await kitchen.open();
+      const heard: string[] = [];
+      kitchen.subscribe((key) => heard.push(key));
+
+      // Its connection dies; the till keeps working on a healthy one and announces a new ticket.
+      const dead: DeviceBackend = { ...backend.api, getMany: () => Promise.reject(new DOMException('Connection lost.', 'UnknownError')) };
+      const till = hub.connect();
+      replacement.data.set(K('restaurant'), 'ticket-42');
+      Object.assign(backend.api, { getMany: dead.getMany });
+      till.post({ type: 'changed', keys: [K('restaurant')] });
+      await tick();
+
+      expect(openBackend).toHaveBeenCalledTimes(2);
+      expect(kitchen.storage.getItem(K('restaurant'))).toBe('ticket-42');
+      expect(heard).toEqual([K('restaurant')]);
+      expect(replacement.transactions).toHaveLength(0);
+    });
+
     it('does not reopen the database when the disk is simply full', async () => {
       const openBackend = vi.fn(async () => backend.api);
       const device = windowOf({ openBackend });

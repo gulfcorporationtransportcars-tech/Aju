@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { persistConfig, STORAGE_PREFIX, storageProblem, subscribeStorageProblem } from '../lib/persist';
+import { deviceBackendKind, getCold, listColdKeys, openDeviceStore, putCold } from '../lib/deviceStore';
+import { persistConfig, resetDemoData, STORAGE_PREFIX, storageProblem, subscribeStorageProblem, syncAcrossTabs } from '../lib/persist';
 
 describe('persist — storage that refuses writes', () => {
   afterEach(() => {
@@ -39,3 +40,56 @@ describe('persist — storage that refuses writes', () => {
     unsubscribe();
   });
 });
+
+describe('persist — a browser without the device database (jsdom has no IndexedDB)', () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    window.location.hash = '';
+  });
+
+  it('opens without complaint and stays on localStorage, exactly as before', async () => {
+    await expect(openDeviceStore()).resolves.toBeUndefined();
+    expect(deviceBackendKind()).toBe('localStorage');
+
+    const useTrips = create<{ trips: string[] }>()(persist(() => ({ trips: [] as string[] }), persistConfig('fallback-trips')));
+    useTrips.setState({ trips: ['WB-1'] });
+    // Written synchronously, under the same key and in the same shape as always.
+    expect(localStorage.getItem(`${STORAGE_PREFIX}fallback-trips`)).toBe('{"state":{"trips":["WB-1"]},"version":1}');
+
+    // Another window saved the store: the storage event rehydrates it.
+    const stop = syncAcrossTabs(useTrips);
+    localStorage.setItem(`${STORAGE_PREFIX}fallback-trips`, '{"state":{"trips":["WB-1","WB-2"]},"version":1}');
+    window.dispatchEvent(new StorageEvent('storage', { key: `${STORAGE_PREFIX}fallback-trips` }));
+    expect(useTrips.getState().trips).toEqual(['WB-1', 'WB-2']);
+    stop();
+    localStorage.setItem(`${STORAGE_PREFIX}fallback-trips`, '{"state":{"trips":[]},"version":1}');
+    window.dispatchEvent(new StorageEvent('storage', { key: `${STORAGE_PREFIX}fallback-trips` }));
+    expect(useTrips.getState().trips).toEqual(['WB-1', 'WB-2']);
+    expect(window.__darwasDeviceStore?.backend).toBe('localStorage');
+    expect(window.__darwasDeviceStore?.get('fallback-trips')).toBe('{"state":{"trips":[]},"version":1}');
+  });
+
+  it('keeps cold keys in localStorage', async () => {
+    await putCold('audit-1', 'segment');
+    expect(localStorage.getItem('darwas:v1:archive:audit-1')).toBe('segment');
+    expect(await getCold('audit-1')).toBe('segment');
+    expect(await listColdKeys('audit-')).toEqual(['darwas:v1:archive:audit-1']);
+  });
+
+  it('resetDemoData wipes every platform key and navigates at once', async () => {
+    localStorage.setItem(`${STORAGE_PREFIX}ledger`, '{"state":{},"version":1}');
+    localStorage.setItem(`${STORAGE_PREFIX}auth`, '{"state":{},"version":1}');
+    localStorage.setItem('darwas:v0:older', 'x');
+    localStorage.setItem('someone-else', 'kept');
+    sessionStorage.setItem(`${STORAGE_PREFIX}session`, '{"userId":"usr_dh-0001"}');
+    await putCold('audit-1', 'segment');
+
+    resetDemoData('#fresh');
+    // Synchronous, as it always was.
+    expect(Object.keys(localStorage)).toEqual(['someone-else']);
+    expect(sessionStorage.getItem(`${STORAGE_PREFIX}session`)).toBeNull();
+    expect(window.location.hash).toBe('#fresh');
+  });
+});
+

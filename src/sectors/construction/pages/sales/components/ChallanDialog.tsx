@@ -167,7 +167,9 @@ export function ChallanDialog({ open, onClose, order, onCreated }: ChallanDialog
                   <tr key={row.line.id}>
                     <td className="border-b border-line px-3 py-2 align-top">
                       <p className="font-medium text-ink">{L(row.line)}</p>
-                      <p className="num text-[13px] text-ink-2">{row.line.skuCode}</p>
+                      <p className="text-[13px] text-ink-2">
+                        <span className="num">{row.line.skuCode}</span>
+                      </p>
                     </td>
                     <td className="border-b border-line px-3 py-2 align-top ltr:text-end rtl:text-start">
                       <span className="num">{qtyText(row.toDeliver)}</span> <span className="text-ink-2">{unit}</span>

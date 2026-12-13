@@ -47,7 +47,8 @@ export function RouteLabel({ originId, destinationId, short = true, className }:
       <span className="min-w-0 truncate">{placeName(originId, lang, short)}</span>
       <ArrowRight className="rtl-flip size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
       <span className="sr-only">{tr(m.to)}</span>
-      <span className="min-w-0 truncate">{placeName(destinationId, lang, short)}</span>
+      {/* The destination keeps its name; a long origin gives way first. */}
+      <span className="max-w-[60%] shrink-0 truncate">{placeName(destinationId, lang, short)}</span>
     </span>
   );
 }

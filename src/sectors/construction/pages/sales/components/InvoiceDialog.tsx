@@ -161,13 +161,19 @@ export function InvoiceDialog({ open, onClose, order, initialChallanIds, onCreat
                     <tr key={line.orderLineId ?? line.skuId}>
                       <td className="border-b border-line px-3 py-2">
                         <p className="text-ink">{L(line)}</p>
-                        <p className="num text-[13px] text-ink-2">{line.skuCode}</p>
+                        <p className="text-[13px] text-ink-2">
+                          <span className="num">{line.skuCode}</span>
+                        </p>
                       </td>
                       <td className="border-b border-line px-3 py-2 ltr:text-end rtl:text-start">
                         <span className="num">{qtyText(line.qty)}</span> <span className="text-ink-2">{tr(unitLabels[line.unit])}</span>
                       </td>
-                      <td className="num border-b border-line px-3 py-2 ltr:text-end rtl:text-start">{amount(line.unitPrice)}</td>
-                      <td className="num border-b border-line px-3 py-2 font-medium ltr:text-end rtl:text-start">{amount(line.amount)}</td>
+                      <td className="border-b border-line px-3 py-2 ltr:text-end rtl:text-start">
+                        <span className="num">{amount(line.unitPrice)}</span>
+                      </td>
+                      <td className="border-b border-line px-3 py-2 font-medium ltr:text-end rtl:text-start">
+                        <span className="num">{amount(line.amount)}</span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

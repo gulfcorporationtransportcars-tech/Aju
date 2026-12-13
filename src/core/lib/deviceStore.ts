@@ -552,7 +552,10 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     try {
       values = await target.getMany(wanted);
     } catch {
-      return; // the next change brings the key up to date
+      // A window that only reads (a kitchen display) learns here that its connection died: reconnecting
+      // reconciles everything, this change included.
+      recover();
+      return;
     }
     if (sealed) return;
     const changed: string[] = [];
@@ -623,19 +626,9 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       for (const [key, value] of entries) warm.set(key, value);
       backend = candidate;
       channel = link;
-      await migrateLegacy(candidate);
-      stopHide = deps.onHide(() => void flushNow());
-      stopRestore = deps.onRestore(() => {
-        seal();
-        deps.reload();
-      });
     } catch {
       // Missing, blocked or broken database: every key stays in localStorage, exactly as before.
-      backend = null;
-      channel = null;
       warm.clear();
-      pending = new Map();
-      failed.clear();
       try {
         link?.close();
       } catch {
@@ -646,6 +639,18 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
         (late) => late.close(),
         () => {},
       );
+      return;
+    }
+    // The database is in use from here on: nothing below may send the store back to localStorage.
+    await migrateLegacy(backend);
+    try {
+      stopHide = deps.onHide(() => void flushNow());
+      stopRestore = deps.onRestore(() => {
+        seal();
+        deps.reload();
+      });
+    } catch {
+      /* without page events the timer still flushes */
     }
   }
 

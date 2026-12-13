@@ -100,6 +100,12 @@ export default function AuditPage() {
   };
 
   const rows = useMemo(() => indexAudit(audit.chain), [audit.chain]);
+
+  // A link to an entry that has since been archived brings the archive on screen by itself.
+  const { archiveStatus, firstLive, showArchive } = audit;
+  useEffect(() => {
+    if (openSeq !== null && archiveStatus === 'idle' && firstLive !== undefined && openSeq < firstLive.seq) showArchive();
+  }, [openSeq, archiveStatus, firstLive, showArchive]);
   const searching = filters.q.trim() !== '';
   const haystacks = useMemo(
     () => (searching ? new Map(rows.map((row) => [row.entry.seq, normalizeSearchText(auditSearchText(row.entry))])) : null),

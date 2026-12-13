@@ -92,7 +92,8 @@ describe('persist layer on the device database', () => {
 
   it('saves big stores to the database in one transaction per action, and the small ones to localStorage', async () => {
     const { flushDeviceStore } = await import('../lib/deviceStore');
-    const { postLedger, useLedger } = await import('../ledger');
+    const { defineLedgerCategories, postLedger, useLedger } = await import('../ledger');
+    defineLedgerCategories('restaurant', { FOOD_SALES: { kind: 'revenue', en: 'Food sales', ar: 'مبيعات الأطعمة' } });
     const { audit } = await import('../audit');
     const { nextDocNumber } = await import('../numbering');
     const { storageProblem } = await import('../lib/persist');
