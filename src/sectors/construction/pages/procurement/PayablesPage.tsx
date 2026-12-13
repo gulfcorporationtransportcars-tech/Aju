@@ -73,6 +73,7 @@ const t = defineMessages({
   refs: { en: 'GRN and PO', ar: 'الإشعار وأمر الشراء' },
   billDate: { en: 'Bill date', ar: 'تاريخ الفاتورة' },
   netAndVat: { en: 'Net and VAT (OMR)', ar: 'الصافي والضريبة (ر.ع.)' },
+  totalAndPaid: { en: 'Total and paid (OMR)', ar: 'الإجمالي والمدفوع (ر.ع.)' },
   billsEmptyTitle: { en: 'No bills yet', ar: 'لا توجد فواتير بعد' },
   billsEmptyBody: { en: 'A supplier bill is raised each time goods are received.', ar: 'تُسجَّل فاتورة مورّد عند كل استلام بضاعة.' },
   openEmptyTitle: { en: 'Every bill is settled', ar: 'جميع الفواتير مسددة' },
@@ -223,21 +224,24 @@ export default function PayablesPage() {
     },
     {
       key: 'total',
-      header: tr(m.totalOmr),
+      header: tr(t.totalAndPaid),
       align: 'end',
-      cell: (bill) => <Money value={bill.total} plain />,
+      cell: (bill) => (
+        <div>
+          <Money value={bill.total} plain />
+          <p className="text-[13px] text-ink-2">{bill.paidAmount > 0 ? <Money value={bill.paidAmount} plain /> : '—'}</p>
+        </div>
+      ),
       sortValue: (bill) => bill.total,
-      footer: <Money value={sum((bill) => bill.total)} plain />,
+      footer: (
+        <div>
+          <Money value={sum((bill) => bill.total)} plain />
+          <p className="text-[13px] font-normal text-ink-2">
+            <Money value={sum((bill) => bill.paidAmount)} plain />
+          </p>
+        </div>
+      ),
       hideBelow: 'md',
-    },
-    {
-      key: 'paid',
-      header: tr(m.paidOmr),
-      align: 'end',
-      cell: (bill) => (bill.paidAmount > 0 ? <Money value={bill.paidAmount} plain /> : <span className="text-ink-3">—</span>),
-      sortValue: (bill) => bill.paidAmount,
-      footer: <Money value={sum((bill) => bill.paidAmount)} plain />,
-      hideBelow: 'lg',
     },
     {
       key: 'balance',
