@@ -31,6 +31,7 @@ export {
   type DocKeyValuesProps,
   type DocParty,
   type DocSectionProps,
+  type DocSignature,
   type DocTableColumn,
   type DocTableProps,
   type DocTotalsExtraRow,

@@ -63,7 +63,19 @@ Options added after the kit review (they are not repeated in the sections below)
   `KeyValue columns={1}` lets a long label wrap. `Combobox` lists options that start with the typed text first.
 - The shell's page area and `DataTable`'s scroller are positioned boxes, so visually hidden text inside a page
   never makes the document taller or wider than the window.
-- `formatDate(value, 'ar', 'short')` contains right-to-left marks: do not put its result inside a `num` span.
+- `formatDate(value, lang, 'short')` is `13/12/2026` in both languages and carries no direction marks, so it
+  is safe inside a `num` span. The `medium` / `long` / `weekday` forms contain Arabic month names: leave those
+  outside `num`.
+- `RadioGroup` (`@/core/ui`): one choice out of a few options that are read in full, each with an optional
+  `hint` line; inside a `Field` it takes the field's label. Use it where a native radio was used.
+- `MoneyInput` has `onUnreadableChange(unreadable)`: text that is not an amount and an empty field both give
+  `null`, and this tells them apart so a form can refuse to save.
+- `BilingualInput required="either"` marks only the interface-language input, for records whose store accepts
+  one language and mirrors it.
+- `ProgressBar` takes `aria-label` for a bar without a visible label (table cells).
+- `Combobox` truncates a long option `hint` instead of squeezing the label.
+- Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the
+  signer's name under the line and a captured signature above it, in the document's usual closing block.
 - End-to-end tests: `npx playwright test --trace off` (Chromium; `e2e/helpers.ts` has `signIn`,
   `signInWithPin`, `signOut`, `setLang`, `readSession`). Run a suite on a private server with
   `E2E_PORT=<free port> npx playwright test e2e/<name>.spec.ts --trace off` when others may be running theirs.

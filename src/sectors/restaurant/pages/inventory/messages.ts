@@ -451,6 +451,9 @@ export const m = defineMessages({
   csvKind: { en: 'Kind', ar: 'النوع' },
   csvQty: { en: 'Quantity', ar: 'الكمية' },
   csvUnit2: { en: 'Unit', ar: 'الوحدة' },
+  csvPortions: { en: 'portions', ar: 'حصة' },
+  entryNotFound: { en: 'This wastage entry is no longer kept', ar: 'قيد الهدر هذا لم يعد محفوظاً' },
+  entryNotFoundBody: { en: 'Entries older than six months are removed from the log.', ar: 'تُزال من السجل القيود التي مضى عليها أكثر من ستة أشهر.' },
 
   // log form
   logTitle: { en: 'Log wastage', ar: 'تسجيل هدر' },

@@ -425,6 +425,28 @@ describe('DocumentSheet', () => {
     expect(heading).toHaveTextContent('مدفوعة');
   });
 
+  it('prints a signer name and a captured signature in a signature box', () => {
+    const { container } = render(
+      <DocumentSheet
+        title={{ en: 'Delivery Note', ar: 'إشعار تسليم' }}
+        number="WB-2026-00042"
+        meta={[{ label: { en: 'Date', ar: 'التاريخ' }, value: '12/12/2026' }]}
+        signatures={[
+          { en: 'Dispatcher', ar: 'منسّق الرحلات' },
+          { caption: { en: 'Received by', ar: 'استلمها' }, name: 'Salim Al Hinai', image: 'data:image/png;base64,AAAA' },
+        ]}
+      >
+        <p>Body</p>
+      </DocumentSheet>,
+    );
+    const boxes = container.querySelectorAll('.doc-signature');
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]!.querySelector('img')).toBeNull();
+    expect(boxes[0]).toHaveTextContent('Dispatcher');
+    expect(boxes[1]!.querySelector('img.doc-signature__image')).toHaveAttribute('src', 'data:image/png;base64,AAAA');
+    expect(boxes[1]!.querySelector('.doc-signature__name')).toHaveTextContent('Salim Al Hinai');
+  });
+
   it('prints facts, parties, the table with a bilingual header, amount in words, notes, QR and signatures', () => {
     const { container } = renderSheet();
     expect(screen.getByText('Invoice date')).toBeInTheDocument();
