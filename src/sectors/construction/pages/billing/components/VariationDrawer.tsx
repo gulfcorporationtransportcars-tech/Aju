@@ -9,7 +9,7 @@ import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { Alert, Badge, Button, DataTable, Drawer, KeyValue, Money, ProgressBar, type Column } from '@/core/ui';
-import { isCertified, useConstruction, vocab, type Ipc, type IpcVariation, type Project, type VariationOrder } from '@/sectors/construction/data';
+import { isCertified, reasonText, useConstruction, vocab, type Ipc, type IpcVariation, type Project, type VariationOrder } from '@/sectors/construction/data';
 import { useUserName, type BillingPermissions } from '../hooks';
 import { formatPct } from '../lib';
 import { m } from '../messages';
@@ -125,7 +125,7 @@ export function VariationDrawer({ variation, project, valueDone, permissions, on
         {variation.status === 'proposed' && !permissions.canApprove ? <Alert tone="info">{tr(m.managerDecides)}</Alert> : null}
         {variation.status === 'rejected' && variation.rejectionReason ? (
           <Alert tone="bad" title={tr(m.rejectionReason)}>
-            <bdi>{variation.rejectionReason}</bdi>
+            <bdi>{reasonText(variation, 'rejectionReason', lang)}</bdi>
           </Alert>
         ) : null}
 

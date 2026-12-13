@@ -27,6 +27,7 @@ import {
 import {
   previewIpc,
   projectSummary,
+  reasonText,
   useConstruction,
   variationStatusLabels,
   vocab,
@@ -60,7 +61,7 @@ interface Row {
 type Action = { kind: 'approve' | 'reject' | 'completion'; variation: VariationOrder } | null;
 
 export default function VariationsPage() {
-  const { tr, L, date } = useI18n();
+  const { tr, L, date, lang } = useI18n();
   const userName = useUserName();
   const vat = useVat();
   const data = useConstruction();
@@ -363,7 +364,7 @@ export default function VariationsPage() {
                 userName(variation.proposedBy),
                 variation.decidedDate ?? '',
                 variation.decidedBy ? userName(variation.decidedBy) : '',
-                variation.rejectionReason ?? '',
+                reasonText(variation, 'rejectionReason', lang),
                 variation.status === 'approved' ? variation.completionPct : '',
                 done === undefined ? '' : csvAmount(done),
               ],

@@ -15,6 +15,7 @@ import type { Baisa, ISODate } from '@/core/types';
 import {
   boqBudgetVsActual,
   projectStatusLabels,
+  reasonText,
   requisitionStatusLabels,
   unitLabels,
   useConstruction,
@@ -238,7 +239,7 @@ function requisitionMeta(requisition: Requisition, { project, item }: DocParties
 export function RequisitionSheet({ requisition, project, item }: { requisition: Requisition } & DocParties) {
   const notes: BiText[] = [];
   if (requisition.note) notes.push({ en: `Note: ${requisition.note}`, ar: `ملاحظة: ${requisition.note}` });
-  if (requisition.rejectionReason) notes.push({ en: `Reason for rejection: ${requisition.rejectionReason}`, ar: `سبب الرفض: ${requisition.rejectionReason}` });
+  if (requisition.rejectionReason) notes.push({ en: `Reason for rejection: ${reasonText(requisition, 'rejectionReason', 'en')}`, ar: `سبب الرفض: ${reasonText(requisition, 'rejectionReason', 'ar')}` });
   return (
     <DocumentSheet
       title={REQUISITION_TITLE}

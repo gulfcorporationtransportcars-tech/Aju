@@ -36,6 +36,7 @@ import {
   cancelRequisition,
   closeRequisition,
   errorMessage,
+  reasonText,
   rejectRequisition,
   requisitionEstimate,
   requisitionStatusLabels,
@@ -312,7 +313,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
           ) : null}
           {requisition.status === 'rejected' ? (
             <Alert tone="bad" title={tr(m.rejectedBy, { name: userName(requisition.decidedBy) })}>
-              {requisition.rejectionReason}
+              <bdi>{reasonText(requisition, 'rejectionReason', lang)}</bdi>
             </Alert>
           ) : null}
           {requisition.status === 'cancelled' ? <Alert tone="neutral" icon={Ban} title={tr(m.cancelledTitle)} /> : null}

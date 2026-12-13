@@ -232,7 +232,7 @@ export default function PurchaseOrderPage() {
       tone: 'neutral',
       title: tr(t.cancelled),
       when: dateTime(order.cancelledAt),
-      ...(order.cancelledReason ? { detail: order.cancelledReason } : {}),
+      ...(order.cancelledReason ? { detail: reasonText(order, 'cancelledReason', lang) } : {}),
     });
   }
   if (order.shortCloseReason) {
@@ -411,7 +411,7 @@ export default function PurchaseOrderPage() {
           </Alert>
         ) : status === 'cancelled' ? (
           <Alert tone="info" icon={Ban} title={tr(t.cancelledTitle)}>
-            <bdi>{order.cancelledReason}</bdi>
+            <bdi>{reasonText(order, 'cancelledReason', lang)}</bdi>
           </Alert>
         ) : order.status === 'pending_approval' ? (
           <Alert tone="warn" icon={Hourglass}>
