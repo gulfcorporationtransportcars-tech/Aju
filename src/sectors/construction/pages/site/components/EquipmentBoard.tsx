@@ -89,7 +89,8 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
       cell: ({ equipment, allocation }) => (
         <span className="flex flex-col items-start gap-1.5">
           <MachineName equipment={equipment} onOpen={actions.openMachine} />
-          {/* On a phone the action column is off-screen, so the action rides along with the machine. */}
+          {/* On a phone the date and action columns give way, so they ride along with the machine. */}
+          <span className="tabular text-xs whitespace-nowrap text-ink-2 sm:hidden">{tr(m.fromDate, { date: date(allocation.from, 'medium') })}</span>
           {permissions.canRequestEquipment ? (
             <Button size="sm" icon={Truck} className="sm:hidden" onClick={() => actions.release(allocation.id)}>
               {tr(m.release)}
@@ -131,6 +132,7 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
         );
       },
       sortValue: ({ allocation }) => allocation.from,
+      hideBelow: 'sm',
     },
     { key: 'days', header: tr(m.daysOnSite), align: 'end', cell: ({ days }) => <span className="num">{days}</span>, sortValue: ({ days }) => days, hideBelow: 'sm' },
     {

@@ -58,7 +58,9 @@ function siteParty(project: Project) {
   return {
     heading: { en: 'Project and site', ar: 'المشروع والموقع' },
     lines: [
-      <Bi en={`${project.code} ${project.name_en}`} ar={`${project.name_ar} ${project.code}`} />,
+      // The code on a line of its own, so a long project name never splits it.
+      code(project.code),
+      <Bi en={project.name_en} ar={project.name_ar} />,
       <Bi en={project.location_en} ar={project.location_ar} />,
       <Bi en={`Client: ${project.clientName_en}`} ar={`المالك: ${project.clientName_ar}`} />,
     ],

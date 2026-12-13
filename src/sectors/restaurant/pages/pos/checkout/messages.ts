@@ -140,6 +140,7 @@ export const m = defineMessages({
   applyDiscount: { en: 'Apply discount', ar: 'تطبيق الخصم' },
   discountApplied: { en: 'Discount applied', ar: 'طُبّق الخصم' },
   approvedBy: { en: 'Approved by {name}', ar: 'باعتماد {name}' },
+  reasonApproved: { en: '{reason}, approved by {name}', ar: '{reason}، باعتماد {name}' },
   currentDiscount: { en: 'Discount on this bill', ar: 'الخصم الحالي على الفاتورة' },
   removeDiscount: { en: 'Remove discount', ar: 'إزالة الخصم' },
   discountRemoved: { en: 'Discount removed', ar: 'أُزيل الخصم' },

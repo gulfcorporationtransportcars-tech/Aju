@@ -199,31 +199,37 @@ export function splitGroups(lines: readonly OrderLine[], plan: SplitPlan): Split
 /** How one guest of an even split paid their share. */
 export interface ShareTender {
   method: 'cash' | 'card';
+  /** The guest's share when they paid (the bill may change while the others pay). */
+  share: Baisa;
   /** Cash: what the guest handed over (at least the share). Card: the share. */
   amount: Baisa;
   reference?: string;
 }
 
 /** Change handed back to one guest. */
-export function shareChange(share: Baisa, tender: ShareTender): Baisa {
-  return tender.method === 'cash' ? Math.max(0, tender.amount - share) : 0;
+export function shareChange(tender: Pick<ShareTender, 'method' | 'share' | 'amount'>): Baisa {
+  return tender.method === 'cash' ? Math.max(0, tender.amount - tender.share) : 0;
+}
+
+/** A guest paid a share that no longer matches the bill (it changed on another screen while the others paid). */
+export function sharesStale(shares: readonly Baisa[], collected: readonly (ShareTender | null)[]): boolean {
+  return collected.length !== shares.length || collected.some((tender, index) => tender !== null && tender.share !== shares[index]);
 }
 
 /**
  * The tenders of an even split as `payOrder` takes them: one per guest with its `part`, cash tenders carrying
  * their `share` so each guest gets their own change. `null` while a guest has not paid.
  */
-export function shareTenders(shares: readonly Baisa[], collected: readonly (ShareTender | null)[]): PaymentInput[] | null {
+export function shareTenders(collected: readonly (ShareTender | null)[]): PaymentInput[] | null {
   const tenders: PaymentInput[] = [];
-  for (const [index, share] of shares.entries()) {
-    const tender = collected[index];
+  for (const [index, tender] of collected.entries()) {
     if (!tender) return null;
     const reference = tender.reference?.trim();
     tenders.push({
       method: tender.method,
-      amount: tender.method === 'card' ? share : tender.amount,
+      amount: tender.method === 'card' ? tender.share : tender.amount,
       part: index + 1,
-      ...(tender.method === 'cash' ? { share } : {}),
+      ...(tender.method === 'cash' ? { share: tender.share } : {}),
       ...(reference ? { reference } : {}),
     });
   }

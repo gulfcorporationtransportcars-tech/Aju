@@ -521,6 +521,7 @@ interface BriefColumn<T> {
   sortValue?: (row: T) => string | number | null | undefined;
   align?: 'start' | 'end' | 'center';
   hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
+  hideBelowWidth?: 640 | 768 | 896 | 1024 | 1152 | 1280;
   className?: string;
   footer?: ReactNode | ((rows: readonly T[]) => ReactNode);
 }

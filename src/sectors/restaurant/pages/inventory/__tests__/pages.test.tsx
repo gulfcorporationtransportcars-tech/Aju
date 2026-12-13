@@ -99,10 +99,13 @@ describe('RecipesPage', () => {
     expect(tiles.getByText(String(rows.length))).toBeInTheDocument();
     expect(tiles.getByText(String(over))).toBeInTheDocument();
     // Sorted by food cost, highest first: the first page starts with the flagged dishes.
+    // The flag is a badge in the status column; on a phone it also travels with the figure as an icon and hidden text.
+    const flags = () => screen.getAllByText('Above target').filter((element) => !element.classList.contains('sr-only'));
     const body = screen.getAllByRole('row').slice(1, 1 + over);
-    for (const row of body) expect(within(row).getByText('Above target')).toBeInTheDocument();
+    for (const row of body) expect(within(row).getAllByText('Above target').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Above target only' }));
-    expect(screen.getAllByText('Above target')).toHaveLength(over);
+    expect(flags()).toHaveLength(over);
+    expect(screen.getAllByText('Above target', { selector: '.sr-only' })).toHaveLength(over);
     expect(screen.queryByText('Within target')).not.toBeInTheDocument();
   });
 

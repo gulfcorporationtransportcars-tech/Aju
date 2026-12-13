@@ -22,10 +22,12 @@ import {
   convertUnits,
   emptySkuForm,
   handoverLook,
+  inlineMoney,
   lpoBacklog,
   mainAltUnit,
   movementLink,
   newUnitRow,
+  pnlBreakdown,
   previewAdjustment,
   purchaseOrderQuery,
   recentSkuSales,
@@ -301,5 +303,31 @@ describe('lists and links', () => {
     expect(audienceOf('super_admin')).toBe('manager');
     expect((['sales_officer', 'storekeeper', 'procurement_officer'] as const).map(audienceOf)).toEqual(['trading', 'trading', 'trading']);
     expect((['site_engineer', 'quantity_surveyor'] as const).map(audienceOf)).toEqual(['contracting', 'contracting']);
+  });
+
+  it('keeps an amount and its currency together inside a sentence', () => {
+    expect(inlineMoney('OMR 1,250.500')).toBe('OMR\u00A01,250.500');
+    expect(inlineMoney('1,250.500 ر.ع.\u200F')).toBe('1,250.500\u00A0ر.ع.\u200F');
+    expect(inlineMoney('OMR 1,250.500')).not.toContain(' ');
+  });
+
+  it('lists the P&L lines that carry an amount, revenue apart from direct costs', () => {
+    const category = (code: string, kind: 'revenue' | 'direct_cost' | 'overhead', amount: number) => ({ code, kind, amount, en: code, ar: code });
+    const breakdown = pnlBreakdown({
+      categories: [
+        category('MATERIAL_SALES', 'revenue', 5000),
+        category('CONTRACT_REVENUE', 'revenue', 0),
+        category('MATERIAL_COGS', 'direct_cost', 3000),
+        category('STOCK_ADJUSTMENT', 'direct_cost', -250),
+        category('SALARIES', 'overhead', 900),
+      ],
+    } as never);
+    expect(breakdown.revenue.map((line) => line.code)).toEqual(['MATERIAL_SALES']);
+    expect(breakdown.directCosts).toEqual([
+      { code: 'MATERIAL_COGS', label: { en: 'MATERIAL_COGS', ar: 'MATERIAL_COGS' }, amount: 3000 },
+      { code: 'STOCK_ADJUSTMENT', label: { en: 'STOCK_ADJUSTMENT', ar: 'STOCK_ADJUSTMENT' }, amount: -250 },
+    ]);
+    expect(breakdown.empty).toBe(false);
+    expect(pnlBreakdown({ categories: [category('MATERIAL_SALES', 'revenue', 0)] } as never).empty).toBe(true);
   });
 });

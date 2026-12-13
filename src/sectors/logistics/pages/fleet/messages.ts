@@ -588,7 +588,7 @@ export const periodLabel: Record<PeriodKey, Msg> = {
   last_90: { en: 'Last 90 days', ar: 'آخر 90 يوماً' },
   last_180: { en: 'Last 6 months', ar: 'آخر 6 أشهر' },
   this_year: { en: 'This fiscal year', ar: 'السنة المالية الحالية' },
-  all: { en: 'All time', ar: 'كل الفترات' },
+  all: { en: 'All dates', ar: 'كل التواريخ' },
   custom: { en: 'Custom dates', ar: 'تواريخ محددة' },
 };
 

@@ -41,8 +41,13 @@ export interface Column<T> {
   sortValue?: (row: T) => string | number | null | undefined;
   /** Use `end` for money and numbers: tabular figures, flush right in both languages so decimals line up. */
   align?: 'start' | 'end' | 'center';
-  /** Hide the column under that breakpoint. */
+  /** Hide the column when the WINDOW is narrower than that breakpoint (640 / 768 / 1024 / 1280 px). */
   hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
+  /**
+   * Hide the column when the TABLE itself is narrower than this many pixels — follows the panel the table
+   * sits in (sidebar open or closed, side panels), not the window. Use it for wide registers.
+   */
+  hideBelowWidth?: 640 | 768 | 896 | 1024 | 1152 | 1280;
   /** Extra classes for the cells (e.g. a width). */
   className?: string;
   /**
@@ -117,6 +122,16 @@ const HIDE_BELOW = {
   md: 'hidden md:table-cell',
   lg: 'hidden lg:table-cell',
   xl: 'hidden xl:table-cell',
+} as const;
+
+/** Container queries on the table's scroller (`@container`): below the width, the column is not displayed. */
+const HIDE_BELOW_WIDTH = {
+  640: '@max-[40rem]:hidden',
+  768: '@max-3xl:hidden',
+  896: '@max-4xl:hidden',
+  1024: '@max-5xl:hidden',
+  1152: '@max-6xl:hidden',
+  1280: '@max-7xl:hidden',
 } as const;
 
 /**
@@ -245,8 +260,14 @@ export function DataTable<T>({
 
   // A little tighter sideways on phones so one more column fits before the table has to scroll.
   const cellPadding = dense ? 'px-2.5 py-1.5 sm:px-3' : 'px-2.5 py-2.5 sm:px-3';
+  const usesContainer = columns.some((column) => column.hideBelowWidth !== undefined);
   const columnClass = (column: Column<T>) =>
-    cn(ALIGN[column.align ?? 'start'], column.hideBelow && HIDE_BELOW[column.hideBelow], column.className);
+    cn(
+      ALIGN[column.align ?? 'start'],
+      column.hideBelow && HIDE_BELOW[column.hideBelow],
+      column.hideBelowWidth && HIDE_BELOW_WIDTH[column.hideBelowWidth],
+      column.className,
+    );
 
   return (
     <div
@@ -283,7 +304,10 @@ export function DataTable<T>({
         </div>
       ) : null}
 
-      <div className="scrollbar-thin relative overflow-x-auto print:static" style={maxHeight ? { maxHeight, overflowY: 'auto' } : undefined}>
+      <div
+        className={cn('scrollbar-thin relative overflow-x-auto print:static', usesContainer && '@container')}
+        style={maxHeight ? { maxHeight, overflowY: 'auto' } : undefined}
+      >
         <table className="w-full border-separate border-spacing-0 text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead>

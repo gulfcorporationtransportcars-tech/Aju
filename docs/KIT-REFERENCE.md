@@ -85,6 +85,8 @@ Options added after the kit review (they are not repeated in the sections below)
 - `QtyStepper size="lg"` is 48px. `SegmentedOption.disabled` shows an option that cannot be chosen (arrow keys
   skip it). `ExpiryBadge kind="due"` words a payment or task date ("3 days overdue", "Due in 5 days", "Not due
   yet"); `formatDueIn(date, lang)` from `@/core/date` gives the same text.
+- `DataTable` column `hideBelowWidth: 640 | 768 | 896 | 1024 | 1152 | 1280` hides a column when the TABLE is narrower than
+  that (a container query), so wide registers adapt to the sidebar and side panels, not only to the window.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

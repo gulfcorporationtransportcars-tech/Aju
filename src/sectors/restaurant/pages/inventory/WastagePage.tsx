@@ -146,7 +146,8 @@ export default function WastagePage() {
         ),
       hideBelow: 'xl',
     },
-    { key: 'by', header: tr(m.colLoggedBy), cell: (row) => staffName(row.entry.by, lang), sortValue: (row) => staffName(row.entry.by, lang), hideBelow: 'lg' },
+    // The name is in the entry's detail; the column only fits beside the sidebar on a wide screen.
+    { key: 'by', header: tr(m.colLoggedBy), cell: (row) => staffName(row.entry.by, lang), sortValue: (row) => staffName(row.entry.by, lang), hideBelow: 'xl' },
     {
       key: 'cost',
       header: tr(m.costOmr),

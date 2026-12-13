@@ -43,8 +43,8 @@ export default function SkuDetailPage() {
   const { path } = useWorkspace();
   const data = useConstruction();
   const sku = useMemo(() => {
-    const wanted = decodeURIComponent(id);
-    return data.skus.find((candidate) => candidate.id === wanted) ?? data.skus.find((candidate) => candidate.code.toUpperCase() === wanted.toUpperCase());
+    // The router hands the segment over decoded already.
+    return data.skus.find((candidate) => candidate.id === id) ?? data.skus.find((candidate) => candidate.code.toUpperCase() === id.toUpperCase());
   }, [data.skus, id]);
   useDocumentTitle(sku ? `${sku.code} ${tr(vocab.catalog)}` : tr(m.skuNotFound));
 

@@ -133,6 +133,17 @@ describe('DataTable', () => {
     expect(within(footer).getByText('37')).toBeInTheDocument();
   });
 
+  it('hides a column by the width of the table when asked (container query), not by the window', () => {
+    const columns: Column<Item>[] = [
+      { key: 'name', header: 'Name', cell: (row) => row.name },
+      { key: 'city', header: 'City', cell: (row) => row.city, hideBelowWidth: 1024 },
+    ];
+    renderTable({ columns });
+    const scroller = screen.getByRole('table').parentElement!;
+    expect(scroller).toHaveClass('@container');
+    expect(screen.getByRole('columnheader', { name: 'City' })).toHaveClass('@max-5xl:hidden');
+  });
+
   it('paginates and reports the visible range', async () => {
     const user = userEvent.setup();
     renderTable();
