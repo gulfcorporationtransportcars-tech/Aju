@@ -242,7 +242,7 @@ function IngredientDetail({ row, path, canOpenKitchenLead }: { row: InventoryRow
             value: purchase ? (
               <span className="font-normal">
                 <span dir="auto">{lang === 'ar' ? purchase.invoice.supplierName_ar : purchase.invoice.supplierName_en}</span>
-                <span className="num block text-[13px] text-ink-2">{date(purchase.invoice.date)}</span>
+                <span className="tabular block text-[13px] text-ink-2">{date(purchase.invoice.date)}</span>
               </span>
             ) : (
               <span className="font-normal text-ink-2">{tr(m.neverBought)}</span>
@@ -281,7 +281,7 @@ function IngredientDetail({ row, path, canOpenKitchenLead }: { row: InventoryRow
                   const expired = !!lot.expiryDate && lot.expiryDate < today;
                   return (
                     <tr key={lot.id} className={cn(expired && 'bg-bad-soft/40')}>
-                      <td className="num">{date(lot.receivedAt)}</td>
+                      <td className="tabular whitespace-nowrap">{date(lot.receivedAt)}</td>
                       <td>
                         <span className="flex flex-wrap items-center gap-1.5">
                           {lot.expiryDate ? (
@@ -336,7 +336,7 @@ function IngredientDetail({ row, path, canOpenKitchenLead }: { row: InventoryRow
                         <Badge tone={look.tone} icon={look.icon} size="sm">
                           {tr(MOVEMENT_LABELS[movement.kind])}
                         </Badge>
-                        <span className="num text-[13px] text-ink-2">
+                        <span className="tabular text-[13px] text-ink-2">
                           {movement.kind === 'sale' || movement.kind === 'restock' ? date(movement.date) : `${date(movement.at)} ${time(movement.at)}`}
                         </span>
                       </span>

@@ -79,7 +79,7 @@ export function RestockDrawer({ open, invoice, ingredients, canManage, inventory
             columns={3}
             items={[
               { label: tr(m.colSupplierInvoice), value: <span className="num">{invoice.supplierInvoiceNo}</span> },
-              { label: tr(m.formDate), value: <span className="num">{date(invoice.date)}</span> },
+              { label: tr(m.formDate), value: <span className="tabular">{date(invoice.date)}</span> },
               { label: tr(m.receivedBy), value: staffName(invoice.receivedBy, lang) },
               { label: tr(m.colPayment), value: <PaymentBadge status={invoice.paymentStatus} /> },
               { label: tr(m.colTotal), value: <Money value={invoice.total} strong /> },
@@ -125,7 +125,7 @@ export function RestockDrawer({ open, invoice, ingredients, canManage, inventory
                         <td className="tabular ltr:text-end rtl:text-start">
                           <UnitCost costMilli={line.costMilli} unit={ingredient?.unit ?? 'pcs'} />
                         </td>
-                        <td>{line.expiryDate ? <span className="num">{date(line.expiryDate)}</span> : <span className="text-ink-3">—</span>}</td>
+                        <td>{line.expiryDate ? <span className="tabular whitespace-nowrap">{date(line.expiryDate)}</span> : <span className="text-ink-3">—</span>}</td>
                         <td className="tabular ltr:text-end rtl:text-start">
                           <Money value={line.packCost} plain />
                         </td>
@@ -135,7 +135,7 @@ export function RestockDrawer({ open, invoice, ingredients, canManage, inventory
                 </tbody>
                 <tfoot className="[&>tr>td]:px-3 [&>tr>td]:py-1.5">
                   <tr>
-                    <td colSpan={4} className="text-ink-2 ltr:text-end rtl:text-start">
+                    <td colSpan={4} className="text-end text-ink-2">
                       {tr(m.formNet)}
                     </td>
                     <td className="tabular ltr:text-end rtl:text-start">
@@ -143,7 +143,7 @@ export function RestockDrawer({ open, invoice, ingredients, canManage, inventory
                     </td>
                   </tr>
                   <tr>
-                    <td colSpan={4} className="text-ink-2 ltr:text-end rtl:text-start">
+                    <td colSpan={4} className="text-end text-ink-2">
                       {tr(m.formInputVat, { rate: pct(ratePct, 1).replace('%', '').replace(/\.0$/, '') })}
                     </td>
                     <td className="tabular ltr:text-end rtl:text-start">
@@ -151,7 +151,7 @@ export function RestockDrawer({ open, invoice, ingredients, canManage, inventory
                     </td>
                   </tr>
                   <tr className="font-semibold">
-                    <td colSpan={4} className="ltr:text-end rtl:text-start">
+                    <td colSpan={4} className="text-end">
                       {tr(m.formTotal)}
                     </td>
                     <td className="tabular ltr:text-end rtl:text-start">
@@ -171,7 +171,7 @@ export function RestockDrawer({ open, invoice, ingredients, canManage, inventory
                 {invoice.payments.map((payment) => (
                   <li key={payment.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 px-3 py-2 text-sm">
                     <span className="min-w-0">
-                      <span className="num">{date(payment.date)}</span>
+                      <span className="tabular">{date(payment.date)}</span>
                       <span className="text-ink-2">{` ${tr(RESTOCK_PAYMENT_METHOD_LABELS[payment.method])}`}</span>
                       {payment.reference ? <span className="num text-ink-2">{` ${payment.reference}`}</span> : null}
                       <span className="text-ink-3">{` (${staffName(payment.by, lang)})`}</span>

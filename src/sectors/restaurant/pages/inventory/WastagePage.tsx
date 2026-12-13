@@ -405,7 +405,7 @@ export default function WastagePage() {
                 { label: tr(m.quantity), value: qtyCell(selected) },
                 { label: tr(m.cost), value: <Money value={selected.cost} strong /> },
                 { label: tr(m.colReason), value: <ReasonBadge reason={selected.reason} /> },
-                { label: tr(m.entryLoggedAt), value: <span className="num">{`${date(selected.at)} ${time(selected.at)}`}</span> },
+                { label: tr(m.entryLoggedAt), value: <span className="tabular">{`${date(selected.at)} ${time(selected.at)}`}</span> },
                 { label: tr(m.colLoggedBy), value: staffName(selected.by, lang) },
                 ...(selected.note ? [{ label: tr(m.colNote), value: <span dir="auto">{selected.note}</span> }] : []),
               ]}
