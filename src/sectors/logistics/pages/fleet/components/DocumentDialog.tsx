@@ -1,22 +1,17 @@
-/**
- * Add a document to a vehicle (one per type) or renew one in place with its
- * new validity and, when it changed, its new number.
- */
+/** Add a document to a vehicle: one per type. A document already on record is renewed instead (the sector's shared renew form). */
 import { useMemo, useState, type FormEvent } from 'react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import type { ISODate } from '@/core/types';
-import { Alert, Button, DateInput, ExpiryBadge, Field, Input, Modal, Select, useToast } from '@/core/ui';
+import { Alert, Button, DateInput, Field, Input, Modal, Select, useToast } from '@/core/ui';
 import {
   addVehicleDocument,
   documentType,
   errorMessage,
-  renewDocument,
   VEHICLE_DOCUMENT_TYPES,
   type LogisticsErrorCode,
   type Vehicle,
-  type VehicleDocument,
   type VehicleDocumentType,
 } from '@/sectors/logistics/data';
 import { documentProblems, oneYearFrom } from '../lib';
@@ -29,26 +24,22 @@ export interface DocumentDialogProps {
   vehicle: Vehicle;
   open: boolean;
   onClose: () => void;
-  /** The document to renew; omit to add a new one. */
-  document?: VehicleDocument;
-  /** Preselect a type when adding (it must not be on record yet). */
+  /** Preselect a type (it must not be on record yet). */
   initialType?: VehicleDocumentType;
 }
 
-export function DocumentDialog({ vehicle, open, onClose, document, initialType }: DocumentDialogProps) {
-  const { tr, L, date } = useI18n();
+export function DocumentDialog({ vehicle, open, onClose, initialType }: DocumentDialogProps) {
+  const { tr, L } = useI18n();
   const toast = useToast();
-  const renewing = document !== undefined;
   const today = todayISO();
   const available = useMemo(
     () => VEHICLE_DOCUMENT_TYPES.filter((type) => !vehicle.documents.some((existing) => existing.type === type)),
     [vehicle.documents],
   );
-  const [type, setType] = useState<VehicleDocumentType | ''>(() => document?.type ?? (initialType && available.includes(initialType) ? initialType : (available[0] ?? '')));
-  const [number, setNumber] = useState(document?.number ?? '');
-  // A renewal usually starts where the old validity ends (or today, when it lapsed).
-  const [issueDate, setIssueDate] = useState<ISODate | ''>(() => (renewing ? (document.expiryDate < today ? today : document.expiryDate) : today));
-  const [expiryDate, setExpiryDate] = useState<ISODate | ''>(() => oneYearFrom(renewing ? (document.expiryDate < today ? today : document.expiryDate) : today));
+  const [type, setType] = useState<VehicleDocumentType | ''>(() => (initialType && available.includes(initialType) ? initialType : (available[0] ?? '')));
+  const [number, setNumber] = useState('');
+  const [issueDate, setIssueDate] = useState<ISODate | ''>(today);
+  const [expiryDate, setExpiryDate] = useState<ISODate | ''>(() => oneYearFrom(today));
   const [touched, setTouched] = useState(false);
   const [refusal, setRefusal] = useState<LogisticsErrorCode | null>(null);
 
@@ -69,18 +60,12 @@ export function DocumentDialog({ vehicle, open, onClose, document, initialType }
     event.preventDefault();
     setTouched(true);
     if (invalid) return;
-    const result = renewing
-      ? renewDocument(vehicle.id, document.id, { number: number.trim(), issueDate, expiryDate })
-      : addVehicleDocument(vehicle.id, { type, number: number.trim(), issueDate, expiryDate });
+    const result = addVehicleDocument(vehicle.id, { type, number: number.trim(), issueDate, expiryDate });
     if (!result.ok) {
       setRefusal(result.error);
       return;
     }
-    toast.success(
-      renewing
-        ? tr(m.documentRenewed, { document: label, date: date(expiryDate) })
-        : tr(m.documentAdded, { document: label, plate: L(vehicle, 'plate') }),
-    );
+    toast.success(tr(m.documentAdded, { document: label, plate: L(vehicle, 'plate') }));
     onClose();
   };
 
@@ -88,7 +73,7 @@ export function DocumentDialog({ vehicle, open, onClose, document, initialType }
     <Modal
       open={open}
       onClose={onClose}
-      title={renewing ? tr(m.renewDocumentTitle, { document: label }) : tr(m.addDocumentTitle)}
+      title={tr(m.addDocumentTitle)}
       description={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Plate vehicle={vehicle} className="font-medium text-ink" />
@@ -99,19 +84,14 @@ export function DocumentDialog({ vehicle, open, onClose, document, initialType }
         <>
           <Button onClick={onClose}>{tr(common.cancel)}</Button>
           <Button type="submit" form={FORM_ID} variant="primary" disabled={invalid}>
-            {tr(renewing ? m.renew : m.addDocument)}
+            {tr(m.addDocument)}
           </Button>
         </>
       }
     >
       <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-4">
         {refusal ? <Alert tone="bad">{tr(errorMessage(refusal))}</Alert> : null}
-        {renewing ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
-            <span>{tr(m.currentExpiry)}</span>
-            <ExpiryBadge date={document.expiryDate} showDate />
-          </div>
-        ) : available.length === 0 ? (
+        {available.length === 0 ? (
           <Alert tone="info">{tr(errorMessage('duplicate_document'))}</Alert>
         ) : (
           <Field label={tr(m.docType)} required>
@@ -125,12 +105,7 @@ export function DocumentDialog({ vehicle, open, onClose, document, initialType }
             />
           </Field>
         )}
-        <Field
-          label={tr(m.docNumber)}
-          required
-          hint={renewing ? tr(m.docNumberKeepHint) : undefined}
-          error={touched && problems.number ? tr(errorMessage(problems.number)) : undefined}
-        >
+        <Field label={tr(m.docNumber)} required error={touched && problems.number ? tr(errorMessage(problems.number)) : undefined}>
           <Input
             ltr
             value={number}
@@ -147,7 +122,7 @@ export function DocumentDialog({ vehicle, open, onClose, document, initialType }
             <DateInput value={issueDate} onChange={changeIssue} invalid={touched && Boolean(problems.dates)} />
           </Field>
           <Field
-            label={tr(renewing ? m.newExpiry : m.docExpiry)}
+            label={tr(m.docExpiry)}
             required
             error={touched && problems.dates ? tr(errorMessage(problems.dates)) : undefined}
             hint={expiryDate && expiryDate < today ? tr(m.pastExpiryNote) : undefined}

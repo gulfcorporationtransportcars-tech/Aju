@@ -18,7 +18,7 @@ import {
 import type { DriverRow } from '../lib';
 import { m } from '../messages';
 import { DriverStatusBadge, NoDispatchBadge, Plate, RouteLabel, TripStatusBadge } from './bits';
-import { driverDocumentOf } from './DriverRenewDialog';
+import { driverDocumentOf } from '@/sectors/logistics/shared';
 
 export interface DriverDrawerProps {
   row: DriverRow;

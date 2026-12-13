@@ -32,8 +32,6 @@ import {
   cargoType,
   currentDocument,
   dispatchReadiness,
-  DRIVER_STATUS_TONE,
-  driverStatus,
   getLocation,
   isActiveTrip,
   isInvoiceable,
@@ -56,8 +54,6 @@ import {
   tripStatus,
   useLogistics,
   useLogisticsQuery,
-  VEHICLE_STATUS_TONE,
-  vehicleStatus,
   vehicleType,
   type Driver,
   type Party,
@@ -65,6 +61,7 @@ import {
   type TripAction,
   type Vehicle,
 } from '@/sectors/logistics/data';
+import { DriverStatusBadge, VehicleStatusBadge } from '@/sectors/logistics/shared';
 import { AmountRows } from './components/AmountRows';
 import { IssueList } from './components/IssueList';
 import { useTripActions, type TripActionsApi } from './components/TripActions';
@@ -285,9 +282,7 @@ function vehicleLines(vehicle: Vehicle, live: boolean, tr: Translate, L: ReturnT
   );
   return [
     ...identity,
-    <Badge tone={VEHICLE_STATUS_TONE[vehicle.status]} size="sm">
-      {tr(vehicleStatus[vehicle.status])}
-    </Badge>,
+    <VehicleStatusBadge status={vehicle.status} size="sm" />,
     <>
       <span>{tr(m.mulkiya)}</span>
       {mulkiya ? <ExpiryBadge date={mulkiya.expiryDate} size="sm" /> : missing}
@@ -317,9 +312,7 @@ function driverLines(driver: Driver, live: boolean, tr: Translate): ReactNode[] 
   if (!live) return identity;
   return [
     identity[0],
-    <Badge tone={DRIVER_STATUS_TONE[driver.status]} size="sm">
-      {tr(driverStatus[driver.status])}
-    </Badge>,
+    <DriverStatusBadge status={driver.status} size="sm" />,
     <>
       {identity[1]}
       <ExpiryBadge date={driver.licenseExpiry} size="sm" />

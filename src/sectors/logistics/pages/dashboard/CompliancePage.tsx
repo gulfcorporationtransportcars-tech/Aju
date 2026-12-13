@@ -18,7 +18,6 @@ import { useDocumentTitle } from '@/core/lib/hooks';
 import type { Msg } from '@/core/types';
 import {
   Alert,
-  Badge,
   Button,
   cn,
   Combobox,
@@ -44,7 +43,7 @@ import {
   VEHICLE_DOCUMENT_TYPES,
   type ComplianceDocType,
 } from '@/sectors/logistics/data';
-import { RenewDialog } from './components/RenewDialog';
+import { NoDispatchBadge, RenewDocumentDialog } from '@/sectors/logistics/shared';
 import { useDashboardPermissions } from './hooks';
 import {
   blockedHolders,
@@ -167,9 +166,7 @@ export default function CompliancePage() {
                 <span className="num font-medium text-ink">{row.ownerCode}</span>
               </span>
               {row.holderBlocked ? (
-                <Badge tone="bad" icon={Ban} size="sm">
-                  {tr(row.ownerKind === 'vehicle' ? m.compBlockedVehicle : m.compBlockedDriver)}
-                </Badge>
+                <NoDispatchBadge subject={row.ownerKind} size="sm" />
               ) : null}
               {/* On a phone the other columns are folded into this one, so a row reads without scrolling sideways. */}
               <div className="min-w-36 sm:hidden">
@@ -412,7 +409,7 @@ export default function CompliancePage() {
         </Panel>
       </div>
 
-      {renewing ? <RenewDialog key={renewing.key} item={renewing} open onClose={() => setRenewKey(null)} /> : null}
+      {renewing ? <RenewDocumentDialog key={renewing.key} target={renewing} open onClose={() => setRenewKey(null)} /> : null}
     </>
   );
 }

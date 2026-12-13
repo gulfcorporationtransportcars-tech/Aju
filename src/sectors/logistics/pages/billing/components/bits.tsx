@@ -8,7 +8,7 @@ import { RouteLabel as SharedRouteLabel, type RouteLabelProps } from '@/sectors/
 import type { PeriodChoice, PeriodPreset } from '../lib';
 import { m } from '../messages';
 
-export { INVOICE_STATUS_ICON, InvoiceStatusBadge } from '@/sectors/logistics/shared';
+export { AmountRows, INVOICE_STATUS_ICON, InvoiceStatusBadge, type AmountRow } from '@/sectors/logistics/shared';
 
 /**
  * A date in the interface language, kept on one line with tabular figures.
@@ -80,34 +80,5 @@ export function PeriodFilter({
         </>
       ) : null}
     </div>
-  );
-}
-
-export interface AmountRow {
-  label: ReactNode;
-  value: ReactNode;
-  /** The closing figure of the block (total, balance, margin). */
-  strong?: boolean;
-  /** Secondary line under the label (basis of an estimate, a rate). */
-  note?: ReactNode;
-}
-
-/**
- * A totals block: labels at the inline start, amounts in a column flush right
- * in both languages so the decimals line up.
- */
-export function AmountRows({ rows, className }: { rows: readonly AmountRow[]; className?: string }) {
-  return (
-    <dl className={cn('grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 divide-y divide-line', className)}>
-      {rows.map((row, index) => (
-        <div key={index} className="col-span-2 grid grid-cols-subgrid items-baseline py-2">
-          <dt className={cn('min-w-0 text-[13px]', row.strong ? 'font-semibold text-ink' : 'text-ink-2')}>
-            {row.label}
-            {row.note ? <span className="mt-0.5 block text-xs font-normal text-ink-2">{row.note}</span> : null}
-          </dt>
-          <dd className={cn('text-sm ltr:text-end rtl:text-start', row.strong ? 'font-semibold text-ink' : 'text-ink')}>{row.value}</dd>
-        </div>
-      ))}
-    </dl>
   );
 }

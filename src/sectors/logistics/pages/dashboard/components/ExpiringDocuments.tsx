@@ -8,8 +8,9 @@ import { ArrowRight, CircleX, IdCard, ShieldCheck, TriangleAlert, Truck, type Lu
 import type { ExpiryStatus } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
-import { Badge, cn, EmptyState, ExpiryBadge, LinkButton, Panel, TONE_TEXT, type Tone } from '@/core/ui';
+import { cn, EmptyState, ExpiryBadge, LinkButton, Panel, TONE_TEXT, type Tone } from '@/core/ui';
 import { documentType, type ComplianceItem } from '@/sectors/logistics/data';
+import { NoDispatchBadge } from '@/sectors/logistics/shared';
 import { m } from '../messages';
 
 type AlertState = Exclude<ExpiryStatus, 'ok'>;
@@ -94,9 +95,7 @@ export function ExpiringDocuments({ items, counts, limit = 7, className }: Expir
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {item.blocksDispatch ? (
-                    <Badge tone="bad" size="sm">
-                      {tr(vehicle ? m.compBlockedVehicle : m.compBlockedDriver)}
-                    </Badge>
+                    <NoDispatchBadge subject={item.ownerKind} size="sm" />
                   ) : null}
                   <ExpiryBadge date={item.expiryDate} size="sm" />
                 </div>

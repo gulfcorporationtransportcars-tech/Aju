@@ -23,10 +23,10 @@ import {
   type DriverDocumentType,
   type DriverStatus,
 } from '@/sectors/logistics/data';
+import { driverRenewalTarget, RenewDocumentDialog } from '@/sectors/logistics/shared';
 import { DriverStatusBadge, NoDispatchBadge, RouteLabel, STACK_END } from './components/bits';
 import { DriverDrawer } from './components/DriverDrawer';
 import { DriverFormDrawer } from './components/DriverFormDrawer';
-import { DriverRenewDialog } from './components/DriverRenewDialog';
 import { useDriverRows, useFleetPermissions } from './hooks';
 import { csvMoney, needsRenewal, type DriverRow } from './lib';
 import { m } from './messages';
@@ -388,7 +388,9 @@ export default function DriversPage() {
 
       {active?.kind === 'add' ? <DriverFormDrawer open onClose={() => setActive(null)} /> : null}
       {active?.kind === 'edit' && activeRow ? <DriverFormDrawer open driver={activeRow.driver} onClose={() => setActive(null)} /> : null}
-      {active?.kind === 'renew' && activeRow ? <DriverRenewDialog open driver={activeRow.driver} type={active.type} onClose={() => setActive(null)} /> : null}
+      {active?.kind === 'renew' && activeRow ? (
+        <RenewDocumentDialog key={`${activeRow.driver.id}-${active.type}`} open target={driverRenewalTarget(activeRow.driver, active.type)} onClose={() => setActive(null)} />
+      ) : null}
       {active?.kind === 'view' && activeRow ? (
         <DriverDrawer
           row={activeRow}

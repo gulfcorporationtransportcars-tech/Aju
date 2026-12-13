@@ -16,6 +16,7 @@ import {
   type Vehicle,
   type VehicleDocument,
 } from '@/sectors/logistics/data';
+import { RenewDocumentDialog, vehicleRenewalTarget } from '@/sectors/logistics/shared';
 import { NoDispatchBadge } from '../components/bits';
 import { DocumentDialog } from '../components/DocumentDialog';
 import { m } from '../messages';
@@ -147,7 +148,7 @@ export function DocumentsTab({ vehicle, canManage }: { vehicle: Vehicle; canMana
       </Panel>
 
       {adding ? <DocumentDialog open vehicle={vehicle} onClose={() => setAdding(false)} /> : null}
-      {renewing ? <DocumentDialog open vehicle={vehicle} document={renewing} onClose={() => setRenewing(null)} /> : null}
+      {renewing ? <RenewDocumentDialog key={renewing.id} open target={vehicleRenewalTarget(vehicle, renewing)} onClose={() => setRenewing(null)} /> : null}
     </div>
   );
 }

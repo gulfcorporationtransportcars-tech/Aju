@@ -301,14 +301,16 @@ export function LogWastageModal({ initialIngredientId, onClose }: LogWastageModa
               />
             </Field>
             {item && item.sizes && item.sizes.length > 0 && size ? (
-              <SegmentedControl
-                label={tr(m.pickSize)}
-                size="touch"
-                block
-                value={size.id}
-                onChange={setSizeId}
-                options={item.sizes.map((s) => ({ value: s.id, label: L(s) }))}
-              />
+              <Field label={tr(m.pickSize)}>
+                <SegmentedControl
+                  label={tr(m.pickSize)}
+                  size="touch"
+                  block
+                  value={size.id}
+                  onChange={setSizeId}
+                  options={item.sizes.map((s) => ({ value: s.id, label: L(s) }))}
+                />
+              </Field>
             ) : null}
             {item ? (
               <Field label={tr(m.logPortions)} required>
