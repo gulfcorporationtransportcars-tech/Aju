@@ -9,6 +9,7 @@ import { DEMO_MODE } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import { PageHeader } from '@/core/ui';
+import { scrollToInPage } from '@/group/shared/scroll';
 import { CompanyProfilePanel } from './CompanyProfilePanel';
 import { DemoDataPanel } from './DemoDataPanel';
 import { m } from './messages';
@@ -28,7 +29,7 @@ export default function SettingsPage() {
     if (hash.length < 2) return;
     const target = document.getElementById(decodeURIComponent(hash.slice(1)));
     if (!target) return;
-    const show = () => target.scrollIntoView({ block: 'start' });
+    const show = () => scrollToInPage(target);
     show();
     // The panels above settle their height a moment after the first paint (the letterhead preview scales to
     // fit): keep the panel in place until they have, or until the reader takes over.

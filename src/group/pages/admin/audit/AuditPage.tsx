@@ -28,6 +28,7 @@ import {
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { DepartmentChip } from '../shared/DepartmentChip';
 import { useQueryParams } from '@/group/shared/query';
+import { scrollToInPage } from '@/group/shared/scroll';
 import { AUDIT_DEPARTMENTS, departmentLabel, isDepartmentId } from '../shared/departments';
 import { ActionBadge } from './ActionBadge';
 import { ActivitySummary } from './ActivitySummary';
@@ -276,7 +277,7 @@ export default function AuditPage() {
   const filterActor = (actorId: string) => {
     setQuery('');
     setParam({ ...Object.fromEntries(FILTER_KEYS.map((key) => [key, ''])), actor: actorId, entry: '' });
-    document.getElementById('audit-log')?.scrollIntoView({ block: 'start' });
+    scrollToInPage(document.getElementById('audit-log'));
   };
 
   const total = countText(rows.length, ENTRY_COUNT, lang);
@@ -287,7 +288,7 @@ export default function AuditPage() {
       <IntegrityBanner />
       <ArchiveNotice audit={audit} />
 
-      <div id="audit-log" className="mb-3 flex scroll-mt-4 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div id="audit-log" className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Tabs<QuickFilter>
           variant="pills"
           label={tr(m.quickFilters)}

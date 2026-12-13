@@ -149,6 +149,8 @@ function ItemTile({ item, groups, inOrder, marking, onPick }: ItemTileProps) {
   const soldOut = !item.available;
   const sized = (item.sizes?.length ?? 0) > 1;
   const price = fromPrice(item);
+  // The name in the other language runs the other way: aligned to its own end it sits at the tile's start edge,
+  // and when it is too long it loses its end, not its beginning.
   const other = lang === 'ar' ? item.name_en : item.name_ar;
   const otherLang = lang === 'ar' ? 'en' : 'ar';
   const blocked = soldOut && !marking;
@@ -174,8 +176,8 @@ function ItemTile({ item, groups, inOrder, marking, onPick }: ItemTileProps) {
     >
       <span className={cn('line-clamp-2 text-base leading-snug font-semibold', blocked ? 'text-ink-2' : 'text-ink')}>{L(item)}</span>
       {other && other !== L(item) ? (
-        <span className="mt-0.5 block w-full truncate text-[15px] text-ink-2">
-          <bdi lang={otherLang}>{other}</bdi>
+        <span lang={otherLang} dir={otherLang === 'ar' ? 'rtl' : 'ltr'} className="mt-0.5 block w-full truncate text-end text-[15px] text-ink-2">
+          {other}
         </span>
       ) : null}
       <span className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-2">

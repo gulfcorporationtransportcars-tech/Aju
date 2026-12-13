@@ -210,7 +210,6 @@ export const m = defineMessages({
   variationWorkDone: { en: 'Approved variations done to date', ar: 'المنجز من أوامر التغيير المعتمدة' },
   lessAdvance: { en: 'Less advance recovery ({pct})', ar: 'يخصم: استرداد الدفعة المقدمة ({pct})' },
   lessRetention: { en: 'Less retention ({pct})', ar: 'يخصم: المحتجز ({pct})' },
-  totalReceivableOmr: { en: 'Total receivable (OMR)', ar: 'إجمالي المستحق (ر.ع.)' },
   vatDisabled: { en: 'VAT not charged', ar: 'بدون ضريبة قيمة مضافة' },
   advReceived: { en: 'Advance received', ar: 'الدفعة المقدمة المستلمة' },
   advRecoveredBefore: { en: 'Recovered before', ar: 'المسترد سابقاً' },
@@ -418,7 +417,6 @@ export const m = defineMessages({
   dateUnknown: { en: 'Date set at practical completion', ar: 'يتحدد التاريخ عند الإنجاز العملي' },
   dlpEnds: { en: 'Defects liability period ends', ar: 'نهاية فترة ضمان العيوب' },
   dlpMonths: { en: 'Defects liability period', ar: 'فترة ضمان العيوب' },
-  monthsCount: { en: '{n} months', ar: '{n} شهراً' },
   practicalCompletionNotYet: { en: 'Not reached yet', ar: 'لم يتحقق بعد' },
   recordCompletionHint: {
     en: 'Practical completion is recorded in the project file. It starts the defects liability period and makes the first half due.',

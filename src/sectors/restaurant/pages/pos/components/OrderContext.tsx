@@ -112,9 +112,9 @@ function FloorPanel({ layout, order, tables, branchName, floorView, onFloorView,
   return (
     <>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 pt-3 pb-2">
-        <div className="min-w-0 flex-1 basis-56">
+        <div className="min-w-0 flex-1 basis-24 sm:basis-56">
           <h2 className="text-lg font-semibold text-ink">{tr(m.floorTitle)}</h2>
-          <p className="text-[15px] text-ink-2">{tr(m.floorHint)}</p>
+          <p className="text-[15px] text-ink-2 max-sm:hidden">{tr(m.floorHint)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {viewToggle}
