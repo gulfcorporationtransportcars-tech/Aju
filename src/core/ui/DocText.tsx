@@ -34,6 +34,7 @@ export function DocText({ text }: { text: string }): ReactNode {
   if (parts.every((part) => !part.token)) return text;
   return parts.map((part, index) =>
     part.token ? (
+      // `num` is left to right and nowrap: a document number never splits at one of its hyphens.
       <span key={index} className="num">
         {part.text}
       </span>

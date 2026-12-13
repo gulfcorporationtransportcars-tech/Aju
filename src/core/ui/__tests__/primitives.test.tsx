@@ -1233,3 +1233,34 @@ describe('DocText', () => {
     expect(tokens('هامش -3,5% للطلب ORD-2026-00012')).toEqual(['-3,5%', 'ORD-2026-00012']);
   });
 });
+
+describe('DateTimeInput inside a Field and toasts with document numbers', () => {
+  it('gives each part its own id and names the pair with the Field label', () => {
+    const { container } = render(
+      <Field label="Pickup">
+        <DateTimeInput label="Pickup" value="" onChange={() => {}} />
+      </Field>,
+    );
+    const ids = Array.from(container.querySelectorAll('input')).map((input) => input.id);
+    expect(ids).toHaveLength(2);
+    expect(new Set(ids).size).toBe(2);
+    expect(screen.getByRole('group', { name: 'Pickup' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Pickup — time' })).toBeInTheDocument();
+  });
+
+  it('keeps a document number in a toast whole', async () => {
+    const { ToastProvider, useToast } = await import('../Toast');
+    function Fire() {
+      const toast = useToast();
+      return <button onClick={() => toast.success('Waybill WB-2026-02075 booked')}>go</button>;
+    }
+    render(
+      <ToastProvider>
+        <Fire />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    const token = await screen.findByText('WB-2026-02075');
+    expect(token).toHaveClass('num');
+  });
+});

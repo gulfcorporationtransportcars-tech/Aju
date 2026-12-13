@@ -16,6 +16,7 @@ import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { IconButton } from './Button';
 import { cn } from './cn';
+import { DocText } from './DocText';
 import { OverlayPortal } from './Modal';
 
 const m = defineMessages({
@@ -132,8 +133,13 @@ function ToastCard({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: s
     >
       <Icon className={cn('mt-0.5 size-5 shrink-0', KIND_COLOR[toast.kind])} aria-hidden="true" />
       <div className="min-w-0 flex-1 py-px">
-        <p className="text-sm font-medium break-words touch-ui:text-[15px]">{toast.message}</p>
-        {toast.description ? <p className="mt-0.5 text-sm break-words text-ink-2 touch-ui:text-[15px]">{toast.description}</p> : null}
+        {/* DocText keeps document numbers and dates whole ("WB-2026-02075" never splits at a hyphen). */}
+        <p className="text-sm font-medium break-words touch-ui:text-[15px]">
+          <DocText text={toast.message} />
+        </p>
+        {toast.description ? <p className="mt-0.5 text-sm break-words text-ink-2 touch-ui:text-[15px]">
+            <DocText text={toast.description} />
+          </p> : null}
       </div>
       <IconButton icon={X} label={tr(common.close)} size="sm" onClick={() => onDismiss(toast.id)} className="-my-0.5 shrink-0 touch-ui:-my-2 touch-ui:size-12" />
     </div>

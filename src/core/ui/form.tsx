@@ -1118,6 +1118,9 @@ export interface DateTimeInputProps {
 /** Date and 24-hour time side by side, in Oman time, giving one instant (pickup, promised delivery, proof of delivery). */
 export function DateTimeInput({ value, onChange, min, max, disabled, invalid, label, className, inputSize = 'md' }: DateTimeInputProps) {
   const { tr } = useI18n();
+  // A group inside a Field: the Field's label names the pair, and each part gets an id of its own.
+  const control = useFieldControl({ group: true });
+  const partId = useId();
   const [date, setDate] = useState<ISODate | ''>(value ? toOmanDate(value) : '');
   const [time, setTime] = useState(value ? omanClock(value) : '');
   const emitted = useRef(value);
@@ -1136,13 +1139,20 @@ export function DateTimeInput({ value, onChange, min, max, disabled, invalid, la
     }
   };
   return (
-    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+    <div
+      role="group"
+      aria-labelledby={control.labelId}
+      aria-label={control.labelId ? undefined : label}
+      aria-describedby={control.describedBy}
+      className={cn('flex flex-wrap items-center gap-2', className)}
+    >
       <DateInput
+        id={`${partId}-date`}
         value={date}
         min={min}
         max={max}
         disabled={disabled}
-        invalid={invalid}
+        invalid={invalid || control.invalid}
         inputSize={inputSize}
         aria-label={`${label} — ${tr(m.datePart)}`}
         className="w-auto min-w-40 flex-1"
@@ -1152,9 +1162,10 @@ export function DateTimeInput({ value, onChange, min, max, disabled, invalid, la
         }}
       />
       <TimeInput
+        id={`${partId}-time`}
         value={time}
         disabled={disabled}
-        invalid={invalid}
+        invalid={invalid || control.invalid}
         inputSize={inputSize}
         aria-label={`${label} — ${tr(m.timePart)}`}
         onChange={(next) => {
