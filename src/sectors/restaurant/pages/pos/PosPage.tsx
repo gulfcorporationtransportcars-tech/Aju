@@ -76,6 +76,8 @@ export default function PosPage() {
   const toast = useToast();
   const vat = useVat();
   const wide = useMediaQuery('(min-width: 1024px)');
+  /** A large touch monitor: the floor map, the menu and the cart all fit side by side. */
+  const roomy = useMediaQuery('(min-width: 1800px)');
   const phone = !useMediaQuery('(min-width: 640px)');
 
   const orders = useRestaurant((s) => s.orders);
@@ -359,7 +361,8 @@ export default function PosPage() {
 
   const sheetLine: OrderLine | null = sheet?.lineId ? (order?.lines.find((line) => line.id === sheet.lineId) ?? null) : null;
   const detailsOrder = details?.orderId ? (orders.find((o) => o.id === details.orderId) ?? null) : null;
-  const showMapWide = mode === 'dine_in' && (!order || mapOpen);
+  // On a tablet the floor map takes the place of the menu while a table is being chosen.
+  const mapOverMenu = !roomy && mode === 'dine_in' && (!order || mapOpen);
 
   const context = (layout: 'wide' | 'docked' | 'stack', className: string) => (
     <OrderContext
@@ -375,7 +378,7 @@ export default function PosPage() {
       onRecall={recall}
       onNewOrder={startOrder}
       {...(layout === 'docked' ? { onOpenMap: () => setMapOpen(true), onCollapse: () => setCollapsed(true) } : {})}
-      {...(layout === 'wide' && order ? { onCloseMap: () => setMapOpen(false) } : {})}
+      {...(layout === 'wide' && mapOverMenu && order ? { onCloseMap: () => setMapOpen(false) } : {})}
       className={className}
     />
   );
@@ -440,11 +443,13 @@ export default function PosPage() {
           <OpenOrdersButton count={open.length} onClick={() => setDrawerOpen(true)} />
         </div>
         <div className="flex min-h-0 flex-1">
-          {showMapWide ? (
+          {mapOverMenu ? (
             context('wide', 'flex-1')
           ) : (
             <>
-              {collapsed ? (
+              {roomy ? (
+                context('wide', 'w-[38rem] shrink-0 border-e border-line')
+              ) : collapsed ? (
                 <ContextRail mode={mode} count={mode === 'dine_in' ? tables.filter((state) => state.status !== 'free').length : queue.length} onExpand={() => setCollapsed(false)} onOpenMap={() => setMapOpen(true)} />
               ) : (
                 context('docked', 'w-60 shrink-0 border-e border-line bg-surface xl:w-72')
@@ -483,7 +488,7 @@ export default function PosPage() {
             </div>
             <div className="flex items-stretch gap-2">
               <ShiftChip className="flex-1" />
-              <OpenOrdersButton count={open.length} onClick={() => setDrawerOpen(true)} compact />
+              <OpenOrdersButton count={open.length} onClick={() => setDrawerOpen(true)} compact={phone} />
             </div>
           </div>
           {context('stack', 'flex-1')}

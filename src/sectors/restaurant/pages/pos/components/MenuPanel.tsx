@@ -114,7 +114,7 @@ export function MenuPanel({ order, onPick, className }: MenuPanelProps) {
             <EmptyState icon={UtensilsCrossed} title={tr(m.categoryEmpty)} description={tr(m.menuEmptyHint)} />
           )
         ) : (
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2.5">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2.5 min-[1800px]:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] min-[1800px]:gap-3">
             {items.map((item) => (
               <li key={item.id} className="min-w-0">
                 <ItemTile

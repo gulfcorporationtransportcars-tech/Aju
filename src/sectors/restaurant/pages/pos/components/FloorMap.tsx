@@ -17,6 +17,8 @@ import { CountPill, Elapsed, TABLE_LOOK } from './bits';
 const MIN_PLANE = { width: 540, height: 380 };
 /** Room around the plane, in pixels: zone names above the first row of tables, chairs and count pills at the edges. */
 const INSET = { top: 42, side: 18, bottom: 18 };
+/** The plane fills the width; it is never taller than this shape (a tall, narrow panel would stretch the tables). */
+const PLANE_ASPECT = '5 / 4';
 /** How far a zone's frame reaches beyond the tables it holds, in pixels (its name is written in the top band). */
 const ZONE_PAD = { top: 36, side: 14, bottom: 14 };
 
@@ -58,7 +60,11 @@ export function FloorMap({ tables, activeTableId, now, label, onPick }: FloorMap
     <div className="scrollbar-thin h-full min-h-0 overflow-auto overscroll-contain">
       <div dir="ltr" role="group" aria-label={label} className="relative h-full w-full" style={{ minWidth: MIN_PLANE.width + 2 * INSET.side, minHeight: MIN_PLANE.height + INSET.top + INSET.bottom }}>
         {/* The plane the 0–100 grid is drawn on; the inset leaves room for zone names and chairs at the edges. */}
-        <div ref={planeRef} className="absolute" style={{ left: INSET.side, right: INSET.side, top: INSET.top, bottom: INSET.bottom }}>
+        <div
+          ref={planeRef}
+          className="absolute"
+          style={{ left: INSET.side, right: INSET.side, top: INSET.top, aspectRatio: PLANE_ASPECT, maxHeight: `calc(100% - ${INSET.top + INSET.bottom}px)` }}
+        >
           {zones.map((zone) => (
             <div
               key={zone.zone}
@@ -111,7 +117,7 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
   const round = table.shape === 'round';
   // A round table loses its corners: count on less room for text.
   const roomy = height >= (round ? 132 : 112) && width >= (round ? 108 : 92);
-  const medium = height >= (round ? 96 : 76);
+  const medium = height >= (round ? 96 : 76) && width >= (round ? 88 : 64);
   const statusLabel = tr(TABLE_STATUS_LABELS[status]);
   const seats = countLabel(table.seats, SEAT_FORMS, lang);
   const marks = seatMarks(table);
