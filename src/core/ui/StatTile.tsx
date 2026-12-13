@@ -162,6 +162,8 @@ export interface ProgressBarProps {
   tone?: Tone;
   /** Visible label and accessible name. */
   label?: string;
+  /** Accessible name without a visible label (a bar inside a table cell). Wins over `label` for the name. */
+  'aria-label'?: string;
   /** Print the percentage at the inline end. */
   showValue?: boolean;
   size?: 'sm' | 'md';
@@ -169,7 +171,16 @@ export interface ProgressBarProps {
 }
 
 /** Progress towards a total. The fill grows from the inline start (right in Arabic) and is clamped to 0..max. */
-export function ProgressBar({ value, max = 100, tone = 'accent', label, showValue = false, size = 'md', className }: ProgressBarProps) {
+export function ProgressBar({
+  value,
+  max = 100,
+  tone = 'accent',
+  label,
+  'aria-label': ariaLabel,
+  showValue = false,
+  size = 'md',
+  className,
+}: ProgressBarProps) {
   const { tr, pct } = useI18n();
   const safeMax = max > 0 && Number.isFinite(max) ? max : 0;
   const clamped = Number.isFinite(value) ? Math.min(Math.max(value, 0), safeMax) : 0;
@@ -185,7 +196,7 @@ export function ProgressBar({ value, max = 100, tone = 'accent', label, showValu
       ) : null}
       <div
         role="progressbar"
-        aria-label={label ?? tr(m.progress)}
+        aria-label={ariaLabel ?? label ?? tr(m.progress)}
         aria-valuemin={0}
         aria-valuemax={safeMax}
         aria-valuenow={clamped}

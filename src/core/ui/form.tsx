@@ -579,11 +579,23 @@ function useNumericDraft(opts: {
   parse: (text: string) => number | null;
   format: (value: number) => string;
   fit: (value: number) => number;
+  onUnreadableChange?: (unreadable: boolean) => void;
 }) {
   const { value, onChange, parse, format, fit } = opts;
   const [draft, setDraft] = useState(() => (value === null ? '' : format(value)));
   const [unparseable, setUnparseable] = useState(false);
   const emitted = useRef(value);
+  const reportUnreadable = useRef(opts.onUnreadableChange);
+  const reported = useRef(false);
+
+  useEffect(() => {
+    reportUnreadable.current = opts.onUnreadableChange;
+  });
+  useEffect(() => {
+    if (reported.current === unparseable) return;
+    reported.current = unparseable;
+    reportUnreadable.current?.(unparseable);
+  }, [unparseable]);
 
   useEffect(() => {
     if (value === emitted.current) return;
@@ -709,6 +721,12 @@ export interface MoneyInputProps {
   /** Integer baisa, or `null` when empty / not a valid amount. */
   value: Baisa | null;
   onChange: (value: Baisa | null) => void;
+  /**
+   * Tells an empty field from text that is not an amount: both give `null` to `onChange`, and this is
+   * called with `true` while the text cannot be read (the field is already marked invalid), `false` again
+   * once it can. Use it to keep a form from saving "abc" as "no amount".
+   */
+  onUnreadableChange?: (unreadable: boolean) => void;
   /** Lowest accepted amount in baisa. Default 0 — pass a negative `min` to allow credits. */
   min?: Baisa;
   max?: Baisa;
@@ -743,11 +761,19 @@ export function MoneyInput({
   inputSize = 'md',
   autoFocus,
   name,
+  onUnreadableChange,
 }: MoneyInputProps) {
   const { tr, isRTL } = useI18n();
   const unitId = useId();
   const control = useFieldControl({ id, invalid });
-  const numeric = useNumericDraft({ value, onChange, parse: parseMoneyText, format: (n) => formatAmount(n), fit: (n) => clamp(n, min, max) });
+  const numeric = useNumericDraft({
+    value,
+    onChange,
+    parse: parseMoneyText,
+    format: (n) => formatAmount(n),
+    fit: (n) => clamp(n, min, max),
+    onUnreadableChange,
+  });
   const bad = control.invalid || numeric.unparseable;
   const unit = (
     <bdi id={unitId} className="shrink-0 text-[0.93em] text-ink-2">
@@ -918,7 +944,11 @@ export interface BilingualInputProps {
   label: string;
   value: BilingualValue;
   onChange: (value: BilingualValue) => void;
-  required?: boolean;
+  /**
+   * `true` marks both languages as required. `'either'` marks only the input of the current interface
+   * language, for records whose store accepts one language and mirrors it into the other.
+   */
+  required?: boolean | 'either';
   /** Two textareas instead of two single-line inputs. */
   multiline?: boolean;
   error?: ReactNode;
@@ -950,7 +980,7 @@ export function BilingualInput({ label, value, onChange, required = false, multi
       'aria-describedby': describedBy,
     };
     return (
-      <Field key={code} label={`${label} (${tr(code === 'ar' ? m.arabic : m.english)})`} required={required}>
+      <Field key={code} label={`${label} (${tr(code === 'ar' ? m.arabic : m.english)})`} required={required === true || (required === 'either' && code === lang)}>
         {multiline ? (
           <Textarea {...shared} onChange={(event) => onChange({ ...value, [code]: event.target.value })} />
         ) : (

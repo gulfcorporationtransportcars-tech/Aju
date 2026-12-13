@@ -151,7 +151,10 @@ export function formatDate(value: ISODate | ISODateTime | null | undefined, lang
   if (!value) return '—';
   const d = asInstant(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat(localeFor(lang), { ...DATE_OPTIONS[variant], timeZone: OMAN_TZ }).format(d);
+  const text = new Intl.DateTimeFormat(localeFor(lang), { ...DATE_OPTIONS[variant], timeZone: OMAN_TZ }).format(d);
+  // The all-digit form is written day/month/year, left to right, in both languages. The Arabic locale adds
+  // right-to-left marks between the parts, which scramble the date inside a left-to-right `num` span.
+  return variant === 'short' ? text.replace(/[\u200E\u200F\u061C]/g, '') : text;
 }
 
 /** Format an instant as Oman-local time, e.g. `14:05` (24h) — or with seconds. */
