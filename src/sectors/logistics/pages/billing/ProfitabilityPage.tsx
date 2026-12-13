@@ -9,7 +9,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Building2, Calculator, ChartNoAxesColumn, CircleCheck, FileSignature, Fuel, Route, TableProperties, TrendingDown, TriangleAlert, Truck, UserRound, Wallet } from 'lucide-react';
 import { BarChart, ChartCard, formatAxisOMR, type ChartDatum, type ChartSeries } from '@/core/charts';
 import { toOmanDate } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import type { Baisa } from '@/core/types';
@@ -78,8 +78,8 @@ const t = defineMessages({
   margin: { en: 'Margin', ar: 'هامش الربح' },
   marginHint: { en: '{pct} of revenue', ar: '{pct} من الإيرادات' },
   flagged: { en: 'Low or negative margins', ar: 'هوامش ضعيفة أو سالبة' },
-  flaggedHint: { en: 'Under {pct}% of the freight charge', ar: 'أقل من {pct}% من أجور الشحن' },
-  noneFlagged: { en: 'No trip is under {pct}%', ar: 'لا توجد رحلة دون {pct}%' },
+  flaggedHint: { en: 'Under {pct}% of the freight charge', ar: 'أقل من \u2066{pct}%\u2069 من أجور الشحن' },
+  noneFlagged: { en: 'No trip is under {pct}%', ar: 'لا توجد رحلة دون \u2066{pct}%\u2069' },
   tripsCaption: { en: 'Margins of delivered trips', ar: 'هوامش الرحلات المسلّمة' },
   waybill: { en: 'Waybill', ar: 'البوليصة' },
   distance: { en: 'Distance', ar: 'المسافة' },
@@ -387,13 +387,13 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
           label={tr(t.costs)}
           value={<Money value={totals.cost} />}
           icon={Fuel}
-          hint={totals.cost > 0 ? tr(t.costsHint, { pct: pct((totals.fuel / totals.cost) * 100, 0) }) : undefined}
+          hint={totals.cost > 0 ? tr(t.costsHint, { pct: ltr(pct((totals.fuel / totals.cost) * 100, 0)) }) : undefined}
         />
         <StatTile
           label={tr(t.margin)}
           value={<Money value={totals.margin} />}
           tone={totals.margin < 0 ? 'bad' : 'good'}
-          hint={totalPct !== null ? tr(t.marginHint, { pct: pct(totalPct) }) : undefined}
+          hint={totalPct !== null ? tr(t.marginHint, { pct: ltr(pct(totalPct)) }) : undefined}
         />
         <StatTile
           className="col-span-2 xl:col-span-1"

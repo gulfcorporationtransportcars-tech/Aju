@@ -238,6 +238,10 @@ export const m = defineMessages({
   },
   freightChargeNet: { en: 'Freight charge (before VAT)', ar: 'أجور الشحن (قبل الضريبة)' },
   maintenanceBasis: { en: 'Distance times the fleet’s maintenance cost per km', ar: 'المسافة × تكلفة صيانة الأسطول لكل كم' },
+  contractMarginNote: {
+    en: 'The revenue of this trip is in the monthly contract invoice, so no margin is shown for the trip alone.',
+    ar: 'إيراد هذه الرحلة ضمن فاتورة العقد الشهرية، لذلك لا يُحتسب هامش للرحلة منفردة.',
+  },
   linkedFuelLogs: { en: 'Linked fuel fills', ar: 'تعبئات الوقود المرتبطة' },
   litres: { en: '{n} L', ar: '{n} لتر' },
   invoiceState: { en: 'Invoice', ar: 'الفاتورة' },

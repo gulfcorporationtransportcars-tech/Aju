@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Ban, CalendarCheck, CalendarOff, CircleCheck, FolderOpen, IdCard, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, ShieldAlert, Truck, UserPlus, Users } from 'lucide-react';
 import { todayISO } from '@/core/date';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -164,7 +164,7 @@ export default function DriversPage() {
           <span className={STACK_END}>
             <span className="num font-medium">{stats.trips}</span>
             {stats.onTimePct !== null ? (
-              <span className={cn('text-[13px]', stats.onTimePct < 80 ? 'font-medium text-warn' : 'text-ink-2')}>{tr(m.onTimeShare, { pct: pct(stats.onTimePct, 0) })}</span>
+              <span className={cn('text-[13px]', stats.onTimePct < 80 ? 'font-medium text-warn' : 'text-ink-2')}>{tr(m.onTimeShare, { pct: ltr(pct(stats.onTimePct, 0)) })}</span>
             ) : null}
           </span>
         ),

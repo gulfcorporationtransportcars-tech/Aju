@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { Droplets, Fuel, Gauge, Plus, TriangleAlert } from 'lucide-react';
 import { ChartCard, chartTable, LineChart, type ChartDatum, type ChartSeries } from '@/core/charts';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { Alert, Button, EmptyState, Money, Panel, StatTile } from '@/core/ui';
 import { ALL_TIME, useLogisticsQuery, type Vehicle } from '@/sectors/logistics/data';
 import { FuelTable, type FuelActions } from '../components/FuelTable';
@@ -38,7 +38,7 @@ export function FuelTab({ vehicle, canManage, fuel }: { vehicle: Vehicle; canMan
     <div className="flex flex-col gap-4">
       {summary?.hasActiveAlert && latest && latest.kmPerLitre !== null && latest.trailingAverage !== null ? (
         <Alert tone="warn" title={tr(m.fuelActiveAlertTitle)}>
-          {tr(m.fuelActiveAlertBody, { kmpl: num(latest.kmPerLitre, 2), pct: pct(latest.dropPct ?? 0, 0), average: num(latest.trailingAverage, 2) })}
+          {tr(m.fuelActiveAlertBody, { kmpl: num(latest.kmPerLitre, 2), pct: ltr(pct(latest.dropPct ?? 0, 0)), average: num(latest.trailingAverage, 2) })}
         </Alert>
       ) : null}
 

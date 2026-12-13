@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Ban, FileWarning, FolderOpen, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, ShieldAlert, Truck, Wrench, type LucideIcon } from 'lucide-react';
 import { todayISO } from '@/core/date';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -328,7 +328,7 @@ export default function FleetPage() {
         {tile({
           label: tr(m.tileOnTrip),
           value: summary.onTrip,
-          hint: tr(m.tileOnTripHint, { pct: pct(utilisation.pct, 0), onTrip: utilisation.onTrip, inService: utilisation.inService, trailers: summary.onTrip - utilisation.onTrip }),
+          hint: tr(m.tileOnTripHint, { pct: ltr(pct(utilisation.pct, 0)), onTrip: utilisation.onTrip, inService: utilisation.inService, trailers: summary.onTrip - utilisation.onTrip }),
           icon: Truck,
           tone: 'accent',
           active: status === 'on_trip',

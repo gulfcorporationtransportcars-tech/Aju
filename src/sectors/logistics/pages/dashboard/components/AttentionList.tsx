@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleCheck, Clock, Fuel, Send, TriangleAlert, Wallet, Wrench, type LucideIcon } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, Money, Panel } from '@/core/ui';
 import { dispatchIssueMessage, SERVICE_TONE, serviceState, terms } from '@/sectors/logistics/data';
@@ -174,7 +174,7 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
                   <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     {dropPct !== null
-                      ? tr(m.attnFuelDrop, { kmpl: num(kmPerLitre, 2), pct: pct(dropPct, 0) })
+                      ? tr(m.attnFuelDrop, { kmpl: num(kmPerLitre, 2), pct: ltr(pct(dropPct, 0)) })
                       : tr(m.attnFuelLow, { kmpl: num(kmPerLitre, 2) })}
                   </span>
                 </p>

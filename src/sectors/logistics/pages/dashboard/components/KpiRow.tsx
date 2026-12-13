@@ -5,7 +5,7 @@
  */
 import { Link } from 'react-router-dom';
 import { Clock, Fuel, Gauge, ScrollText, Timer, Truck } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, Money, ProgressBar, StatTile } from '@/core/ui';
 import { tripStatus, type DashboardKpis } from '@/sectors/logistics/data';
@@ -75,7 +75,7 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
           footer={
             <div className="flex flex-col gap-2">
               <ProgressBar value={kpis.fleet.onTrip} max={Math.max(1, kpis.fleet.inService)} size="sm" />
-              <span>{tr(m.kpiUtilisationTrailing, { pct: pct(kpis.utilizationTrailing30Pct, 0) })}</span>
+              <span>{tr(m.kpiUtilisationTrailing, { pct: ltr(pct(kpis.utilizationTrailing30Pct, 0)) })}</span>
             </div>
           }
         />

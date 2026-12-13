@@ -5,7 +5,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { SearchX, Trash2, TriangleAlert } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { Badge, Button, DataTable, EmptyState, IconButton, matchesSearch, Money, SearchInput, type Column } from '@/core/ui';
@@ -218,7 +218,7 @@ export function FuelTable({ rows, actions, canManage, showVehicle = false, toolb
               <Badge tone="warn" icon={TriangleAlert} size="sm">
                 {tr(m.lowEfficiency)}
               </Badge>
-              {fill.dropPct !== null ? <span className="text-[13px] whitespace-nowrap text-ink-2">{tr(m.lowEfficiencyBy, { pct: pct(fill.dropPct, 0) })}</span> : null}
+              {fill.dropPct !== null ? <span className="text-[13px] whitespace-nowrap text-ink-2">{tr(m.lowEfficiencyBy, { pct: ltr(pct(fill.dropPct, 0)) })}</span> : null}
             </span>
           ) : fill.kmPerLitre !== null && fill.trailingAverage !== null ? (
             <span className="text-[13px] text-ink-2">{tr(m.efficiencyNormal)}</span>

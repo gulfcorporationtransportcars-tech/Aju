@@ -106,7 +106,7 @@ export default function WastagePage() {
       key: 'when',
       header: tr(m.colWhen),
       cell: (row) => (
-        <div className="flex flex-col">
+        <div className="flex flex-col items-start">
           <span className="num">{date(row.entry.at, 'short')}</span>
           <span className="num text-[13px] text-ink-2">{time(row.entry.at)}</span>
         </div>
@@ -152,10 +152,12 @@ export default function WastagePage() {
       header: tr(m.costOmr),
       align: 'end',
       cell: (row) => (
-        <div className="flex flex-col">
-          <Money value={row.cost} plain className="font-medium" />
-          {row.cost !== row.entry.cost ? <span className="text-[13px] text-ink-2">{tr(m.partOfEntry, { cost: formatAmount(row.entry.cost) })}</span> : null}
-        </div>
+        <>
+          <span className="block">
+            <Money value={row.cost} plain className="font-medium" />
+          </span>
+          {row.cost !== row.entry.cost ? <span className="block text-[13px] text-ink-2">{tr(m.partOfEntry, { cost: formatAmount(row.entry.cost) })}</span> : null}
+        </>
       ),
       sortValue: (row) => row.cost,
       footer: <Money value={total} plain />,

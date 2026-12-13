@@ -526,7 +526,7 @@ export const m = defineMessages({
   fCompletedDate: { en: 'Completion date', ar: 'تاريخ الإغلاق' },
   fCompleteOdometer: { en: 'Odometer at completion', ar: 'قراءة العداد عند الإغلاق' },
   completeNet: { en: 'Net cost', ar: 'صافي التكلفة' },
-  completeVat: { en: 'Input VAT {rate}%', ar: 'ضريبة المدخلات {rate}%' },
+  completeVat: { en: 'Input VAT {rate}%', ar: 'ضريبة المدخلات \u2066{rate}%\u2069' },
   completeTotal: { en: 'Total incl. VAT', ar: 'الإجمالي شامل الضريبة' },
   completeServiceNote: {
     en: 'This is a periodic service: the service interval restarts at {km} km.',

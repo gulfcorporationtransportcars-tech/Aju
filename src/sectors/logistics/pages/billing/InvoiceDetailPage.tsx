@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Ban, FileQuestion, HandCoins, Printer, Undo2 } from 'lucide-react';
 import { findUser } from '@/core/auth';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -395,7 +395,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
                 value={paid}
                 max={Math.max(1, invoice.totals.total)}
                 tone={balance === 0 ? 'good' : daysPastDue > 0 ? 'bad' : 'accent'}
-                label={`${tr(t.paidShare)} ${pct(invoice.totals.total > 0 ? (paid / invoice.totals.total) * 100 : 0, 0)}`}
+                label={`${tr(t.paidShare)} ${ltr(pct(invoice.totals.total > 0 ? (paid / invoice.totals.total) * 100 : 0, 0))}`}
               />
             ) : null}
           </Panel>

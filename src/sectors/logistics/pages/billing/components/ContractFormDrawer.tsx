@@ -38,7 +38,7 @@ const t = defineMessages({
   clientRequired: { en: 'Choose the client.', ar: 'اختر العميل.' },
   title: { en: 'Contract title', ar: 'عنوان العقد' },
   titleHint: { en: 'Printed on the invoice line. One language is enough; the other is filled in from it.', ar: 'يُطبع في بند الفاتورة. تكفي لغة واحدة ويُملأ الحقل الآخر منها.' },
-  rateHint: { en: 'Net of VAT. With VAT at {rate}% the monthly invoice is {total}.', ar: 'غير شامل الضريبة. تبلغ الفاتورة الشهرية {total} مع ضريبة بنسبة {rate}%.' },
+  rateHint: { en: 'Net of VAT. With VAT at {rate}% the monthly invoice is {total}.', ar: 'غير شامل الضريبة. تبلغ الفاتورة الشهرية {total} مع ضريبة بنسبة \u2066{rate}%\u2069.' },
   rateHintNoVat: { en: 'Net amount invoiced each month.', ar: 'المبلغ الصافي المفوتر كل شهر.' },
   rateRequired: { en: 'Enter the monthly rate (above zero).', ar: 'أدخل القيمة الشهرية (أكبر من صفر).' },
   startDate: { en: 'Start date', ar: 'تاريخ البداية' },

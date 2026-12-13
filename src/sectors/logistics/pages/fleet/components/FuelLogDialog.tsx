@@ -6,7 +6,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { Gauge } from 'lucide-react';
 import { todayISO } from '@/core/date';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { splitGross } from '@/core/money';
 import { useVat } from '@/core/settings';
@@ -54,7 +54,7 @@ export interface FuelLogDialogProps {
 }
 
 export function FuelLogDialog({ open, onClose, vehicleId: initialVehicleId }: FuelLogDialogProps) {
-  const { tr, L, lang, num, date: formatDate, pct } = useI18n();
+  const { tr, L, lang, num, date: formatDate } = useI18n();
   const toast = useToast();
   const vat = useVat();
   const place = usePlaceName();
@@ -300,7 +300,7 @@ export function FuelLogDialog({ open, onClose, vehicleId: initialVehicleId }: Fu
                 ...(vat.ratePct > 0
                   ? [
                       {
-                        label: `${tr(m.previewNetVat)} (${pct(vat.ratePct, 0)})`,
+                        label: `${tr(m.previewNetVat)} (${ltr(`${vat.ratePct}%`)})`,
                         value: (
                           <span className="inline-flex flex-wrap items-center justify-end gap-x-1.5">
                             <Money value={split.net} />
@@ -380,10 +380,10 @@ function FuelResult({ open, onClose, result, onAnother }: { open: boolean; onClo
         ) : null}
         {result.efficiencyAlert ? (
           <Alert tone="warn" title={tr(m.resultAlertTitle)}>
-            {tr(m.resultAlertBody, { pct: pct(result.dropPct ?? 0, 0) })}
+            {tr(m.resultAlertBody, { pct: ltr(pct(result.dropPct ?? 0, 0)) })}
           </Alert>
         ) : measured && result.dropPct !== null && result.dropPct <= -EFFICIENCY_ALERT_DROP_PCT ? (
-          <Alert tone="info">{tr(m.resultAbove, { pct: pct(Math.abs(result.dropPct), 0) })}</Alert>
+          <Alert tone="info">{tr(m.resultAbove, { pct: ltr(pct(Math.abs(result.dropPct), 0)) })}</Alert>
         ) : measured && result.trailingAverage !== null ? (
           <Alert tone="good">{tr(m.resultInLine)}</Alert>
         ) : measured ? (

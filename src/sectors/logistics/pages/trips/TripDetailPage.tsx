@@ -653,22 +653,28 @@ function CostsPanel({ trip, permissions, actions }: { trip: Trip; permissions: T
               { label: tr(terms.maintenanceAllocation), note: tr(m.maintenanceBasis), value: <Money value={margin.maintenanceAllocation} /> },
               ...(margin.otherCosts ? [{ label: tr(terms.otherCosts), value: <Money value={margin.otherCosts} /> }] : []),
               { label: tr(terms.totalCost), value: <Money value={margin.totalCost} />, strong: true },
-              {
-                label: (
-                  <span className="inline-flex flex-wrap items-center gap-2">
-                    {tr(terms.margin)}
-                    {margin.marginPct !== null ? (
-                      <Badge tone={marginTone} size="sm">
-                        <span className="num">{pct(margin.marginPct)}</span>
-                      </Badge>
-                    ) : null}
-                  </span>
-                ),
-                value: <Money value={margin.margin} />,
-                strong: true,
-              },
+              // A contract trip earns its revenue through the monthly invoice: a margin of "minus its costs" would mislead.
+              ...(margin.underContract
+                ? []
+                : [
+                    {
+                      label: (
+                        <span className="inline-flex flex-wrap items-center gap-2">
+                          {tr(terms.margin)}
+                          {margin.marginPct !== null ? (
+                            <Badge tone={marginTone} size="sm">
+                              <span className="num">{pct(margin.marginPct)}</span>
+                            </Badge>
+                          ) : null}
+                        </span>
+                      ),
+                      value: <Money value={margin.margin} />,
+                      strong: true,
+                    },
+                  ]),
             ]}
           />
+          {margin.underContract ? <p className="text-[13px] text-ink-2">{tr(m.contractMarginNote)}</p> : null}
 
           {fuelLogs.length > 0 ? (
             <div>

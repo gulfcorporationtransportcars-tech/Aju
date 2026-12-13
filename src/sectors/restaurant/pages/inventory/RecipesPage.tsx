@@ -134,10 +134,14 @@ export default function RecipesPage() {
       header: tr(m.colMargin),
       align: 'end',
       cell: (row) => (
-        <div className="flex flex-col">
-          <Money value={row.margin} plain />
-          <span className="num text-[13px] text-ink-2">{pct(ratioPct(row.margin, row.priceNet), 1)}</span>
-        </div>
+        <>
+          <span className="block">
+            <Money value={row.margin} plain />
+          </span>
+          <span className="block text-[13px] text-ink-2">
+            <span className="num">{pct(ratioPct(row.margin, row.priceNet), 1)}</span>
+          </span>
+        </>
       ),
       sortValue: (row) => row.margin,
       hideBelow: 'sm',

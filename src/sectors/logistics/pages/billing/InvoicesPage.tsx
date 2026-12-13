@@ -52,7 +52,7 @@ const t = defineMessages({
   invoicedThisMonth: { en: 'Invoiced this month, net', ar: 'المفوتر هذا الشهر (الصافي)' },
   invoicedSplit: { en: 'Waybills {freight}, contracts {contract}', ar: 'بوالص {freight}، عقود {contract}' },
   vatThisMonth: { en: 'VAT this month', ar: 'ضريبة هذا الشهر' },
-  vatHint: { en: 'Output VAT at {rate}%', ar: 'ضريبة القيمة المضافة على المخرجات بنسبة {rate}%' },
+  vatHint: { en: 'Output VAT at {rate}%', ar: 'ضريبة القيمة المضافة على المخرجات بنسبة \u2066{rate}%\u2069' },
   vatOff: { en: 'VAT is switched off', ar: 'الضريبة معطّلة' },
   outstanding: { en: 'Outstanding receivables', ar: 'الذمم القائمة' },
   openInvoices: { en: '{n} open invoices', ar: 'فواتير مفتوحة: {n}' },

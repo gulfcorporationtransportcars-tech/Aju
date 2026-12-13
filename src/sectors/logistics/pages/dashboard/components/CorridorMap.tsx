@@ -10,7 +10,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, X } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useClickOutside, useEscapeKey } from '@/core/lib/hooks';
 import { buttonClasses, cn, IconButton } from '@/core/ui';
@@ -541,7 +541,7 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                           </div>
                         </dl>
                         <div className="mt-2 text-[13px] text-ink-2">
-                          <p>{tr(m.mapProgress, { pct: pct(marker.row.progressPct, 0) })}</p>
+                          <p>{tr(m.mapProgress, { pct: ltr(pct(marker.row.progressPct, 0)) })}</p>
                           {marker.row.lastPlace ? <p>{tr(m.mapLastSeen, { place: L(marker.row.lastPlace) })}</p> : null}
                         </div>
                         <Link to={path(`trips/${trip.id}`)} className={cn(buttonClasses({ variant: 'primary', size: 'sm', block: true }), 'mt-3')}>

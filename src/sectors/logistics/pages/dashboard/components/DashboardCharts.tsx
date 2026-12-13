@@ -4,7 +4,7 @@
  * see deliveries per day (on time and late) instead, since revenue is not theirs.
  */
 import { useMemo, useState } from 'react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { BarChart, ChartCard, chartTable, formatAxisOMR, type ChartDatum, type ChartSeries, type ChartTable } from '@/core/charts';
 import type { LedgerEntry } from '@/core/ledger';
@@ -78,7 +78,7 @@ export function FuelRevenueChart({ entries, today }: { entries: readonly LedgerE
             ? tr(m.chartFooter, {
                 revenue: money(year.revenue),
                 fuel: money(year.fuel),
-                pct: year.fuelPct === null ? '—' : pct(year.fuelPct, 1),
+                pct: year.fuelPct === null ? '—' : ltr(pct(year.fuelPct, 1)),
               })
             : tr(m.chartFooterEmpty)
         }

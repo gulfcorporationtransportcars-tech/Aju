@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react';
 import { CircleCheck, RotateCcw, Target, TrendingDown, TriangleAlert } from 'lucide-react';
 import { ShareBar } from '@/core/charts';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { computeTotals, roundBaisa } from '@/core/money';
 import { useVat } from '@/core/settings';
 import type { Baisa } from '@/core/types';
@@ -56,14 +56,14 @@ const t = defineMessages({
   weightHint: { en: 'Optional. Used for the charge per tonne.', ar: 'اختياري. يُستخدم لحساب الأجور لكل طن.' },
   overweight: { en: 'Heavier than this truck’s rated load of {capacity} t.', ar: 'أثقل من الحمولة المقررة لهذه الشاحنة وهي {capacity} طن.' },
   freightLabel: { en: 'Proposed freight charge', ar: 'أجور الشحن المقترحة' },
-  freightHint: { en: 'Net of VAT. The client pays {total} with VAT at {rate}%.', ar: 'غير شاملة الضريبة. يدفع العميل {total} مع ضريبة بنسبة {rate}%.' },
+  freightHint: { en: 'Net of VAT. The client pays {total} with VAT at {rate}%.', ar: 'غير شاملة الضريبة. يدفع العميل {total} مع ضريبة بنسبة \u2066{rate}%\u2069.' },
   freightHintPlain: { en: 'Net of VAT.', ar: 'غير شاملة الضريبة.' },
   allowanceHintRule: { en: 'The driver’s rule gives {amount} for this distance.', ar: 'قاعدة السائق تعطي {amount} لهذه المسافة.' },
   allowanceHintNone: { en: 'Choose a driver to fill it in, or type the amount.', ar: 'اختر سائقاً ليُملأ تلقائياً أو اكتب المبلغ.' },
   gateHint: { en: 'Usual fees on this route: {amount}', ar: 'الرسوم المعتادة لهذا المسار: {amount}' },
   amountInvalid: { en: 'Enter an amount, or 0.', ar: 'أدخل مبلغاً أو صفراً.' },
   targetLabel: { en: 'Target margin', ar: 'هامش الربح المستهدف' },
-  targetResult: { en: 'Charge {amount} for a {pct}% margin', ar: 'اطلب {amount} لتحقيق هامش {pct}%' },
+  targetResult: { en: 'Charge {amount} for a {pct}% margin', ar: 'اطلب {amount} لتحقيق هامش \u2066{pct}%\u2069' },
   useCharge: { en: 'Use this charge', ar: 'استخدم هذه الأجور' },
   resultTitle: { en: 'Result', ar: 'النتيجة' },
   needRoute: { en: 'Choose the route and enter the distance to see the costs.', ar: 'اختر المسار وأدخل المسافة لعرض التكاليف.' },
@@ -323,7 +323,7 @@ export function MarginCalculator() {
           <h3 className="text-sm font-semibold text-ink">{tr(t.resultTitle)}</h3>
           {/* One short sentence for screen readers instead of re-reading the whole card on every keystroke. */}
           <p className="sr-only" aria-live="polite">
-            {estimate ? tr(hasCharge ? t.liveSummary : t.liveSummaryNoCharge, { cost: money(estimate.totalCost), margin: money(estimate.margin), pct: estimate.marginPct === null ? '' : pct(estimate.marginPct) }) : tr(t.needRoute)}
+            {estimate ? tr(hasCharge ? t.liveSummary : t.liveSummaryNoCharge, { cost: money(estimate.totalCost), margin: money(estimate.margin), pct: estimate.marginPct === null ? '' : ltr(pct(estimate.marginPct)) }) : tr(t.needRoute)}
           </p>
           {!estimate ? (
             <p className="mt-3 text-sm text-ink-2">{tr(t.needRoute)}</p>
@@ -340,7 +340,7 @@ export function MarginCalculator() {
                       </Badge>
                     ) : null}
                   </p>
-                  {estimate.marginPct !== null ? <p className="mt-1 text-[13px] text-ink-2">{tr(t.marginPctOfCharge, { pct: pct(estimate.marginPct) })}</p> : null}
+                  {estimate.marginPct !== null ? <p className="mt-1 text-[13px] text-ink-2">{tr(t.marginPctOfCharge, { pct: ltr(pct(estimate.marginPct)) })}</p> : null}
                 </div>
               ) : (
                 <Alert tone="info">{tr(t.noCharge)}</Alert>
@@ -369,7 +369,7 @@ export function MarginCalculator() {
                           label: tr(terms.margin),
                           value: <Money value={estimate.margin} />,
                           strong: true,
-                          note: estimate.marginPct !== null ? `${tr(terms.marginPct)} ${pct(estimate.marginPct)}` : undefined,
+                          note: estimate.marginPct !== null ? `${tr(terms.marginPct)} ${ltr(pct(estimate.marginPct))}` : undefined,
                         },
                       ]
                     : []),

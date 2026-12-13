@@ -94,7 +94,7 @@ export default function RestockPage() {
       key: 'supplier',
       header: tr(m.colSupplier),
       cell: (invoice) => (
-        <div className="flex min-w-40 flex-col">
+        <div className="flex min-w-40 flex-col items-start">
           <span dir="auto">{supplierOf(invoice)}</span>
           <span className="num text-[13px] text-ink-2 lg:hidden">{invoice.supplierInvoiceNo}</span>
         </div>
@@ -176,7 +176,7 @@ export default function RestockPage() {
       cell: ({ row }) => {
         const purchase = lastPurchase(data.restocks, row.id, branchId);
         return purchase ? (
-          <div className="flex flex-col">
+          <div className="flex flex-col items-start">
             <span dir="auto">{supplierOf(purchase.invoice)}</span>
             <span className="num text-[13px] text-ink-2">{date(purchase.invoice.date, 'short')}</span>
           </div>

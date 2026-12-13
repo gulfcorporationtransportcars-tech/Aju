@@ -203,7 +203,6 @@ export const m = defineMessages({
 
   renew: { en: 'Renew', ar: 'تجديد' },
   renewAria: { en: 'Renew {document} of {holder}', ar: 'تجديد {document} لـ {holder}' },
-  renewed: { en: '{document} renewed until {date}', ar: 'تم تجديد {document} حتى {date}' },
 
   listSeparator: { en: ', ', ar: '، ' },
   csvHolderVehicle: { en: 'Vehicle', ar: 'مركبة' },

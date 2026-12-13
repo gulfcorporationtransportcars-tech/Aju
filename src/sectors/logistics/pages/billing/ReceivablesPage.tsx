@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Banknote, CalendarClock, CircleCheck, FilePlus2, HandCoins, Hourglass, Printer, ReceiptText, ScrollText, TriangleAlert, Wallet, X } from 'lucide-react';
 import { BarChart, ChartCard, chartTable, formatAxisOMR, type ChartDatum, type ChartSeries } from '@/core/charts';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -170,7 +170,7 @@ export default function ReceivablesPage() {
   const payingInvoice = invoiceRows.find((row) => row.invoice.id === paying)?.invoice;
 
   const overdueClients = aging.rows.filter((row) => row.overdue > 0).length;
-  const share = (part: number) => pct(aging.totals.total > 0 ? (part / aging.totals.total) * 100 : 0, 0);
+  const share = (part: number) => ltr(pct(aging.totals.total > 0 ? (part / aging.totals.total) * 100 : 0, 0));
 
   /* --------------------------------- chart -------------------------------- */
 
