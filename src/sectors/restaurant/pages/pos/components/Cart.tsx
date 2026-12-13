@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
   Ban,
+  ChevronDown,
   Clock3,
   CreditCard,
   MessageSquareText,
@@ -321,6 +322,12 @@ function CartHeader({ order, tableLabel, onEditDetails, onCancelOrder }: { order
           <Elapsed since={order.openedAt} now={now} className="shrink-0 rounded-md bg-sunken px-1.5 font-semibold text-ink" />
           {waiter ? <span className="min-w-0 truncate">{L(waiter)}</span> : null}
         </p>
+        {order.note ? (
+          <p className="mt-0.5 flex items-start gap-1 text-[15px] font-medium text-warn" data-testid="pos-order-note">
+            <MessageSquareText className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span className="line-clamp-2 min-w-0 break-words">{order.note}</span>
+          </p>
+        ) : null}
       </div>
       <div className="flex shrink-0">
         <IconButton icon={UserRoundPen} label={tr(m.editDetails)} size="lg" onClick={onEditDetails} className="size-12" data-testid="pos-edit-details" />
@@ -407,7 +414,10 @@ function DraftLine({ line, selected, onSelect, onQty, onEdit, onRemove }: DraftL
         <span className="min-w-0 flex-1">
           <LineText line={line} />
         </span>
-        <Money value={amount} plain className="shrink-0 text-base font-semibold text-ink" />
+        <span className="flex shrink-0 flex-col items-end gap-0.5">
+          <Money value={amount} plain className="text-base font-semibold text-ink" />
+          <ChevronDown className={cn('size-4 text-ink-3 transition-transform', selected && 'rotate-180')} aria-hidden="true" />
+        </span>
       </button>
       {selected ? (
         <div className="flex items-center gap-2 px-2.5 pb-2.5">

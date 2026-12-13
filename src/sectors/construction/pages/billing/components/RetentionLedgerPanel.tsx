@@ -278,9 +278,9 @@ export function RetentionLedgerPanel({ ledger, canRelease }: { ledger: Retention
         </LinkButton>
       }
     >
-      <div className="grid gap-px overflow-hidden rounded-b-lg bg-line xl:grid-cols-[22rem_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col bg-surface">
-          <div className="p-4">
+      {/* Terms and balance beside the two tables; the release schedule runs underneath at full width. */}
+      <div className="grid gap-px bg-line xl:grid-cols-[21rem_minmax(0,1fr)]">
+        <div className="min-w-0 bg-surface p-4">
             <KeyValue
               columns={1}
               dense
@@ -308,33 +308,6 @@ export function RetentionLedgerPanel({ ledger, canRelease }: { ledger: Retention
                 { label: tr(m.colBalanceHeld), value: <Money value={ledger.balance} strong className="text-base" /> },
               ]}
             />
-          </div>
-
-          <section className="border-t border-line">
-            <header className="px-4 pt-3">
-              <h3 className="text-[13px] font-semibold text-ink">{tr(m.schedule)}</h3>
-              <p className="mt-0.5 text-[13px] text-ink-2">{tr(m.scheduleSubtitle)}</p>
-            </header>
-            <ul className="divide-y divide-line">
-              {ledger.schedule.map((row) => (
-                <ScheduleRow key={row.kind} row={row} canRelease={canRelease} onRelease={() => setReleasing(row)} />
-              ))}
-            </ul>
-            {pending ? (
-              <div className="px-4 pb-4">
-                <Alert
-                  tone="info"
-                  action={
-                    <LinkButton to={path(`projects/${project.id}`)} size="sm">
-                      {tr(m.openProject)}
-                    </LinkButton>
-                  }
-                >
-                  {tr(m.recordCompletionHint)}
-                </Alert>
-              </div>
-            ) : null}
-          </section>
         </div>
 
         <div className="flex min-w-0 flex-col bg-surface">
@@ -362,6 +335,32 @@ export function RetentionLedgerPanel({ ledger, canRelease }: { ledger: Retention
           )}
         </div>
       </div>
+
+      <section className="border-t border-line">
+        <header className="px-4 pt-3 pb-1">
+          <h3 className="text-[13px] font-semibold text-ink">{tr(m.schedule)}</h3>
+          <p className="mt-0.5 text-[13px] text-ink-2">{tr(m.scheduleSubtitle)}</p>
+        </header>
+        <ul className="grid lg:grid-cols-2 lg:divide-x lg:divide-line rtl:lg:divide-x-reverse max-lg:divide-y max-lg:divide-line">
+          {ledger.schedule.map((row) => (
+            <ScheduleRow key={row.kind} row={row} canRelease={canRelease} onRelease={() => setReleasing(row)} />
+          ))}
+        </ul>
+        {pending ? (
+          <div className="px-4 pb-4">
+            <Alert
+              tone="info"
+              action={
+                <LinkButton to={path(`projects/${project.id}`)} size="sm">
+                  {tr(m.openProject)}
+                </LinkButton>
+              }
+            >
+              {tr(m.recordCompletionHint)}
+            </Alert>
+          </div>
+        ) : null}
+      </section>
 
       {releasing ? <ReleaseDialog ledger={ledger} row={releasing} onClose={() => setReleasing(null)} /> : null}
     </Panel>

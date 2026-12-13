@@ -4,7 +4,7 @@
  *
  * The canvas is physical space, so it is laid out left-to-right in both languages — a floor plan must not mirror.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BellRing, PencilLine, UsersRound } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { cn } from '@/core/ui';
@@ -22,7 +22,7 @@ const PLANE_SHAPE = 0.8;
 /** How far a zone's frame reaches beyond the tables it holds, in pixels (its name is written in the top band). */
 const ZONE_PAD = { top: 36, side: 14, bottom: 14 };
 
-function useElementSize<T extends HTMLElement>(): [React.RefObject<T | null>, { width: number; height: number }] {
+function useElementSize<T extends HTMLElement>(): [RefObject<T | null>, { width: number; height: number }] {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useEffect(() => {

@@ -48,7 +48,6 @@ import {
   purchaseOrderStatusLabels,
   stockStatus,
   stockStatusLabels,
-  unitLabels,
   useConstruction,
   vocab,
   type Grn,
@@ -285,12 +284,7 @@ export default function PurchaseOrderPage() {
       key: 'cost',
       header: tr(m.unitCost),
       align: 'end',
-      cell: (line) => (
-        <span className="whitespace-nowrap">
-          <Money value={line.unitCost} plain />
-          <span className="ms-1 text-[13px] text-ink-2">{tr(m.perUnit, { unit: tr(unitLabels[line.unit]) })}</span>
-        </span>
-      ),
+      cell: (line) => <Money value={line.unitCost} plain />,
       hideBelow: 'md',
     },
     {
@@ -433,7 +427,7 @@ export default function PurchaseOrderPage() {
           </Alert>
         ) : null}
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="flex min-w-0 flex-col gap-4">
             <Panel title={tr(t.linesTitle)} padding="none">
               <DataTable bare caption={tr(t.linesTitle)} columns={lineColumns} rows={order.lines} rowKey={(line) => line.id} pageSize={0} />

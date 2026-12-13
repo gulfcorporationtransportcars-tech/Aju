@@ -169,7 +169,7 @@ export default function RetentionPage() {
           <Link to={path(`subcontracts?project=${encodeURIComponent(summary.order.projectId)}`)} className="num font-medium whitespace-nowrap text-accent-ink hover:underline">
             {summary.order.number}
           </Link>
-          <span className="line-clamp-1 max-w-56 text-xs text-ink-2" title={L(summary.order, 'scope')}>
+          <span className="max-w-40 truncate text-xs text-ink-2" title={L(summary.order, 'scope')}>
             {L(summary.order, 'scope')}
           </span>
         </span>
@@ -189,19 +189,21 @@ export default function RetentionPage() {
           {
             key: 'project',
             header: tr(vocab.project),
-            cell: ({ summary }) => (summary.project ? <ProjectCell project={summary.project} /> : '—'),
+            cell: ({ summary }) =>
+              summary.project ? (
+                <span className="flex max-w-40 flex-col">
+                  <span className="truncate" title={L(summary.project)}>
+                    {L(summary.project)}
+                  </span>
+                  <span className="num self-start text-xs text-ink-2">{summary.project.code}</span>
+                </span>
+              ) : (
+                '—'
+              ),
             sortValue: ({ summary }) => summary.project?.code ?? null,
             hideBelow: 'lg',
           },
         ] satisfies Column<SubRow>[])),
-    {
-      key: 'value',
-      header: tr(m.colOrderValue),
-      align: 'end',
-      cell: ({ summary }) => <Money value={summary.value} plain className="text-ink-2" />,
-      sortValue: ({ summary }) => summary.value,
-      hideBelow: 'md',
-    },
     {
       key: 'certified',
       header: tr(m.colCertified),
@@ -215,7 +217,6 @@ export default function RetentionPage() {
       header: tr(m.colRate),
       align: 'end',
       cell: ({ summary }) => <Pct value={summary.order.retentionPct} />,
-      sortValue: ({ summary }) => summary.order.retentionPct,
       hideBelow: 'sm',
     },
     {

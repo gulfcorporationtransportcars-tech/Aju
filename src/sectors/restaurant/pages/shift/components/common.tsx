@@ -1,5 +1,5 @@
 /** Shared pieces of the shift and orders screens: staff names, status looks, the variance badge and the manager-PIN pad. */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -112,7 +112,7 @@ export function VarianceBadge({ variance, size, className }: { variance: Baisa; 
 /* ------------------------------- section title ---------------------------- */
 
 /** Heading of a block inside a drawer or a dialog. */
-export function SectionTitle({ children, className }: { children: React.ReactNode; className?: string }) {
+export function SectionTitle({ children, className }: { children: ReactNode; className?: string }) {
   return <h3 className={cn('text-sm font-semibold text-ink', className)}>{children}</h3>;
 }
 
