@@ -6,6 +6,7 @@
 import { useId, useState } from 'react';
 import { CircleCheck, CircleDashed, HandCoins, RotateCcw, Undo2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { common } from '@/core/i18n/common';
 import type { Baisa } from '@/core/types';
 import { Alert, Button, cn, EmptyState, IconButton, Money, QtyStepper } from '@/core/ui';
 import { m as pos } from '../messages';
@@ -179,9 +180,9 @@ function ShareEntry({ index, share, onRecord }: { index: number; share: Baisa; o
   let message: TenderMessage | null = null;
   if (method === 'cash') {
     if (reading.kind === 'empty') message = { tone: 'info', text: tr(m.keyCash) };
-    else if (reading.kind === 'invalid') message = { tone: 'bad', text: tr({ en: 'Enter a valid amount (up to 3 decimals)', ar: 'أدخل مبلغاً صحيحاً (حتى 3 خانات عشرية)' }) };
+    else if (reading.kind === 'invalid') message = { tone: 'bad', text: tr(common.invalidAmount) };
     else if (!enough) message = { tone: 'bad', text: tr(m.cashBelowShare, { amount: money(share) }) };
-    else if (handed > share) message = { tone: 'good', text: `${tr(m.changeDue)}: ${money(handed - share)}` };
+    else if (handed > share) message = { tone: 'good', text: tr(m.changeIs, { amount: money(handed - share) }) };
     else message = { tone: 'good', text: tr(m.sharePaidCashExact) };
   }
 

@@ -19,6 +19,7 @@ export const m = defineMessages({
   remaining: { en: 'Remaining', ar: 'المتبقي' },
   changeDue: { en: 'Change due', ar: 'الباقي للزبون' },
   noChange: { en: 'No change due', ar: 'لا يوجد باقٍ' },
+  changeIs: { en: 'Change due: {amount}', ar: 'الباقي للزبون: {amount}' },
   paymentMethod: { en: 'Payment method', ar: 'طريقة الدفع' },
   cashHanded: { en: 'Cash handed over', ar: 'النقد المستلم' },
   cardAmount: { en: 'Amount to charge on the card', ar: 'المبلغ على البطاقة' },
