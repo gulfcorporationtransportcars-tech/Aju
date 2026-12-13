@@ -630,12 +630,27 @@ describe('selectors are pure and cheap enough to call on every render', () => {
       );
     }
     expect(big.trips.length).toBeGreaterThan(3_500);
-    const started = performance.now();
-    runEverySelector(big, []);
-    const elapsed = performance.now() - started;
-    // The seeded data takes a few milliseconds; a quadratic selector would take seconds at this size.
-    expect(elapsed).toBeLessThan(1_500);
-  });
+
+    // Timed against the seeded data in the same run, so a busy machine slows both sides alike: the best of a
+    // few runs each (the first run of each is a warm-up and is not counted).
+    const best = (data: LogisticsData, runs: number): number => {
+      let fastest = Infinity;
+      for (let run = 0; run <= runs; run++) {
+        const started = performance.now();
+        runEverySelector(data, []);
+        if (run > 0) fastest = Math.min(fastest, performance.now() - started);
+      }
+      return fastest;
+    };
+    const small = best(seed, 5);
+    const large = best(big, 2);
+    // Twenty times the data: linear selectors take about 20 times as long, a quadratic one about 400 times.
+    // The floor keeps a sub-millisecond seeded run from making the ratio meaningless.
+    expect(large / Math.max(small, 5)).toBeLessThan(60);
+    // A backstop that only a pathological slowdown reaches, however loaded the machine.
+    expect(large).toBeLessThan(15_000);
+    // Room for three runs of the large set at the backstop's pace on a loaded machine.
+  }, 90_000);
 });
 
 /* -------------------------------------------------------------------------- */

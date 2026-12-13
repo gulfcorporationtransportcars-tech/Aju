@@ -317,7 +317,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     { plate: '3390 BD', driver: 'Mohammed Iqbal' },
     { plate: '9056 RK', driver: 'سالم الجعفري' },
   ];
-  const RECEIVERS = ['أمين مخزن الموقع', 'م. ناصر', 'راشد (مراقب العمال)', 'Imran (site supervisor)', 'المالك'];
+  const RECEIVERS = ['أمين مخزن الموقع', 'م. ناصر', 'راشد (مراقب العمال)', 'عمران (مشرف الموقع)', 'المالك'];
   const bankRef = () => `TRF-${tools.int(100000, 999999)}`;
 
   interface OrderSpec {

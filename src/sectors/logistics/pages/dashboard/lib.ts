@@ -24,6 +24,7 @@ import {
   receivablesAging,
   routePath,
   tripDelayMinutes,
+  tripEta,
   tripProgress,
   vehicleDocumentsValid,
   vehicleServiceDue,
@@ -65,22 +66,48 @@ export function previousPeriod(period: Period): Period {
   return { from: addDays(to, -(days - 1)), to };
 }
 
+/** Fewest deliveries the earlier period needs on record before its on-time rate is set against the current one. */
+export const MIN_COMPARABLE_DELIVERIES = 20;
+
+/**
+ * Why no change is shown: nothing delivered in the last 30 days, nothing on record in the 30 days before,
+ * or too few deliveries on record then (the demo history, for one, holds documents for 30 days only, so
+ * the earlier period carries a handful of older waybills — a rate over those is not like for like).
+ */
+export type OnTimeNotComparable = 'no_current' | 'no_previous' | 'thin_previous';
+
 /** On-time delivery over the last 30 days against the 30 days before them. */
 export interface OnTimeComparison {
   current: OnTimeRate;
   previous: OnTimeRate;
-  /** Change in percentage points; `null` when either period has no delivery. */
+  /** Change in percentage points; `null` when the two periods cannot fairly be compared. */
   deltaPts: number | null;
+  /** Why there is no change to show; `null` when `deltaPts` is set. */
+  notComparable: OnTimeNotComparable | null;
 }
 
+/**
+ * The on-time rate of the last 30 days and its change against the previous 30. The change is given only
+ * when the earlier period holds at least `MIN_COMPARABLE_DELIVERIES` deliveries and at least half as many
+ * as the current one; otherwise a rate over a few deliveries would show a large, meaningless swing.
+ */
 export function onTimeComparison(data: LogisticsData, today: ISODate): OnTimeComparison {
   const period = lastDays(30, today);
   const current = onTimeDeliveryRate(data, period);
   const previous = onTimeDeliveryRate(data, previousPeriod(period));
+  const notComparable: OnTimeNotComparable | null =
+    current.ratePct === null
+      ? 'no_current'
+      : previous.ratePct === null
+        ? 'no_previous'
+        : previous.delivered < MIN_COMPARABLE_DELIVERIES || previous.delivered * 2 < current.delivered
+          ? 'thin_previous'
+          : null;
   return {
     current,
     previous,
-    deltaPts: current.ratePct !== null && previous.ratePct !== null ? current.ratePct - previous.ratePct : null,
+    deltaPts: notComparable === null && current.ratePct !== null && previous.ratePct !== null ? current.ratePct - previous.ratePct : null,
+    notComparable,
   };
 }
 
@@ -98,6 +125,8 @@ export interface LiveTrip {
   delayed: boolean;
   /** Minutes past the promised delivery time (0 when on schedule). */
   delayMinutes: number;
+  /** Estimated arrival from the route and the progress so far (not the promised time); `null` when unknown. */
+  eta: ISODateTime | null;
   /** When the current status was recorded. */
   statusAt: ISODateTime;
   /** 0–100 along the route. */
@@ -128,6 +157,7 @@ export function buildLiveTrips(data: LogisticsData, now: number): LiveTrip[] {
         destination: getLocation(trip.destinationId),
         delayed: isTripDelayed(trip, now),
         delayMinutes: tripDelayMinutes(trip, now),
+        eta: tripEta(trip, now),
         statusAt: last?.at ?? trip.dispatchedAt ?? trip.updatedAt,
         progressPct: progress.pct,
         position: progress.position,

@@ -23,7 +23,6 @@ import {
 } from '@/sectors/restaurant/data';
 import { chosenInGroup, groupRule, groupsOf, missingGroups, NOTE_MAX, noteHasPhrase, optionLocked, toggleNotePhrase, toggleOption, validSelection } from '../lib';
 import { m } from '../messages';
-import { TOUCH_ALERT, TOUCH_BADGE, TOUCH_FORM } from './bits';
 
 const QUICK_NOTES: Record<Station, readonly Msg[]> = {
   kitchen: [m.noteNoOnion, m.noteExtraSpicy, m.noteWellDone, m.noteLessSalt, m.noteSauceAside, m.noteNutAllergy],
@@ -155,14 +154,14 @@ function SheetForm({ open, onClose, item, groups, line, onSubmit }: SheetFormPro
     >
       <form
         id={formId}
-        className={cn('flex flex-col gap-5', TOUCH_FORM)}
+        className="flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
         {description ? <p className="text-[15px] text-ink-2">{description}</p> : null}
-        {soldOut ? <Alert tone="warn" className={TOUCH_ALERT}>{tr(m.itemSoldOutNow)}</Alert> : null}
+        {soldOut ? <Alert tone="warn">{tr(m.itemSoldOutNow)}</Alert> : null}
 
         {item.sizes?.length ? (
           <fieldset>
@@ -204,7 +203,7 @@ function SheetForm({ open, onClose, item, groups, line, onSubmit }: SheetFormPro
               <legend className="mb-2 flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold text-ink">
                 <span>{L(group)}</span>
                 {group.min > 0 ? (
-                  <Badge tone={unmet ? 'warn' : 'good'} icon={unmet ? CircleAlert : Check} className={TOUCH_BADGE}>
+                  <Badge tone={unmet ? 'warn' : 'good'} icon={unmet ? CircleAlert : Check}>
                     {tr(m.required)}
                   </Badge>
                 ) : null}

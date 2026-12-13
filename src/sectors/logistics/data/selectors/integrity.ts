@@ -153,6 +153,7 @@ export function validateLogisticsData(data: LogisticsData): string[] {
     if (!costsOk(trip.costs)) fail(`${label}: costs are not non-negative integers`);
     if (trip.costsPosted && !costsOk(trip.costsPosted)) fail(`${label}: posted costs are not non-negative integers`);
     if (Date.parse(trip.promisedDeliveryAt) < Date.parse(trip.pickupAt)) fail(`${label}: promised delivery is before pickup`);
+    if (trip.deliveredAt && Date.parse(trip.deliveredAt) < Date.parse(trip.pickupAt)) fail(`${label}: delivered before pickup`);
 
     if (trip.contractId) {
       const contract = contracts.get(trip.contractId);

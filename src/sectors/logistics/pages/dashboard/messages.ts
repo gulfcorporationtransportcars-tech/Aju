@@ -25,12 +25,25 @@ export const m = defineMessages({
   kpiDelayedCount: { en: 'Delayed: {n}', ar: 'متأخرة: {n}' },
   kpiNoneDelayed: { en: 'All on schedule', ar: 'جميعها في موعدها' },
   kpiUtilisation: { en: 'Fleet utilisation now', ar: 'تشغيل الأسطول الآن' },
-  kpiUtilisationHint: { en: '{on} of {total} trucks in service are on a trip', ar: 'الشاحنات في رحلة: {on} من {total} في الخدمة' },
+  kpiUtilisationHint: { en: '{on} of {total} trucks on a trip', ar: 'الشاحنات في رحلة: {on} من {total}' },
+  // What the {total} counts, so the figure is read as the arithmetic behind it: a truck in the workshop is not out of service.
+  kpiUtilisationBase: {
+    en: 'Trucks not out of service: {total}, in the workshop: {workshop}',
+    ar: 'الشاحنات غير الموقوفة عن الخدمة: {total}، منها في الورشة: {workshop}',
+  },
   kpiUtilisationTrailing: { en: 'Average over the last 30 days: {pct}', ar: 'المتوسط خلال آخر 30 يوماً: {pct}' },
   kpiOnTime: { en: 'On-time delivery, last 30 days', ar: 'التسليم في الموعد، آخر 30 يوماً' },
   kpiOnTimeHint: { en: '{onTime} of {delivered} deliveries on time', ar: 'تسليمات في الموعد: {onTime} من {delivered}' },
   kpiOnTimeDelta: { en: 'vs the previous 30 days', ar: 'مقارنة بالثلاثين يوماً السابقة' },
   kpiOnTimeNone: { en: 'No deliveries in the last 30 days', ar: 'لا توجد تسليمات خلال آخر 30 يوماً' },
+  kpiOnTimeThin: {
+    en: 'Deliveries on record in the previous 30 days: {n}, too few to compare with',
+    ar: 'التسليمات المسجّلة في الثلاثين يوماً السابقة: {n}، وهي أقل من أن تصحّ المقارنة بها',
+  },
+  kpiOnTimeNoPrevious: {
+    en: 'No deliveries on record in the previous 30 days to compare with',
+    ar: 'لا توجد تسليمات مسجّلة في الثلاثين يوماً السابقة للمقارنة بها',
+  },
   kpiPending: { en: 'Pending waybills', ar: 'بوالص قيد التنفيذ' },
   kpiPendingHint: { en: 'Booked: {booked}. On the road: {active}.', ar: 'محجوزة: {booked}. في الطريق: {active}.' },
   kpiUninvoiced: { en: 'Delivered, not invoiced', ar: 'سُلّمت ولم تُفوتر' },

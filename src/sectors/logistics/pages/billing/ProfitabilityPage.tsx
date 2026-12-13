@@ -5,13 +5,14 @@
  * client, truck, corridor and driver for the chosen period.
  */
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Building2, Calculator, ChartNoAxesColumn, CircleCheck, FileSignature, Fuel, Route, TableProperties, TrendingDown, TriangleAlert, Truck, UserRound, Wallet } from 'lucide-react';
 import { BarChart, ChartCard, formatAxisOMR, type ChartDatum, type ChartSeries } from '@/core/charts';
 import { toOmanDate } from '@/core/date';
 import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import type { Baisa } from '@/core/types';
 import {
   Alert,
@@ -47,10 +48,11 @@ import {
   type Trip,
   type TripMargin,
 } from '@/sectors/logistics/data';
+import { RecordsNotice, useRecordsStart } from '@/sectors/logistics/shared';
 import { ClientCell, DateText, PeriodFilter, RouteLabel } from './components/bits';
 import { MarginCalculator } from './components/MarginCalculator';
 import { useToday, useVehiclesById } from './hooks';
-import { csvAmount, formatQuantity, placeName, resolvePeriod, type PeriodChoice, type PeriodPreset } from './lib';
+import { csvAmount, formatQuantity, placeName, resolvePeriod, waybillsText, type PeriodChoice, type PeriodPreset } from './lib';
 import { m } from './messages';
 
 const t = defineMessages({
@@ -123,8 +125,16 @@ const t = defineMessages({
   detailSubtitle: { en: 'Every cost behind the margin for the chosen view.', ar: 'كل بنود التكلفة وراء الهامش في طريقة العرض المختارة.' },
   dimensionLabel: { en: 'Group by', ar: 'التجميع حسب' },
   unattributed: {
-    en: 'Contract invoices of {amount} in this period are not tied to a {dimension}, so this view leaves them out. They are counted by client and by truck.',
-    ar: 'فواتير عقود بقيمة {amount} في هذه الفترة غير مرتبطة بـ{dimension}، فلا تدخل في هذا العرض. تُحتسب في التحليل حسب العميل وحسب الشاحنة.',
+    en: 'Contract revenue of {amount} earned in this period is not tied to a {dimension}, so this view leaves it out. It is counted by client and by truck.',
+    ar: 'إيرادات عقود بقيمة {amount} مكتسبة في هذه الفترة غير مرتبطة بـ{dimension}، فلا تدخل في هذا العرض. تُحتسب في التحليل حسب العميل وحسب الشاحنة.',
+  },
+  contractBasis: {
+    en: 'Contract revenue is each contract’s monthly rate spread over its days from {from} to {to}, the days whose trips are on record, whether or not the month is invoiced yet. A contract truck therefore earns its share even when the month’s invoice is dated outside the period.',
+    ar: 'إيرادات العقود هي القيمة الشهرية لكل عقد موزعة على أيامه من {from} إلى {to}، وهي الأيام التي سُجّلت رحلاتها، سواء صدرت فاتورة الشهر أم لا. لذلك تنال شاحنة العقد حصتها حتى لو كان تاريخ فاتورة الشهر خارج الفترة.',
+  },
+  olderIncluded: {
+    en: 'Also included: {count} delivered before then that were still being invoiced when records began.',
+    ar: 'وتشمل الأرقام أيضاً {count} سُلّمت قبل ذلك وكانت قيد الفوترة عند بدء السجلات.',
   },
   dimensionCorridorWord: { en: 'corridor', ar: 'ممر محدد' },
   dimensionDriverWord: { en: 'driver', ar: 'سائق محدد' },
@@ -160,7 +170,7 @@ interface MarginRow {
 export default function ProfitabilityPage() {
   const { tr } = useI18n();
   useDocumentTitle(tr(m.profitabilityTitle));
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const today = useToday();
   const requested = params.get('tab') as TabId | null;
   const tab: TabId = requested && TABS.includes(requested) ? requested : 'calculator';
@@ -173,7 +183,7 @@ export default function ProfitabilityPage() {
         className="mb-5"
         label={tr(t.tabsLabel)}
         value={tab}
-        onChange={(next) => setParams(next === 'calculator' ? {} : { tab: next }, { replace: true })}
+        onChange={(next) => patchQuery({ tab: next === 'calculator' ? '' : next })}
         panelId="profitability-panel"
         tabs={[
           { id: 'calculator', label: tr(t.tabCalculator), icon: Calculator, testId: 'tab-calculator' },
@@ -197,6 +207,7 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
   const navigate = useNavigate();
   const { path } = useWorkspace();
   const data = useLogistics();
+  const recordsStart = useRecordsStart('trips');
   const [clientId, setClientId] = useState('');
   const [billing, setBilling] = useState<BillingFilter>('spot');
   const [threshold, setThreshold] = useState<number | null>(DEFAULT_THRESHOLD);
@@ -254,6 +265,8 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
   };
   const totalPct = totals.revenue > 0 ? (totals.margin / totals.revenue) * 100 : null;
   const flagged = rows.filter((row) => row.flag === 'loss' || row.flag === 'low').length;
+  // Older waybills on file from before the records start (still being invoiced then): counted, and said so.
+  const older = recordsStart ? rows.filter((row) => row.trip.deliveredAt && toOmanDate(row.trip.deliveredAt) < recordsStart).length : 0;
   const clientOptions = useMemo(() => {
     const ids = new Set(delivered.map((row) => row.trip.clientId));
     return data.clients
@@ -381,6 +394,10 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
         </Field>
       </div>
 
+      <RecordsNotice kind="trips" period={range} recordsStart={recordsStart}>
+        {older > 0 ? tr(t.olderIncluded, { count: waybillsText(older, lang) }) : null}
+      </RecordsNotice>
+
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
         <StatTile label={tr(t.tripsDelivered)} value={rows.length} icon={Truck} hint={tr(t.distanceTotal, { km: num(totals.distance) })} />
         <StatTile label={tr(t.revenue)} value={<Money value={totals.revenue} />} icon={Wallet} />
@@ -468,10 +485,11 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
 /* --------------------------------- breakdowns ------------------------------- */
 
 function Breakdowns({ period, onPeriod, today }: { period: PeriodChoice; onPeriod: (value: PeriodChoice) => void; today: string }) {
-  const { tr, L, lang, money, pct } = useI18n();
+  const { tr, L, lang, money, pct, date } = useI18n();
   const vehicles = useVehiclesById();
   const [dimension, setDimension] = useState<ProfitabilityDimension>('client');
   const range = resolvePeriod(period, today);
+  const recordsStart = useRecordsStart('trips');
   const reports = useLogisticsQuery(
     (data) => Object.fromEntries(DIMENSIONS.map((item) => [item, profitabilityBy(data, item, range, today)])) as Record<ProfitabilityDimension, Profitability>,
     [range.from, range.to, today],
@@ -554,6 +572,8 @@ function Breakdowns({ period, onPeriod, today }: { period: PeriodChoice; onPerio
           <PeriodFilter value={period} onChange={onPeriod} presets={REPORT_PRESETS} today={today} />
         </div>
       </div>
+
+      <RecordsNotice kind="trips" period={range} recordsStart={recordsStart} />
 
       {empty ? (
         <Panel>
@@ -663,6 +683,11 @@ function Breakdowns({ period, onPeriod, today }: { period: PeriodChoice; onPerio
                 ],
               }}
             />
+            {report.contractWindow ? (
+              <p className="border-t border-line px-4 py-3 text-[13px] text-ink-2" data-testid="contract-basis">
+                {tr(t.contractBasis, { from: date(report.contractWindow.from, 'medium'), to: date(report.contractWindow.to, 'medium') })}
+              </p>
+            ) : null}
           </Panel>
         </>
       )}

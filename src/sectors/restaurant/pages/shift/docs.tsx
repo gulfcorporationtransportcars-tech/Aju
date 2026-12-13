@@ -8,25 +8,17 @@
 import type { ReactNode } from 'react';
 import { getBranch } from '@/core/company';
 import { formatDateTime, formatNumber, formatTime } from '@/core/date';
-import { translate } from '@/core/i18n';
 import { formatAmount } from '@/core/money';
-import { Bi, ThermalReceipt, ThermalReport, type BiText, type ThermalMeta, type ThermalReportSection } from '@/core/print';
+import { Bi, ThermalReport, type BiText, type ThermalMeta, type ThermalReportSection } from '@/core/print';
 import type { Baisa, ISODateTime } from '@/core/types';
 import {
   CASH_MOVEMENT_LABELS,
-  DELIVERY_CHANNEL_LABELS,
-  ORDER_MODE_LABELS,
   PAYMENT_METHODS,
-  PAYMENT_METHOD_LABELS,
-  orderTenders,
-  orderTotals,
   rc,
-  receiptLines,
   type BranchConfig,
   type CashMovement,
   type Order,
   type Shift,
-  type VatMode,
   type ZReport,
 } from '@/sectors/restaurant/data';
 import type { BiName } from '@/sectors/restaurant/shared';
@@ -39,7 +31,6 @@ const code = (value: string | number): ReactNode => <span className="doc-num">{v
 const figure = (value: Baisa): ReactNode => <span className="doc-num">{formatAmount(value)}</span>;
 /** Dates on paper are numeric so they read the same in both languages. */
 const stamp = (at: ISODateTime): ReactNode => <span className="doc-num">{formatDateTime(at, 'en', 'short')}</span>;
-const bi = (text: BiText): ReactNode => <Bi en={text.en} ar={text.ar} className="bi--inline" />;
 /** A name in both languages, English above Arabic, so a long name never crowds the labels beside it. */
 const person = (name: BiName): ReactNode => <Bi en={name.en} ar={name.ar === name.en ? '' : name.ar} stacked />;
 /** Text as staff typed it (a reason, a note, a guest's name): it wraps inside the slip instead of running off the paper. */

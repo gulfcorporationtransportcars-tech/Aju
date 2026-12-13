@@ -11,6 +11,7 @@ import {
   type BranchPatch,
   type ComplianceDoc,
   type ComplianceDocInput,
+  type ComplianceDocPatch,
   type ComplianceRenewalInput,
   type DeliveryChannel,
   type DeliveryChannelConfig,
@@ -67,12 +68,12 @@ export function addComplianceDoc(tx: Tx, input: ComplianceDocInput): Result<Comp
   return ok(doc);
 }
 
-/** Correct the title, holder or notes of a compliance document (use `renewComplianceDoc` for a new validity period). */
-export function updateComplianceDoc(
-  tx: Tx,
-  id: string,
-  patch: Partial<Pick<ComplianceDocInput, 'title_ar' | 'title_en' | 'holderId' | 'holderName_ar' | 'holderName_en' | 'notes'>>,
-): Result<ComplianceDoc, ComplianceError> {
+/**
+ * Correct the title, holder or notes of a compliance document — and, when they were typed wrong, the number and
+ * the dates of its current validity period (manager only, audited with the values it replaced). A new validity
+ * period is a renewal (`renewComplianceDoc`), which keeps the previous one in the history.
+ */
+export function updateComplianceDoc(tx: Tx, id: string, patch: ComplianceDocPatch): Result<ComplianceDoc, ComplianceError> {
   if (!tx.can('compliance')) return err('forbidden');
   const current = tx.data.compliance.find((d) => d.id === id);
   if (!current) return err('document_not_found');
@@ -99,13 +100,44 @@ export function updateComplianceDoc(
     if (notes) next.notes = notes;
     else delete next.notes;
   }
+  if (patch.number !== undefined) {
+    const number = clean(patch.number, 40);
+    if (!number) return err('number_required');
+    next.number = number;
+  }
+  if (patch.issueDate !== undefined) next.issueDate = patch.issueDate;
+  if (patch.expiryDate !== undefined) next.expiryDate = patch.expiryDate;
+  if (!isISODate(next.issueDate) || !isISODate(next.expiryDate) || next.expiryDate <= next.issueDate) return err('invalid_dates');
+  const corrected = next.number !== current.number || next.issueDate !== current.issueDate || next.expiryDate !== current.expiryDate;
   tx.put('compliance', next);
-  tx.audit(
-    'update',
-    'compliance_doc',
-    next.number,
-    summary('Updated {title} {number}', 'تحديث {title} رقم {number}', { title: { en: next.title_en, ar: next.title_ar }, number: next.number }),
-  );
+  if (corrected) {
+    tx.audit(
+      'update',
+      'compliance_doc',
+      next.number,
+      summary(
+        'Corrected {title}: number {number}, valid {issue} to {expiry} (was {oldNumber}, {oldIssue} to {oldExpiry})',
+        'تصحيح {title}: الرقم {number}، سارٍ من {issue} إلى {expiry} (كان {oldNumber}، من {oldIssue} إلى {oldExpiry})',
+        {
+          title: { en: next.title_en, ar: next.title_ar },
+          number: next.number,
+          issue: next.issueDate,
+          expiry: next.expiryDate,
+          oldNumber: current.number,
+          oldIssue: current.issueDate,
+          oldExpiry: current.expiryDate,
+        },
+      ),
+      { previousNumber: current.number, previousIssueDate: current.issueDate, previousExpiryDate: current.expiryDate, expiryDate: next.expiryDate },
+    );
+  } else {
+    tx.audit(
+      'update',
+      'compliance_doc',
+      next.number,
+      summary('Updated {title} {number}', 'تحديث {title} رقم {number}', { title: { en: next.title_en, ar: next.title_ar }, number: next.number }),
+    );
+  }
   return ok(next);
 }
 

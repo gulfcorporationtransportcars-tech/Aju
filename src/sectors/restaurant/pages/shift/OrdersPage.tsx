@@ -43,7 +43,6 @@ import { MODE_ICON, ROW_STATUS_LOOK, RowStatusBadge, TENDER_ICON, staffBi, staff
 import { OrderDrawer } from './components/OrderDrawer';
 import { PrintHost, type PrintJob } from './components/PrintHost';
 import { refundNoteJob } from './components/printJobs';
-import { VoidOrderDialog } from './components/VoidOrderDialog';
 import {
   PERIOD_PRESETS,
   STATUS_FILTERS,
@@ -62,6 +61,8 @@ import {
   type TenderFilter,
 } from './lib';
 import { m } from './messages';
+// The till's void / refund dialog is the café's one: a refund reads and works the same at the till and here.
+import { VoidOrderModal } from '../pos/checkout/VoidOrderModal';
 
 export default function OrdersPage() {
   const { tr, lang, date, time, num, money } = useI18n();
@@ -485,13 +486,18 @@ export default function OrdersPage() {
         onPrint={setPrintJob}
         onVoid={(order) => setVoidingId(order.id)}
       />
-      <VoidOrderDialog
-        order={voiding}
-        shiftPath={path('shift')}
-        onClose={() => setVoidingId(null)}
-        // The refund note is signed by the guest: offer it as soon as the refund is recorded.
-        onRefunded={(order) => setPrintJob(refundNoteJob(order, { tr, branch }))}
-      />
+      {voiding ? (
+        <VoidOrderModal
+          key={voiding.id}
+          orderId={voiding.id}
+          open
+          onClose={() => setVoidingId(null)}
+          // The refund note is signed by the guest: offer it as soon as the refund is recorded.
+          onVoided={(order) => {
+            if (order.refund) setPrintJob(refundNoteJob(order, { tr, branch }));
+          }}
+        />
+      ) : null}
       <PrintHost job={printJob} onClose={() => setPrintJob(null)} />
     </>
   );

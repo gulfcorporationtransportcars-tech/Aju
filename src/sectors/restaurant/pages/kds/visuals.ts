@@ -1,6 +1,7 @@
 /** Icons and token classes shared by the kitchen display components. */
-import { BellRing, Bike, Car, ChefHat, CircleCheckBig, Coffee, Flame, LayoutGrid, ShoppingBag, TriangleAlert, Utensils, type LucideIcon } from 'lucide-react';
+import { BellRing, CircleCheckBig, Flame, LayoutGrid, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { KdsState, OrderMode } from '@/sectors/restaurant/data';
+import { MODE_ICON, STATION_ICON } from '@/sectors/restaurant/shared';
 import type { StationView } from './board';
 
 export interface StateVisual {
@@ -22,15 +23,9 @@ export const STATE_VISUALS: Record<KdsState, StateVisual> = {
   ready: { icon: CircleCheckBig, band: 'bg-good-soft text-good', frame: 'border-good/45' },
 };
 
-export const MODE_ICONS: Record<OrderMode, LucideIcon> = {
-  dine_in: Utensils,
-  takeaway: ShoppingBag,
-  drive_up: Car,
-  delivery: Bike,
-};
+export const MODE_ICONS: Record<OrderMode, LucideIcon> = MODE_ICON;
 
 export const STATION_ICONS: Record<StationView, LucideIcon> = {
-  kitchen: ChefHat,
-  barista: Coffee,
+  ...STATION_ICON,
   all: LayoutGrid,
 };

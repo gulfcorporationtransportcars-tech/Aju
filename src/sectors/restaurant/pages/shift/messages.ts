@@ -393,19 +393,8 @@ export const m = defineMessages({
   goToShift: { en: 'Go to shift & cash drawer', ar: 'الانتقال إلى الوردية ودرج النقد' },
 
   /* --------------------------------- paper --------------------------------- */
-  paperOrderType: { en: 'Order type', ar: 'نوع الطلب' },
   paperOrder: { en: 'Order', ar: 'الطلب' },
-  paperTicket: { en: 'Ticket', ar: 'التذكرة' },
-  paperTable: { en: 'Table', ar: 'الطاولة' },
-  paperGuests: { en: 'Guests', ar: 'الضيوف' },
-  paperCustomer: { en: 'Customer', ar: 'الزبون' },
-  paperCar: { en: 'Car', ar: 'السيارة' },
-  paperChannel: { en: 'Channel', ar: 'القناة' },
-  paperAppRef: { en: 'App order', ar: 'طلب التطبيق' },
   paperCashier: { en: 'Cashier', ar: 'الكاشير' },
-  paperReprint: { en: 'Reprinted', ar: 'إعادة طباعة' },
-  paperStatus: { en: 'Status', ar: 'الحالة' },
-  paperRefunded: { en: 'Refunded', ar: 'مسترد' },
   paperBranch: { en: 'Branch', ar: 'الفرع' },
   paperShift: { en: 'Shift', ar: 'الوردية' },
   paperOpened: { en: 'Opened', ar: 'الفتح' },
@@ -427,6 +416,5 @@ export const m = defineMessages({
   paperRefundTotal: { en: 'Total refunded', ar: 'إجمالي المسترد' },
   paperOfWhichVat: { en: 'Of which VAT', ar: 'منها ضريبة القيمة المضافة' },
   paperGuestSignature: { en: 'Guest signature', ar: 'توقيع الزبون' },
-  paperPart: { en: 'guest {n}', ar: 'الضيف {n}' },
   paperOpenOrders: { en: 'Open orders at close', ar: 'طلبات مفتوحة عند الإغلاق' },
 });

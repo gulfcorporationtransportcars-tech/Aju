@@ -576,8 +576,12 @@ export function advanceTrip(
   if (locationId && !getLocation(locationId)) return err('location_not_found');
 
   const now = nowISO();
+  // A truck on the road has its load: leaving before the planned pickup time means the goods were picked up
+  // earlier than planned, so the pickup is recorded as now (it can never fall after the departure or the delivery).
+  const pickedUpEarly = Date.parse(now) < Date.parse(trip.pickupAt);
   const updated: Trip = {
     ...trip,
+    ...(pickedUpEarly ? { pickupAt: now } : {}),
     status,
     statusHistory: [...trip.statusHistory, event(status, now, opts.note, locationId)],
     updatedAt: now,
@@ -596,7 +600,7 @@ export function advanceTrip(
             ar: `وصول بوليصة الشحن ${updated.waybillNo} إلى نقطة توقف${place ? ` (${place.name_ar})` : ''}`,
           }
         : { en: `Waybill ${updated.waybillNo} is in transit`, ar: `بوليصة الشحن ${updated.waybillNo} في الطريق` },
-    meta: { status, location: locationId },
+    meta: { status, location: locationId, ...(pickedUpEarly ? { plannedPickupAt: trip.pickupAt } : {}) },
   });
   return ok(updated);
 }
@@ -634,8 +638,13 @@ export function recordPod(tripId: string, input: PodInput): Result<Trip, RecordP
   const by = actorId();
   const deliveredAt = new Date(receivedMs).toISOString();
   const remarks = bilingual(input.remarks);
+  // A trip that left before its planned pickup (recorded before `advanceTrip` moved the pickup) is corrected here:
+  // the goods were picked up when the truck first left the origin, and never after they were delivered.
+  const departedAt = trip.statusHistory.find((step) => step.status === 'in_transit')?.at;
+  const actualPickupAt = receivedMs < Date.parse(trip.pickupAt) ? (departedAt && Date.parse(departedAt) <= receivedMs ? departedAt : deliveredAt) : null;
   const delivered: Trip = {
     ...trip,
+    ...(actualPickupAt ? { pickupAt: actualPickupAt } : {}),
     status: 'delivered',
     deliveredAt,
     pod: {
@@ -671,6 +680,7 @@ export function recordPod(tripId: string, input: PodInput): Result<Trip, RecordP
       status: 'delivered',
       condition,
       costs: delivered.costs.driverAllowance + delivered.costs.gateFees + delivered.costs.otherCosts,
+      ...(actualPickupAt ? { plannedPickupAt: trip.pickupAt } : {}),
     },
   });
   return ok(delivered);

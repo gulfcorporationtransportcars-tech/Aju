@@ -6,7 +6,7 @@ import { useNow } from '@/core/lib/hooks';
 import { Drawer, EmptyState } from '@/core/ui';
 import { ORDER_MODE_LABELS, ORDER_MODES, type Order } from '@/sectors/restaurant/data';
 import { m } from '../messages';
-import { MODE_ICON, TOUCH_EMPTY } from './bits';
+import { MODE_ICON } from './bits';
 import { OrderCard } from './OrderCard';
 
 export interface OpenOrdersDrawerProps {
@@ -35,7 +35,7 @@ function OpenOrdersList({ orders, activeOrderId, tableLabelOf, onRecall }: Omit<
     () => ORDER_MODES.map((mode) => ({ mode, orders: orders.filter((order) => order.mode === mode) })).filter((group) => group.orders.length > 0),
     [orders],
   );
-  if (orders.length === 0) return <EmptyState icon={ClipboardList} title={tr(m.noOpenOrders)} description={tr(m.noOpenOrdersHint)} className={TOUCH_EMPTY} />;
+  if (orders.length === 0) return <EmptyState icon={ClipboardList} title={tr(m.noOpenOrders)} description={tr(m.noOpenOrdersHint)} />;
   return (
     <div className="flex flex-col gap-5">
       {groups.map((group) => {

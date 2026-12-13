@@ -16,9 +16,21 @@ import {
   renewalProblems,
   shortPlaceName,
   vehicleRenewalTarget,
+  wholeCode,
 } from '..';
 
 const data = seedLogisticsData(Date.parse('2026-12-13T08:00:00.000Z'));
+
+describe('codes in plain-text messages', () => {
+  it('keeps a waybill number whole and left to right, and reads back as the same number', () => {
+    const code = wholeCode('WB-2026-02076');
+    expect(code.startsWith('\u2066')).toBe(true);
+    expect(code.endsWith('\u2069')).toBe(true);
+    // No break opportunity after a hyphen: a word joiner follows each one.
+    expect(code).not.toMatch(/-(?!\u2060)/);
+    expect(code.replace(/[\u2060\u2066\u2069]/g, '')).toBe('WB-2026-02076');
+  });
+});
 
 describe('formatting', () => {
   it('names corridor places in both languages, with and without the bracketed qualifier', () => {

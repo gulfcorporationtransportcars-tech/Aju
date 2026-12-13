@@ -3,7 +3,7 @@
  * statements, trip margins and profitability (pure — see `operations.ts` for
  * how to call them from components).
  */
-import { addDays, daysBetween, fiscalMonths, formatMonth, monthKey, todayISO, toOmanDate } from '@/core/date';
+import { addDays, daysBetween, endOfMonth, fiscalMonths, formatMonth, monthKey, todayISO, toOmanDate } from '@/core/date';
 import { filterLedger, type LedgerEntry } from '@/core/ledger';
 import { allocate, computeTotals, roundBaisa, type DocumentTotals } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
@@ -21,6 +21,7 @@ import {
   type Period,
   type Trip,
 } from '../types';
+import { recordedPart, tripRecordsStart } from './coverage';
 import { fuelSeries, maintenanceCostPerKm } from './fleet';
 import { defaultDriverAllowance, isInvoiceable } from './operations';
 import { fiscalYearPeriod, inPeriod, indexById, roundQuantity } from './shared';
@@ -734,6 +735,10 @@ export interface Profitability {
   totals: ProfitabilityFigures;
   /** Contract revenue of the period that this view cannot attribute to a row (corridor and driver views; contracts without trucks). */
   unattributedContractRevenue: Baisa;
+  /** First day of continuous trip records (`tripRecordsStart`); `null` when no trip was ever delivered. */
+  recordsStart: ISODate | null;
+  /** The days contract revenue was counted for: the period from the records start up to today; `null` when none. */
+  contractWindow: Period | null;
 }
 
 const emptyFigures = (): ProfitabilityFigures => ({
@@ -760,14 +765,55 @@ function closeFigures<T extends ProfitabilityFigures>(figures: T): T {
 }
 
 /**
+ * Contract revenue earned in `window`, per contract: each contract month is
+ * worth the net of its (non-void) invoice, or the monthly rate while the month
+ * is not invoiced yet, spread evenly over the contract's days in that month.
+ * Revenue is matched to the days the trucks worked, not to the invoice date,
+ * so a period never gains a whole month for a few days of trips or loses one
+ * because the invoice was raised on the 1st.
+ */
+export function earnedContractRevenue(data: Pick<LogisticsData, 'contracts' | 'invoices'>, window: Period): Map<string, Baisa> {
+  const invoicedNet = new Map<string, Baisa>();
+  for (const invoice of data.invoices) {
+    if (invoice.source !== 'contract' || invoice.status === 'void' || !invoice.contractId || !invoice.contractMonth) continue;
+    const key = `${invoice.contractId}|${invoice.contractMonth}`;
+    invoicedNet.set(key, (invoicedNet.get(key) ?? 0) + invoice.totals.taxable + invoice.totals.exempt);
+  }
+  const earned = new Map<string, Baisa>();
+  for (const contract of data.contracts) {
+    const from = contract.startDate > window.from ? contract.startDate : window.from;
+    const to = contract.endDate < window.to ? contract.endDate : window.to;
+    if (from > to) continue;
+    let amount = 0;
+    for (let month = monthKey(from), guard = 0; month <= monthKey(to) && guard < 1200; guard += 1) {
+      const monthStart = `${month}-01`;
+      const monthEnd = endOfMonth(monthStart);
+      const termFrom = contract.startDate > monthStart ? contract.startDate : monthStart;
+      const termTo = contract.endDate < monthEnd ? contract.endDate : monthEnd;
+      const inFrom = from > termFrom ? from : termFrom;
+      const inTo = to < termTo ? to : termTo;
+      if (termFrom <= termTo && inFrom <= inTo) {
+        const worth = invoicedNet.get(`${contract.id}|${month}`) ?? contract.monthlyRate;
+        amount += Math.round((worth * (daysBetween(inFrom, inTo) + 1)) / (daysBetween(termFrom, termTo) + 1));
+      }
+      month = monthKey(addDays(monthEnd, 1));
+    }
+    if (amount) earned.set(contract.id, amount);
+  }
+  return earned;
+}
+
+/**
  * Trip profitability grouped by client, truck, corridor or driver for the
  * trips DELIVERED in `period` (Oman delivery date), using `tripMargin`.
  *
  * Trips under a monthly contract carry no freight of their own, so the
- * contract invoices dated in the period are added as `contractRevenue`: to the
- * client in the client view and, split evenly, to the contract's dedicated
- * trucks in the vehicle view. Corridor and driver views report it as
- * `unattributedContractRevenue`.
+ * contract revenue EARNED in the period (`earnedContractRevenue`) is added as
+ * `contractRevenue`: to the client in the client view and, split evenly, to
+ * the contract's dedicated trucks in the vehicle view. Corridor and driver
+ * views report it as `unattributedContractRevenue`. It is counted only from
+ * the first day of continuous trip records (`tripRecordsStart`) up to today,
+ * the days whose trip costs the report holds.
  */
 export function profitabilityBy(
   data: LogisticsData,
@@ -836,13 +882,16 @@ export function profitabilityBy(
 
   let unattributedContractRevenue = 0;
   const contracts = indexById(data.contracts);
-  for (const invoice of data.invoices) {
-    if (invoice.source !== 'contract' || invoice.status === 'void' || !inPeriod(invoice.date, period)) continue;
-    const net = invoice.totals.taxable + invoice.totals.exempt;
+  const recordsStart = tripRecordsStart(data, today);
+  const contractWindow = recordedPart(period, recordsStart, today);
+  const earned = contractWindow ? earnedContractRevenue(data, contractWindow) : new Map<string, Baisa>();
+  for (const [contractId, net] of earned) {
+    const contract = contracts.get(contractId);
+    if (!contract) continue;
     if (dimension === 'client') {
-      rowFor(invoice.clientId).contractRevenue += net;
+      rowFor(contract.clientId).contractRevenue += net;
     } else if (dimension === 'vehicle') {
-      const trucks = (contracts.get(invoice.contractId ?? '')?.vehicleIds ?? []).filter((id) => vehicles.get(id)?.kind === 'truck');
+      const trucks = contract.vehicleIds.filter((id) => vehicles.get(id)?.kind === 'truck');
       if (!trucks.length) unattributedContractRevenue += net;
       else allocate(net, trucks.map(() => 1)).forEach((share, index) => (rowFor(trucks[index]).contractRevenue += share));
     } else {
@@ -871,6 +920,8 @@ export function profitabilityBy(
     rows: Array.from(rows.values()).sort((a, b) => b.margin - a.margin || a.key.localeCompare(b.key)),
     totals,
     unattributedContractRevenue,
+    recordsStart,
+    contractWindow: earned.size ? contractWindow : null,
   };
 }
 

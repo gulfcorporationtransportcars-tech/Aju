@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { currentFiscalYear, daysFromToday, endOfMonth, minutesFromNow, monthKey, startOfMonth, todayISO } from '@/core/date';
+import { currentFiscalYear, daysBetween, daysFromToday, endOfMonth, minutesFromNow, monthKey, startOfMonth, todayISO } from '@/core/date';
 import { postLedger, totalsByCategory } from '@/core/ledger';
-import { omr } from '@/core/money';
+import { allocate, omr } from '@/core/money';
 import {
   addContract,
   addFuelLog,
@@ -157,7 +157,7 @@ describe('profitabilityBy', () => {
     deliver(a, { originId: 'sur', destinationId: 'muscat' }, { freight: omr(120) }); // same corridor, other direction
     deliver(b, { originId: 'muscat', destinationId: 'nizwa' }, { freight: omr(75) });
     book(a.client.id, { freightCharge: omr(999) }); // not delivered: ignored
-    // A contract for client B over both trucks: 1,000.001 splits 500.001 / 500.000.
+    // A contract for client B over both trucks, invoiced for this month at 1,000.001.
     const contract = must(
       addContract({
         clientId: b.client.id,
@@ -170,26 +170,32 @@ describe('profitabilityBy', () => {
     );
     must(createContractInvoice(contract.id, monthKey(todayISO())));
     const period = lastDays(7);
+    // Every trip on record was delivered today, so contract revenue is earned for today only: one day of the month.
+    const monthDays = daysBetween(startOfMonth(todayISO()), endOfMonth(todayISO())) + 1;
+    const earned = Math.round(1_000_001 / monthDays);
+    const [shareA, shareB] = allocate(earned, [1, 1]) as [number, number];
 
     // No fuel or workshop history → the only cost is the driver allowance: 7.440 per 215 km, 6.240 per 140 km.
     const byClient = profitabilityBy(getLogistics(), 'client', period);
+    expect(byClient.recordsStart).toBe(todayISO());
+    expect(byClient.contractWindow).toEqual({ from: todayISO(), to: todayISO() });
     expect(byClient.rows.map((r) => [r.key, r.code, r.trips, r.distanceKm, r.revenue, r.contractRevenue, r.totalCost, r.margin])).toEqual([
-      [b.client.id, b.client.code, 1, 140, 75_000, 1_000_001, 6_240, 1_068_761],
       [a.client.id, a.client.code, 2, 430, 220_000, 0, 14_880, 205_120],
+      [b.client.id, b.client.code, 1, 140, 75_000, earned, 6_240, 68_760 + earned],
     ]);
-    expect(byClient.rows[1].marginPct).toBeCloseTo((205_120 / 220_000) * 100, 10);
-    expect(byClient.totals).toMatchObject({ trips: 3, distanceKm: 570, revenue: 295_000, contractRevenue: 1_000_001, totalCost: 21_120, margin: 1_273_881 });
-    expect(byClient.totals.marginPct).toBeCloseTo((1_273_881 / 1_295_001) * 100, 10);
+    expect(byClient.rows[0].marginPct).toBeCloseTo((205_120 / 220_000) * 100, 10);
+    expect(byClient.totals).toMatchObject({ trips: 3, distanceKm: 570, revenue: 295_000, contractRevenue: earned, totalCost: 21_120, margin: 273_880 + earned });
+    expect(byClient.totals.marginPct).toBeCloseTo(((273_880 + earned) / (295_000 + earned)) * 100, 10);
     expect(byClient.unattributedContractRevenue).toBe(0);
-    expect(byClient.rows[0].name_en).toBe(b.client.name_en);
+    expect(byClient.rows[1].name_en).toBe(b.client.name_en);
 
     const byVehicle = profitabilityBy(getLogistics(), 'vehicle', period);
     const truckA = byVehicle.rows.find((r) => r.key === a.truck.id)!;
     const truckB = byVehicle.rows.find((r) => r.key === b.truck.id)!;
-    expect([truckA.trips, truckA.revenue, truckA.contractRevenue, truckA.margin]).toEqual([2, 220_000, 500_001, 705_121]);
-    expect([truckB.trips, truckB.revenue, truckB.contractRevenue, truckB.margin]).toEqual([1, 75_000, 500_000, 568_760]);
+    expect([truckA.trips, truckA.revenue, truckA.contractRevenue, truckA.margin]).toEqual([2, 220_000, shareA, 205_120 + shareA]);
+    expect([truckB.trips, truckB.revenue, truckB.contractRevenue, truckB.margin]).toEqual([1, 75_000, shareB, 68_760 + shareB]);
     expect(truckA.name_en).toContain(a.truck.plate_en);
-    expect(byVehicle.totals.contractRevenue).toBe(1_000_001); // nothing lost in the split
+    expect(byVehicle.totals.contractRevenue).toBe(earned); // nothing lost in the split
 
     const byCorridor = profitabilityBy(getLogistics(), 'corridor', period);
     expect(byCorridor.rows.map((r) => [r.key, r.trips, r.revenue, r.contractRevenue])).toEqual([
@@ -198,7 +204,7 @@ describe('profitabilityBy', () => {
     ]);
     expect(byCorridor.rows[0].name_en).toBe('Sur – Muscat (Rusayl logistics)');
     expect(byCorridor.rows[0].name_ar).toBe('صور – مسقط (الرسيل اللوجستية)');
-    expect(byCorridor.unattributedContractRevenue).toBe(1_000_001);
+    expect(byCorridor.unattributedContractRevenue).toBe(earned);
 
     const byDriver = profitabilityBy(getLogistics(), 'driver', period);
     expect(byDriver.rows.map((r) => [r.key, r.code, r.trips])).toEqual([
@@ -207,10 +213,11 @@ describe('profitabilityBy', () => {
     ]);
     expect(byDriver.totals.revenue).toBe(295_000);
 
-    // A period with no deliveries and no contract invoice is empty.
+    // A period with no deliveries, before the trip records start, earns no contract revenue either.
     const empty = profitabilityBy(getLogistics(), 'client', { from: daysFromToday(-60), to: daysFromToday(-30) });
     expect(empty.rows).toEqual([]);
     expect(empty.totals).toMatchObject({ trips: 0, revenue: 0, margin: 0, marginPct: null });
+    expect(empty.contractWindow).toBeNull();
   });
 });
 
@@ -293,12 +300,12 @@ describe('fleet utilisation', () => {
     const retired = makeTruck();
     makeTrailer();
     must(setVehicleStatus(retired.id, 'out_of_service'));
-    expect(fleetUtilization(getLogistics())).toEqual({ onTrip: 0, inService: 2, totalTrucks: 3, pct: 0 });
+    expect(fleetUtilization(getLogistics())).toEqual({ onTrip: 0, inService: 2, inWorkshop: 0, totalTrucks: 3, pct: 0 });
 
     const trip = book(w.client.id);
     must(assignTrip(trip.id, { truckId: w.truck.id, driverId: w.driver.id }));
     must(dispatchTrip(trip.id));
-    expect(fleetUtilization(getLogistics())).toEqual({ onTrip: 1, inService: 2, totalTrucks: 3, pct: 50 });
+    expect(fleetUtilization(getLogistics())).toEqual({ onTrip: 1, inService: 2, inWorkshop: 0, totalTrucks: 3, pct: 50 });
     expect(fleetUtilizationPct(getLogistics())).toBe(50);
 
     // Trailing 30 days: one truck worked today → 1 truck-day of 2 trucks × 30 days.
@@ -478,7 +485,8 @@ describe('ledger reporting and dashboard', () => {
       atCheckpoint: 0,
       pendingWaybills: 2,
       delayedTrips: 1,
-      fleet: { onTrip: 1, inService: 2, totalTrucks: 2, pct: 50 },
+      // The second truck is in the workshop: still in service, and counted as such.
+      fleet: { onTrip: 1, inService: 2, inWorkshop: 1, totalTrucks: 2, pct: 50 },
       onTime: { delivered: 2, onTime: 2, late: 0, ratePct: 100 },
       documents: { expired: 1, critical: 0, warning: 1 },
       documentsToRenew: 2,

@@ -1,48 +1,26 @@
 /** Small shared pieces of the point of sale: timers, count pills, status looks and the touch-size confirmation. */
-import type { ReactNode } from 'react';
 import {
   Armchair,
   Ban,
   BellRing,
-  Bike,
-  Car,
   CheckCheck,
   Flame,
   PencilLine,
   ReceiptText,
   Send,
-  ShoppingBag,
-  TriangleAlert,
   UsersRound,
-  Utensils,
   type LucideIcon,
 } from 'lucide-react';
 import { formatElapsed, secondsSince } from '@/core/date';
-import { useI18n } from '@/core/i18n';
-import { common } from '@/core/i18n/common';
 import type { ISODateTime } from '@/core/types';
-import { Button, cn, Modal, type Tone } from '@/core/ui';
-import type { LineStatus, OrderMode, TableStatus } from '@/sectors/restaurant/data';
+import { cn, type Tone } from '@/core/ui';
+import type { LineStatus, TableStatus } from '@/sectors/restaurant/data';
 
 /* ------------------------------ touch-size text ---------------------------- */
 
-/**
- * The kit's labels, hints, badges and empty states are set for desktop density (13–14px). The till has a 15px
- * floor, so these classes lift their small print where the point of sale uses them.
- */
-export const TOUCH_FORM = '[&_label]:text-[15px] [&_p]:text-[15px]';
-export const TOUCH_BADGE = 'h-7 px-2.5 text-[15px]';
-export const TOUCH_EMPTY = '[&_p+p]:text-[15px]';
-export const TOUCH_ALERT = 'text-[15px]';
-
 /* --------------------------------- looks ---------------------------------- */
 
-export const MODE_ICON: Record<OrderMode, LucideIcon> = {
-  dine_in: Utensils,
-  takeaway: ShoppingBag,
-  drive_up: Car,
-  delivery: Bike,
-};
+export { MODE_ICON } from '@/sectors/restaurant/shared';
 
 /** Icon and colours of a table by state — always shown with the state's label (or its timer) beside it. */
 export const TABLE_LOOK: Record<TableStatus, { icon: LucideIcon; tile: string; chair: string }> = {
@@ -95,53 +73,5 @@ export function MarkDot({ icon: Icon, tone, label, className }: { icon: LucideIc
     <span title={label} aria-hidden="true" className={cn('grid size-5 shrink-0 place-items-center rounded-full border', PILL_LOOK[tone], className)}>
       <Icon className="size-3" />
     </span>
-  );
-}
-
-/* ------------------------------ touch confirm ----------------------------- */
-
-export interface TouchConfirmProps {
-  open: boolean;
-  title: ReactNode;
-  message: ReactNode;
-  confirmLabel: string;
-  cancelLabel?: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}
-
-/**
- * Confirmation of a destructive step with 56px buttons — the kit's `ConfirmDialog` has desktop-size buttons,
- * too small for a till. Same behaviour: Escape and the backdrop cancel, the safe choice comes first.
- */
-export function TouchConfirm({ open, title, message, confirmLabel, cancelLabel, onConfirm, onCancel }: TouchConfirmProps) {
-  const { tr } = useI18n();
-  return (
-    <Modal
-      open={open}
-      onClose={onCancel}
-      size="sm"
-      className="max-w-md"
-      title={
-        <span className="flex items-center gap-2.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-bad-soft text-bad">
-            <TriangleAlert className="size-[18px]" aria-hidden="true" />
-          </span>
-          {title}
-        </span>
-      }
-      footer={
-        <div className="grid w-full grid-cols-2 gap-2">
-          <Button size="touch" data-autofocus="" onClick={onCancel} className="px-3">
-            {cancelLabel ?? tr(common.cancel)}
-          </Button>
-          <Button size="touch" variant="danger" onClick={onConfirm} className="px-3">
-            {confirmLabel}
-          </Button>
-        </div>
-      }
-    >
-      <p className="text-base text-ink-2">{message}</p>
-    </Modal>
   );
 }

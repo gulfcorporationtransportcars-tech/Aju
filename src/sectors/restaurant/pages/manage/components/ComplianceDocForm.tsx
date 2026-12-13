@@ -1,7 +1,7 @@
 /**
- * Add a licence, contract, certificate or staff health card to the branch register, or correct the title, the
- * holder and the notes of one already there. The number and the dates of a registered document change only by
- * renewing it, so its history stays whole.
+ * Add a licence, contract, certificate or staff health card to the branch register, or correct one already
+ * there: its title, holder and notes, and a mistyped number or date of the current validity period. A new
+ * validity period is a renewal (its own dialog), so the history stays whole.
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import { ROLES, useAuth, type User } from '@/core/auth';
@@ -82,7 +82,7 @@ function withHolder(draft: DocDraft, holder: User): DocDraft {
 }
 
 export function ComplianceDocForm({ mode, open, onClose, cardHolders, onSaved }: ComplianceDocFormProps) {
-  const { tr, L, lang, date } = useI18n();
+  const { tr, L, lang } = useI18n();
   const toast = useToast();
   const staff = useRestaurantStaff();
   const today = todayISO();
@@ -163,6 +163,10 @@ export function ComplianceDocForm({ mode, open, onClose, cardHolders, onSaved }:
             ...title,
             notes,
             ...(mode.doc.type === 'health_card' ? (holder ?? { holderId: '', holderName_ar: '', holderName_en: '' }) : {}),
+            // Only a value that was actually corrected is sent, so a plain edit of the notes is audited as such.
+            ...(draft.number.trim() !== mode.doc.number ? { number: draft.number.trim() } : {}),
+            ...(draft.issueDate !== mode.doc.issueDate ? { issueDate: draft.issueDate as ISODate } : {}),
+            ...(draft.expiryDate !== mode.doc.expiryDate ? { expiryDate: draft.expiryDate as ISODate } : {}),
           })
         : addComplianceDoc({
             type: draft.type,
@@ -206,15 +210,7 @@ export function ComplianceDocForm({ mode, open, onClose, cardHolders, onSaved }:
         {refusal ? <Alert tone="bad">{tr(errorMessage(refusal))}</Alert> : null}
 
         {mode.kind === 'edit' ? (
-          <KeyValue
-            columns={3}
-            dense
-            items={[
-              { label: tr(comp.docType), value: tr(COMPLIANCE_TYPE_LABELS[mode.doc.type]) },
-              { label: tr(comp.number), value: <span className="num">{mode.doc.number}</span> },
-              { label: tr(comp.expiryDate), value: <span className="num">{date(mode.doc.expiryDate, 'short')}</span> },
-            ]}
-          />
+          <KeyValue columns={3} dense items={[{ label: tr(comp.docType), value: tr(COMPLIANCE_TYPE_LABELS[mode.doc.type]) }]} />
         ) : (
           <Field label={tr(comp.docType)} required className="max-w-sm">
             <Select
@@ -251,30 +247,27 @@ export function ComplianceDocForm({ mode, open, onClose, cardHolders, onSaved }:
           error={shown('title') && problems.title ? tr(comp.titleRequired) : undefined}
         />
 
-        {editing ? null : (
-          <>
-            <Field label={tr(comp.number)} required error={shown('number') && problems.number ? tr(comp.numberRequired) : undefined} className="max-w-sm">
-              <Input ltr name="number" value={draft.number} maxLength={40} onChange={(event) => change({ number: event.target.value }, 'number')} />
+        {editing ? <p className="-mb-1 text-[13px] text-ink-2">{tr(comp.correctHint)}</p> : null}
+        <Field label={tr(comp.number)} required error={shown('number') && problems.number ? tr(comp.numberRequired) : undefined} className="max-w-sm">
+          <Input ltr name="number" value={draft.number} maxLength={40} onChange={(event) => change({ number: event.target.value }, 'number')} />
+        </Field>
+        <div>
+          <div className="grid max-w-md gap-4 sm:grid-cols-2">
+            <Field label={tr(comp.issueDate)} required>
+              <DateInput name="issueDate" value={draft.issueDate} onChange={(issueDate) => change({ issueDate }, 'dates')} invalid={!!datesError} />
             </Field>
-            <div>
-              <div className="grid max-w-md gap-4 sm:grid-cols-2">
-                <Field label={tr(comp.issueDate)} required>
-                  <DateInput name="issueDate" value={draft.issueDate} onChange={(issueDate) => change({ issueDate }, 'dates')} invalid={!!datesError} />
-                </Field>
-                <Field label={tr(comp.expiryDate)} required>
-                  <DateInput name="expiryDate" value={draft.expiryDate} onChange={(expiryDate) => change({ expiryDate }, 'dates')} invalid={!!datesError} />
-                </Field>
-              </div>
-              {datesError ? (
-                <p className="mt-2 text-[13px] font-medium text-bad" role="alert">
-                  {datesError}
-                </p>
-              ) : term !== null ? (
-                <p className="mt-2 text-[13px] text-ink-2">{tr(comp.termHint, { term: countText(term, COUNTS.months, lang) })}</p>
-              ) : null}
-            </div>
-          </>
-        )}
+            <Field label={tr(comp.expiryDate)} required>
+              <DateInput name="expiryDate" value={draft.expiryDate} onChange={(expiryDate) => change({ expiryDate }, 'dates')} invalid={!!datesError} />
+            </Field>
+          </div>
+          {datesError ? (
+            <p className="mt-2 text-[13px] font-medium text-bad" role="alert">
+              {datesError}
+            </p>
+          ) : term !== null ? (
+            <p className="mt-2 text-[13px] text-ink-2">{tr(comp.termHint, { term: countText(term, COUNTS.months, lang) })}</p>
+          ) : null}
+        </div>
 
         <Field label={tr(comp.notes)} hint={tr(comp.notesHint)}>
           <Textarea name="notes" rows={3} maxLength={300} value={draft.notes} onChange={(event) => change({ notes: event.target.value })} />

@@ -5,10 +5,9 @@
 import { defineMessages } from '@/core/i18n';
 
 /** A counted noun in both languages: English singular / plural, Arabic one / two / 3–10 / 11 and above. */
-export interface CountForms {
-  en: readonly [one: string, other: string];
-  ar: readonly [one: string, two: string, few: string, many: string];
-}
+import type { CountForms } from '@/sectors/restaurant/shared';
+
+export type { CountForms };
 
 export const COUNTS = {
   receipts: { en: ['1 receipt', '{n} receipts'], ar: ['إيصال واحد', 'إيصالان', '{n} إيصالات', '{n} إيصالاً'] },
@@ -633,7 +632,11 @@ export const comp = defineMessages({
   /* add / edit */
   addTitle: { en: 'Add a compliance document', ar: 'إضافة مستند امتثال' },
   editTitle: { en: 'Edit {title}', ar: 'تعديل {title}' },
-  editHint: { en: 'To change the number or the dates, renew the document.', ar: 'لتغيير الرقم أو التواريخ جدّد المستند.' },
+  editHint: { en: 'For a new validity period, renew the document instead.', ar: 'لفترة صلاحية جديدة جدّد المستند بدلاً من ذلك.' },
+  correctHint: {
+    en: 'Change the number or the dates only to correct a typing mistake. The change is recorded in the audit trail with the old values.',
+    ar: 'لا تغيّر الرقم أو التواريخ إلا لتصحيح خطأ في الإدخال، ويُسجَّل التغيير في سجل التدقيق مع القيم السابقة.',
+  },
   docType: { en: 'Document type', ar: 'نوع المستند' },
   docTitle: { en: 'Title', ar: 'العنوان' },
   docTitleHint: { en: 'As written on the document.', ar: 'كما هو مكتوب في المستند.' },
@@ -728,6 +731,7 @@ export const br = defineMessages({
   saveFloor: { en: 'Save floor plan', ar: 'حفظ المخطط' },
   discard: { en: 'Discard changes', ar: 'تجاهل التغييرات' },
   floorSaved: { en: 'Floor plan saved', ar: 'حُفظ مخطط الصالة' },
+  keptDraft: { en: 'Your earlier changes were kept. Save or discard them.', ar: 'احتُفظ بتعديلاتك السابقة. احفظها أو تراجع عنها.' },
   floorSavedBody: { en: 'The point of sale shows the new layout now.', ar: 'تعرض نقطة البيع التوزيع الجديد الآن.' },
   overlap: { en: 'Tables {labels} overlap. Move them apart before saving.', ar: 'الطاولات {labels} متداخلة. باعد بينها قبل الحفظ.' },
   fixTables: { en: 'Fix the highlighted table before saving.', ar: 'صحّح الطاولة المميزة قبل الحفظ.' },

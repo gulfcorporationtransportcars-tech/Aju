@@ -82,6 +82,7 @@ import type {
   CloseShiftInput,
   ComplianceDoc,
   ComplianceDocInput,
+  ComplianceDocPatch,
   ComplianceRenewalInput,
   DeliveryChannel,
   DeliveryChannelConfig,
@@ -524,11 +525,11 @@ export function addComplianceDoc(input: ComplianceDocInput): Result<ComplianceDo
   return run((tx) => admin.addComplianceDoc(tx, input));
 }
 
-/** Correct the title, holder or notes of a compliance document. */
-export function updateComplianceDoc(
-  id: string,
-  patch: Partial<Pick<ComplianceDocInput, 'title_ar' | 'title_en' | 'holderId' | 'holderName_ar' | 'holderName_en' | 'notes'>>,
-): Result<ComplianceDoc, ComplianceError> {
+/**
+ * Correct the title, holder or notes of a compliance document, or a mistyped number or date of its current
+ * validity period (a new period is a renewal). Role: manager.
+ */
+export function updateComplianceDoc(id: string, patch: ComplianceDocPatch): Result<ComplianceDoc, ComplianceError> {
   return run((tx) => admin.updateComplianceDoc(tx, id, patch));
 }
 

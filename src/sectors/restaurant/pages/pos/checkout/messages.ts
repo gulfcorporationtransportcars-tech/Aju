@@ -78,28 +78,6 @@ export const m = defineMessages({
   billTitle: { en: 'Bill for ticket {ticket}', ar: 'فاتورة التذكرة {ticket}' },
   billEmpty: { en: 'There is nothing on this bill to print yet.', ar: 'لا يوجد في هذه الفاتورة ما يُطبع بعد.' },
 
-  /* Printed paper (always both languages) */
-  paperProForma: { en: 'Pro-forma bill', ar: 'فاتورة مبدئية' },
-  paperProFormaNote: {
-    en: 'Pro-forma bill, not a tax invoice. The tax invoice is issued on payment.',
-    ar: 'فاتورة مبدئية وليست فاتورة ضريبية، وتصدر الفاتورة الضريبية عند الدفع.',
-  },
-  paperCashier: { en: 'Cashier', ar: 'الكاشير' },
-  paperWaiter: { en: 'Waiter', ar: 'النادل' },
-  paperOrderType: { en: 'Order type', ar: 'نوع الطلب' },
-  paperTable: { en: 'Table', ar: 'الطاولة' },
-  paperGuests: { en: 'Guests', ar: 'الضيوف' },
-  paperCustomer: { en: 'Customer', ar: 'الزبون' },
-  paperCar: { en: 'Car', ar: 'السيارة' },
-  paperChannel: { en: 'Channel', ar: 'القناة' },
-  paperAppRef: { en: 'App order', ar: 'طلب التطبيق' },
-  paperOrder: { en: 'Order', ar: 'الطلب' },
-  paperTicket: { en: 'Ticket', ar: 'التذكرة' },
-  paperGuest: { en: 'guest {n}', ar: 'الضيف {n}' },
-  paperDiscountBy: { en: 'Approved by', ar: 'اعتمده' },
-  paperStatus: { en: 'Status', ar: 'الحالة' },
-  paperRefunded: { en: 'Refunded', ar: 'مسترد' },
-
   /* Manager approval */
   askManagerPin: { en: 'A manager enters their PIN to approve.', ar: 'يُدخل المدير رمزه السري للاعتماد.' },
   approveAsManager: {

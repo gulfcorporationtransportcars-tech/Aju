@@ -6,7 +6,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import type { Msg } from '@/core/types';
-import { Alert, Button, cn, Field, Input, Modal, QtyStepper, SegmentedControl, Textarea } from '@/core/ui';
+import { Alert, Button, Field, Input, Modal, QtyStepper, SegmentedControl, Textarea } from '@/core/ui';
 import {
   errorMessage,
   openOrder,
@@ -20,7 +20,6 @@ import {
 } from '@/sectors/restaurant/data';
 import { phoneDigits } from '../lib';
 import { m } from '../messages';
-import { TOUCH_ALERT, TOUCH_FORM } from './bits';
 
 const TITLE: Record<OrderMode, Msg> = {
   dine_in: m.dineInDetails,
@@ -161,14 +160,14 @@ function DetailsForm({ open, onClose, mode, order, onDone }: OrderDetailsModalPr
       <form
         id={formId}
         noValidate
-        className={cn('grid gap-4 sm:grid-cols-2', TOUCH_FORM)}
+        className="grid gap-4 sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           submit();
         }}
       >
         {failure ? (
-          <Alert tone="bad" className={cn('sm:col-span-2', TOUCH_ALERT)}>
+          <Alert tone="bad" className="sm:col-span-2">
             {tr(errorMessage(failure))}
           </Alert>
         ) : null}
@@ -225,7 +224,7 @@ function DetailsForm({ open, onClose, mode, order, onDone }: OrderDetailsModalPr
                   options={channels.map((c) => ({ value: c.id, label: L(c), testId: `pos-channel-${c.id}` }))}
                 />
               ) : (
-                <Alert tone="warn" className={TOUCH_ALERT}>{tr(m.noChannels)}</Alert>
+                <Alert tone="warn">{tr(m.noChannels)}</Alert>
               )}
             </Field>
             {channelConfig ? (

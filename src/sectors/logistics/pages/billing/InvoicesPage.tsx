@@ -6,11 +6,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Banknote, CalendarClock, FilePlus2, FileText, PackageCheck, Percent, ReceiptText } from 'lucide-react';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { formatNumber, monthKey } from '@/core/date';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useLedgerEntries } from '@/core/ledger';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryUpdate } from '@/core/lib/query';
 import { useVat } from '@/core/settings';
 import {
   Button,
@@ -37,6 +39,7 @@ import {
   type InvoiceDisplayStatus,
   type InvoiceSource,
 } from '@/sectors/logistics/data';
+import { RecordsNotice, useRecordsStart } from '@/sectors/logistics/shared';
 import { ClientCell, DateText, InvoiceStatusBadge, PeriodFilter } from './components/bits';
 import { ContractInvoiceDialog } from './components/ContractInvoiceDialog';
 import { InvoiceFromWaybillsDialog } from './components/InvoiceFromWaybillsDialog';
@@ -52,7 +55,9 @@ const t = defineMessages({
   invoicedThisMonth: { en: 'Invoiced this month, net', ar: 'المفوتر هذا الشهر (الصافي)' },
   invoicedSplit: { en: 'Waybills {freight}, contracts {contract}', ar: 'بوالص {freight}، عقود {contract}' },
   vatThisMonth: { en: 'VAT this month', ar: 'ضريبة هذا الشهر' },
-  vatHint: { en: 'Output VAT at {rate}%', ar: 'ضريبة القيمة المضافة على المخرجات بنسبة \u2066{rate}%\u2069' },
+  vatHint: { en: 'Output VAT at {rate}', ar: 'ضريبة القيمة المضافة على المخرجات بنسبة {rate}' },
+  vatHintMixed: { en: 'Output VAT at the rates invoiced ({rates})', ar: 'ضريبة المخرجات بالنسب المفوترة ({rates})' },
+  vatHintNew: { en: 'New invoices at {rate}', ar: 'الفواتير الجديدة بنسبة {rate}' },
   vatOff: { en: 'VAT is switched off', ar: 'الضريبة معطّلة' },
   outstanding: { en: 'Outstanding receivables', ar: 'الذمم القائمة' },
   openInvoices: { en: '{n} open invoices', ar: 'فواتير مفتوحة: {n}' },
@@ -100,8 +105,10 @@ export default function InvoicesPage() {
   useDocumentTitle(tr(m.invoicesTitle));
   const navigate = useNavigate();
   const { path } = useWorkspace();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const updateQuery = useQueryUpdate();
   const { canBill } = useBillingPermissions();
+  const recordsStart = useRecordsStart('invoices');
   const days = useDays();
   const vat = useVat();
   const today = useToday();
@@ -123,8 +130,8 @@ export default function InvoicesPage() {
     const requested = creatingFrom(params);
     if (!requested) return;
     setCreating(requested);
-    setParams({}, { replace: true });
-  }, [params, setParams]);
+    updateQuery((next) => ['new', 'client', 'contract', 'month'].forEach((key) => next.delete(key)));
+  }, [params, updateQuery]);
   const closeDialog = () => setCreating(null);
   const created = (invoice: Invoice) => navigate(path(`billing/${invoice.id}`));
 
@@ -151,6 +158,23 @@ export default function InvoicesPage() {
     setSource('');
     setPeriod(ALL_DATES);
   };
+
+  // The rate behind "VAT this month" is the one each invoice of the month was issued at, not today's setting.
+  const rateText = (ratePct: number) => ltr(`${formatNumber(ratePct, { maxDecimals: 2 })}%`);
+  const monthRates = useMemo(() => {
+    const month = monthKey(today);
+    const rates = new Set<number>();
+    for (const row of rows) if (row.invoice.status !== 'void' && monthKey(row.invoice.date) === month && row.invoice.totals.ratePct > 0) rates.add(row.invoice.totals.ratePct);
+    return [...rates].sort((a, b) => a - b);
+  }, [rows, today]);
+  const vatHint =
+    monthRates.length === 1
+      ? tr(t.vatHint, { rate: rateText(monthRates[0]!) })
+      : monthRates.length > 1
+        ? tr(t.vatHintMixed, { rates: monthRates.map(rateText).join(lang === 'ar' ? '، ' : ', ') })
+        : vat.vatEnabled
+          ? tr(t.vatHintNew, { rate: rateText(vat.ratePct) })
+          : tr(t.vatOff);
 
   const overdueCount = rows.filter((row) => row.displayStatus === 'overdue').length;
   const openCount = rows.filter((row) => row.balance > 0).length;
@@ -181,17 +205,17 @@ export default function InvoicesPage() {
       ),
       sortValue: (row) => row.invoice.number,
     },
-    { key: 'date', header: tr(common.date), cell: (row) => <DateText value={row.invoice.date} />, sortValue: (row) => row.invoice.date },
+    { key: 'date', header: tr(common.date), hideBelowWidth: 768, cell: (row) => <DateText value={row.invoice.date} />, sortValue: (row) => row.invoice.date },
     {
       key: 'client',
       header: tr(terms.client),
       cell: (row) => <ClientCell name={L(row.invoice.client)} code={row.invoice.client.code} className="max-w-40 2xl:max-w-64" />,
       sortValue: (row) => L(row.invoice.client),
     },
-    { key: 'net', header: tr(m.net), align: 'end', cell: (row) => figure(row, row.net), sortValue: (row) => row.net, footer: <Money value={sum((row) => row.net)} plain /> },
-    { key: 'vat', header: tr(t.vatShort), align: 'end', cell: (row) => figure(row, row.vat), sortValue: (row) => row.vat, footer: <Money value={sum((row) => row.vat)} plain /> },
+    { key: 'net', header: tr(m.net), align: 'end', hideBelowWidth: 1152, cell: (row) => figure(row, row.net), sortValue: (row) => row.net, footer: <Money value={sum((row) => row.net)} plain /> },
+    { key: 'vat', header: tr(t.vatShort), align: 'end', hideBelowWidth: 1152, cell: (row) => figure(row, row.vat), sortValue: (row) => row.vat, footer: <Money value={sum((row) => row.vat)} plain /> },
     { key: 'total', header: tr(common.total), align: 'end', cell: (row) => figure(row, row.total), sortValue: (row) => row.total, footer: <Money value={sum((row) => row.total)} plain /> },
-    { key: 'paid', header: tr(m.paidAmount), align: 'end', cell: (row) => figure(row, row.paid), sortValue: (row) => row.paid, footer: <Money value={sum((row) => row.paid)} plain /> },
+    { key: 'paid', header: tr(m.paidAmount), align: 'end', hideBelowWidth: 896, cell: (row) => figure(row, row.paid), sortValue: (row) => row.paid, footer: <Money value={sum((row) => row.paid)} plain /> },
     {
       key: 'balance',
       header: tr(common.balance),
@@ -244,7 +268,7 @@ export default function InvoicesPage() {
           label={tr(t.vatThisMonth)}
           value={<Money value={kpis.outputVatMtd} />}
           icon={Percent}
-          hint={vat.vatEnabled ? tr(t.vatHint, { rate: vat.ratePct }) : tr(t.vatOff)}
+          hint={vatHint}
         />
         <StatTile
           label={tr(t.outstanding)}
@@ -271,6 +295,8 @@ export default function InvoicesPage() {
           onClick={canBill && kpis.uninvoicedTrips > 0 ? () => setCreating({ kind: 'waybills', clientId: null }) : undefined}
         />
       </div>
+
+      <RecordsNotice kind="invoices" period={range} recordsStart={recordsStart} className="mb-4" />
 
       <DataTable
         caption={tr(t.registerCaption)}

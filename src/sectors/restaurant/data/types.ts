@@ -1013,6 +1013,14 @@ export interface ComplianceDocInput {
   branchId?: string;
 }
 
+/**
+ * Correction of a registered compliance document: its title, holder and notes, and — for a typing mistake only —
+ * the number and the dates of the current validity period (a new period is a renewal, which keeps the history).
+ */
+export type ComplianceDocPatch = Partial<
+  Pick<ComplianceDocInput, 'title_ar' | 'title_en' | 'holderId' | 'holderName_ar' | 'holderName_en' | 'notes' | 'number' | 'issueDate' | 'expiryDate'>
+>;
+
 export interface ComplianceRenewalInput {
   /** New document number, when it changes on renewal. */
   number?: string;

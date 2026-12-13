@@ -41,6 +41,7 @@ import {
   MAP_LABEL_SIDES,
   MAP_NAMES,
   mapHeightFor,
+  MIN_COMPARABLE_DELIVERIES,
   minutesAgo,
   MUSANDAM_OUTLINE,
   nearestLeg,
@@ -76,16 +77,55 @@ describe('periods', () => {
     expect(previousPeriod({ from: '2026-03-01', to: '2026-03-01' })).toEqual({ from: '2026-02-28', to: '2026-02-28' });
   });
 
-  it('compares on-time delivery with the 30 days before, in percentage points', () => {
+  it('does not compare the seeded 30 days with the handful of older waybills before them', () => {
+    // The demo keeps 30 days of documents: the 30 days before hold only the waybills carried over behind
+    // older invoices, all on time. A change against those would read as a false drop of many points.
     const comparison = onTimeComparison(data, TODAY);
     expect(comparison.current.onTime + comparison.current.late).toBe(comparison.current.delivered);
-    if (comparison.previous.ratePct === null) expect(comparison.deltaPts).toBeNull();
-    else expect(comparison.deltaPts).toBeCloseTo((comparison.current.ratePct ?? 0) - comparison.previous.ratePct, 6);
+    expect(comparison.current.delivered).toBeGreaterThan(100);
+    expect(comparison.previous.delivered).toBeGreaterThan(0);
+    expect(comparison.previous.delivered).toBeLessThan(MIN_COMPARABLE_DELIVERIES);
+    expect(comparison).toMatchObject({ deltaPts: null, notComparable: 'thin_previous' });
   });
 
-  it('has no delta when nothing was delivered', () => {
+  it('compares in percentage points once the earlier period holds enough deliveries', () => {
+    // Move every delivery of the last 30 days back by 30 days as a copy: both periods then hold the same work.
+    const shift = (instant: string | null) => (instant ? new Date(Date.parse(instant) - 30 * 86_400_000).toISOString() : instant);
+    const copies: Trip[] = data.trips
+      .filter((trip) => trip.status === 'delivered' && trip.deliveredAt && toOmanDate(trip.deliveredAt) > addDays(TODAY, -30))
+      .map((trip) => ({ ...trip, id: `${trip.id}_earlier`, deliveredAt: shift(trip.deliveredAt), promisedDeliveryAt: shift(trip.promisedDeliveryAt)! }));
+    // Make some of the copies late, so the earlier rate differs.
+    const lateCopies = copies.map((trip, index) => (index % 4 === 0 ? { ...trip, promisedDeliveryAt: new Date(Date.parse(trip.deliveredAt!) - 3_600_000).toISOString() } : trip));
+    const doubled: LogisticsData = { ...data, trips: [...data.trips, ...lateCopies] };
+    const comparison = onTimeComparison(doubled, TODAY);
+    expect(comparison.previous.delivered).toBeGreaterThanOrEqual(MIN_COMPARABLE_DELIVERIES);
+    expect(comparison.notComparable).toBeNull();
+    expect(comparison.deltaPts).toBeCloseTo((comparison.current.ratePct ?? 0) - (comparison.previous.ratePct ?? 0), 6);
+    expect(comparison.deltaPts).toBeGreaterThan(0);
+  });
+
+  it('needs the earlier period to hold at least half as many deliveries as the current one', () => {
+    const recent = data.trips.filter((trip) => trip.status === 'delivered' && trip.deliveredAt && toOmanDate(trip.deliveredAt) > addDays(TODAY, -30));
+    const base = onTimeComparison(data, TODAY);
+    // Just under half of the current count, and well over the minimum: only the "half" rule can refuse it.
+    const count = Math.ceil(base.current.delivered / 2) - base.previous.delivered - 1;
+    expect(count + base.previous.delivered).toBeGreaterThanOrEqual(MIN_COMPARABLE_DELIVERIES);
+    const earlier = recent.slice(0, count).map((trip) => ({
+      ...trip,
+      id: `${trip.id}_earlier`,
+      deliveredAt: new Date(Date.parse(trip.deliveredAt!) - 30 * 86_400_000).toISOString(),
+      promisedDeliveryAt: new Date(Date.parse(trip.promisedDeliveryAt) - 30 * 86_400_000).toISOString(),
+    }));
+    const comparison = onTimeComparison({ ...data, trips: [...data.trips, ...earlier] }, TODAY);
+    expect(comparison.previous.delivered * 2).toBeLessThan(comparison.current.delivered);
+    expect(comparison).toMatchObject({ deltaPts: null, notComparable: 'thin_previous' });
+  });
+
+  it('has no delta when nothing was delivered, now or before', () => {
     const empty: LogisticsData = { ...data, trips: [] };
-    expect(onTimeComparison(empty, TODAY)).toMatchObject({ deltaPts: null, current: { delivered: 0, ratePct: null } });
+    expect(onTimeComparison(empty, TODAY)).toMatchObject({ deltaPts: null, notComparable: 'no_current', current: { delivered: 0, ratePct: null } });
+    const recentOnly: LogisticsData = { ...data, trips: data.trips.filter((trip) => !trip.deliveredAt || toOmanDate(trip.deliveredAt) > addDays(TODAY, -30)) };
+    expect(onTimeComparison(recentOnly, TODAY)).toMatchObject({ deltaPts: null, notComparable: 'no_previous', previous: { delivered: 0 } });
   });
 });
 

@@ -9,5 +9,6 @@ export * from './bits';
 export * from './format';
 export * from './hooks';
 export * from './messages';
+export * from './RecordsNotice';
 export * from './renewal';
 export * from './RenewDocumentDialog';

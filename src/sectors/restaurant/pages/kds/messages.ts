@@ -98,6 +98,19 @@ export const m = defineMessages({
   viewOnly: { en: 'View only. This ticket is worked by {station}.', ar: 'للعرض فقط. تُحضَّر هذه التذكرة في {station}.' },
   servedNotice: { en: 'Ticket {no} handed over', ar: 'سُلّمت التذكرة {no}' },
   undo: { en: 'Undo', ar: 'تراجع' },
+  soldOutButton: { en: 'Sold out', ar: 'غير المتوفر' },
+  soldOutCount: { en: '{n} sold out', ar: 'غير المتوفر: {n}' },
+  soldOutTitle: { en: 'Sold-out items', ar: 'الأصناف غير المتوفرة' },
+  soldOutHint: {
+    en: 'Switch off a dish or a drink the moment it runs out: the till stops selling it at once. Switch it back on when it is in again.',
+    ar: 'أوقف الطبق أو المشروب فور نفاده فيتوقف بيعه في نقطة البيع فوراً، وأعد تشغيله عند توفره.',
+  },
+  soldOutSearch: { en: 'Search the menu', ar: 'ابحث في القائمة' },
+  soldOutNone: { en: 'Nothing matches the search.', ar: 'لا شيء يطابق البحث.' },
+  available: { en: 'Available', ar: 'متوفر' },
+  markedSoldOut: { en: '{name} is sold out on the till', ar: '{name} غير متوفر الآن في نقطة البيع' },
+  markedAvailable: { en: '{name} is back on the till', ar: 'عاد {name} إلى نقطة البيع' },
+  availabilityAria: { en: '{name} available', ar: '{name} متوفر' },
 });
 
 export const STATION_SHORT_LABELS: Record<StationView, Msg> = {

@@ -33,10 +33,9 @@ export const MOVEMENT_LABELS: Record<MovementKind, Msg> = {
  * Counted nouns. English has two forms; Arabic has four: one, two, three to ten (plural) and eleven and
  * above (singular again), so "3 قيود" but "12 قيداً". Read them with `countText` from `./components/common`.
  */
-export interface CountForms {
-  en: readonly [one: string, other: string];
-  ar: readonly [one: string, two: string, few: string, many: string];
-}
+import type { CountForms } from '@/sectors/restaurant/shared';
+
+export type { CountForms };
 
 export const COUNTS = {
   portions: { en: ['1 portion', '{n} portions'], ar: ['حصة واحدة', 'حصتين', '{n} حصص', '{n} حصة'] },

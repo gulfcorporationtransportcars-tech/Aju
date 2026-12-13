@@ -14,8 +14,7 @@ import {
   Worm,
   type LucideIcon,
 } from 'lucide-react';
-import { findUser } from '@/core/auth';
-import { translate, useI18n, type Msg } from '@/core/i18n';
+import { translate, useI18n } from '@/core/i18n';
 import type { Lang } from '@/core/types';
 import { Badge, cn, NumberInput, Select, type Tone } from '@/core/ui';
 import {
@@ -30,37 +29,11 @@ import {
   type WastageReason,
 } from '@/sectors/restaurant/data';
 import { fromDisplay, smartQty, toDisplay, unitChoices, unitRate, type DisplayUnit } from '../lib';
-import { m, UNIT_LABELS, type CountForms } from '../messages';
+import { m, UNIT_LABELS } from '../messages';
 
 /* ---------------------------------- counts --------------------------------- */
 
-/** A counted noun with the right plural: "1 entry", "3 entries" / "قيد واحد", "3 قيود", "12 قيداً". */
-export function countText(n: number, forms: CountForms, lang: Lang): string {
-  const count = Math.abs(Math.round(n));
-  let template: string;
-  if (lang === 'ar') {
-    const tail = count % 100;
-    template = count === 1 ? forms.ar[0] : count === 2 ? forms.ar[1] : count === 0 || (tail >= 3 && tail <= 10) ? forms.ar[2] : forms.ar[3];
-  } else {
-    template = count === 1 ? forms.en[0] : forms.en[1];
-  }
-  return template.replace('{n}', new Intl.NumberFormat('en-US').format(count));
-}
-
-/* ---------------------------------- people --------------------------------- */
-
-/** Name of an employee in the interface language; the employee id when the person is no longer on the staff list. */
-export function staffName(employeeId: string | undefined, lang: Lang): string {
-  const user = findUser(employeeId);
-  if (!user) return employeeId || '—';
-  return (lang === 'ar' ? user.name_ar || user.name_en : user.name_en || user.name_ar) || employeeId || '—';
-}
-
-/** Name of an employee in both languages, for printed documents. */
-export function staffBi(employeeId: string | undefined): Msg {
-  const user = findUser(employeeId);
-  return user ? { en: user.name_en, ar: user.name_ar } : { en: employeeId ?? '—', ar: employeeId ?? '—' };
-}
+export { countText, staffBi, staffName } from '@/sectors/restaurant/shared';
 
 /* -------------------------------- quantities ------------------------------- */
 

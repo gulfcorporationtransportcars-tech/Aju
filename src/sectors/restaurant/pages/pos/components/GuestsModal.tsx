@@ -7,7 +7,6 @@ import { Alert, Button, cn, Field, Modal, QtyStepper } from '@/core/ui';
 import type { DiningTable } from '@/sectors/restaurant/data';
 import { countLabel, SEAT_FORMS } from '../lib';
 import { m } from '../messages';
-import { TOUCH_ALERT, TOUCH_FORM } from './bits';
 
 /** Largest party the data layer seats at one table. */
 const MAX_GUESTS = 60;
@@ -52,7 +51,7 @@ function GuestsForm({ table, open, onClose, onConfirm }: GuestsModalProps & { ta
     >
       <form
         id={formId}
-        className={cn('flex flex-col gap-4', TOUCH_FORM)}
+        className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           onConfirm(table, guests);
@@ -78,7 +77,7 @@ function GuestsForm({ table, open, onClose, onConfirm }: GuestsModalProps & { ta
             </button>
           ))}
         </div>
-        {guests > table.seats ? <Alert tone="warn" className={TOUCH_ALERT}>{tr(m.overCapacity)}</Alert> : null}
+        {guests > table.seats ? <Alert tone="warn">{tr(m.overCapacity)}</Alert> : null}
       </form>
     </Modal>
   );

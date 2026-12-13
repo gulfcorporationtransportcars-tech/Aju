@@ -1,34 +1,14 @@
 /** Pieces shared by the management screens: counted nouns, staff names and the branch picker. */
 import { useMemo } from 'react';
 import { MapPinned } from 'lucide-react';
-import { findUser } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useQueryParams } from '@/core/lib/query';
-import type { Lang } from '@/core/types';
 import { Alert, Button, LinkButton, Select } from '@/core/ui';
 import { useRestaurant, type BranchConfig } from '@/sectors/restaurant/data';
-import { m, type CountForms } from '../messages';
+import { m } from '../messages';
 
-/** A counted noun with the right plural: "1 receipt", "3 receipts" / "إيصال واحد", "3 إيصالات", "12 إيصالاً". */
-export function countText(n: number, forms: CountForms, lang: Lang): string {
-  const count = Math.abs(Math.round(n));
-  let template: string;
-  if (lang === 'ar') {
-    const tail = count % 100;
-    template = count === 1 ? forms.ar[0] : count === 2 ? forms.ar[1] : count === 0 || (tail >= 3 && tail <= 10) ? forms.ar[2] : forms.ar[3];
-  } else {
-    template = count === 1 ? forms.en[0] : forms.en[1];
-  }
-  return template.replace('{n}', new Intl.NumberFormat('en-US').format(count));
-}
-
-/** Name of an employee in the interface language; the employee id when the person is no longer on the staff list. */
-export function staffName(employeeId: string | undefined, lang: Lang): string {
-  const user = findUser(employeeId);
-  if (!user) return employeeId || '—';
-  return (lang === 'ar' ? user.name_ar || user.name_en : user.name_en || user.name_ar) || employeeId || '—';
-}
+export { countText, staffName } from '@/sectors/restaurant/shared';
 
 export interface BranchChoice {
   /** The branch the screen shows. */

@@ -535,8 +535,15 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                             <dt className="shrink-0 text-ink-2">{tr(terms.driver)}</dt>
                             <dd className="min-w-0 text-end text-ink">{L(marker.row.driver) || tr(m.noDriver)}</dd>
                           </div>
-                          <div className="flex items-baseline justify-between gap-3 py-1.5">
-                            <dt className="shrink-0 text-ink-2">{tr(terms.eta)}</dt>
+                          {/* The estimate comes from the route and the progress so far; the promise is what the client was told. */}
+                          {marker.row.eta ? (
+                            <div className="flex items-baseline justify-between gap-3 py-1.5" data-testid="map-popover-eta">
+                              <dt className="shrink-0 text-ink-2">{tr(terms.eta)}</dt>
+                              <dd className="min-w-0 text-end text-ink">{dateTime(marker.row.eta)}</dd>
+                            </div>
+                          ) : null}
+                          <div className="flex items-baseline justify-between gap-3 py-1.5" data-testid="map-popover-promised">
+                            <dt className="shrink-0 text-ink-2">{tr(terms.promisedDelivery)}</dt>
                             <dd className={cn('min-w-0 text-end', delayed ? 'font-medium text-bad' : 'text-ink')}>{dateTime(trip.promisedDeliveryAt)}</dd>
                           </div>
                         </dl>

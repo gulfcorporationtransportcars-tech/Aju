@@ -80,6 +80,7 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
                 size="sm"
                 aria-label={tr(m.kpiUtilisationHint, { on: kpis.fleet.onTrip, total: kpis.fleet.inService })}
               />
+              <span>{tr(m.kpiUtilisationBase, { total: kpis.fleet.inService, workshop: kpis.fleet.inWorkshop })}</span>
               <span>{tr(m.kpiUtilisationTrailing, { pct: ltr(pct(kpis.utilizationTrailing30Pct, 0)) })}</span>
             </div>
           }
@@ -93,7 +94,16 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
           to={path('trips?status=delivered')}
           // The change of a rate is a difference in percentage points, not a percentage of the earlier rate.
           delta={onTime.deltaPts === null ? undefined : { pct: onTime.deltaPts, unit: 'points', label: tr(m.kpiOnTimeDelta) }}
-          hint={rate.delivered === 0 ? tr(m.kpiOnTimeNone) : undefined}
+          // No arrow when the earlier period is too thin to compare with: the tile says why instead.
+          hint={
+            rate.delivered === 0 ? (
+              tr(m.kpiOnTimeNone)
+            ) : onTime.notComparable === 'thin_previous' || onTime.notComparable === 'no_previous' ? (
+              <span data-testid="on-time-not-comparable">
+                {onTime.notComparable === 'thin_previous' ? tr(m.kpiOnTimeThin, { n: num(onTime.previous.delivered) }) : tr(m.kpiOnTimeNoPrevious)}
+              </span>
+            ) : undefined
+          }
           footer={rate.delivered > 0 ? tr(m.kpiOnTimeHint, { onTime: num(rate.onTime), delivered: num(rate.delivered) }) : undefined}
         />
 

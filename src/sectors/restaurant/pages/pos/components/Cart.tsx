@@ -51,7 +51,7 @@ import {
 } from '@/sectors/restaurant/data';
 import { countLabel, ITEM_FORMS, modifierSummary } from '../lib';
 import { m } from '../messages';
-import { Elapsed, LINE_LOOK, MODE_ICON, TOUCH_BADGE, TOUCH_EMPTY } from './bits';
+import { Elapsed, LINE_LOOK, MODE_ICON } from './bits';
 import { newOrderLabel } from './OrderContext';
 import { orderIdentity } from './OrderCard';
 import type { CheckoutKind } from './PosDialogs';
@@ -107,7 +107,7 @@ function CartEmpty({ mode, onStart }: { mode: OrderMode; onStart?: () => void })
       icon={ReceiptText}
       title={tr(m.noOrder)}
       description={tr(EMPTY_TEXT[mode])}
-      className={cn('my-auto', TOUCH_EMPTY)}
+      className="my-auto"
       action={
         onStart ? (
           <Button size="touch" variant="primary" icon={Plus} onClick={onStart} data-testid="pos-cart-start">
@@ -184,7 +184,7 @@ function CartOrder({
       ) : null}
 
       <div className="scrollbar-thin min-h-40 flex-1 overflow-y-auto overscroll-contain" data-testid="pos-cart-lines">
-        {order.lines.length === 0 ? <EmptyState icon={ReceiptText} title={tr(m.emptyOrder)} description={tr(m.emptyOrderHint)} className={cn('py-8', TOUCH_EMPTY)} /> : null}
+        {order.lines.length === 0 ? <EmptyState icon={ReceiptText} title={tr(m.emptyOrder)} description={tr(m.emptyOrderHint)} className="py-8" /> : null}
 
         {drafts.length > 0 ? (
           <section aria-label={tr(m.notSentSection)}>
@@ -458,7 +458,7 @@ function FiredLine({ line, onVoid }: { line: OrderLine; onVoid: () => void }) {
       <span className="min-w-0 flex-1">
         <LineText line={line} />
         <span className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-          <Badge tone={look.tone} icon={look.icon} className={TOUCH_BADGE}>
+          <Badge tone={look.tone} icon={look.icon}>
             {tr(LINE_STATUS_LABELS[line.status])}
           </Badge>
           <Money value={lineAmount(line)} plain className="text-base font-semibold text-ink" />
@@ -479,7 +479,7 @@ function VoidedLine({ line }: { line: OrderLine }) {
       <span className="min-w-0 flex-1">
         <LineText line={line} muted />
         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Badge tone="bad" icon={Ban} className={TOUCH_BADGE}>
+          <Badge tone="bad" icon={Ban}>
             {tr(LINE_STATUS_LABELS.void)}
           </Badge>
           {line.void?.reason ? <span className="min-w-0 truncate text-[15px] text-ink-2">{line.void.reason}</span> : null}

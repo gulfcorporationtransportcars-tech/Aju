@@ -4,7 +4,7 @@
  * approvals. From here a receipt is reprinted on 80mm paper and a paid order is refunded.
  */
 import { useMemo, useRef } from 'react';
-import { Ban, BellRing, CheckCheck, ChefHat, Coffee, ExternalLink, Flame, Percent, Printer, Send, Trash2, Undo2, type LucideIcon } from 'lucide-react';
+import { Ban, BellRing, CheckCheck, ExternalLink, Flame, Percent, Printer, Send, Trash2, Undo2 } from 'lucide-react';
 import { useAuditEntries } from '@/core/audit';
 import { useHasRole } from '@/core/auth';
 import { ltr, useI18n } from '@/core/i18n';
@@ -30,15 +30,14 @@ import {
   useRestaurant,
   type Order,
   type OrderLine,
-  type Station,
-} from '@/sectors/restaurant/data';
+  } from '@/sectors/restaurant/data';
 import { documentStatus, kitchenTimings, type TicketTiming } from '../lib';
 import { m } from '../messages';
+import { STATION_ICON } from '@/sectors/restaurant/shared';
 import { INLINE_ICON, MODE_ICON, RowStatusBadge, SectionTitle, TENDER_ICON, staffName } from './common';
 import type { PrintJob } from './PrintHost';
 import { receiptJob, refundNoteJob } from './printJobs';
 
-const STATION_ICON: Record<Station, LucideIcon> = { kitchen: ChefHat, barista: Coffee };
 
 export interface OrderDrawerProps {
   /** The order shown, or `null` when the drawer is closed. */
@@ -105,7 +104,7 @@ export function OrderDrawer({ order: current, posPath, onClose, onPrint, onVoid 
                     {tr(orderNeedsVoidApproval(order) ? m.cancelOrder : m.discardOrder)}
                   </Button>
                 ) : null}
-                <LinkButton to={posPath} size="lg" icon={ExternalLink} flipIcon>
+                <LinkButton to={`${posPath}?order=${encodeURIComponent(order.number)}`} size="lg" icon={ExternalLink} flipIcon testId="order-open-in-pos">
                   {tr(m.openInPos)}
                 </LinkButton>
               </>

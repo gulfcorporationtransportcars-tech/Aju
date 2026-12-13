@@ -14,7 +14,7 @@ import { ltr, useI18n } from '@/core/i18n';
 import { useMediaQuery } from '@/core/lib/hooks';
 import { useQueryParams } from '@/core/lib/query';
 import { useVat } from '@/core/settings';
-import { cn, IconButton, Money, Tabs, useToast } from '@/core/ui';
+import { cn, ConfirmDialog, IconButton, Money, Tabs, useToast } from '@/core/ui';
 import {
   addLine,
   errorMessage,
@@ -41,7 +41,7 @@ import {
   type RestaurantError,
   type TableState,
 } from '@/sectors/restaurant/data';
-import { TouchConfirm, MODE_ICON } from './components/bits';
+import { MODE_ICON } from './components/bits';
 import { Cart } from './components/Cart';
 import { GuestsModal } from './components/GuestsModal';
 import { ItemSheet, type ItemSheetChoice } from './components/ItemSheet';
@@ -436,8 +436,9 @@ export default function PosPage() {
         />
       ) : null}
       {sheet ? <ItemSheet key={`sheet-${sheet.opening}`} open={sheetOpen} onClose={() => setSheetOpen(false)} itemId={sheet.itemId} line={sheetLine} onSubmit={submitSheet} /> : null}
-      <TouchConfirm
+      <ConfirmDialog
         open={discardOpen}
+        tone="danger"
         title={tr(m.discardTitle)}
         message={order?.mode === 'dine_in' && orderTable ? tr(m.discardMessageTable, { label: orderTable.table.label }) : tr(m.discardMessage)}
         confirmLabel={tr(m.discardConfirm)}

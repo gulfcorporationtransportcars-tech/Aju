@@ -17,3 +17,4 @@ export * from './selectors/fleet';
 export * from './selectors/finance';
 export * from './selectors/dashboard';
 export * from './selectors/integrity';
+export * from './selectors/coverage';

@@ -12,7 +12,7 @@ import { Alert, Button, Checkbox, ConfirmDialog, Field, LinkButton, Modal, Texta
 import { RESTAURANT_ROLES, closeShift, errorMessage, rc, type CloseShiftError, type Shift } from '@/sectors/restaurant/data';
 import { m } from '../messages';
 import { CashEntry, cashEntryAmount, emptyCashEntry, type CashEntryValue } from './CashEntry';
-import { ApprovalPin } from './common';
+import { ManagerApproval } from '@/sectors/restaurant/shared';
 
 export interface CloseShiftModalProps {
   shift: Shift;
@@ -104,8 +104,7 @@ export function CloseShiftModal({ shift, open, openOrders, openOrdersPath, onClo
         {stage === 'approval' ? (
           <div className="mx-auto flex max-w-sm flex-col gap-4">
             <Alert tone="warn">{tr(m.forceApprovalBody, { amount: money(counted ?? 0), n: openOrders })}</Alert>
-            <p className="text-sm text-ink-2">{tr(m.askManagerPin)}</p>
-            <ApprovalPin onSubmit={run} />
+            <ManagerApproval onSubmit={run} ready waiting="" />
           </div>
         ) : (
           <div className="flex flex-col gap-4">

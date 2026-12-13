@@ -2,7 +2,8 @@
 import { nowISO } from '@/core/date';
 import type { I18n } from '@/core/i18n';
 import type { BranchConfig, Order, VatMode } from '@/sectors/restaurant/data';
-import { ReceiptDoc, RefundNoteDoc } from '../docs';
+import { OrderPaper } from '@/sectors/restaurant/shared';
+import { RefundNoteDoc } from '../docs';
 import { m } from '../messages';
 import { staffBi } from './common';
 import type { PrintJob } from './PrintHost';
@@ -23,14 +24,7 @@ export function receiptJob(order: Order, { tr, vat, branch, tableLabel }: OrderP
     title: tr(m.receiptPreview, { number: order.receiptNo }),
     fileName: order.receiptNo,
     doc: (
-      <ReceiptDoc
-        order={order}
-        branch={branch}
-        vat={vat}
-        cashier={order.cashierId ? staffBi(order.cashierId) : undefined}
-        tableLabel={tableLabel}
-        reprintedAt={nowISO()}
-      />
+      <OrderPaper order={order} kind="receipt" branch={branch} vat={vat} tableLabel={tableLabel} reprintedAt={nowISO()} />
     ),
   };
 }

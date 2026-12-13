@@ -232,6 +232,8 @@ export interface FleetUtilization {
   onTrip: number;
   /** Trucks in service: every truck that is not out of service (a truck in the workshop still counts). */
   inService: number;
+  /** Of the trucks in service, those in the workshop now (they count in `inService`, so a screen can say so). */
+  inWorkshop: number;
   totalTrucks: number;
   pct: number;
 }
@@ -240,14 +242,16 @@ export interface FleetUtilization {
 export function fleetUtilization(data: LogisticsData): FleetUtilization {
   let onTrip = 0;
   let inService = 0;
+  let inWorkshop = 0;
   let totalTrucks = 0;
   for (const vehicle of data.vehicles) {
     if (vehicle.kind !== 'truck') continue;
     totalTrucks += 1;
     if (vehicle.status !== 'out_of_service') inService += 1;
     if (vehicle.status === 'on_trip') onTrip += 1;
+    if (vehicle.status === 'in_workshop') inWorkshop += 1;
   }
-  return { onTrip, inService, totalTrucks, pct: inService ? (onTrip / inService) * 100 : 0 };
+  return { onTrip, inService, inWorkshop, totalTrucks, pct: inService ? (onTrip / inService) * 100 : 0 };
 }
 
 /** Shorthand for `fleetUtilization(data).pct`. */
@@ -566,6 +570,26 @@ export function tripProgress(trip: Trip, now: number = Date.now()): TripProgress
     }
   }
   return { pct: Math.round(fraction * 1000) / 10, lastLocationId, position };
+}
+
+/**
+ * Estimated arrival of a trip, as distinct from the promised delivery time:
+ * for a truck on the road, now plus the driving time left on its route (the
+ * route table's typical hours × the share of the route still ahead, see
+ * `tripProgress`); for a trip that has not left yet, the later of now and the
+ * pickup time plus the whole driving time. A delivered trip gives its
+ * delivery time; a cancelled trip or an unknown route gives `null`. Rounded up
+ * to the minute.
+ */
+export function tripEta(trip: Trip, now: number = Date.now()): ISODateTime | null {
+  if (trip.status === 'delivered') return trip.deliveredAt;
+  if (trip.status === 'cancelled') return null;
+  const route = routeBetween(trip.originId, trip.destinationId);
+  if (!route || !(route.hours > 0)) return null;
+  const onRoad = trip.status === 'in_transit' || trip.status === 'at_checkpoint';
+  const start = onRoad ? now : Math.max(now, Date.parse(trip.pickupAt));
+  const share = onRoad ? Math.max(0, 1 - tripProgress(trip, now).pct / 100) : 1;
+  return new Date(Math.ceil((start + share * route.hours * HOUR_MS) / 60_000) * 60_000).toISOString();
 }
 
 /** A corridor node as shown on the public tracking page. */

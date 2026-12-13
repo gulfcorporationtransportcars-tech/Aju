@@ -223,6 +223,24 @@ describe('compliance', () => {
     expect(must(updateComplianceDoc(doc.id, { notes: 'Original kept in the office safe' })).notes).toBe('Original kept in the office safe');
   });
 
+  it('corrects a mistyped number or date without adding a period to the history, and audits what it replaced', () => {
+    const doc = licence();
+    const corrected = must(updateComplianceDoc(doc.id, { number: 'L3326096', expiryDate: daysFromToday(41) }));
+    expect(corrected).toMatchObject({ number: 'L3326096', issueDate: doc.issueDate, expiryDate: daysFromToday(41) });
+    expect(corrected.history).toEqual([]);
+    expect(ledger()).toEqual([]);
+    const entry = lastAudit();
+    expect(entry).toMatchObject({ action: 'update', entity: 'compliance_doc', entityId: 'L3326096' });
+    expect(entry?.summary_en).toContain('was L3326069');
+    expect(entry?.meta).toMatchObject({ previousNumber: 'L3326069', previousExpiryDate: doc.expiryDate });
+    expect(errorOf(updateComplianceDoc(doc.id, { number: '  ' }))).toBe('number_required');
+    expect(errorOf(updateComplianceDoc(doc.id, { expiryDate: doc.issueDate }))).toBe('invalid_dates');
+    expect(errorOf(updateComplianceDoc(doc.id, { issueDate: '2026-02-30' as never }))).toBe('invalid_dates');
+    expect(data().compliance.find((d) => d.id === doc.id)?.number).toBe('L3326096'); // refusals changed nothing
+    signIn('cashier');
+    expect(errorOf(updateComplianceDoc(doc.id, { number: 'L1' }))).toBe('forbidden');
+  });
+
   it('validates documents and renewals', () => {
     const base = { type: 'pest_control' as const, title_ar: 'عقد', title_en: 'Contract', number: 'PC-1', issueDate: daysFromToday(-10), expiryDate: daysFromToday(170) };
     expect(errorOf(addComplianceDoc({ ...base, type: 'passport' as never }))).toBe('invalid_type');

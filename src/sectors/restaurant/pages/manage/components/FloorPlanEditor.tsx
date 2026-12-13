@@ -67,12 +67,28 @@ interface DragState {
 }
 
 const zoneOrder = (zone: TableZone) => TABLE_ZONES.indexOf(zone);
+
+/**
+ * Unsaved floor plans of this window, by branch. Leaving the screen keeps them (the router cannot hold a link
+ * back), so coming back finds the edits where they were, until they are saved or discarded; they are dropped
+ * when the saved plan changed in the meantime. Reloading or closing the window with unsaved edits asks first.
+ */
+const unsavedPlans = new Map<string, { base: DiningTable[]; draft: DiningTable[] }>();
+
+function keptDraft(branch: BranchConfig): DiningTable[] | null {
+  const kept = unsavedPlans.get(branch.id);
+  if (!kept) return null;
+  if (sameFloorPlan(kept.base, branch.tables) && !sameFloorPlan(kept.draft, branch.tables)) return kept.draft;
+  unsavedPlans.delete(branch.id);
+  return null;
+}
 const naturalLabel = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
 
 export function FloorPlanEditor({ branch, takenIds, occupied }: FloorPlanEditorProps) {
   const { tr, L, lang, dir } = useI18n();
   const toast = useToast();
-  const [draft, setDraft] = useState<DiningTable[]>(branch.tables);
+  const [restored] = useState(() => keptDraft(branch));
+  const [draft, setDraft] = useState<DiningTable[]>(() => restored ?? branch.tables);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [inspectorValid, setInspectorValid] = useState(true);
   const [refusal, setRefusal] = useState<BranchError | null>(null);
@@ -99,6 +115,22 @@ export function FloorPlanEditor({ branch, takenIds, occupied }: FloorPlanEditorP
   }, [focusId]);
 
   const dirty = !sameFloorPlan(draft, branch.tables);
+
+  useEffect(() => {
+    if (dirty) unsavedPlans.set(branch.id, { base: branch.tables, draft });
+    else unsavedPlans.delete(branch.id);
+  }, [dirty, draft, branch.id, branch.tables]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      // Older browsers show the prompt only when a value is set.
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const overlaps = useMemo(() => overlappingTableIds(draft), [draft]);
   const frames = useMemo(() => zoneFrames(draft), [draft]);
   const selected = draft.find((table) => table.id === selectedId) ?? null;
@@ -241,6 +273,7 @@ export function FloorPlanEditor({ branch, takenIds, occupied }: FloorPlanEditorP
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2" data-testid="floor-summary">
             <span>{tr(br.floorSummary, { tables: countText(draft.length, COUNTS.tables, lang), seats: countText(seats, COUNTS.seats, lang) })}</span>
             {dirty ? <Badge tone="warn">{tr(m.unsaved)}</Badge> : null}
+            {dirty && restored ? <span data-testid="floor-kept">{tr(br.keptDraft)}</span> : null}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <DropdownMenu

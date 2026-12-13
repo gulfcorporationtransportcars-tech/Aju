@@ -26,3 +26,8 @@ export const paper = defineMessages({
   refundDate: { en: 'Refunded on', ar: 'تاريخ الاسترداد' },
   reprint: { en: 'Reprinted', ar: 'إعادة طباعة' },
 });
+
+export const approval = defineMessages({
+  askManagerPin: { en: 'A manager enters their PIN to approve.', ar: 'يُدخل المدير رمزه السري للاعتماد.' },
+  pinLocked: { en: 'Too many wrong PINs. Try again in {seconds} seconds.', ar: 'تكرر إدخال رمز خاطئ. حاول مجدداً بعد {seconds} ثانية.' },
+});

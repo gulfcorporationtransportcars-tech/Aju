@@ -6,6 +6,9 @@
  *  - a paid order is refunded out of the open shift with a reason and manager approval: the dialog states what
  *    is paid back and offers to return the items to stock.
  * A signed-in manager approves directly; anyone else needs a manager's PIN.
+ *
+ * It is the café's one void / refund dialog: the orders register opens it too, so a refund reads and works the
+ * same at the till and in the register.
  */
 import { useState } from 'react';
 import { Ban, Trash2, Undo2 } from 'lucide-react';
@@ -30,10 +33,15 @@ import { m } from './messages';
 import { ManagerApproval, ManagerNote, NoShiftAlert, OrderHeading, ReasonPicker, ticketText, useIsManager } from './parts';
 import type { CheckoutDialogProps } from './types';
 
+export interface VoidOrderModalProps extends CheckoutDialogProps {
+  /** The order went through: discarded, cancelled or refunded (the order as the store now holds it). */
+  onVoided?: (order: Order) => void;
+}
+
 const CANCEL_REASONS = [m.reasonGuestLeft, m.reasonKeyedWrong, m.reasonWrongOrder, m.reasonTooLong] as const;
 const REFUND_REASONS = [m.reasonWrongOrder, m.reasonQuality, m.reasonChargedTwice, m.reasonWrongTender] as const;
 
-export function VoidOrderModal({ orderId, open, onClose }: CheckoutDialogProps) {
+export function VoidOrderModal({ orderId, open, onClose, onVoided }: VoidOrderModalProps) {
   const { tr, money } = useI18n();
   const toast = useToast();
   const vat = useVat();
@@ -86,6 +94,7 @@ export function VoidOrderModal({ orderId, open, onClose }: CheckoutDialogProps) 
     if (paid) toast.success(tr(m.receiptRefunded, { number: order.receiptNo ?? order.number }));
     else toast.success(tr(needsApproval ? m.orderCancelled : m.orderDiscarded, { ticket }));
     onClose();
+    onVoided?.(result.value);
     return null;
   };
 
