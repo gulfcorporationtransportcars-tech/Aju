@@ -467,6 +467,10 @@ describe('discount approval', () => {
     expect(ok(counterSale({ lines: [{ skuId: f.rebar.id, unit: 'ton', qty: 0.5 }], payment: { method: 'cash' } })).lines[0]!.baseQty).toBe(46.875);
     expect(ok(counterSale({ lines: [{ skuId: f.sand.id, unit: 'm3', qty: 1.25 }], payment: { method: 'cash' } })).lines[0]!.qty).toBe(1.25);
     expect([isWholeUnit('bag'), isWholeUnit('pallet'), isWholeUnit('ton'), isWholeUnit('m3')]).toEqual([true, true, false, false]);
+    // A delivery of a counted unit is whole too.
+    const so = ok(createSalesOrder({ customerId: f.cashCustomer.id, lines: [{ skuId: f.cement.id, unit: 'bag', qty: 10 }] }));
+    expect(errorOf(createDeliveryChallan(so.id, [{ lineId: so.lines[0]!.id, qty: 2.5 }], DISPATCH))).toBe('invalid_lines');
+    expect(ok(createDeliveryChallan(so.id, [{ lineId: so.lines[0]!.id, qty: 3 }], DISPATCH)).lines[0]!.qty).toBe(3);
   });
 });
 

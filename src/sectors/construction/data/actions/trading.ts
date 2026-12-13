@@ -811,9 +811,9 @@ export function createDeliveryChallan(
     seen.add(input.lineId);
     const qty = roundQty(input.qty);
     if (qty <= 0) return err('invalid_lines');
+    if (qty > roundQty(line.qty - line.deliveredQty) + 1e-6) return err('exceeds_ordered');
     // Counted units leave the yard whole (no half pallet on a challan).
     if (isWholeUnit(line.unit) && !Number.isInteger(qty)) return err('invalid_lines');
-    if (qty > roundQty(line.qty - line.deliveredQty) + 1e-6) return err('exceeds_ordered');
     const baseQty = roundQty(qty * line.factor);
     addNeed(needs, line.skuId, baseQty);
     picked.push({ line, qty, baseQty });
