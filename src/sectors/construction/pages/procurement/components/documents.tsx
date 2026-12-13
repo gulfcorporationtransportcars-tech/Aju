@@ -9,7 +9,8 @@ import { findUser } from '@/core/auth';
 import { COMPANY, HQ_BRANCH_ID, getBranch } from '@/core/company';
 import { arabicDays, formatDate, formatNumber } from '@/core/date';
 import { common } from '@/core/i18n/common';
-import { formatAmount, type DocumentTotals } from '@/core/money';
+import { formatAmount, percentOf, type DocumentTotals } from '@/core/money';
+import { getVatConfig } from '@/core/settings';
 import { Bi, DocTable, DocTotals, DocumentSheet, type BiText, type DocKeyValue, type DocTableColumn } from '@/core/print';
 import type { Baisa, ISODate } from '@/core/types';
 import {
@@ -121,11 +122,14 @@ function warehouseLines(): ReactNode[] {
 }
 
 /**
- * Totals of a purchase document in the shape the print kit takes. The documents store their net, input VAT and
- * total; the rate is the one the VAT was charged at (0 when the supplier is not VAT-registered).
+ * Totals of a purchase document in the shape the print kit takes: its net, input VAT and total, and the rate
+ * stored on it when it was created (0 for a supplier that is not VAT-registered). A document saved before the
+ * rate was stored takes the configured rate when that reproduces its VAT to the baisa, else the company rate
+ * that does — never a rate worked out from rounded amounts.
  */
-function purchaseDocTotals(net: Baisa, vat: Baisa, total: Baisa): DocumentTotals {
-  const ratePct = net > 0 && vat > 0 ? Number(((vat * 100) / net).toFixed(1)) : 0;
+function purchaseDocTotals(doc: { vatRatePct?: number }, net: Baisa, vat: Baisa, total: Baisa): DocumentTotals {
+  const candidates = [getVatConfig().ratePct, COMPANY.defaultVatPct];
+  const ratePct = doc.vatRatePct ?? (vat === 0 ? 0 : (candidates.find((rate) => rate > 0 && percentOf(net, rate) === vat) ?? getVatConfig().ratePct));
   return { subtotal: net, discount: 0, taxable: net, exempt: 0, vat, total, ratePct };
 }
 
@@ -193,7 +197,7 @@ export function PurchaseOrderDocument({ order, supplier }: { order: PurchaseOrde
         { heading: LABELS.supplier, lines: supplierLines(supplier) },
         { heading: LABELS.deliverTo, lines: warehouseLines() },
       ]}
-      totals={<DocTotals totals={purchaseDocTotals(order.subtotal, order.vat, order.total)} />}
+      totals={<DocTotals totals={purchaseDocTotals(order, order.subtotal, order.vat, order.total)} />}
       amountInWords={order.total}
       notes={
         <>
@@ -247,7 +251,7 @@ export function GrnDocument({
         { heading: LABELS.supplier, lines: supplierLines(supplier) },
         { heading: LABELS.receivedAt, lines: warehouseLines().slice(0, 3) },
       ]}
-      totals={<DocTotals totals={purchaseDocTotals(grn.net, grn.vat, grn.total)} />}
+      totals={<DocTotals totals={purchaseDocTotals(grn, grn.net, grn.vat, grn.total)} />}
       amountInWords={grn.total}
       notes={
         grn.notes

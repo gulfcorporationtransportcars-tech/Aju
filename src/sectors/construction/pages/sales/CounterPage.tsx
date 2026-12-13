@@ -4,7 +4,7 @@
  * per line, optional customer (wholesale accounts get wholesale prices), totals with VAT, cash with change or
  * card, then one tap issues the paid tax invoice, deducts stock and opens its print preview.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CircleCheck,
@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useHasRole } from '@/core/auth';
 import { todayISO } from '@/core/date';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -47,21 +48,25 @@ import {
   cn,
   matchesSearch,
   useToast,
+  useTouchUi,
   type Column,
 } from '@/core/ui';
 import {
+  CAN,
   SKU_CATEGORIES,
   counterSale,
   errorMessage,
   findSkuByBarcode,
   paymentMethodLabels,
   previewSale,
+  qtyDecimalsFor,
   roundQty,
   skuCategoryLabels,
   todaySales,
   unitLabels,
   unitsOf,
   useConstruction,
+  type CreditApproval,
   type SalePreviewLine,
   type SalesInvoice,
   type Sku,
@@ -69,6 +74,7 @@ import {
   type Unit,
 } from '@/sectors/construction/data';
 import { TierBadge } from './components/badges';
+import { DiscountApprovalDialog } from './components/DiscountApprovalDialog';
 import { CounterReceipt, InvoiceDocument } from './components/documents';
 import { TotalsBlock } from './components/LineEditor';
 import { cashSuggestions, indexById, lineForSku, listPrice, previewByKey, qtyText, repriceLines, toLineInputs, type LineDraft } from './lib';
@@ -124,8 +130,8 @@ const t = defineMessages({
   time: { en: 'Time', ar: 'الوقت' },
   buyer: { en: 'Buyer', ar: 'المشتري' },
   void: { en: 'Void', ar: 'ملغاة' },
-  reprintA4: { en: 'Print A4 invoice {number}', ar: 'طباعة الفاتورة A4 رقم {number}' },
-  reprintReceipt: { en: 'Print 80 mm receipt {number}', ar: 'طباعة إيصال 80 مم رقم {number}' },
+  tenderUnreadable: { en: 'Enter the cash received as an amount, for example 20 or 20.500.', ar: 'أدخل المبلغ المستلم رقماً، مثل 20 أو 20.500.' },
+  shortcuts: { en: 'Keyboard: F9 completes the sale, F8 goes to the cash received.', ar: 'لوحة المفاتيح: F9 لإتمام البيع، وF8 للانتقال إلى المبلغ المستلم.' },
   toCart: { en: 'Go to cart', ar: 'الذهاب إلى السلة' },
   itemsInCart: { en: 'Lines in cart: {n}', ar: 'بنود السلة: {n}' },
 });
@@ -140,7 +146,10 @@ export default function CounterPage() {
   const toast = useToast();
   const vat = useVat();
   const data = useConstruction();
+  const isManager = useHasRole(CAN.manageSales);
   useDocumentTitle(tr(t.title));
+  // A till: the kit's dialogs, labels, badges and alerts grow to the touch floor.
+  useTouchUi();
 
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
@@ -149,12 +158,15 @@ export default function CounterPage() {
   const [buyerName, setBuyerName] = useState('');
   const [method, setMethod] = useState<Method>('cash');
   const [tendered, setTendered] = useState<Baisa | null>(null);
+  const [tenderUnreadable, setTenderUnreadable] = useState(false);
   const [reference, setReference] = useState('');
+  const [approving, setApproving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSaleId, setLastSaleId] = useState<string | null>(null);
   const [print, setPrint] = useState<{ invoiceId: string; paper: 'a4' | 'receipt80' } | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const scanRef = useRef<HTMLInputElement>(null);
+  const tenderRef = useRef<HTMLDivElement>(null);
 
   const skuById = useMemo(() => indexById(data.skus), [data.skus]);
   const customers = useMemo(() => indexById(data.customers), [data.customers]);
@@ -233,16 +245,20 @@ export default function CounterPage() {
     setBuyerName('');
     setMethod('cash');
     setTendered(null);
+    setTenderUnreadable(false);
     setReference('');
     setError(null);
   };
 
   const tenderShort = method === 'cash' && tendered !== null && tendered < total;
+  const tenderBad = method === 'cash' && tenderUnreadable;
   const blocked = preview.customerError ?? preview.lineError ?? preview.stockError;
-  const canComplete = lines.length > 0 && !blocked && !tenderShort;
+  const canComplete = lines.length > 0 && !blocked && !tenderShort && !tenderBad;
+  // Beyond what a sales officer may give: the manager types a PIN (a signed-in manager is the approver).
+  const needsPin = preview.discount.needsApproval && !isManager;
 
-  const complete = () => {
-    if (!canComplete) return;
+  /** Ring up the sale; returns the store's error code, or `null` when it went through. */
+  const sell = (approval?: CreditApproval): string | null => {
     const result = counterSale({
       ...(customerId ? { customerId } : {}),
       ...(!customerId && buyerName.trim() ? { buyerName: buyerName.trim() } : {}),
@@ -252,16 +268,45 @@ export default function CounterPage() {
         ...(method !== 'cash' && reference.trim() ? { reference: reference.trim() } : {}),
         ...(method === 'cash' && tendered !== null ? { tendered } : {}),
       },
+      ...(approval ? { approval } : {}),
     });
-    if (!result.ok) {
-      setError(tr(errorMessage(result.error)));
-      return;
-    }
+    if (!result.ok) return result.error;
     toast.success(tr(t.completed, { number: result.value.number }));
     resetSale();
+    setApproving(false);
     setLastSaleId(result.value.id);
     setPrint({ invoiceId: result.value.id, paper: 'a4' });
+    return null;
   };
+
+  const complete = () => {
+    if (!canComplete) return;
+    if (needsPin) {
+      setApproving(true);
+      return;
+    }
+    const code = sell();
+    if (code === 'discount_approval_required') setApproving(true);
+    else if (code) setError(tr(errorMessage(code)));
+  };
+
+  // Keyboard at the till: F9 (or Ctrl+Enter) completes the sale, F8 jumps to the cash received.
+  const completeRef = useRef(complete);
+  completeRef.current = complete;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
+      if (event.key === 'F9' || ((event.ctrlKey || event.metaKey) && event.key === 'Enter')) {
+        event.preventDefault();
+        completeRef.current();
+      } else if (event.key === 'F8') {
+        event.preventDefault();
+        tenderRef.current?.querySelector<HTMLInputElement>('input')?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const today = todayISO();
   const todays = useMemo(
@@ -288,10 +333,10 @@ export default function CounterPage() {
       ),
     },
     { key: 'time', hideBelowWidth: 640, header: tr(t.time), cell: (invoice) => <span className="num">{time(invoice.issuedAt)}</span> },
-    { key: 'buyer', header: tr(t.buyer), cell: (invoice) => <span className="block max-w-40 truncate" dir="auto">{buyerOf(invoice)}</span>, hideBelow: 'sm' },
+    { key: 'buyer', hideBelowWidth: 768, header: tr(t.buyer), cell: (invoice) => <span className="block max-w-40 truncate" dir="auto">{buyerOf(invoice)}</span> },
     {
       key: 'method',
-      hideBelowWidth: 640,
+      hideBelowWidth: 896,
       header: tr(common.paymentMethod),
       cell: (invoice) =>
         invoice.status === 'void' ? (
@@ -301,23 +346,25 @@ export default function CounterPage() {
         ) : (
           tr(paymentMethodLabels[invoice.payments[0]?.method ?? 'cash'])
         ),
-      hideBelow: 'md',
     },
     {
       key: 'total',
       header: tr(m.totalOmr),
       align: 'end',
       cell: (invoice) => <Money value={invoice.totals.total} plain className={invoice.status === 'void' ? 'text-ink-3 line-through' : 'font-medium'} />,
-      footer: <Money value={todays.reduce((sum, invoice) => sum + (invoice.status === 'void' ? 0 : invoice.totals.total), 0)} plain />,
+      footer: (shown) => <Money value={shown.reduce((sum, invoice) => sum + (invoice.status === 'void' ? 0 : invoice.totals.total), 0)} plain />,
     },
     {
       key: 'print',
       header: tr(common.print),
       cell: (invoice) => (
-        <div className="flex gap-1">
-          <IconButton icon={Printer} size="sm" label={tr(t.reprintA4, { number: invoice.number })} onClick={() => setPrint({ invoiceId: invoice.id, paper: 'a4' })} />
-          <IconButton icon={ReceiptText} size="sm" label={tr(t.reprintReceipt, { number: invoice.number })} onClick={() => setPrint({ invoiceId: invoice.id, paper: 'receipt80' })} />
-        </div>
+        <IconButton
+          icon={Printer}
+          size="lg"
+          className="touch-ui:size-12"
+          label={tr(m.printInvoiceNo, { number: invoice.number })}
+          onClick={() => setPrint({ invoiceId: invoice.id, paper: 'a4' })}
+        />
       ),
     },
   ];
@@ -466,14 +513,11 @@ export default function CounterPage() {
                     ) : null}
                   </p>
                 </div>
-                <IconButton icon={X} size="sm" label={tr(t.dismiss)} onClick={() => setLastSaleId(null)} />
+                <IconButton icon={X} size="lg" className="touch-ui:size-12 -mt-1.5 -me-1.5" label={tr(t.dismiss)} onClick={() => setLastSaleId(null)} />
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button size="lg" icon={Printer} onClick={() => setPrint({ invoiceId: lastSale.id, paper: 'a4' })} data-testid="last-sale-a4">
-                  {tr(m.printA4)}
-                </Button>
-                <Button size="lg" icon={ReceiptText} onClick={() => setPrint({ invoiceId: lastSale.id, paper: 'receipt80' })} data-testid="last-sale-receipt">
-                  {tr(m.printReceipt)}
+                <Button size="lg" className="touch-ui:h-12" icon={Printer} onClick={() => setPrint({ invoiceId: lastSale.id, paper: 'a4' })} data-testid="last-sale-print">
+                  {tr(m.print)}
                 </Button>
               </div>
             </div>
@@ -483,7 +527,7 @@ export default function CounterPage() {
             title={tr(t.cart)}
             actions={
               lines.length > 0 ? (
-                <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setConfirmClear(true)} data-testid="clear-cart">
+                <Button size="lg" variant="ghost" className="touch-ui:h-12" icon={Trash2} onClick={() => setConfirmClear(true)} data-testid="clear-cart">
                   {tr(t.clearCart)}
                 </Button>
               ) : undefined
@@ -557,15 +601,28 @@ export default function CounterPage() {
                     />
                     {method === 'cash' ? (
                       <>
-                        <Field label={tr(t.tendered)} hint={tenderShort ? undefined : tr(t.tenderedHint)} error={tenderShort ? tr(errorMessage('insufficient_tender')) : undefined}>
-                          <MoneyInput value={tendered} onChange={setTendered} inputSize="lg" name="tendered" />
-                        </Field>
+                        <div ref={tenderRef}>
+                          <Field
+                            label={tr(t.tendered)}
+                            hint={tenderShort || tenderBad ? undefined : tr(t.tenderedHint)}
+                            error={tenderBad ? tr(t.tenderUnreadable) : tenderShort ? tr(errorMessage('insufficient_tender')) : undefined}
+                          >
+                            <MoneyInput
+                              value={tendered}
+                              onChange={setTendered}
+                              onUnreadableChange={setTenderUnreadable}
+                              inputSize="touch"
+                              name="tendered"
+                              aria-keyshortcuts="F8"
+                            />
+                          </Field>
+                        </div>
                         <div className="flex flex-wrap gap-2">
-                          <Button size="lg" onClick={() => setTendered(total)}>
+                          <Button size="lg" className="touch-ui:h-12" onClick={() => setTendered(total)}>
                             {tr(t.exact)}
                           </Button>
                           {cashSuggestions(total).map((value) => (
-                            <Button key={value} size="lg" onClick={() => setTendered(value)}>
+                            <Button key={value} size="lg" className="touch-ui:h-12" onClick={() => setTendered(value)}>
                               <span className="num">{money(value)}</span>
                             </Button>
                           ))}
@@ -591,14 +648,29 @@ export default function CounterPage() {
             {lines.length > 0 ? (
               <div className="flex flex-col gap-3 border-t border-line p-4">
                 {preview.stockError ? <Alert tone="bad">{tr(errorMessage(preview.stockError))}</Alert> : null}
+                {preview.discount.needsApproval ? (
+                  <Alert tone={isManager ? 'info' : 'warn'} data-testid="discount-needs-approval">
+                    {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
+                  </Alert>
+                ) : null}
                 {error ? <Alert tone="bad">{error}</Alert> : null}
                 <p className="flex items-baseline justify-between gap-3">
                   <span className="text-sm font-medium text-ink-2">{tr(preview.totals.ratePct > 0 ? common.totalInclVat : common.total)}</span>
                   <Money value={total} strong className="text-xl" />
                 </p>
-                <Button variant="primary" size="touch" block icon={CircleCheck} disabled={!canComplete} onClick={complete} data-testid="complete-sale">
+                <Button
+                  variant="primary"
+                  size="touch"
+                  block
+                  icon={CircleCheck}
+                  disabled={!canComplete}
+                  onClick={complete}
+                  aria-keyshortcuts="F9 Control+Enter"
+                  data-testid="complete-sale"
+                >
                   {tr(t.complete)}
                 </Button>
+                <p className="hidden text-center text-xs text-ink-2 touch-ui:text-[13px] lg:block">{tr(t.shortcuts)}</p>
               </div>
             ) : null}
           </Panel>
@@ -641,6 +713,18 @@ export default function CounterPage() {
           paper={print.paper}
           title={tr(print.paper === 'a4' ? m.invoiceNo : m.receiptNo, { number: printInvoice.number })}
           fileName={print.paper === 'a4' ? printInvoice.number : `${printInvoice.number}-receipt`}
+          toolbar={
+            <SegmentedControl
+              size="md"
+              label={tr(m.paperChoice)}
+              value={print.paper}
+              onChange={(paper) => setPrint({ invoiceId: printInvoice.id, paper })}
+              options={[
+                { value: 'a4', label: tr(m.paperA4), testId: 'paper-a4' },
+                { value: 'receipt80', label: tr(m.paper80), testId: 'paper-80' },
+              ]}
+            />
+          }
         >
           {print.paper === 'a4' ? (
             <InvoiceDocument invoice={printInvoice} customer={customers.get(printInvoice.customerId)} />
@@ -649,6 +733,13 @@ export default function CounterPage() {
           )}
         </PrintPreview>
       ) : null}
+
+      <DiscountApprovalDialog
+        open={approving}
+        onClose={() => setApproving(false)}
+        check={preview.discount}
+        onApprove={(approval) => sell(approval)}
+      />
     </>
   );
 }
@@ -691,14 +782,14 @@ function CartLine({ line, sku, row, price, onChange, onUnit, onRemove }: CartLin
             ) : null}
           </p>
         </div>
-        <IconButton icon={Trash2} label={`${tr(m.removeLine)}: ${name}`} onClick={onRemove} />
+        <IconButton icon={Trash2} size="lg" className="-mt-1 -me-1 touch-ui:size-12" label={`${tr(m.removeLine)}: ${name}`} onClick={onRemove} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {units.length > 1 ? (
           <Select
             className="w-28"
-            inputSize="lg"
+            inputSize="touch"
             value={unit}
             onChange={(value) => onUnit(value as Unit)}
             aria-label={`${tr(common.unit)}: ${name}`}
@@ -708,31 +799,31 @@ function CartLine({ line, sku, row, price, onChange, onUnit, onRemove }: CartLin
         <div className="flex items-center gap-1">
           <IconButton
             icon={Minus}
-            size="lg"
+            size="touch"
             variant="secondary"
             label={`${tr(t.decrease)}: ${name}`}
             disabled={qty <= 1}
             onClick={() => onChange({ qty: roundQty(Math.max(1, qty - 1)) })}
           />
           <NumberInput
-            className="w-20"
-            inputSize="lg"
+            className="w-24"
+            inputSize="touch"
             value={line.qty}
             onChange={(value) => onChange({ qty: value })}
             min={0}
-            decimals={3}
-            invalid={invalidQty || short}
+            decimals={qtyDecimalsFor(unit)}
+            invalid={invalidQty || short || Boolean(row?.error)}
             aria-label={`${tr(common.quantity)}: ${name}`}
           />
-          <IconButton icon={Plus} size="lg" variant="secondary" label={`${tr(t.increase)}: ${name}`} onClick={() => onChange({ qty: roundQty(qty + 1) })} />
+          <IconButton icon={Plus} size="touch" variant="secondary" label={`${tr(t.increase)}: ${name}`} onClick={() => onChange({ qty: roundQty(qty + 1) })} />
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-[13px] text-ink-2">{tr(common.discount)}</span>
         <NumberInput
-          className="w-24"
-          inputSize="lg"
+          className="w-28"
+          inputSize="touch"
           value={line.discountPct}
           onChange={(discountPct) => onChange({ discountPct })}
           min={0}

@@ -12,7 +12,6 @@ import {
   useContext,
   useEffect,
   useId,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,7 +21,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
-import { Check, ChevronDown, CircleAlert, Minus, Plus, Search, X, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, CircleAlert, Minus, Plus, Search, X, type LucideIcon } from 'lucide-react';
 import { defineMessages, useI18n } from '../i18n';
 import { common } from '../i18n/common';
 import { formatAmount, parseOMR } from '../money';
@@ -36,6 +35,8 @@ const m = defineMessages({
   decrease: { en: 'Decrease', ar: 'إنقاص' },
   increase: { en: 'Increase', ar: 'زيادة' },
   datePart: { en: 'date', ar: 'التاريخ' },
+  datePlaceholder: { en: 'dd/mm/yyyy', ar: 'يوم\u200E/\u200Eشهر\u200E/\u200Eسنة' },
+  openCalendar: { en: 'Choose from the calendar', ar: 'اختر من التقويم' },
   timePart: { en: 'time', ar: 'الوقت' },
 });
 
@@ -935,42 +936,139 @@ export interface DateInputProps {
   name?: string;
 }
 
-/**
- * Chromium lays a date field out in the direction of the browser's own language, whatever
- * the page says. In the Arabic interface on an English browser that leaves the date at the
- * wrong edge of the box, so the field is mirrored by hand: date at the inline start,
- * calendar button at the inline end, like every other control.
- */
-const MIRRORED_DATE =
-  '[&::-webkit-datetime-edit]:[direction:rtl] ' +
-  '[&::-webkit-datetime-edit-fields-wrapper]:[direction:ltr] [&::-webkit-datetime-edit-fields-wrapper]:[unicode-bidi:isolate] ' +
-  '[&::-webkit-calendar-picker-indicator]:order-first [&::-webkit-calendar-picker-indicator]:m-0';
+/** `"2026-12-13"` → `"13/12/2026"`: day, month, year, the order used in Oman, in both languages. */
+export function formatDayMonthYear(value: ISODate | ''): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+}
 
-/** Native date picker. The value is an Oman-local `YYYY-MM-DD` string, or `''`. */
+/**
+ * A typed date to `YYYY-MM-DD`, or `null` when it is not a real date. Day first, as written in Oman:
+ * `13/12/2026`, `13-12-2026`, `13.12.26`, `13122026`, Arabic-Indic digits; an ISO `2026-12-13` too.
+ */
+export function parseDateText(text: string): ISODate | null {
+  const plain = toPlainNumberText(text).trim();
+  let year: number;
+  let month: number;
+  let day: number;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(plain);
+  const dmy = /^(\d{1,2})[/.\-\s](\d{1,2})[/.\-\s](\d{2}|\d{4})$/.exec(plain);
+  const packed = /^(\d{2})(\d{2})(\d{4})$/.exec(plain);
+  if (iso) [year, month, day] = [Number(iso[1]), Number(iso[2]), Number(iso[3])];
+  else if (dmy) [day, month, year] = [Number(dmy[1]), Number(dmy[2]), Number(dmy[3])];
+  else if (packed) [day, month, year] = [Number(packed[1]), Number(packed[2]), Number(packed[3])];
+  else return null;
+  if (year < 100) year += 2000;
+  if (month < 1 || month > 12 || day < 1) return null;
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day > daysInMonth) return null;
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+/**
+ * Date field written day / month / year in both languages (browsers' own date fields follow the
+ * browser's language, so an English browser would show month / day / year). Typed, with Arabic-Indic
+ * digits accepted, or picked from the browser's calendar with the button at the end. The value is
+ * an Oman-local `YYYY-MM-DD` string, or `''`; a date outside `min`..`max` is marked invalid.
+ */
 export function DateInput({ value, onChange, min, max, disabled, invalid, id, className, 'aria-label': ariaLabel, inputSize = 'md', name }: DateInputProps) {
-  const { isRTL } = useI18n();
-  const input = useRef<HTMLInputElement>(null);
-  const [mirrored, setMirrored] = useState(false);
-  useLayoutEffect(() => {
-    const element = input.current;
-    setMirrored(isRTL && element !== null && getComputedStyle(element).direction === 'ltr');
-  }, [isRTL]);
+  const { tr } = useI18n();
+  const picker = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState(() => formatDayMonthYear(value));
+  const [unreadable, setUnreadable] = useState(false);
+  const emitted = useRef(value);
+  useEffect(() => {
+    if (value === emitted.current) return;
+    // Changed by the parent (reset, prefill) rather than by typing.
+    emitted.current = value;
+    setDraft(formatDayMonthYear(value));
+    setUnreadable(false);
+  }, [value]);
+  const emit = (next: ISODate | '') => {
+    emitted.current = next;
+    if (next !== value) onChange(next);
+  };
+  const type = (text: string) => {
+    setDraft(text);
+    if (text.trim() === '') {
+      setUnreadable(false);
+      emit('');
+      return;
+    }
+    const parsed = parseDateText(text);
+    setUnreadable(parsed === null);
+    emit(parsed ?? '');
+  };
+  const pick = (next: string) => {
+    setDraft(formatDayMonthYear(next));
+    setUnreadable(false);
+    emit(next);
+  };
+  const openCalendar = () => {
+    const element = picker.current;
+    if (!element || disabled) return;
+    try {
+      element.showPicker();
+    } catch {
+      element.focus();
+      element.click();
+    }
+  };
+  const outOfRange = value !== '' && ((min !== undefined && value < min) || (max !== undefined && value > max));
   return (
     <Input
-      ref={input}
-      type="date"
       id={id}
       name={name}
-      value={value}
-      min={min}
-      max={max}
-      onChange={(event) => onChange(event.target.value)}
+      value={draft}
+      onChange={(event) => type(event.target.value)}
+      onBlur={() => {
+        const parsed = parseDateText(draft);
+        if (parsed) setDraft(formatDayMonthYear(parsed));
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowDown' && event.altKey) {
+          event.preventDefault();
+          openCalendar();
+        }
+      }}
+      inputMode="numeric"
+      autoComplete="off"
+      placeholder={tr(m.datePlaceholder)}
+      ltr
+      maxLength={10}
       disabled={disabled}
-      invalid={invalid}
+      invalid={invalid || unreadable || outOfRange}
       aria-label={ariaLabel}
       inputSize={inputSize}
       className={className}
-      inputClassName={cn('tabular', value === '' && 'text-ink-3', mirrored && MIRRORED_DATE)}
+      inputClassName="tabular"
+      trailing={
+        <span className="relative -me-1.5 inline-flex">
+          <button
+            type="button"
+            onClick={openCalendar}
+            disabled={disabled}
+            aria-label={tr(m.openCalendar)}
+            title={tr(m.openCalendar)}
+            className="grid size-7 place-items-center rounded text-ink-2 hover:bg-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 touch-ui:size-11"
+          >
+            <CalendarDays className="size-4 touch-ui:size-5" aria-hidden="true" />
+          </button>
+          {/* The browser's calendar, opened by the button; it never takes focus or space of its own. */}
+          <input
+            ref={picker}
+            type="date"
+            tabIndex={-1}
+            aria-hidden="true"
+            value={value}
+            min={min}
+            max={max}
+            disabled={disabled}
+            onChange={(event) => pick(event.target.value)}
+            className="pointer-events-none absolute end-0 bottom-0 size-px opacity-0"
+          />
+        </span>
+      }
     />
   );
 }

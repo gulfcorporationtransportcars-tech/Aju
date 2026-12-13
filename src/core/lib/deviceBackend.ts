@@ -107,7 +107,7 @@ export interface DeviceBackend {
  * it — also when it is not an `Error` of this realm (a `DOMException` made by
  * a test environment's DOM, or by another frame, fails `instanceof Error`).
  */
-export function failure(error: unknown, fallback: string): Error {
+function failure(error: unknown, fallback: string): Error {
   if (error instanceof Error) return error;
   if (typeof error === 'object' && error !== null && typeof (error as { name?: unknown }).name === 'string') {
     const { name, message } = error as { name: string; message?: unknown };

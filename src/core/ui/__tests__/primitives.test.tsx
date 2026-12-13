@@ -30,6 +30,8 @@ import {
   Switch,
   Textarea,
   TimeInput,
+  formatDayMonthYear,
+  parseDateText,
   parseTimeText,
   toPlainNumberText,
 } from '../form';
@@ -295,7 +297,7 @@ describe('Field', () => {
     expect(screen.getByLabelText('Vehicle type')).toHaveAccessibleDescription('Choose a type');
     expect(screen.getByLabelText('Price')).toHaveAccessibleDescription('OMR Enter the price');
     expect(screen.getByLabelText('Odometer')).not.toHaveAttribute('aria-invalid');
-    expect(screen.getByLabelText('Due date')).toHaveAttribute('type', 'date');
+    expect(screen.getByLabelText('Due date')).toHaveAttribute('inputmode', 'numeric');
     expect(screen.getByLabelText('Due date')).toHaveAttribute('aria-invalid', 'true');
   });
 
@@ -715,13 +717,59 @@ describe('other controls', () => {
     expect(boxes[0]).not.toHaveAttribute('aria-invalid');
   });
 
-  it('DateInput reports ISO dates', () => {
-    const onChange = vi.fn();
-    render(<DateInput aria-label="Due date" value="" onChange={onChange} min="2026-01-01" />);
+  it('DateInput is written day/month/year, reports ISO dates and flags a date out of range', async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    function Harness() {
+      const [value, setValue] = useState<string>('2026-12-13');
+      return (
+        <DateInput
+          aria-label="Due date"
+          value={value}
+          min="2026-01-01"
+          onChange={(next) => {
+            seen.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    render(<Harness />);
     const input = screen.getByLabelText('Due date');
-    fireEvent.change(input, { target: { value: '2026-12-31' } });
-    expect(onChange).toHaveBeenCalledWith('2026-12-31');
-    expect(input).toHaveAttribute('min', '2026-01-01');
+    expect(input).toHaveValue('13/12/2026');
+    await user.clear(input);
+    await user.type(input, '31/12/2026');
+    expect(seen[seen.length - 1]).toBe('2026-12-31');
+    await user.clear(input);
+    await user.type(input, '١٥-٠١-٢٧');
+    expect(seen[seen.length - 1]).toBe('2027-01-15');
+    await user.tab();
+    expect(input).toHaveValue('15/01/2027');
+    await user.clear(input);
+    await user.type(input, '31/02/2026');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(seen[seen.length - 1]).toBe('');
+    await user.clear(input);
+    await user.type(input, '2025-06-01');
+    expect(seen[seen.length - 1]).toBe('2025-06-01');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    // The browser's calendar sits behind the button and reports through the same value.
+    const picker = document.querySelector('input[type="date"]') as HTMLInputElement;
+    expect(picker).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.change(picker, { target: { value: '2026-03-05' } });
+    expect(seen[seen.length - 1]).toBe('2026-03-05');
+    expect(input).toHaveValue('05/03/2026');
+    expect(screen.getByRole('button', { name: 'Choose from the calendar' })).toBeInTheDocument();
+  });
+
+  it('parseDateText reads day first, and ISO', () => {
+    expect(parseDateText('13/12/2026')).toBe('2026-12-13');
+    expect(parseDateText('1.2.26')).toBe('2026-02-01');
+    expect(parseDateText('13122026')).toBe('2026-12-13');
+    expect(parseDateText('2026-12-13')).toBe('2026-12-13');
+    expect(parseDateText('29/02/2027')).toBeNull();
+    expect(parseDateText('12/13/2026')).toBeNull();
+    expect(formatDayMonthYear('2026-01-05')).toBe('05/01/2026');
   });
 });
 
@@ -1241,7 +1289,8 @@ describe('DateTimeInput inside a Field and toasts with document numbers', () => 
         <DateTimeInput label="Pickup" value="" onChange={() => {}} />
       </Field>,
     );
-    const ids = Array.from(container.querySelectorAll('input')).map((input) => input.id);
+    // The two typed parts (the date part's calendar is a hidden helper without an id).
+    const ids = Array.from(container.querySelectorAll('input:not([type="date"])')).map((input) => input.id);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
     expect(screen.getByRole('group', { name: 'Pickup' })).toBeInTheDocument();

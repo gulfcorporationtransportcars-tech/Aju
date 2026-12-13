@@ -39,6 +39,7 @@ import {
   useConstruction,
   vocab,
   type SalesLine,
+  reasonText,
 } from '@/sectors/construction/data';
 import { AcceptQuotationDialog } from './components/AcceptQuotationDialog';
 import { QuotationBadge } from './components/badges';
@@ -210,7 +211,7 @@ export default function QuotationDetailPage() {
         {status === 'rejected' ? (
           <Alert tone="bad">
             {tr(t.rejectedNote)}
-            {quotation.rejectionReason ? <span dir="auto"> {quotation.rejectionReason}</span> : null}
+            {quotation.rejectionReason ? <span dir="auto"> {reasonText(quotation, 'rejectionReason', lang)}</span> : null}
           </Alert>
         ) : null}
 
@@ -268,7 +269,7 @@ export default function QuotationDetailPage() {
                         },
                       ]
                     : []),
-                  ...(quotation.rejectionReason ? [{ label: tr(t.reason), value: <span dir="auto">{quotation.rejectionReason}</span> }] : []),
+                  ...(quotation.rejectionReason ? [{ label: tr(t.reason), value: <span dir="auto">{reasonText(quotation, 'rejectionReason', lang)}</span> }] : []),
                 ]}
               />
             </Panel>

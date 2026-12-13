@@ -52,6 +52,7 @@ import {
   vocab,
   type Grn,
   type PurchaseOrderLine,
+  reasonText,
 } from '@/sectors/construction/data';
 import { BillStatusBadge, ItemCell, LateBadge, PoStatusBadge, Qty, SupplierName } from './components/bits';
 import { PurchaseOrderDocument } from './components/documents';
@@ -123,7 +124,7 @@ const TRAIL_TONE: Record<Tone, string> = {
 
 export default function PurchaseOrderPage() {
   const { id } = useParams();
-  const { tr, date, dateTime, num } = useI18n();
+  const { tr, date, dateTime, num, lang } = useI18n();
   const { path } = useWorkspace();
   const data = useConstruction();
   const { canPurchase, canApprove, canReceive, canPay } = usePermissions();
@@ -223,7 +224,7 @@ export default function PurchaseOrderPage() {
       tone: 'bad',
       title: tr(t.rejected, { name: userName(order.rejectedBy) }),
       when: dateTime(order.cancelledAt),
-      ...(order.rejectionReason ? { detail: order.rejectionReason } : {}),
+      ...(order.rejectionReason ? { detail: reasonText(order, 'rejectionReason', lang) } : {}),
     });
   } else if (status === 'cancelled') {
     trail.push({
@@ -406,7 +407,7 @@ export default function PurchaseOrderPage() {
 
         {status === 'rejected' ? (
           <Alert tone="bad" title={tr(t.rejectedTitle)}>
-            <bdi>{order.rejectionReason}</bdi>
+            <bdi>{reasonText(order, 'rejectionReason', lang)}</bdi>
           </Alert>
         ) : status === 'cancelled' ? (
           <Alert tone="info" icon={Ban} title={tr(t.cancelledTitle)}>

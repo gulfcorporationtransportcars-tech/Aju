@@ -91,10 +91,13 @@ const amountRow = (scope: Locator, label: string | RegExp) => scope.locator('dl 
 const codeIn = (code: string): RegExp => new RegExp(code.split('-').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('-[\u2060]?'));
 
 /** The day after an ISO date. */
-function nextDay(date: string): string {
-  const next = new Date(`${date}T00:00:00Z`);
+/** The day after a date as the date field shows it (13/12/2026), written back day/month/year. */
+function nextDay(shown: string): string {
+  const [day, month, year] = shown.split('/');
+  const next = new Date(`${year}-${month}-${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
-  return next.toISOString().slice(0, 10);
+  const iso = next.toISOString().slice(0, 10);
+  return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 }
 
 interface ShipmentOptions {
@@ -124,7 +127,9 @@ async function fillShipment(page: Page, shipment: ShipmentOptions): Promise<void
   // Pickup defaults to the next whole hour; the delivery is promised for the next evening whatever the clock says now.
   // Each is one date and 24-hour time control (Oman time), never the browser's own 12-hour time field.
   await expect(page.locator('input[type="time"]')).toHaveCount(0);
+  // Dates are written day/month/year in both languages, whatever language the browser itself uses.
   const pickup = await page.getByLabel('Pickup — date').inputValue();
+  expect(pickup).toMatch(/^\d{2}\/\d{2}\/\d{4}$/);
   await expect(page.getByLabel('Pickup — time')).toHaveValue(/^([01]\d|2[0-3]):00$/);
   await page.getByLabel('Promised delivery — date').fill(nextDay(pickup));
   await page.getByLabel('Promised delivery — time').fill('1800');

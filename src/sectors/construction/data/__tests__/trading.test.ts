@@ -33,6 +33,9 @@ import {
   updateCustomer,
   updateQuotation,
   voidInvoice,
+  DISCOUNT_APPROVAL_PCT,
+  isWholeUnit,
+  previewSale,
   type SalesOrder,
 } from '../index';
 import { as, auditCount, errorOf, fixture, lastAudit, ledger, ledgerFor, ok, resetAll, sku, type Fixture } from './helpers';
@@ -406,6 +409,64 @@ describe('credit-limit enforcement', () => {
     expect(errorOf(updateCustomer(WALK_IN_CUSTOMER_ID, { phone: '1' }))).toBe('walk_in_customer');
     as('mgr');
     expect(ok(updateCustomer(f.creditCustomer.id, { creditLimit: omr(9000), paymentTermsDays: 45 }))).toMatchObject({ creditLimit: omr(9000), paymentTermsDays: 45 });
+  });
+});
+
+describe('discount approval', () => {
+  const tenBags = (discountPct: number, unitPrice?: number) => ({
+    lines: [{ skuId: f.cement.id, unit: 'bag' as const, qty: 10, discountPct, ...(unitPrice !== undefined ? { unitPrice } : {}) }],
+  });
+
+  it('lets a sales officer give up to 5 % and refuses more, a price below cost or a free sale without a manager', () => {
+    const before = getConstruction();
+    const stock = sku(f.cement.id).stockQty;
+    expect(DISCOUNT_APPROVAL_PCT).toBe(5);
+    ok(counterSale({ ...tenBags(5), payment: { method: 'cash' } }));
+    expect(errorOf(counterSale({ ...tenBags(5.5), payment: { method: 'cash' } }))).toBe('discount_approval_required');
+    // 100 % at the counter: the case the audit found going through as a 0.000 tax invoice.
+    const after = getConstruction();
+    expect(errorOf(counterSale({ ...tenBags(100), payment: { method: 'cash' } }))).toBe('discount_approval_required');
+    // A unit price typed below the list price counts as a discount; below the average cost it always needs the manager.
+    expect(errorOf(counterSale({ ...tenBags(0, omr(1.36)), payment: { method: 'cash' } }))).toBe('discount_approval_required');
+    expect(errorOf(counterSale({ ...tenBags(0, omr(1.2)), payment: { method: 'cash' } }))).toBe('discount_approval_required');
+    expect(getConstruction()).toBe(after); // refusals change nothing
+    expect(sku(f.cement.id).stockQty).toBe(stock - 10);
+    expect(before).not.toBe(after);
+    // The same rule on quotations and orders, priced through the preview first.
+    const preview = previewSale(getConstruction(), { customerId: f.cashCustomer.id, ...tenBags(10) }, { vatEnabled: true, ratePct: 5 });
+    expect(preview.discount).toMatchObject({ maxDiscountPct: 10, belowCost: false, zeroTotal: false, needsApproval: true });
+    expect(previewSale(getConstruction(), { customerId: f.cashCustomer.id, ...tenBags(20) }, { vatEnabled: true, ratePct: 5 }).discount.belowCost).toBe(true);
+    expect(errorOf(createQuotation({ customerId: f.cashCustomer.id, validUntil: addDays(todayISO(), 7), ...tenBags(10) }))).toBe('discount_approval_required');
+    expect(errorOf(createSalesOrder({ customerId: f.cashCustomer.id, ...tenBags(10) }))).toBe('discount_approval_required');
+  });
+
+  it('takes a manager PIN at the counter (a wrong PIN is refused), records the approval and audits it', () => {
+    expect(errorOf(counterSale({ ...tenBags(100), approval: { managerPin: '0000' }, payment: { method: 'cash' } }))).toBe('discount_approval_required');
+    const free = ok(counterSale({ ...tenBags(100), approval: { managerPin: '4263' }, payment: { method: 'cash' } }));
+    expect(free.totals.total).toBe(0);
+    expect(free.discountApproval).toMatchObject({ approvedBy: 'CN-2001', maxDiscountPct: 100, zeroTotal: true, belowCost: true });
+    expect(lastAudit()).toMatchObject({ action: 'discount', entityId: free.number });
+    expect(lastAudit().summary_en).toContain('approved by CN-2001');
+    // A signed-in manager is the approver.
+    as('mgr');
+    const quotation = ok(createQuotation({ customerId: f.cashCustomer.id, validUntil: addDays(todayISO(), 7), ...tenBags(20) }));
+    expect(quotation.discountApproval).toMatchObject({ approvedBy: 'CN-2001', maxDiscountPct: 20 });
+    // The approval travels with the quoted prices: the sales officer can accept it without asking again.
+    as('sales');
+    const accepted = ok(acceptQuotation(quotation.id, {}));
+    expect(accepted.discountApproval).toMatchObject({ approvedBy: 'CN-2001' });
+    // Re-pricing the lines checks again.
+    const fresh = ok(createQuotation({ customerId: f.cashCustomer.id, validUntil: addDays(todayISO(), 7), ...tenBags(2) }));
+    expect(errorOf(updateQuotation(fresh.id, tenBags(30)))).toBe('discount_approval_required');
+    expect(ok(updateQuotation(fresh.id, tenBags(30), { managerPin: '4263' })).discountApproval).toMatchObject({ maxDiscountPct: 30 });
+  });
+
+  it('sells counted units whole: 3 bags, never 3.5 (measured units keep their decimals)', () => {
+    expect(errorOf(counterSale({ lines: [{ skuId: f.cement.id, unit: 'bag', qty: 3.5 }], payment: { method: 'cash' } }))).toBe('invalid_lines');
+    expect(errorOf(counterSale({ lines: [{ skuId: f.rebar.id, unit: 'bar', qty: 3.333 }], payment: { method: 'cash' } }))).toBe('invalid_lines');
+    expect(ok(counterSale({ lines: [{ skuId: f.rebar.id, unit: 'ton', qty: 0.5 }], payment: { method: 'cash' } })).lines[0]!.baseQty).toBe(46.875);
+    expect(ok(counterSale({ lines: [{ skuId: f.sand.id, unit: 'm3', qty: 1.25 }], payment: { method: 'cash' } })).lines[0]!.qty).toBe(1.25);
+    expect([isWholeUnit('bag'), isWholeUnit('pallet'), isWholeUnit('ton'), isWholeUnit('m3')]).toEqual([true, true, false, false]);
   });
 });
 

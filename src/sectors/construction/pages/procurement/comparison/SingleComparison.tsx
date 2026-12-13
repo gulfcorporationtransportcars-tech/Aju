@@ -509,7 +509,6 @@ export function SingleComparison() {
                 data={chartData}
                 series={series}
                 orientation="horizontal"
-                showValues
                 legend={false}
                 valueFormat={formatAxisOMR}
                 tooltipFormat={money}

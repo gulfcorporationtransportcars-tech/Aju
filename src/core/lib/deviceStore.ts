@@ -11,7 +11,9 @@
  *  - Reads come from the map. Writes update the map at once and are flushed
  *    write-behind: everything written in one tick lands in ONE transaction
  *    (a sector store, the ledger and the audit trail changed by one action are
- *    saved together or not at all).
+ *    saved together or not at all). When the page is hidden or unloaded,
+ *    what is not saved yet is put and committed in that same task — the page
+ *    may not live another (`flushOnHide`).
  *  - `settings`, `auth` and `numbering` stay in `localStorage`: they are small
  *    and are read before boot (language / theme) or must be shared
  *    synchronously between windows (document sequences).
@@ -132,6 +134,19 @@ export type DeviceMessage =
       revs?: Record<string, string>;
       values?: Record<string, string | null>;
       /** The revision each value was written on top of (`null`: none) — how a window tells whether its own write was included. */
+      parents?: Record<string, string | null>;
+    }
+  /**
+   * Sent while a page is being hidden or unloaded: these keys are on their way to the database, written without
+   * reading the revisions it holds, and the page may not live to say they were saved. A window takes a key whose
+   * revision is later than its own and saves it too (as from a hand-over copy); a window that holds a later revision
+   * of a key saves its own again (see `flushOnHide`). The fields are those of `changed`.
+   */
+  | {
+      type: 'saving';
+      keys: string[];
+      revs?: Record<string, string>;
+      values?: Record<string, string | null>;
       parents?: Record<string, string | null>;
     }
   /** A reset has begun: stop writing. */
@@ -431,6 +446,16 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
   const seenLocal = new Map<string, string | null>();
   let localFailed = false;
   const jobs = new Set<Promise<void>>();
+  /**
+   * Guarded writes on their way: each puts nothing until its read of the stored revisions has answered, a task later.
+   * `withdraw` aborts one that has not committed; `withdrawn` says its writes were handed to another write.
+   */
+  interface Flight {
+    batch: readonly DeviceWrite[];
+    withdraw: () => void;
+    withdrawn: boolean;
+  }
+  const flights = new Set<Flight>();
   const timers = new Set<() => void>();
   const listeners = new Set<(key: string) => void>();
   let flushScheduled = false;
@@ -443,6 +468,8 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
   let recovering: Promise<void> | null = null;
   /** Another window wiped the device while this one was still opening. */
   let resetWhileOpening = false;
+  /** Detached (tests): a save that settles now has no window to report to. */
+  let disposed = false;
 
   const later = (task: () => void, ms: number): (() => void) => {
     const cancel = deps.defer(() => {
@@ -757,19 +784,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       if (key === lostKey) continue;
       const write = ownWrites.get(key);
       if (!write || write.group !== lost.group || revs.get(key) !== write.rev || !inDatabase(key)) continue;
-      lastStamp = Math.max(deps.now(), lastStamp + 1);
-      const rev = withdrawalOf(write.rev, lastStamp);
-      if (!rev) continue;
-      ownWrites.delete(key);
-      const base = { rev: write.rev, value: warm.get(key) ?? null };
-      if (write.baseValue === null) warm.delete(key);
-      else warm.set(key, write.baseValue);
-      revs.set(key, rev);
-      // Back to what the key held before the action; a write another window made at the same count stays ahead.
-      parents.set(key, write.baseRev);
-      publish(key, rev, write.baseValue, base, write.baseRev);
-      pending.add(key);
-      reverted.push(key);
+      if (withdraw(key, write)) reverted.push(key);
     }
     if (reverted.length) scheduleFlush();
     const keys = [lostKey, ...reverted];
@@ -781,6 +796,26 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       }
     }
     return reverted;
+  }
+
+  /**
+   * Put `key` back to what it held before `write` (this window's latest write
+   * of it), as a revision that orders right after the write, and queue that.
+   */
+  function withdraw(key: string, write: OwnWrite): boolean {
+    lastStamp = Math.max(deps.now(), lastStamp + 1);
+    const rev = withdrawalOf(write.rev, lastStamp);
+    if (!rev) return false;
+    ownWrites.delete(key);
+    const base = { rev: write.rev, value: warm.get(key) ?? null };
+    if (write.baseValue === null) warm.delete(key);
+    else warm.set(key, write.baseValue);
+    revs.set(key, rev);
+    // Back to what the key held before the action; a write another window made at the same count stays ahead.
+    parents.set(key, write.baseRev);
+    publish(key, rev, write.baseValue, base, write.baseRev);
+    pending.add(key);
+    return true;
   }
 
   /**
@@ -885,28 +920,32 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     }, deps.retryMs);
   }
 
-  /** Hand everything queued to the database in one transaction. Starts synchronously; never rejects. */
-  function flushNow(): Promise<void> {
-    const target = backend;
-    if (!target || sealed || pending.size === 0) return Promise.resolve();
-    cancelRetry?.();
-    cancelRetry = null;
-    // What is written from here on belongs to the next tick (the next action).
-    tickGroup = null;
-    const batch: DeviceWrite[] = [];
-    for (const key of pending) {
-      const item: DeviceWrite = { key, value: warm.get(key) ?? null, rev: revs.get(key) ?? null };
-      if (parents.has(key)) item.parent = parents.get(key)!;
-      batch.push(item);
+  /** What memory holds for `key`, as a write for the database. */
+  function writeOf(key: string): DeviceWrite {
+    const item: DeviceWrite = { key, value: warm.get(key) ?? null, rev: revs.get(key) ?? null };
+    if (parents.has(key)) item.parent = parents.get(key)!;
+    return item;
+  }
+
+  /**
+   * Take `keys` off the queue and hand what memory holds for them to the database in one transaction — guarded,
+   * or `blind` (see {@link flushOnHide}). Starts synchronously; never rejects.
+   */
+  function send(target: DeviceBackend, keys: readonly string[], blind: boolean): Promise<void> {
+    const batch = keys.map(writeOf);
+    for (const key of keys) {
+      pending.delete(key);
       inFlight.set(key, (inFlight.get(key) ?? 0) + 1);
     }
-    pending.clear();
+    const controller = blind || typeof AbortController === 'undefined' ? null : new AbortController();
+    const flight: Flight | null = controller ? { batch, withdraw: () => controller.abort(), withdrawn: false } : null;
     let write: Promise<Array<[string, string]>>;
     try {
-      write = target.writeMany(batch);
+      write = target.writeMany(batch, blind ? { blind: true } : controller ? { signal: controller.signal } : undefined);
     } catch (error) {
       write = Promise.reject(error);
     }
+    if (flight) flights.add(flight);
     const job: Promise<void> = write
       .then(
         (skipped) => ({ saved: true, skipped, error: null as unknown }),
@@ -914,21 +953,162 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       )
       .then(({ saved, skipped, error }) => {
         jobs.delete(job);
+        if (flight) flights.delete(flight);
         for (const { key } of batch) {
           const holders = (inFlight.get(key) ?? 1) - 1;
           if (holders > 0) inFlight.set(key, holders);
           else inFlight.delete(key);
         }
-        if (sealed) return;
+        if (sealed || disposed) return;
         if (saved) {
           onFlushed(batch, new Map(skipped));
-        } else {
+        } else if (!flight?.withdrawn) {
           onFlushFailed(batch.map((item) => item.key));
           if (!isQuotaError(error)) recover();
         }
+        // A withdrawn write failed on purpose: its keys went out again with a write of their own.
       });
     jobs.add(job);
     return job;
+  }
+
+  /** Hand everything queued to the database in one guarded transaction. Starts synchronously; never rejects. */
+  function flushNow(): Promise<void> {
+    const target = backend;
+    if (!target || sealed || pending.size === 0) return Promise.resolve();
+    cancelRetry?.();
+    cancelRetry = null;
+    // What is written from here on belongs to the next tick (the next action).
+    tickGroup = null;
+    return send(target, Array.from(pending), false);
+  }
+
+  /**
+   * Whether this window holds the latest revision of `key` — as far as the
+   * revision stamps in `localStorage` tell, read synchronously: no other
+   * window has stamped a later one, and this window's write of it was not
+   * already out of date when it was made.
+   */
+  function holdsLatest(key: string): boolean {
+    const own = ownWrites.get(key);
+    if (own?.contested && own.rev === revs.get(key)) return false;
+    return !isNewerRevision(localGet(revisionKeyOf(key)), revs.get(key) ?? null);
+  }
+
+  /** `keys` by action — what one tick of this window wrote; a key that is not this window's latest write stands alone. */
+  function actionsOf(keys: Iterable<string>): string[][] {
+    const actions = new Map<Set<string> | string, string[]>();
+    for (const key of keys) {
+      const own = ownWrites.get(key);
+      const id = own && own.rev === revs.get(key) ? own.group : key;
+      const action = actions.get(id);
+      if (action) action.push(key);
+      else actions.set(id, [key]);
+    }
+    return Array.from(actions.values());
+  }
+
+  /**
+   * The page is being hidden or unloaded (`pagehide`; `visibilitychange` to
+   * hidden): whatever this window has not saved must be on its way to the
+   * database — committed — before this task ends. A guarded write puts nothing
+   * until its read of the stored revisions has answered, a task later, and a
+   * page that goes away in between (closed at once, or navigated away in the
+   * task that wrote) never commits it: measured in a browser, such a write
+   * almost never reached the disk, and only the hand-over copy kept it — when
+   * there was one. So, all in this task:
+   *
+   *  1. Take what the other windows have written, as before a user action
+   *     (`refresh`). A later revision of a key this window has an unsaved write
+   *     for is taken now; an action of this window that it overrides is taken
+   *     back whole and reported now, while the page can still say so.
+   *  2. An action with a write that was out of date when it was made
+   *     (`contested`: another window had stamped the same or a later revision
+   *     first, so that revision cannot carry this write) has lost, whatever its
+   *     value is — even when this window could not take it. It is taken back
+   *     whole now and reported: its keys go back to what they held before it.
+   *  3. Withdraw the guarded writes still waiting for their read. Such a
+   *     transaction needs a later task of this page, and it holds back every
+   *     write queued behind it: when the page goes, the browser aborts them all.
+   *     Their keys are written again below, with what memory holds now.
+   *  4. Write blind — put as it is, without reading the stored revisions, and
+   *     commit in this task — every action of which this window holds the
+   *     latest revision of every key. No later revision can be in the database:
+   *     a window stamps a revision before it saves it, a stamp only moves
+   *     forward, and this window has seen the stamps.
+   *  5. Another window has stamped a later revision of a key after this window
+   *     last looked, and its value could not be taken (its hand-over copy was
+   *     refused, or its tick is not over). This window's unsaved write of the
+   *     key must not go blind over it. Either that revision was built on this
+   *     write — the other window took it from the hand-over copy before it
+   *     acted: then it carries this write, and that window saves it as part of
+   *     its own, the rest of this window's action with it (it took the whole
+   *     tick). Or it was not — the two acted in the same instant: then this
+   *     write lost, and must be lost whole, never in part, and reported. Which
+   *     of the two, only the later revision's parent tells, and that is in the
+   *     database. So the whole action keeps the guarded write: the database
+   *     leaves out what is older than what it holds, and this window, told of
+   *     the later revision, takes the action back and says so. A page that goes
+   *     away first saves nothing of the action; the other window has it, or it
+   *     lost.
+   *  6. Announce the blind writes now, values included (`saving`), not after
+   *     they commit: the page may not live to. Another window takes a key that
+   *     is later than what it holds — the hand-over copy may have been refused —
+   *     and saves it too. And if two windows in two processes stamped the same
+   *     key in the same instant without seeing each other's stamp, a window that
+   *     holds a later revision than one written blind saves its own again, so
+   *     the database does not stay on the older one.
+   */
+  function flushOnHide(): Promise<void> {
+    const target = backend;
+    if (!target || sealed) return Promise.resolve();
+    const waiting = Array.from(flights).filter((flight) => !flight.withdrawn);
+    const contested = Array.from(ownWrites).filter(([key, own]) => own.contested && own.rev === revs.get(key) && inDatabase(key));
+    if (pending.size === 0 && waiting.length === 0 && contested.length === 0) return Promise.resolve();
+    // 1.
+    refresh();
+    // 2. (What `refresh` took is no longer this window's write.)
+    const lost: string[] = [];
+    for (const [key, own] of contested) {
+      if (ownWrites.get(key) !== own || own.rev !== revs.get(key)) continue;
+      if (withdraw(key, own)) lost.push(key, ...takeBack(own, key));
+    }
+    notify(lost);
+    // 3.
+    const unsaved = new Set(pending);
+    for (const flight of waiting) {
+      flight.withdrawn = true;
+      flight.withdraw();
+      for (const { key } of flight.batch) unsaved.add(key);
+    }
+    if (unsaved.size === 0) return Promise.resolve();
+    cancelRetry?.();
+    cancelRetry = null;
+    tickGroup = null;
+    // 4. and 5.
+    const blind: string[] = [];
+    const guarded: string[] = [];
+    for (const action of actionsOf(unsaved)) (action.every(holdsLatest) ? blind : guarded).push(...action);
+    const sent: Array<Promise<void>> = [];
+    if (blind.length) {
+      sent.push(send(target, blind, true));
+      // 6.
+      const sentRevs: Record<string, string> = {};
+      const values: Record<string, string | null> = {};
+      const sentParents: Record<string, string | null> = {};
+      for (const { key, value, rev, parent } of blind.map(writeOf)) {
+        values[key] = value;
+        if (rev !== null) sentRevs[key] = rev;
+        if (parent !== undefined) sentParents[key] = parent;
+      }
+      try {
+        channel?.post({ type: 'saving', keys: blind, revs: sentRevs, values, parents: sentParents });
+      } catch {
+        /* the hand-over copies, and the database, still have it */
+      }
+    }
+    if (guarded.length) sent.push(send(target, guarded, false));
+    return Promise.all(sent).then(() => undefined);
   }
 
   function onFlushed(batch: readonly DeviceWrite[], skipped: ReadonlyMap<string, string>): void {
@@ -1105,34 +1285,49 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       if (backend) restartAfterReset();
       // Still opening: what this window is loading may be what the other one has just wiped.
       else if (opening) resetWhileOpening = true;
-    } else if (message.type === 'changed' && Array.isArray(message.keys)) {
+    } else if ((message.type === 'changed' || message.type === 'saving') && Array.isArray(message.keys)) {
       remote = remote.then(() => applyChanged(message));
     }
   }
 
-  /** Another window saved these keys: take every one that is a later revision than this window holds. */
-  function applyChanged(message: Extract<DeviceMessage, { type: 'changed' }>): Promise<void> | void {
+  /**
+   * Another window saved these keys (`changed`), or is saving them as its page goes away (`saving`): take every one
+   * that is a later revision than this window holds.
+   */
+  function applyChanged(message: Extract<DeviceMessage, { type: 'changed' | 'saving' }>): Promise<void> | void {
     if (!backend || sealed) return;
+    const saving = message.type === 'saving';
     const sentRevs = message.revs && typeof message.revs === 'object' ? message.revs : {};
     const values = message.values && typeof message.values === 'object' ? message.values : {};
     const sentParents = message.parents && typeof message.parents === 'object' ? message.parents : {};
     const changed: string[] = [];
     const unread: string[] = [];
+    let saveAgain = false;
     for (const key of message.keys) {
       if (typeof key !== 'string' || !inDatabase(key)) continue;
       const rev = sentRevs[key];
       const value = values[key];
       if (typeof rev !== 'string' || !parseRevision(rev) || !(typeof value === 'string' || value === null) || !Object.hasOwn(values, key)) {
-        // Sent without its value: read it.
-        unread.push(key);
+        // Sent without its value: read it — once it is saved.
+        if (!saving) unread.push(key);
         continue;
       }
-      if (!isNewerRevision(rev, revs.get(key) ?? null)) continue;
+      const held = revs.get(key) ?? null;
+      if (!isNewerRevision(rev, held)) {
+        // Written blind over a later revision than its writer could see: put the later one back.
+        if (saving && isNewerRevision(held, rev)) {
+          pending.add(key);
+          saveAgain = true;
+        }
+        continue;
+      }
       const parent = sentParents[key];
       const from = Object.hasOwn(sentParents, key) && (parent === null || parseRevision(parent)) ? parent : undefined;
-      changed.push(key, ...accept(key, rev, value, true, from));
+      // A write on its way may not arrive (its page is going away): saved from here too, as from a hand-over copy.
+      changed.push(key, ...accept(key, rev, value, !saving, from));
     }
     notify(changed);
+    if (saveAgain) scheduleFlush();
     if (unread.length) return applyRemote(unread);
   }
 
@@ -1287,7 +1482,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     takeOverHandovers();
     try {
       stopHide = deps.onHide(() => {
-        void flushNow();
+        void flushOnHide();
         // What is saved needs no hand-over copy; what is still on its way keeps one, in case the page dies first.
         for (const key of Array.from(copies.keys())) if (isSaved(key)) releaseCopy(key);
       });
@@ -1521,6 +1716,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     backendKind,
     inspector,
     dispose: () => {
+      disposed = true;
       stopHide?.();
       stopHide = null;
       stopRestore?.();

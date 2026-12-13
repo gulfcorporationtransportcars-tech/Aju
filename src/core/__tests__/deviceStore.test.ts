@@ -42,6 +42,8 @@ function fakeBackend() {
   const parents = new Map<string, string | null>();
   const row = (key: string): string | null => (revisions.has(key) ? formatRevisionRow(revisions.get(key)!, parents.get(key)) : null);
   const transactions: FakeTransaction[] = [];
+  /** How each write transaction went about it, in the order of `transactions` (`putMany` counts as blind). */
+  const modes: Array<'guarded' | 'blind'> = [];
   const control = {
     failWrites: false,
     holdWrites: null as Promise<void> | null,
@@ -65,6 +67,7 @@ function fakeBackend() {
     putMany: (entries, alsoDelete = []) => {
       // Recorded synchronously: the facade must have started the transaction by the time `putMany` returns.
       transactions.push({ put: Object.fromEntries(entries), deleted: [...alsoDelete] });
+      modes.push('blind');
       const fail = control.failWrites;
       const hold = control.holdWrites;
       return (async () => {
@@ -75,22 +78,26 @@ function fakeBackend() {
         for (const key of alsoDelete) data.delete(key);
       })();
     },
-    writeMany: (writes) => {
+    writeMany: (writes, options = {}) => {
       // Recorded synchronously, like `putMany`.
       transactions.push({
         put: Object.fromEntries(writes.filter((write) => write.value !== null).map((write) => [write.key, write.value as string])),
         deleted: writes.filter((write) => write.value === null).map((write) => write.key),
       });
+      modes.push(options.blind ? 'blind' : 'guarded');
       const fail = control.failWrites;
-      const hold = control.holdWrites;
+      // A blind write puts everything at once: it waits for nothing.
+      const hold = options.blind ? null : control.holdWrites;
       return (async () => {
         if (hold) await hold;
+        // A guarded write that has not committed can be withdrawn: none of it lands.
+        if (options.signal?.aborted) throw new DOMException('The write was withdrawn.', 'AbortError');
         if (control.closed) throw new DOMException('The database connection is closing.', 'InvalidStateError');
         if (fail) throw quota();
         const skipped: Array<[string, string]> = [];
         for (const write of writes) {
           const stored = revisions.get(write.key);
-          if (write.rev !== null && stored !== undefined && !isNewerRevision(write.rev, stored)) {
+          if (!options.blind && write.rev !== null && stored !== undefined && !isNewerRevision(write.rev, stored)) {
             skipped.push([write.key, row(write.key)!]);
             continue;
           }
@@ -130,7 +137,7 @@ function fakeBackend() {
       control.closed = true;
     },
   };
-  return { api, data, revisions, transactions, control };
+  return { api, data, revisions, transactions, modes, control };
 }
 
 /** A BroadcastChannel stand-in: a message reaches every other window, a moment later. */

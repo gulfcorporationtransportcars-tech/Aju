@@ -28,6 +28,7 @@ import {
   paymentMethodLabels,
   quotationStatus,
   quotationStatusLabels,
+  reasonText,
   salesOrderStatusLabels,
   unitLabels,
   type Customer,
@@ -373,7 +374,8 @@ export function InvoiceDocument({ invoice, customer, order, challanNumbers = [] 
         : [];
   return (
     <DocumentSheet
-      title={common.taxInvoice}
+      // An invoice that charged no VAT (VAT switched off when it was issued) is not a tax invoice.
+      title={invoice.totals.ratePct > 0 ? common.taxInvoice : { en: 'Invoice', ar: 'فاتورة' }}
       number={invoice.number}
       status={invoiceStamp(invoice)}
       meta={meta}
@@ -382,9 +384,17 @@ export function InvoiceDocument({ invoice, customer, order, challanNumbers = [] 
       amountInWords={invoice.totals.total}
       notes={
         invoice.status === 'void' && invoice.voidReason ? (
-          <p>
-            <Bi en={LABELS.voidReason.en} ar={LABELS.voidReason.ar} className="bi--inline" /> <bdi>{invoice.voidReason}</bdi>
-          </p>
+          invoice.voidReason_en && invoice.voidReason_ar ? (
+            // Given in both languages: each language on its own line.
+            <Bi
+              en={`${LABELS.voidReason.en}: ${reasonText(invoice, 'voidReason', 'en')}`}
+              ar={`${LABELS.voidReason.ar}: ${reasonText(invoice, 'voidReason', 'ar')}`}
+            />
+          ) : (
+            <p>
+              <Bi en={LABELS.voidReason.en} ar={LABELS.voidReason.ar} className="bi--inline" /> <bdi>{invoice.voidReason}</bdi>
+            </p>
+          )
         ) : undefined
       }
       signatures={[
@@ -406,8 +416,12 @@ export function CounterReceipt({ invoice, customer }: { invoice: SalesInvoice; c
     <ThermalReceipt
       number={invoice.number}
       dateTime={invoice.issuedAt}
-      cashier={cashier ? cashier.name_en : invoice.createdBy}
       meta={[
+        // The cashier's name in both languages, as the A4 invoice prints it.
+        {
+          label: { en: 'Cashier', ar: 'الكاشير' },
+          value: cashier ? <Bi en={cashier.name_en} ar={cashier.name_ar} /> : code(invoice.createdBy),
+        },
         ...(buyer ? [{ label: LABELS.customer, value: <span dir="auto">{buyer}</span> }] : []),
         ...(customer?.vatin ? [{ label: common.vatin, value: code(customer.vatin) }] : []),
         ...(invoice.status === 'void' ? [{ label: common.status, value: <Bi en="VOID" ar="ملغاة" className="bi--inline" /> }] : []),

@@ -89,7 +89,14 @@ export function RecalculateDialog({
     { key: 'netCertified', label: tr(vocab.netCertified), stored: ipc.netCertified, fresh: fresh.netCertified, strong: true },
     {
       key: 'vat',
-      label: tr(m.vatAt, { pct: formatPct(fresh.vatRatePct) }),
+      // When the rate itself moved, both rates are named: each column is VAT at its own rate.
+      label:
+        ipc.vatRatePct === fresh.vatRatePct
+          ? tr(m.vatAt, { pct: formatPct(fresh.vatRatePct) })
+          : tr(m.vatRates, {
+              old: ipc.vatRatePct > 0 ? formatPct(ipc.vatRatePct) : tr(m.vatNone),
+              new: fresh.vatRatePct > 0 ? formatPct(fresh.vatRatePct) : tr(m.vatNone),
+            }),
       stored: ipc.vat,
       fresh: fresh.vat,
     },

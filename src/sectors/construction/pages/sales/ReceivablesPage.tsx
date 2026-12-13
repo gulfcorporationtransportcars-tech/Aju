@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { CircleCheck, HandCoins, TriangleAlert, Wallet } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { BarChart, ChartCard, chartTable, formatAxisOMR } from '@/core/charts';
-import { daysBetween, todayISO } from '@/core/date';
+import { todayISO } from '@/core/date';
 import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -18,6 +18,7 @@ import {
   DataTable,
   Drawer,
   EmptyState,
+  ExpiryBadge,
   Money,
   PageHeader,
   Panel,
@@ -32,11 +33,10 @@ import {
   useConstruction,
   vocab,
   type ReceivablesAging,
-  type SalesInvoice,
 } from '@/sectors/construction/data';
 import { InvoiceBadge } from './components/badges';
 import { PaymentDialog } from './components/PaymentDialog';
-import { csvAmount, daysText } from './lib';
+import { csvAmount } from './lib';
 import { m } from './messages';
 
 const t = defineMessages({
@@ -73,8 +73,7 @@ const t = defineMessages({
   noOverdue: { en: 'No customer is overdue', ar: 'لا يوجد عملاء متأخرون' },
   drawerTitle: { en: 'Open invoices of {name}', ar: 'الفواتير المفتوحة للعميل {name}' },
   drawerIntro: { en: 'Oldest due date first. Record each receipt against its invoice.', ar: 'الأقدم استحقاقاً أولاً. سجّل كل دفعة على فاتورتها.' },
-  dueIn: { en: 'Due {date}', ar: 'تستحق {date}' },
-  lateBy: { en: '{days} late', ar: 'متأخرة {days}' },
+  summary: { en: 'Summary', ar: 'الملخص' },
   account: { en: 'Open account', ar: 'فتح الحساب' },
 });
 
@@ -89,7 +88,7 @@ const BUCKETS: readonly { key: BucketKey; label: keyof typeof t; late: boolean }
 ];
 
 export default function ReceivablesPage() {
-  const { tr, L, date, money, pct, lang } = useI18n();
+  const { tr, L, date, money, pct } = useI18n();
   const { path } = useWorkspace();
   const data = useConstruction();
   const canSell = useHasRole(CAN.sell);
@@ -182,18 +181,15 @@ export default function ReceivablesPage() {
     },
   ];
 
-  const lateText = (invoice: SalesInvoice): string => {
-    const late = daysBetween(invoice.dueDate, today);
-    if (late <= 0) return tr(t.dueIn, { date: date(invoice.dueDate) });
-    return tr(t.lateBy, { days: daysText(late, lang) });
-  };
-
   return (
     <>
       <PageHeader title={tr(t.title)} subtitle={tr(t.subtitle)} />
 
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section aria-labelledby="receivables-summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <h2 id="receivables-summary" className="sr-only">
+            {tr(t.summary)}
+          </h2>
           <StatTile label={tr(t.total)} value={<Money value={totals.total} />} hint={tr(t.customersWithBalance, { n: aging.rows.length })} icon={Wallet} />
           <StatTile
             label={tr(t.overdue)}
@@ -209,7 +205,7 @@ export default function ReceivablesPage() {
             icon={TriangleAlert}
             tone={over60 > 0 ? 'warn' : undefined}
           />
-        </div>
+        </section>
 
         <ChartCard
           title={tr(t.chartTitle)}
@@ -220,7 +216,6 @@ export default function ReceivablesPage() {
             data={chartData}
             series={series}
             orientation="horizontal"
-            showValues
             legend={false}
             valueFormat={formatAxisOMR}
             tooltipFormat={money}
@@ -301,7 +296,10 @@ export default function ReceivablesPage() {
                       </Link>
                       <InvoiceBadge invoice={invoice} size="sm" />
                     </p>
-                    <p className={invoice.dueDate < today ? 'mt-0.5 text-[13px] font-medium text-bad' : 'mt-0.5 text-[13px] text-ink-2'}>{lateText(invoice)}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-ink-2">
+                      <span className="tabular">{date(invoice.dueDate)}</span>
+                      <ExpiryBadge kind="due" date={invoice.dueDate} size="sm" />
+                    </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <Money value={invoiceBalance(invoice)} strong />

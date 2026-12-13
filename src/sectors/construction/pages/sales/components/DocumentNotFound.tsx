@@ -5,7 +5,18 @@ import { useWorkspace } from '@/core/layout';
 import { EmptyState, LinkButton, PageHeader, Panel } from '@/core/ui';
 import { m } from '../messages';
 
-export function DocumentNotFound({ title, backTo = 'sales', backLabel }: { title: string; backTo?: string; backLabel?: string }) {
+export function DocumentNotFound({
+  title,
+  backTo = 'sales',
+  backLabel,
+  what = 'document',
+}: {
+  title: string;
+  backTo?: string;
+  backLabel?: string;
+  /** What was looked for: a document (default) or a customer account. */
+  what?: 'document' | 'customer';
+}) {
   const { tr } = useI18n();
   const { path } = useWorkspace();
   const label = backLabel ?? tr(m.backToSales);
@@ -15,8 +26,8 @@ export function DocumentNotFound({ title, backTo = 'sales', backLabel }: { title
       <Panel>
         <EmptyState
           icon={FileQuestion}
-          title={tr(m.notFoundTitle)}
-          description={tr(m.notFoundBody)}
+          title={tr(what === 'customer' ? m.customerNotFoundTitle : m.notFoundTitle)}
+          description={tr(what === 'customer' ? m.customerNotFoundBody : m.notFoundBody)}
           action={
             <LinkButton to={path(backTo)} variant="primary">
               {label}

@@ -527,13 +527,18 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
               dense
               items={[
                 { label: tr(common.subtotal), value: <Money value={preview.subtotal} /> },
-                {
-                  label: supplier?.vatRegistered
-                    ? tr(m.inputVat, { rate: ltr(`${formatNumber(vat.vatEnabled ? vat.ratePct : 0, { maxDecimals: 2 })}%`) })
-                    : tr(m.inputVatPlain),
-                  value: <Money value={preview.vat} />,
-                },
-                { label: tr(m.totalInclVat), value: <Money value={preview.total} strong /> },
+                // With VAT switched off the order carries no input VAT at all: no VAT row, and the total is just the total.
+                ...(vat.vatEnabled
+                  ? [
+                      {
+                        label: supplier?.vatRegistered
+                          ? tr(m.inputVat, { rate: ltr(`${formatNumber(vat.ratePct, { maxDecimals: 2 })}%`) })
+                          : tr(m.inputVatPlain),
+                        value: <Money value={preview.vat} />,
+                      },
+                    ]
+                  : []),
+                { label: tr(vat.vatEnabled ? m.totalInclVat : common.total), value: <Money value={preview.total} strong /> },
               ]}
             />
             {supplier && !supplier.vatRegistered ? <p className="pb-2 text-[13px] text-ink-2">{tr(m.noVatSupplier)}</p> : null}

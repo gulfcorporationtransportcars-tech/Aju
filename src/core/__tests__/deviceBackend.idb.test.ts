@@ -83,12 +83,47 @@ function countTransactions() {
 }
 
 /**
+ * What a browser does to the transactions of a page that goes away (it is
+ * closed, or navigates elsewhere): one that the page has committed is
+ * finished; one that still waits for the page — for a request's callback to
+ * issue its next request, or to commit — is aborted, and with it every
+ * transaction queued behind it. Record the transactions the code under test
+ * starts, then call `goesAway()` in the same task.
+ */
+function pageLifetime() {
+  const created: IDBTransaction[] = [];
+  const transaction = FakeIDBDatabase.prototype.transaction;
+  const spy = vi.spyOn(FakeIDBDatabase.prototype, 'transaction').mockImplementation(function (this: IDBDatabase, ...args: Parameters<IDBDatabase['transaction']>) {
+    const tx = transaction.apply(this, args);
+    created.push(tx);
+    return tx;
+  });
+  return {
+    created,
+    goesAway() {
+      spy.mockRestore();
+      for (const tx of created) {
+        try {
+          tx.abort();
+        } catch {
+          /* committing (or finished): it lands */
+        }
+      }
+    },
+  };
+}
+
+/** The global `DOMException` before this file stubs it: jsdom's, from another realm — not `instanceof Error` here. */
+const OtherRealmDOMException = globalThis.DOMException;
+
+/**
  * A full disk. `async`: the database takes the request and then fails it, so
  * the transaction aborts with `QuotaExceededError` — what a browser does when
- * the origin is over its quota. `sync`: `put` throws at once.
+ * the origin is over its quota. `sync`: `put` throws at once. `realm: 'other'`
+ * raises jsdom's `DOMException`, which is not an `Error` of this realm.
  */
-const quota = { refuse: null as null | 'async' | 'sync', refused: 0 };
-const quotaError = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+const quota = { refuse: null as null | 'async' | 'sync', refused: 0, realm: 'this' as 'this' | 'other' };
+const quotaError = () => new (quota.realm === 'other' ? OtherRealmDOMException : DOMException)('The quota has been exceeded.', 'QuotaExceededError');
 let restoreQuota: (() => void) | null = null;
 
 /** fake-indexeddb runs each write through its internal object store's `storeRecord`: make that refuse. */
@@ -219,6 +254,7 @@ beforeEach(() => {
   hub = channelHub();
   quota.refuse = null;
   quota.refused = 0;
+  quota.realm = 'this';
   localStorage.clear();
   sessionStorage.clear();
 });
@@ -451,6 +487,56 @@ describe('openIndexedDbBackend (the IndexedDB adapter)', () => {
       await backend.putMany([[K('ledger'), 'L4']]);
       expect(await onDisk()).toEqual(new Map([[K('ledger'), 'L4']]));
     });
+  });
+
+  it('keeps the name of an error that is not an Error of this realm (a DOMException made by another DOM)', async () => {
+    expect(new OtherRealmDOMException('probe', 'QuotaExceededError') instanceof Error).toBe(false);
+    const backend = await openBackend();
+    quota.realm = 'other';
+    quota.refuse = 'sync';
+    const refused = backend.writeMany([{ key: K('ledger'), value: 'L', rev: '1:w:1' }], { blind: true });
+    await expect(refused).rejects.toBeInstanceOf(Error);
+    await expect(refused).rejects.toMatchObject({ name: 'QuotaExceededError', message: 'The quota has been exceeded.' });
+    await expect(backend.putCold(COLD('audit-1'), 'segment')).rejects.toMatchObject({ name: 'QuotaExceededError' });
+  });
+
+  it('writes blind: everything put and committed in the task of the call, the stored revisions not read', async () => {
+    const backend = await openBackend();
+    await backend.writeMany([{ key: K('ledger'), value: 'v3', rev: '3:winB:300' }]);
+    const page = pageLifetime();
+    const puts = vi.spyOn(FakeIDBObjectStore.prototype, 'put');
+    const reads = vi.spyOn(FakeIDBObjectStore.prototype, 'get');
+    const written = backend.writeMany(
+      [
+        { key: K('ledger'), value: 'v4', rev: '4:winA:400', parent: '3:winB:300' },
+        { key: K('audit'), value: null, rev: '2:winA:400' },
+      ],
+      { blind: true },
+    );
+    // All of it issued before the call returned, and the transaction committed: the page may go now.
+    expect(puts.mock.calls.map((call) => call[1])).toEqual([K('ledger'), revisionKeyOf(K('ledger')), revisionKeyOf(K('audit'))]);
+    expect(reads).not.toHaveBeenCalled();
+    page.goesAway();
+    expect(await written).toEqual([]);
+    const disk = await onDisk();
+    expect(disk.get(K('ledger'))).toBe('v4');
+    expect(disk.get(revisionKeyOf(K('ledger')))).toBe('4:winA:400 3:winB:300');
+    expect(disk.get(revisionKeyOf(K('audit')))).toBe('2:winA:400');
+  });
+
+  it('a guarded write needs the page for another task: one the page does not outlive lands nothing; it can be withdrawn', async () => {
+    const backend = await openBackend();
+    const page = pageLifetime();
+    const lost = backend.writeMany([{ key: K('ledger'), value: 'v1', rev: '1:winA:100' }]);
+    page.goesAway();
+    await expect(lost).rejects.toThrow();
+    expect(await onDisk()).toEqual(new Map());
+
+    const controller = new AbortController();
+    const withdrawn = backend.writeMany([{ key: K('ledger'), value: 'v1', rev: '1:winA:100' }], { signal: controller.signal });
+    controller.abort();
+    await expect(withdrawn).rejects.toMatchObject({ name: 'AbortError' });
+    expect(await onDisk()).toEqual(new Map());
   });
 });
 
@@ -719,5 +805,150 @@ describe('createDeviceStore on IndexedDB', () => {
     store.storage.setItem(K('ledger'), envelope({ entries: ['kept'] }));
     expect(localStorage.getItem(K('ledger'))).toBe(envelope({ entries: ['kept'] }));
     expect(Object.keys(localStorage).some((key) => key.startsWith('darwas:v1:rev:') || key.startsWith('darwas:v1:live:'))).toBe(false);
+  });
+
+  it('reports a full disk as "full" — without reconnecting — when the error comes from another realm', async () => {
+    const opened = vi.fn(() => openIndexedDbBackend(factory));
+    const { store, problem } = windowOn('winA', { openBackend: opened });
+    await store.open();
+    quota.realm = 'other';
+    quota.refuse = 'sync';
+    store.storage.setItem(K('ledger'), envelope({ entries: ['refused'] }));
+    await store.flush();
+    expect(problem()).toBe('full');
+    // A broken connection would have been reopened; a full disk is not.
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+});
+
+/* ------------------------- a page that goes away -------------------------- */
+
+describe('createDeviceStore on IndexedDB, when the page is hidden or goes away', () => {
+  /** A window whose page events are fired by the test. */
+  function hideableWindow(id: string, overrides: Partial<DeviceStoreDeps> = {}) {
+    let hide: () => void = () => {
+      throw new Error('the device store did not ask to hear when the page is hidden');
+    };
+    const win = windowOn(id, {
+      onHide: (flush) => {
+        hide = flush;
+        return () => {};
+      },
+      ...overrides,
+    });
+    const conflicts: string[][] = [];
+    win.store.onConflict((keys) => conflicts.push(keys));
+    return { ...win, hide: () => hide(), conflicts };
+  }
+
+  it('commits what it has not saved in the task that hides the page: it is on disk though the page goes away right after', async () => {
+    const { store, hide } = hideableWindow('winA');
+    await store.open();
+    const ledger = envelope({ entries: ['opening balance', 'sale'] });
+    const audit = envelope({ entries: ['sale'] });
+    const page = pageLifetime();
+    // One action, then the page is closed in the same task.
+    store.storage.setItem(K('ledger'), ledger);
+    store.storage.setItem(K('audit'), audit);
+    hide();
+    page.goesAway();
+    store.dispose();
+
+    const disk = await onDisk();
+    expect(disk.get(K('ledger'))).toBe(ledger);
+    expect(disk.get(K('audit'))).toBe(audit);
+    expect(String(disk.get(revisionKeyOf(K('ledger'))))).toMatch(/^1:winA:\d+ -$/);
+    // One transaction, put and committed in that task.
+    expect(page.created.length).toBe(1);
+  });
+
+  it('does so too when the write-behind save had started and was still waiting for its read', async () => {
+    const { store, hide } = hideableWindow('winA');
+    await store.open();
+    const ledger = envelope({ entries: ['sale'] });
+    const page = pageLifetime();
+    store.storage.setItem(K('ledger'), ledger);
+    // The write-behind save runs (a guarded transaction: it reads the stored revision first) — and in the same task
+    // the page goes: navigated away in the task that wrote, the save's timer fired before the page was hidden.
+    void store.flush();
+    hide();
+    page.goesAway();
+    store.dispose();
+    expect((await onDisk()).get(K('ledger'))).toBe(ledger);
+  });
+
+  it('without the hide, a save the page does not outlive is lost (what the hide is for)', async () => {
+    const { store } = hideableWindow('winA');
+    await store.open();
+    const page = pageLifetime();
+    store.storage.setItem(K('ledger'), envelope({ entries: ['sale'] }));
+    void store.flush();
+    page.goesAway();
+    store.dispose();
+    expect((await onDisk()).has(K('ledger'))).toBe(false);
+  });
+
+  it.each(['with', 'without'] as const)(
+    'a stale window that hides does not write over a newer revision, and nothing of its action lands (%s the hand-over copy of the newer one)',
+    async (copy) => {
+      const current = windowOn('winB').store;
+      // The stale window hears no broadcast: it only knows what localStorage tells it.
+      const stale = hideableWindow('winA', { openChannel: () => channelHub().connect() });
+      await Promise.all([current.open(), stale.store.open()]);
+      stale.store.storage.setItem(K('ledger'), envelope({ entries: ['sale 1'] }));
+      await stale.store.flush();
+      // The other window takes it, posts on top of it and saves that.
+      current.refresh(['ledger']);
+      const newer = envelope({ entries: ['sale 1', 'sale 2'] });
+      current.storage.setItem(K('ledger'), newer);
+      await current.flush();
+      if (copy === 'without') localStorage.removeItem('darwas:v1:live:ledger');
+
+      // The stale window has not looked, and posts on what it still holds (one action: a posting and its audit entry).
+      stale.store.storage.setItem(K('ledger'), envelope({ entries: ['sale 1', 'stale sale'] }));
+      stale.store.storage.setItem(K('audit'), envelope({ entries: ['stale sale'] }));
+      const page = pageLifetime();
+      stale.hide();
+      page.goesAway();
+      // Lost, whole, and said so before the page went.
+      expect(stale.conflicts).toEqual([[K('ledger'), K('audit')]]);
+      expect(stale.store.storage.getItem(K('audit'))).toBeNull();
+      stale.store.dispose();
+
+      const disk = await onDisk();
+      expect(disk.get(K('ledger'))).toBe(newer);
+      expect(String(disk.get(revisionKeyOf(K('ledger'))))).toMatch(/^2:winB:/);
+      expect(disk.has(K('audit'))).toBe(false);
+    },
+  );
+
+  it('leaves a write that another window has already built on to that window, guarded, and the action is not saved in part', async () => {
+    const a = hideableWindow('winA');
+    // B saves only when the test says so: its timers never fire.
+    const b = windowOn('winB', { defer: () => () => {} }).store;
+    await Promise.all([a.store.open(), b.open()]);
+    // A posts (a posting and its audit entry); B takes it and posts on top before A has saved anything …
+    a.store.storage.setItem(K('ledger'), envelope({ entries: ['sale A'] }));
+    a.store.storage.setItem(K('audit'), envelope({ entries: ['sale A'] }));
+    await Promise.resolve(); // the end of A's tick
+    expect(b.refresh(['ledger', 'audit'])).toBe(true);
+    b.storage.setItem(K('ledger'), envelope({ entries: ['sale A', 'sale B'] }));
+    // … and localStorage refuses B's hand-over copy, so A cannot see what B wrote, only that B is ahead.
+    localStorage.removeItem('darwas:v1:live:ledger');
+
+    const page = pageLifetime();
+    a.hide();
+    // Nothing blind: A's posting is part of what B holds; whether it is, only the database can tell A.
+    page.goesAway();
+    expect(page.created).toHaveLength(1);
+    expect(a.conflicts).toEqual([]);
+    a.store.dispose();
+    expect(await onDisk()).toEqual(new Map());
+
+    // B saves its posting with A's, and A's audit entry: the action is whole.
+    await b.flush();
+    const disk = await onDisk();
+    expect(disk.get(K('ledger'))).toBe(envelope({ entries: ['sale A', 'sale B'] }));
+    expect(disk.get(K('audit'))).toBe(envelope({ entries: ['sale A'] }));
   });
 });

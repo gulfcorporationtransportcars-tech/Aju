@@ -43,7 +43,7 @@ export default function CustomersPage() {
   ) : null;
 
   if (customerId) {
-    if (!account) return <DocumentNotFound title={tr(t.title)} backTo="customers" backLabel={tr(m.backToCustomers)} />;
+    if (!account) return <DocumentNotFound title={tr(t.title)} backTo="customers" backLabel={tr(m.backToCustomers)} what="customer" />;
     return (
       <>
         <CustomerAccount

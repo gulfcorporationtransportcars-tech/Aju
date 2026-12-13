@@ -244,9 +244,10 @@ describe('S2. document numbers', () => {
     expectNext('SWO', swo.number);
     expectNext('SPC', must(c.certifySubcontractPayment(swo.id, { grossAmount: 5000, reference: 'A' })).number);
     expectNext('VO', must(c.proposeVariation({ projectId: villa.id, amount: 1000, description_en: 'Test', description_ar: 'اختبار' })).number);
-    // IPC 4 of the villa continues its own sequence.
-    const ipc = must(c.draftIpc(villa.id));
-    expect(ipc).toMatchObject({ seq: 4, number: `IPC-${villa.code.slice(4)}-04` });
+    // IPC 4 of the commercial building continues its own sequence (the villa's IPC 4 is already submitted).
+    const commercial = data.projects.find((p) => p.type === 'commercial')!;
+    const ipc = must(c.draftIpc(commercial.id));
+    expect(ipc).toMatchObject({ seq: 4, number: `IPC-${commercial.code.slice(4)}-04` });
     expect(app.audit.verifyAuditChain().valid).toBe(true);
   });
 });
@@ -360,10 +361,18 @@ describe('S3. stored totals equal independently recomputed totals', () => {
       for (const b of boq) expect(b.amount).toBe(half(b.quantity * b.rate));
       expect(sum(boq, (b) => b.amount)).toBe(project.contractValue);
       expect(project.advanceReceived).toBe(sum(project.advanceReceipts, (p) => p.amount));
-      expect(project.advanceReceived).toBe(pctOf(project.contractValue, project.advancePct));
+      // The advance is paid when the site starts: none yet on a project still in planning.
+      expect(project.advanceReceived).toBe(project.status === 'planning' ? 0 : pctOf(project.contractValue, project.advancePct));
 
-      // Certificates, replayed from the snapshots with the contract terms.
-      const ipcs = data.ipcs.filter((i) => i.projectId === project.id).sort((a, b) => a.seq - b.seq);
+      // Certificates, replayed from the snapshots with the contract terms (a submitted one is checked below).
+      const ipcs = data.ipcs.filter((i) => i.projectId === project.id && i.certifiedDate).sort((a, b) => a.seq - b.seq);
+      for (const open of data.ipcs.filter((i) => i.projectId === project.id && !i.certifiedDate)) {
+        expect(open.status).toBe('submitted');
+        expect(open.seq).toBe(ipcs.length + 1);
+        expect(open.previousCertified).toBe(sum(ipcs, (i) => i.thisGross));
+        expect(open.totalReceivable).toBe(open.netCertified + open.vat);
+        expect(open.paidAmount).toBe(0);
+      }
       const cap = project.retentionCapPct !== undefined ? pctOf(project.contractValue, project.retentionCapPct) : undefined;
       let previousCertified = 0;
       let recovered = 0;
@@ -443,8 +452,16 @@ describe('S3. stored totals equal independently recomputed totals', () => {
       for (let i = 1; i < stays.length; i++) expect(stays[i]!.from >= stays[i - 1]!.to!).toBe(true);
     }
     for (const order of data.subcontractOrders) {
-      const certs = data.subcontractPayments.filter((x) => x.orderId === order.id);
+      const certs = data.subcontractPayments.filter((x) => x.orderId === order.id && x.kind !== 'retention_release');
       const subcontractor = data.subcontractors.find((s) => s.id === order.subcontractorId)!;
+      // Closing an order turns the retention held into a release certificate owed to the subcontractor.
+      const releases = data.subcontractPayments.filter((x) => x.orderId === order.id && x.kind === 'retention_release');
+      expect(releases).toHaveLength(order.status === 'closed' && order.retentionReleased > 0 ? 1 : 0);
+      for (const release of releases) {
+        expect(release).toMatchObject({ gross: 0, retention: 0, vat: 0, net: order.retentionReleased, payable: order.retentionReleased, date: order.retentionReleasedOn });
+        expect(release.paidAmount).toBe(sum(release.payments, (p) => p.amount));
+        expect(data.projectCosts.some((x) => x.ref === release.number)).toBe(false);
+      }
       for (const cert of certs) {
         const retention = pctOf(cert.gross, order.retentionPct);
         const vat = subcontractor.vatRegistered ? pctOf(cert.gross, 5) : 0;
@@ -551,7 +568,16 @@ describe('S5. ledger and audit as seeded in the real stores', () => {
     const current = all.filter((e) => e.source !== 'baseline');
     expect(all.every((e) => Number.isInteger(e.amount) && Number.isInteger(e.vat))).toBe(true);
     expect(baseline.every((e) => e.date < monthStart && e.amount > 0)).toBe(true);
-    expect(current.every((e) => e.date >= monthStart && e.date <= today && e.source === 'seed')).toBe(true);
+    // Seeded postings — and the reversal of today's voided counter sale, made by reference like a live void.
+    expect(current.every((e) => e.date >= monthStart && e.date <= today && (e.source === 'seed' || e.reversalOf !== undefined))).toBe(true);
+    const reversals = current.filter((e) => e.reversalOf !== undefined);
+    expect(reversals).toHaveLength(2);
+    for (const r of reversals) {
+      const original = current.find((e) => e.id === r.reversalOf)!;
+      expect(original).toMatchObject({ ref: r.ref, category: r.category, amount: -r.amount, source: 'seed' });
+      expect(r).toMatchObject({ date: today, postedBy: 'CN-2001' });
+      expect(data.invoices.find((i) => i.number === r.ref)).toMatchObject({ status: 'void', kind: 'counter' });
+    }
     expect(new Set(baseline.map((e) => e.date.slice(0, 7))).size).toBe(23);
     // Kinds come from the registered categories.
     const kinds = Object.fromEntries(ledger.listLedgerCategories('construction').map((x) => [x.code, x.kind]));
@@ -699,7 +725,8 @@ describe('S6. aging and credit reconcile with the documents', () => {
     const dashboard = c.divisionDashboard(data);
     expect(dashboard.receivables).toEqual({ total: ar.totals.total, overdue: ar.totals.overdue });
     expect(dashboard.payables).toEqual({ total: ap.totals.total, overdue: ap.totals.overdue });
-    expect(dashboard.certificatesOutstanding).toBe(sum(data.ipcs, (i) => i.totalReceivable - i.paidAmount));
+    // A submitted certificate is not owed until the client's engineer certifies it.
+    expect(dashboard.certificatesOutstanding).toBe(sum(data.ipcs.filter((i) => i.certifiedDate), (i) => i.totalReceivable - i.paidAmount));
     expect(dashboard.stock.total).toBe(c.stockValuation(data).total);
   });
 });
@@ -789,7 +816,8 @@ describe('S7. every demo state the brief asks for exists', () => {
     const villa = data.projects.find((p) => p.type === 'villa')!;
     const commercial = data.projects.find((p) => p.type === 'commercial')!;
     const boundary = data.projects.find((p) => p.status === 'completed')!;
-    expect(data.projects).toHaveLength(3);
+    expect(data.projects).toHaveLength(4);
+    expect(data.projects.map((p) => p.status).sort()).toEqual(['active', 'active', 'completed', 'planning']);
 
     expect(villa).toMatchObject({ status: 'active', contractValue: 86500000, advancePct: 10, advanceRecoveryPct: 10, retentionPct: 10, retentionCapPct: 5, dlpMonths: 12, wilayat_en: 'Sur' });
     const villaBoq = data.boqItems.filter((b) => b.projectId === villa.id);
@@ -800,9 +828,9 @@ describe('S7. every demo state the brief asks for exists', () => {
     expect(villaSummary.progressPct).toBeGreaterThan(52);
     expect(villaSummary.progressPct).toBeLessThan(58);
     const villaIpcs = data.ipcs.filter((i) => i.projectId === villa.id).sort((a, b) => a.seq - b.seq);
-    expect(villaIpcs.map((i) => i.status)).toEqual(['paid', 'paid', 'certified']);
+    expect(villaIpcs.map((i) => i.status)).toEqual(['paid', 'paid', 'certified', 'submitted']);
     expect(villaIpcs[2]!.retentionCapped).toBe(true);
-    expect(villaSummary.uncertifiedWork).toBeGreaterThan(0); // IPC 4 can be drafted
+    expect(villaSummary.uncertifiedWork).toBeGreaterThan(0); // IPC 4 is submitted, not yet certified
     const variations = (id: string) => data.variations.filter((v) => v.projectId === id).map((v) => v.status);
     expect(variations(villa.id)).toEqual(expect.arrayContaining(['approved', 'proposed', 'rejected']));
     expect(villaSummary.revisedContractValue).toBe(86500000 + sum(data.variations.filter((v) => v.projectId === villa.id && v.status === 'approved'), (v) => v.amount));
@@ -829,15 +857,16 @@ describe('S7. every demo state the brief asks for exists', () => {
     const commercialSummary = c.projectSummary(data, commercial)!;
     expect(commercialSummary.progressPct).toBeGreaterThan(26);
     expect(commercialSummary.progressPct).toBeLessThan(33);
-    expect(data.ipcs.filter((i) => i.projectId === commercial.id)).toHaveLength(1);
+    expect(data.ipcs.filter((i) => i.projectId === commercial.id)).toHaveLength(3);
     expect(data.boqItems.filter((b) => b.projectId === commercial.id).length).toBeGreaterThanOrEqual(12);
 
     expect(boundary.practicalCompletionDate! < today).toBe(true);
-    expect(c.dlpEndDate(boundary)! > today).toBe(true); // still in its DLP
+    expect(c.dlpEndDate(boundary)! < today).toBe(true); // its DLP has ended
     const retention = c.retentionLedger(data, boundary)!;
     expect(retention.released).toBe(retention.held / 2);
     expect(retention.balance).toBeGreaterThan(0);
-    expect(retention.nextRelease).toMatchObject({ kind: 'dlp_end', status: 'scheduled', amount: retention.balance });
+    // The second half is due now: "Release retention" can be shown on a fresh device.
+    expect(retention.nextRelease).toMatchObject({ kind: 'dlp_end', status: 'due', amount: retention.balance });
     expect(c.weightedProgress(data, boundary.id)).toBe(100);
 
     const types = new Set(data.equipment.map((e) => e.type));
@@ -873,7 +902,7 @@ describe('S8. bilingual data', () => {
 describe('S9. dates', () => {
   it('nothing is in the future except what is planned, and nothing is older than the oldest project', () => {
     const now = new Date().toISOString();
-    const planned = new Set(['validUntil', 'dueDate', 'expectedDate', 'neededBy', 'handoverDate', 'plannedTo', 'from']);
+    const planned = new Set(['validUntil', 'dueDate', 'expectedDate', 'neededBy', 'handoverDate', 'plannedTo', 'from', 'startDate']);
     const oldest = data.projects.map((p) => p.createdAt.slice(0, 10)).sort()[0]!;
     const bad: string[] = [];
     let dates = 0;

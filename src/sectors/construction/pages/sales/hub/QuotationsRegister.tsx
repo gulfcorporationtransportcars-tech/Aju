@@ -51,6 +51,11 @@ export function QuotationsRegister({ quotations, customers, orders, onAccept }: 
     [quotations, status, today],
   );
 
+  const isDead = (quotation: Quotation) => {
+    const current = quotationStatus(quotation, today);
+    return current === 'rejected' || current === 'expired';
+  };
+
   const send = (quotation: Quotation) => {
     const result = sendQuotation(quotation.id);
     if (result.ok) toast.success(tr(m.quotationSent, { number: quotation.number }));
@@ -93,9 +98,11 @@ export function QuotationsRegister({ quotations, customers, orders, onAccept }: 
       key: 'total',
       header: tr(m.totalOmr),
       align: 'end',
-      cell: (row) => <Money value={row.totals.total} plain />,
+      // Rejected and expired quotations are dead: struck through and left out of the total, as the orders and
+      // invoices registers leave out cancelled orders and void invoices.
+      cell: (row) => <Money value={row.totals.total} plain className={isDead(row) ? 'text-ink-3 line-through' : undefined} />,
       sortValue: (row) => row.totals.total,
-      footer: (visible) => <Money value={visible.reduce((sum, quotation) => sum + quotation.totals.total, 0)} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, quotation) => sum + (isDead(quotation) ? 0 : quotation.totals.total), 0)} plain />,
     },
     {
       key: 'action',

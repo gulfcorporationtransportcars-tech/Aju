@@ -20,7 +20,7 @@ describe('store — demo data on first load', () => {
     const data = construction.getConstruction();
     expect(data.seededOn).toBe(date.todayISO());
     expect(data.skus).toHaveLength(48);
-    expect(data.projects).toHaveLength(3);
+    expect(data.projects).toHaveLength(4);
     expect(data.customers[0]).toMatchObject({ id: construction.WALK_IN_CUSTOMER_ID, walkIn: true });
 
     // Ledger: 23 months of baseline + this month's documents; categories registered as the right kinds.
@@ -43,6 +43,11 @@ describe('store — demo data on first load', () => {
       invoices.reduce((s, i) => s + i.totals.taxable + i.totals.exempt, 0) + ipcs.reduce((s, i) => s + i.thisGross, 0),
     );
     expect(pnl.outputVat).toBe(invoices.reduce((s, i) => s + i.totals.vat, 0) + ipcs.reduce((s, i) => s + i.vat, 0));
+    // Today's voided counter sale left an original-plus-reversal pair, as a live void does.
+    const reversal = mine.find((e) => e.reversalOf);
+    expect(reversal).toBeDefined();
+    expect(mine.find((e) => e.id === reversal!.reversalOf)).toMatchObject({ ref: reversal!.ref, amount: -reversal!.amount });
+    expect(data.invoices.find((i) => i.number === reversal!.ref)!.status).toBe('void');
     const typical = ledger.profitAndLoss(state.entries, { sector: 'construction', to: date.addDays(monthStart, -1) });
     expect(typical.grossMarginPct).toBeGreaterThan(10);
     expect(typical.netProfit).toBeGreaterThan(0);

@@ -20,6 +20,11 @@ export const m = defineMessages({
     en: 'It may have been removed, or the link is incomplete. Go back to the register and open it from there.',
     ar: 'ربما حُذف المستند أو أن الرابط غير مكتمل. ارجع إلى السجل وافتحه من هناك.',
   },
+  customerNotFoundTitle: { en: 'This customer is not on file', ar: 'هذا العميل غير مسجَّل' },
+  customerNotFoundBody: {
+    en: 'The link may be incomplete. Go back to the customer list and open the account from there.',
+    ar: 'ربما الرابط غير مكتمل. ارجع إلى قائمة العملاء وافتح الحساب من هناك.',
+  },
 
   // actions
   newQuotation: { en: 'New quotation', ar: 'عرض سعر جديد' },
@@ -140,6 +145,34 @@ export const m = defineMessages({
     en: 'Too many wrong PINs. Try again in {seconds} seconds.',
     ar: 'محاولات خاطئة كثيرة. حاول مجدداً بعد {seconds} ثانية.',
   },
+
+  // discount approval
+  discountApprovalTitle: { en: 'Manager approval for this discount', ar: 'اعتماد المدير لهذا الخصم' },
+  discountApprovalBody: {
+    en: 'A sales officer may give up to {pct} discount on the list price. Beyond that, below cost or free of charge, the manager approves.',
+    ar: 'يمكن لموظف المبيعات منح خصم حتى {pct} من سعر القائمة. وما زاد على ذلك أو البيع بأقل من التكلفة أو بلا مقابل يعتمده المدير.',
+  },
+  deepestDiscount: { en: 'Largest discount on a line', ar: 'أكبر خصم على بند' },
+  allowedDiscount: { en: 'Allowed without approval', ar: 'المسموح دون اعتماد' },
+  belowCostNote: { en: 'A line is priced below the cost of the goods.', ar: 'سعر أحد البنود أقل من تكلفة البضاعة.' },
+  zeroTotalNote: { en: 'The document is free of charge.', ar: 'المستند بلا مقابل.' },
+  discountNeedsManager: {
+    en: 'This discount needs the manager’s approval. The manager types their PIN when you continue.',
+    ar: 'هذا الخصم يحتاج إلى اعتماد المدير، ويُدخل المدير رمزه السري عند المتابعة.',
+  },
+  discountManagerNote: {
+    en: 'You are signed in as the manager: the discount is approved in your name and recorded in the audit trail.',
+    ar: 'أنت مسجّل بصفة المدير: يُعتمد الخصم باسمك ويُسجَّل في سجل التدقيق.',
+  },
+  approveDiscount: { en: 'Approve and continue', ar: 'اعتماد ومتابعة' },
+  discountApproved: { en: 'Discount approved by {name}', ar: 'اعتمد الخصم {name}' },
+
+  // printing
+  print: { en: 'Print', ar: 'طباعة' },
+  printInvoiceNo: { en: 'Print invoice {number}', ar: 'طباعة الفاتورة {number}' },
+  paperA4: { en: 'A4 invoice', ar: 'فاتورة A4' },
+  paper80: { en: '80 mm receipt', ar: 'إيصال 80 مم' },
+  paperChoice: { en: 'Paper', ar: 'الورق' },
 
   // payment dialog
   paymentFor: { en: 'Payment against {number}', ar: 'دفعة على الفاتورة {number}' },

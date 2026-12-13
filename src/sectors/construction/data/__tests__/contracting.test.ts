@@ -451,7 +451,18 @@ describe('subcontracts', () => {
     expect(errorOf(recordSubcontractPayment(cert.id, { amount: omr(3060.001), method: 'bank_transfer' }))).toBe('overpayment');
     expect(ok(recordSubcontractPayment(cert.id, { amount: omr(3060), method: 'bank_transfer' })).status).toBe('paid');
     expect(ok(closeSubcontractOrder(swo.id))).toMatchObject({ status: 'closed', retentionReleased: omr(340), retentionReleasedOn: todayISO() });
-    expect(subcontractSummary(getConstruction(), swo.id)).toMatchObject({ retentionBalance: 0, paid: omr(3060), balance: 0 });
+    // The released retention is now owed to the subcontractor: a release certificate in the order's balance …
+    const release = getConstruction().subcontractPayments.find((c) => c.orderId === swo.id && c.kind === 'retention_release')!;
+    expect(release).toMatchObject({ gross: 0, retention: 0, vat: 0, net: omr(340), payable: omr(340), paidAmount: 0, status: 'unpaid', date: todayISO() });
+    expect(release.number).toMatch(/^SPC-/);
+    expect(subcontractSummary(getConstruction(), swo.id)).toMatchObject({ retentionBalance: 0, paid: omr(3060), balance: omr(340), certificates: 1 });
+    expect(lastAudit().summary_en).toContain(release.number);
+    // … paid like a certificate (date, method, reference), and no cost is posted twice.
+    const ledgerBefore = ledger().length;
+    expect(errorOf(recordSubcontractPayment(release.id, { amount: omr(340.001), method: 'bank_transfer' }))).toBe('overpayment');
+    expect(ok(recordSubcontractPayment(release.id, { amount: omr(340), method: 'cheque', reference: 'CHQ-118' }))).toMatchObject({ status: 'paid', paidAmount: omr(340) });
+    expect(ledger().length).toBe(ledgerBefore);
+    expect(subcontractSummary(getConstruction(), swo.id)).toMatchObject({ retentionBalance: 0, paid: omr(3400), balance: 0 });
     expect(errorOf(certifySubcontractPayment(swo.id, { grossAmount: 1000, reference: 'X' }))).toBe('invalid_status');
     // The whole gross — including the retained part — was costed once.
     expect(projectCostLedger(getConstruction(), p.id).reduce((s, r) => s + r.cost.amount, 0)).toBe(omr(3400));

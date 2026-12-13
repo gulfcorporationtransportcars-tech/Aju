@@ -634,27 +634,13 @@ describe('touch-size adornments', () => {
 });
 
 describe('DateInput in the Arabic interface', () => {
-  const MIRROR_CLASS = '[&::-webkit-calendar-picker-indicator]:order-first';
-  const forceDirection = (direction: string) =>
-    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => ({ direction }) as CSSStyleDeclaration);
-
-  it('mirrors the field when the browser lays it out left-to-right inside the Arabic page', () => {
+  it('reads day/month/year left to right in Arabic too, whatever language the browser uses', () => {
     act(() => useSettings.setState({ lang: 'ar' }));
-    forceDirection('ltr');
     render(<DateInput aria-label="Due date" value="2027-01-12" onChange={() => {}} />);
-    expect(screen.getByLabelText('Due date')).toHaveClass(MIRROR_CLASS);
-  });
-
-  it('leaves the field alone when the browser already lays it out right-to-left, and in English', () => {
-    act(() => useSettings.setState({ lang: 'ar' }));
-    forceDirection('rtl');
-    const { unmount } = render(<DateInput aria-label="Due date" value="" onChange={() => {}} />);
-    expect(screen.getByLabelText('Due date')).not.toHaveClass(MIRROR_CLASS);
-    unmount();
-
-    act(() => useSettings.setState({ lang: 'en' }));
-    forceDirection('ltr');
-    render(<DateInput aria-label="Due date" value="" onChange={() => {}} />);
-    expect(screen.getByLabelText('Due date')).not.toHaveClass(MIRROR_CLASS);
+    const input = screen.getByLabelText('Due date');
+    expect(input).toHaveValue('12/01/2027');
+    expect(input).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByRole('button', { name: 'اختر من التقويم' })).toBeInTheDocument();
   });
 });
+

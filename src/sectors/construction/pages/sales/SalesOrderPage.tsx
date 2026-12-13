@@ -46,6 +46,7 @@ import {
   type OrderLineFulfilment,
   type SalesOrderLine,
   type SalesOrderStatus,
+  reasonText,
 } from '@/sectors/construction/data';
 import { InvoiceBadge, OrderBadge } from './components/badges';
 import { ChallanDialog } from './components/ChallanDialog';
@@ -281,7 +282,7 @@ export default function SalesOrderPage() {
 
         {order.status === 'cancelled' ? (
           <Alert tone="bad" title={tr(t.cancelledNote)}>
-            {order.cancelledReason ? <span dir="auto">{order.cancelledReason}</span> : null}
+            {order.cancelledReason ? <span dir="auto">{reasonText(order, 'cancelledReason', lang)}</span> : null}
           </Alert>
         ) : null}
         {order.creditOverride ? (

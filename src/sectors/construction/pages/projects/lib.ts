@@ -3,6 +3,7 @@
  * by section, and where a job-cost row's source document lives. Figures come from the data layer's selectors —
  * nothing here re-derives money.
  */
+import { ltr } from '@/core/i18n';
 import {
   CircleCheck,
   type LucideIcon,
@@ -59,11 +60,8 @@ export const awaitsIssue = (requisition: Pick<Requisition, 'status'>): boolean =
 /** A stock or BOQ quantity: grouped, at most 3 decimals, no trailing zeros. */
 export const formatQty = (value: number): string => formatNumber(value, { maxDecimals: 3 });
 
-/**
- * Keep a figure in reading order inside an Arabic sentence (a leading sign or a trailing `%` would otherwise
- * jump to the other side of the digits): wraps it in a left-to-right isolate.
- */
-export const ltr = (text: string): string => `\u2066${text}\u2069`;
+/** Keep a figure in reading order inside an Arabic sentence — the kit's left-to-right isolate. */
+export { ltr };
 
 /** A percentage with at most one decimal — `55.7%`, `100%` — safe to place inside text of either direction. */
 export const formatPct = (value: number): string => ltr(`${formatNumber(value, { maxDecimals: 1 })}%`);

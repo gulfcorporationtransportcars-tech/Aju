@@ -4,6 +4,7 @@
  * selectors (`ipcHistory`, `retentionLedger`, `projectSummary` …) and the amounts stored on each certificate;
  * nothing here re-derives a certificate.
  */
+import { ltr } from '@/core/i18n';
 import type { LucideIcon } from 'lucide-react';
 import { formatNumber, todayISO } from '@/core/date';
 import { formatAmount } from '@/core/money';
@@ -59,11 +60,8 @@ export const acceptsVariations = (project: Pick<Project, 'status'>): boolean => 
 
 /* --------------------------------- numbers -------------------------------- */
 
-/**
- * Keep a figure in reading order inside an Arabic sentence (a leading sign or a trailing `%` would otherwise
- * jump to the other side of the digits): wraps it in a left-to-right isolate.
- */
-export const ltr = (text: string): string => `⁦${text}⁩`;
+/** Keep a figure in reading order inside an Arabic sentence — the kit's left-to-right isolate. */
+export { ltr };
 
 /** A percentage with at most two decimals — `55.7%`, `10%` — safe inside text of either direction. */
 export const formatPct = (value: number): string => ltr(`${formatNumber(value, { maxDecimals: 2 })}%`);

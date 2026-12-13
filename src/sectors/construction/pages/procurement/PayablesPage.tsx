@@ -491,7 +491,6 @@ export default function PayablesPage() {
                 data={chartData}
                 series={series}
                 orientation="horizontal"
-                showValues
                 legend={false}
                 valueFormat={formatAxisOMR}
                 tooltipFormat={money}

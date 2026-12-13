@@ -269,6 +269,8 @@ export const m = defineMessages({
   vatDisabled: { en: 'VAT not charged', ar: 'بدون ضريبة قيمة مضافة' },
   vatAt: { en: 'VAT {pct}', ar: 'ضريبة القيمة المضافة {pct}' },
   vatOn: { en: 'VAT {pct} on {base}', ar: 'ضريبة القيمة المضافة {pct} على {base}' },
+  vatRates: { en: 'VAT ({old} before, {new} after)', ar: 'ضريبة القيمة المضافة ({old} قبل، {new} بعد)' },
+  vatNone: { en: 'none', ar: 'بدون' },
   advReceived: { en: 'Advance received', ar: 'الدفعة المقدمة المستلمة' },
   advRecoveredBefore: { en: 'Recovered before', ar: 'المسترد سابقاً' },
   advOutstandingAfter: { en: 'Outstanding after', ar: 'الرصيد بعد هذا المستخلص' },

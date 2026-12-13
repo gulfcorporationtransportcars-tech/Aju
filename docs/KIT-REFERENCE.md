@@ -105,6 +105,10 @@ Options added after the kit review (they are not repeated in the sections below)
   and licence instead of the head office's.
 - Toasts: `action: { label, onClick }` adds one button (an "Undo"); while a drawer is open toasts sit at the inline
   start, clear of its header. Receipt fact rows give labels up to 40% of the width before they wrap.
+- `DateInput` is written day/month/year (`13/12/2026`) in both languages, whatever language the browser uses; it accepts
+  typing (day first, Arabic-Indic digits, or ISO) and the browser's calendar from the button at its end (Alt+Down). The value
+  is still `YYYY-MM-DD`. In tests: `fill('13/12/2026')` or `fill('2026-12-13')`; `inputValue()` returns `13/12/2026`.
+  `parseDateText` and `formatDayMonthYear` are exported.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

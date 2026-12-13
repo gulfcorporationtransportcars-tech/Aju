@@ -5,9 +5,8 @@
  */
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Ban, HandCoins, Printer, ReceiptText } from 'lucide-react';
+import { Ban, HandCoins, Printer } from 'lucide-react';
 import { findUser, useHasRole } from '@/core/auth';
-import { daysBetween, todayISO } from '@/core/date';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -15,16 +14,17 @@ import { useDocumentTitle } from '@/core/lib/hooks';
 import { PrintPreview } from '@/core/print';
 import {
   Alert,
-  Badge,
   Button,
   DataTable,
   EmptyState,
+  ExpiryBadge,
   Field,
   KeyValue,
   Modal,
   Money,
   PageHeader,
   Panel,
+  SegmentedControl,
   Textarea,
   useToast,
   type Column,
@@ -34,6 +34,7 @@ import {
   errorMessage,
   invoiceBalance,
   paymentMethodLabels,
+  reasonText,
   useConstruction,
   vocab,
   voidInvoice,
@@ -45,7 +46,6 @@ import { CounterReceipt, InvoiceDocument } from './components/documents';
 import { TotalsBlock } from './components/LineEditor';
 import { LinesTable } from './components/LinesTable';
 import { PaymentDialog } from './components/PaymentDialog';
-import { daysText } from './lib';
 import { m } from './messages';
 
 const t = defineMessages({
@@ -65,7 +65,6 @@ const t = defineMessages({
   voided: { en: 'Tax invoice {number} voided', ar: 'تم إلغاء الفاتورة الضريبية {number}' },
   voidedTitle: { en: 'This invoice was voided', ar: 'هذه الفاتورة ملغاة' },
   voidedBy: { en: 'Voided on {date} by {name}.', ar: 'أُلغيت بتاريخ {date} بواسطة {name}.' },
-  lateBy: { en: '{days} late', ar: 'متأخرة {days}' },
   settlement: { en: 'Settlement', ar: 'السداد' },
   tendered: { en: 'Cash received', ar: 'المبلغ المستلم نقداً' },
   change: { en: 'Change given', ar: 'الباقي المردود' },
@@ -80,7 +79,6 @@ const t = defineMessages({
   buyer: { en: 'Buyer', ar: 'المشتري' },
   costOfGoods: { en: 'Cost of goods sold', ar: 'تكلفة البضاعة المباعة' },
   printA4: { en: 'Print invoice', ar: 'طباعة الفاتورة' },
-  receipt: { en: '80 mm receipt', ar: 'إيصال 80 مم' },
 });
 
 export default function InvoicePage() {
@@ -98,7 +96,7 @@ export default function InvoicePage() {
   const [voidOpen, setVoidOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [voidError, setVoidError] = useState<string | null>(null);
-  const [print, setPrint] = useState<'a4' | 'receipt' | null>(null);
+  const [print, setPrint] = useState<'a4' | 'receipt80' | null>(null);
 
   if (!invoice) return <DocumentNotFound title={tr(vocab.taxInvoice)} backTo="sales?tab=invoices" />;
 
@@ -109,7 +107,6 @@ export default function InvoicePage() {
   const isVoid = invoice.status === 'void';
   // The store refuses to void a credit invoice the customer has already paid against (`has_payments`), so the button is not offered.
   const receivedOnCredit = invoice.paymentType === 'credit' && invoice.payments.length > 0;
-  const lateDays = balance > 0 ? daysBetween(invoice.dueDate, todayISO()) : 0;
   const counter = invoice.kind === 'counter';
   const nameOf = (employeeId: string | undefined) => {
     const user = findUser(employeeId);
@@ -166,11 +163,6 @@ export default function InvoicePage() {
                 {tr(t.voidAction)}
               </Button>
             ) : null}
-            {counter ? (
-              <Button icon={ReceiptText} onClick={() => setPrint('receipt')} data-testid="print-receipt">
-                {tr(t.receipt)}
-              </Button>
-            ) : null}
             <Button variant={canSell && balance > 0 ? 'secondary' : 'primary'} icon={Printer} onClick={() => setPrint('a4')} data-testid="print-invoice">
               {tr(t.printA4)}
             </Button>
@@ -189,7 +181,7 @@ export default function InvoicePage() {
             <p>{tr(t.voidedBy, { date: date(invoice.voidedAt), name: nameOf(invoice.voidedBy) })}</p>
             {invoice.voidReason ? (
               <p>
-                <bdi>{invoice.voidReason}</bdi>
+                <bdi>{reasonText(invoice, 'voidReason', lang)}</bdi>
               </p>
             ) : null}
             {invoice.refundedAmount ? (
@@ -253,11 +245,7 @@ export default function InvoicePage() {
                           value: (
                             <span className="inline-flex flex-wrap items-center justify-end gap-2">
                               <span className="tabular">{date(invoice.dueDate)}</span>
-                              {lateDays > 0 ? (
-                                <Badge tone="bad" size="sm">
-                                  {tr(t.lateBy, { days: daysText(lateDays, lang) })}
-                                </Badge>
-                              ) : null}
+                              {balance > 0 && !isVoid ? <ExpiryBadge kind="due" date={invoice.dueDate} size="sm" /> : null}
                             </span>
                           ),
                         },
@@ -357,22 +345,34 @@ export default function InvoicePage() {
         </div>
       </Modal>
 
+      {/* One print action; a counter sale chooses A4 or the 80 mm receipt in the preview's toolbar. */}
       <PrintPreview
-        open={print === 'a4'}
+        open={print !== null}
         onClose={() => setPrint(null)}
-        title={tr(t.title, { number: invoice.number })}
-        fileName={invoice.number}
+        paper={print === 'receipt80' ? 'receipt80' : 'a4'}
+        title={tr(print === 'receipt80' ? m.receiptNo : t.title, { number: invoice.number })}
+        fileName={print === 'receipt80' ? `${invoice.number}-receipt` : invoice.number}
+        {...(counter
+          ? {
+              toolbar: (
+                <SegmentedControl
+                  label={tr(m.paperChoice)}
+                  value={print === 'receipt80' ? 'receipt80' : 'a4'}
+                  onChange={(paper) => setPrint(paper)}
+                  options={[
+                    { value: 'a4', label: tr(m.paperA4), testId: 'paper-a4' },
+                    { value: 'receipt80', label: tr(m.paper80), testId: 'paper-80' },
+                  ]}
+                />
+              ),
+            }
+          : {})}
       >
-        <InvoiceDocument invoice={invoice} customer={customer} {...(order ? { order } : {})} challanNumbers={challans.map((challan) => challan.number)} />
-      </PrintPreview>
-      <PrintPreview
-        open={print === 'receipt'}
-        onClose={() => setPrint(null)}
-        paper="receipt80"
-        title={tr(m.receiptNo, { number: invoice.number })}
-        fileName={`${invoice.number}-receipt`}
-      >
-        <CounterReceipt invoice={invoice} customer={customer} />
+        {print === 'receipt80' ? (
+          <CounterReceipt invoice={invoice} customer={customer} />
+        ) : (
+          <InvoiceDocument invoice={invoice} customer={customer} {...(order ? { order } : {})} challanNumbers={challans.map((challan) => challan.number)} />
+        )}
       </PrintPreview>
     </>
   );

@@ -103,8 +103,8 @@ export function CustomerAccount({ account, canSell, canManage, onEdit }: Custome
 
   const outstanding = credit.receivables;
   const payments = useMemo(() => paymentRows(account.invoices), [account.invoices]);
-  // Newest entries first on screen; the printed statement keeps date order.
-  const statementRows = useMemo(() => account.statement.map((line, index) => ({ line, index })).reverse(), [account.statement]);
+  // Date order, oldest first, as an accountant reads a statement: the running balance builds downward.
+  const statementRows = useMemo(() => account.statement.map((line, index) => ({ line, index })), [account.statement]);
   const payInvoice = payId ? account.invoices.find((invoice) => invoice.id === payId) : undefined;
   const sellable = canSell && customer.active && !customer.walkIn;
 

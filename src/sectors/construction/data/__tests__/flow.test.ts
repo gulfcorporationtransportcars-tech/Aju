@@ -141,6 +141,9 @@ describe('end-to-end: one working month through every action', () => {
     as('mgr');
     must(api.approveRequisition(mr.id));
     must(api.rejectRequisition(unwanted.id, 'Use site stock'));
+    // The one-step approve-and-issue refuses a requisition that is no longer awaiting approval (its success path,
+    // two audit entries and all, is covered in contracting.test.ts).
+    expect(refused(api.approveAndIssueRequisition(unwanted.id))).toBe('invalid_status');
     as('store');
     must(api.issueRequisition(mr.id, [{ lineId: mr.lines[0]!.id, qty: 60 }, { lineId: mr.lines[1]!.id, qty: 140.625 }]));
     must(api.issueRequisition(mr.id, [{ lineId: mr.lines[0]!.id, qty: 20 }]));

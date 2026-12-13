@@ -5,6 +5,7 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { formatNumber } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import type { DocumentTotals } from '@/core/money';
@@ -12,6 +13,7 @@ import { Button, Combobox, IconButton, KeyValue, Money, MoneyInput, NumberInput,
 import {
   errorMessage,
   priceTierLabels,
+  qtyDecimalsFor,
   unitLabels,
   unitsOf,
   type PriceTier,
@@ -155,7 +157,7 @@ export function LineEditor({ lines, onChange, skus, tier, preview }: LineEditorP
                     value={line.qty}
                     onChange={(qty) => patch(line.key, { qty })}
                     min={0}
-                    decimals={3}
+                    decimals={line.unit ? qtyDecimalsFor(line.unit) : 3}
                     disabled={!sku}
                     invalid={Boolean(sku) && (line.qty === null || line.qty <= 0)}
                     aria-label={`${tr(common.quantity)} ${lineNo}`}
@@ -243,9 +245,12 @@ export function LineEditor({ lines, onChange, skus, tier, preview }: LineEditorP
   );
 }
 
+/** A VAT rate as the settings screen and the printed documents write it: "5", "7.5" (never "7.50"). */
+export const vatRateText = (ratePct: number): string => formatNumber(ratePct, { maxDecimals: 2 });
+
 /** Subtotal, VAT at the configured rate and total of a document — the figures of a `previewSale` / stored document. */
 export function TotalsBlock({ totals, className }: { totals: DocumentTotals; className?: string }) {
-  const { tr, num } = useI18n();
+  const { tr } = useI18n();
   const split = totals.ratePct > 0 && totals.exempt > 0;
   return (
     <KeyValue
@@ -261,7 +266,7 @@ export function TotalsBlock({ totals, className }: { totals: DocumentTotals; cla
             ]
           : []),
         ...(totals.ratePct > 0
-          ? [{ label: tr(common.vatPct, { rate: num(totals.ratePct, Number.isInteger(totals.ratePct) ? 0 : 2) }), value: <Money value={totals.vat} /> }]
+          ? [{ label: tr(common.vatPct, { rate: vatRateText(totals.ratePct) }), value: <Money value={totals.vat} /> }]
           : []),
         {
           label: <span className="text-sm font-semibold text-ink">{tr(totals.ratePct > 0 ? common.totalInclVat : common.total)}</span>,
