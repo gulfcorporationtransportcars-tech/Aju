@@ -5,10 +5,14 @@ import type { LedgerEntry } from '@/core/ledger';
 import {
   ACTIVE_TRIP_STATUSES,
   complianceDocuments,
+  driverLicenceValid,
+  fleetFuelEfficiency,
   LEDGER,
   LOCATIONS,
   ROUTES,
   seedLogisticsData,
+  vehicleDocumentsValid,
+  vehicleServiceDue,
   type ComplianceItem,
   type LogisticsData,
   type Trip,
@@ -74,7 +78,6 @@ describe('periods', () => {
 
   it('compares on-time delivery with the 30 days before, in percentage points', () => {
     const comparison = onTimeComparison(data, TODAY);
-    expect(comparison.current.delivered).toBeGreaterThan(0);
     expect(comparison.current.onTime + comparison.current.late).toBe(comparison.current.delivered);
     if (comparison.previous.ratePct === null) expect(comparison.deltaPts).toBeNull();
     else expect(comparison.deltaPts).toBeCloseTo((comparison.current.ratePct ?? 0) - comparison.previous.ratePct, 6);
@@ -148,7 +151,14 @@ describe('attention list', () => {
   });
 
   it('lists vehicles due for service, the most overdue first, never one that is out of service', () => {
-    expect(attention.service.length).toBeGreaterThan(0);
+    const due = vehicleServiceDue(data).filter((row) => data.vehicles.find((vehicle) => vehicle.id === row.vehicleId)?.status !== 'out_of_service');
+    expect(attention.service.map((item) => item.vehicle.id)).toEqual(due.map((row) => row.vehicleId));
+    // A truck well past its interval is on the list whatever else the fleet looks like.
+    const overdue: LogisticsData = {
+      ...data,
+      vehicles: data.vehicles.map((vehicle, index) => (index === 0 ? { ...vehicle, serviceIntervalKm: 10_000, lastServiceOdometerKm: vehicle.odometerKm - 12_500, status: 'available' as const } : vehicle)),
+    };
+    expect(buildAttention(overdue, NOW).service[0]).toMatchObject({ vehicle: { id: data.vehicles[0].id }, due: { status: 'overdue', kmRemaining: -2500 } });
     for (const { vehicle, due } of attention.service) {
       expect(due.status).not.toBe('ok');
       expect(vehicle.status).not.toBe('out_of_service');
@@ -161,7 +171,7 @@ describe('attention list', () => {
   });
 
   it('lists trucks whose latest fill raised an efficiency alert, with the measured figure', () => {
-    expect(attention.fuel.length).toBeGreaterThan(0);
+    expect(attention.fuel.map((alert) => alert.vehicle.id).sort()).toEqual([...fleetFuelEfficiency(data).alertVehicleIds].sort());
     for (const alert of attention.fuel) {
       expect(alert.vehicle.kind).toBe('truck');
       expect(alert.kmPerLitre).toBeGreaterThan(0);
@@ -241,7 +251,11 @@ describe('compliance register', () => {
   });
 
   it('marks the holders dispatch refuses, for the same reasons dispatch gives', () => {
-    expect(blocked.length).toBeGreaterThan(0);
+    const refused = [
+      ...data.vehicles.filter((vehicle) => !vehicleDocumentsValid(vehicle, TODAY)).map((vehicle) => vehicle.id),
+      ...data.drivers.filter((driver) => !driverLicenceValid(driver, TODAY)).map((driver) => driver.id),
+    ];
+    expect(blocked.map((holder) => holder.id)).toEqual(refused);
     const blockedIds = new Set(blocked.map((holder) => holder.id));
     for (const row of rows) {
       expect(row.holderBlocked).toBe(blockedIds.has(row.ownerId));
@@ -275,10 +289,10 @@ describe('compliance register', () => {
     expect(filterComplianceRows(rows, NO_COMPLIANCE_FILTERS)).toHaveLength(rows.length);
     expect(hasComplianceFilters(NO_COMPLIANCE_FILTERS)).toBe(false);
     const expired = filterComplianceRows(rows, { ...NO_COMPLIANCE_FILTERS, state: 'expired' });
-    expect(expired.length).toBeGreaterThan(0);
+    expect(expired).toHaveLength(rows.filter((row) => row.expiryStatus === 'expired').length);
     expect(expired.every((row) => row.expiryStatus === 'expired')).toBe(true);
     const stops = filterComplianceRows(rows, { ...NO_COMPLIANCE_FILTERS, state: 'blocked' });
-    expect(stops.length).toBeGreaterThan(0);
+    expect(stops).toHaveLength(rows.filter((row) => row.blocksDispatch).length);
     expect(stops.every((row) => row.blocksDispatch)).toBe(true);
     const licences = filterComplianceRows(rows, { ...NO_COMPLIANCE_FILTERS, docType: 'driving_license' });
     expect(licences).toHaveLength(data.drivers.length);

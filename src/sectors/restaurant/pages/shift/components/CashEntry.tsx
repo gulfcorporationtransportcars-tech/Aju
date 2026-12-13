@@ -67,7 +67,7 @@ export function CashEntry({ value, onChange, label, hint, error, quick, testId =
   };
 
   return (
-    <div className={cn('flex min-w-0 flex-col gap-4', className)}>
+    <div className={cn('@container flex min-w-0 flex-col gap-4', className)}>
       <SegmentedControl<CashEntryMode>
         label={tr(m.entryMode)}
         size="touch"
@@ -105,7 +105,8 @@ export function CashEntry({ value, onChange, label, hint, error, quick, testId =
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+          {/* Two columns only where the entry itself is wide enough (a dialog, a wide panel), whatever the screen. */}
+          <div className="grid gap-x-8 gap-y-4 @2xl:grid-cols-2">
             <DenominationGroup title={tr(m.notes)} kind="note" counts={value.counts} onPieces={setPieces} testId={testId} />
             <DenominationGroup title={tr(m.coins)} kind="coin" counts={value.counts} onPieces={setPieces} testId={testId} />
           </div>

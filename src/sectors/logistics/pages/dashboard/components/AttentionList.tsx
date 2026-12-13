@@ -103,10 +103,17 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
                       {tr(m.attnReady)}
                     </Badge>
                   ) : item.issue ? (
-                    <p className={cn('flex items-start gap-1.5 text-[13px]', item.needsApproval ? 'text-warn' : 'text-bad')}>
-                      <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                      <span>{tr(dispatchIssueMessage(item.issue))}</span>
-                    </p>
+                    <>
+                      {item.needsApproval ? (
+                        <Badge tone="warn" size="sm" className="mb-1">
+                          {tr(m.attnNeedsApproval)}
+                        </Badge>
+                      ) : null}
+                      <p className={cn('flex items-start gap-1.5 text-[13px]', item.needsApproval ? 'text-warn' : 'text-bad')}>
+                        <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                        <span>{tr(dispatchIssueMessage(item.issue))}</span>
+                      </p>
+                    </>
                   ) : null}
                 </div>
               </li>

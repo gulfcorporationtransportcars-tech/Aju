@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEMO_ACCOUNTS, login, ROLES, useAuth, type Role } from '@/core/auth';
-import { todayISO } from '@/core/date';
+import { addDays, todayISO } from '@/core/date';
 import { ShellContext, type ShellContextValue } from '@/core/layout/context';
 import { WORKSPACES } from '@/core/sectors';
 import { useSettings } from '@/core/settings';
@@ -49,11 +49,36 @@ const trackingAt = (code: string) =>
     </MemoryRouter>,
   );
 
-const tripWith = (test: (trip: Trip) => boolean): Trip => {
-  const trip = getLogistics().trips.find(test);
-  if (!trip) throw new Error('the seed has no such trip');
-  return trip;
-};
+/**
+ * A trip in the given status. The demo data has one of each; if it ever does not, a delivered trip is
+ * put into that status, so these tests never depend on what the seed happens to hold.
+ */
+function tripIn(status: Trip['status']): Trip {
+  const trips = getLogistics().trips;
+  const found = trips.find((trip) => trip.status === status && (status !== 'delivered' || !!trip.pod?.receiverId));
+  if (found) return found;
+  const base = trips.find((trip) => trip.status === 'delivered' && trip.pod) ?? trips[0];
+  const patched: Trip =
+    status === 'delivered'
+      ? { ...base, pod: { ...base.pod!, receiverId: '12345678' } }
+      : { ...base, status, deliveredAt: null, pod: null, statusHistory: [...base.statusHistory.slice(0, 2), { ...base.statusHistory[0], status }] };
+  useLogistics.setState({ trips: trips.map((trip) => (trip.id === base.id ? patched : trip)) });
+  return patched;
+}
+
+/** Let a vehicle's Mulkiya lapse, so dispatch refuses it whatever the seed holds. */
+function lapseMulkiya(): string {
+  const { vehicles } = getLogistics();
+  const target = vehicles.find((vehicle) => vehicle.kind === 'truck' && vehicle.documents.some((document) => document.type === 'mulkiya'))!;
+  useLogistics.setState({
+    vehicles: vehicles.map((vehicle) =>
+      vehicle.id === target.id
+        ? { ...vehicle, documents: vehicle.documents.map((document) => (document.type === 'mulkiya' ? { ...document, expiryDate: addDays(todayISO(), -3) } : document)) }
+        : vehicle,
+    ),
+  });
+  return target.id;
+}
 
 beforeEach(() => {
   useSettings.setState({ lang: 'en', theme: 'light' });
@@ -71,13 +96,12 @@ describe('route manifest', () => {
     const counts = complianceCounts(getLogistics(), todayISO());
     const { result } = renderHook(() => useComplianceBadge());
     expect(result.current).toBe(counts.expired + counts.critical);
-    expect(result.current).toBeGreaterThan(0);
   });
 });
 
 describe('public tracking page', () => {
   it('shows a shipment on the road without anything internal', () => {
-    const trip = tripWith((candidate) => candidate.status === 'in_transit');
+    const trip = tripIn('in_transit');
     const data = getLogistics();
     const client = data.clients.find((item) => item.id === trip.clientId)!;
     const truck = data.vehicles.find((item) => item.id === trip.truckId)!;
@@ -96,7 +120,7 @@ describe('public tracking page', () => {
   });
 
   it('finds a code typed in lower case and names the receiver of a delivered shipment, not his ID or phone', () => {
-    const trip = tripWith((candidate) => candidate.status === 'delivered' && !!candidate.pod?.receiverId);
+    const trip = tripIn('delivered');
     const { container } = trackingAt(trip.trackingCode.toLowerCase());
     expect(screen.getByTestId('track-status')).toHaveTextContent('Delivered');
     expect(screen.getByText('Received by')).toBeInTheDocument();
@@ -107,7 +131,7 @@ describe('public tracking page', () => {
   });
 
   it('says so when a shipment was cancelled, without the reason', () => {
-    const trip = tripWith((candidate) => candidate.status === 'cancelled');
+    const trip = tripIn('cancelled');
     const { container } = trackingAt(trip.trackingCode);
     expect(screen.getByText('This shipment was cancelled')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Shipment status' })).toBeNull();
@@ -115,7 +139,7 @@ describe('public tracking page', () => {
   });
 
   it('does not accept a waybill number in place of the tracking code', () => {
-    const trip = tripWith((candidate) => candidate.status === 'in_transit');
+    const trip = tripIn('in_transit');
     trackingAt(trip.waybillNo);
     expect(screen.getByTestId('track-not-found')).toBeInTheDocument();
   });
@@ -129,7 +153,7 @@ describe('public tracking page', () => {
     fireEvent.change(field, { target: { value: 'ab c!' } });
     expect(screen.getByText(/A tracking code has 10 letters and digits/)).toBeInTheDocument();
     expect(submit).toBeDisabled();
-    const trip = tripWith((candidate) => candidate.status === 'in_transit');
+    const trip = tripIn('in_transit');
     fireEvent.change(field, { target: { value: ` ${trip.trackingCode.toLowerCase().slice(0, 5)}-${trip.trackingCode.toLowerCase().slice(5)} ` } });
     expect(submit).toBeEnabled();
     fireEvent.click(submit);
@@ -153,6 +177,7 @@ describe('compliance register', () => {
     );
 
   it('lets the fleet roles renew and marks who cannot be dispatched', () => {
+    lapseMulkiya();
     open('/logistics/compliance?state=blocked');
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows.length).toBeGreaterThan(0);
@@ -164,8 +189,9 @@ describe('compliance register', () => {
   });
 
   it('renews a vehicle document through the store and clears the dispatch block', () => {
-    const blocked = getLogistics().vehicles.find((vehicle) => !vehicleDocumentsValid(vehicle))!;
-    open(`/logistics/compliance?state=blocked&id=${blocked.id}`);
+    const blockedId = lapseMulkiya();
+    expect(vehicleDocumentsValid(getLogistics().vehicles.find((vehicle) => vehicle.id === blockedId)!)).toBe(false);
+    open(`/logistics/compliance?state=blocked&id=${blockedId}`);
     fireEvent.click(screen.getAllByRole('button', { name: /^Renew / })[0]);
     const dialog = screen.getByRole('dialog');
     fireEvent.change(within(dialog).getByTestId('renew-number'), { target: { value: '' } });
@@ -173,7 +199,7 @@ describe('compliance register', () => {
     expect(within(dialog).getByTestId('renew-submit')).toBeDisabled();
     fireEvent.change(within(dialog).getByTestId('renew-number'), { target: { value: 'MLK-900' } });
     fireEvent.click(within(dialog).getByTestId('renew-submit'));
-    const renewed = getLogistics().vehicles.find((vehicle) => vehicle.id === blocked.id)!;
+    const renewed = getLogistics().vehicles.find((vehicle) => vehicle.id === blockedId)!;
     expect(renewed.documents.some((document) => document.number === 'MLK-900')).toBe(true);
     expect(vehicleDocumentsValid(renewed)).toBe(true);
     expect(screen.queryByRole('dialog')).toBeNull();

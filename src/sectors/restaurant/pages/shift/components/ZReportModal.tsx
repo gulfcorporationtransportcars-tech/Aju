@@ -76,7 +76,12 @@ function ZReportBody({ shift, z }: { shift: Shift; z: ZReport }) {
   const lineLabel = (line: ReportLine) => (
     <>
       {tr(line.label)}
-      {line.count !== undefined ? <span className="num text-ink-3">{` (${line.count})`}</span> : null}
+      {line.count !== undefined ? (
+        <>
+          {' '}
+          <span className="num text-ink-3">{`(${line.count})`}</span>
+        </>
+      ) : null}
     </>
   );
   const lineValue = (line: ReportLine) => {
