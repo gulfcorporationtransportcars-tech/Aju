@@ -70,7 +70,6 @@ const t = defineMessages({
   stepApproved: { en: 'Approved', ar: 'معتمد' },
   stepReceiving: { en: 'Receiving', ar: 'الاستلام' },
   stepReceived: { en: 'Received', ar: 'مستلَم' },
-  stepWaiting: { en: 'With the manager', ar: 'لدى المدير' },
   linesTitle: { en: 'Order lines', ar: 'بنود الأمر' },
   ordered: { en: 'Ordered', ar: 'المطلوب' },
   received: { en: 'Received', ar: 'المستلَم' },

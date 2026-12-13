@@ -33,7 +33,7 @@ import { m } from './messages';
 const FILTER_LABEL = { all: m.filterAll, open: m.filterOpen, unpaid: m.filterUnpaid, paid: m.filterPaid } as const;
 
 export default function IpcsPage() {
-  const { tr, L, date, money } = useI18n();
+  const { tr, L, date, money, amount } = useI18n();
   const { path } = useWorkspace();
   const navigate = useNavigate();
   const dayCount = useDayCount();
@@ -136,20 +136,23 @@ export default function IpcsPage() {
         hideBelow: 'sm',
       },
       {
-        key: 'vat',
-        header: tr(m.colVat),
-        align: 'end',
-        cell: (row) => <Money value={row.ipc.vat} plain className="text-ink-2" />,
-        footer: <Money value={totals.vat} plain />,
-        hideBelow: 'md',
-      },
-      {
+        // Net certified plus VAT; the VAT rides underneath so the register fits a laptop screen.
         key: 'receivable',
         header: tr(m.colReceivable),
         align: 'end',
-        cell: (row) => <Money value={row.ipc.totalReceivable} plain strong className={provisional(row)} />,
+        cell: (row) => (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={row.ipc.totalReceivable} plain strong className={provisional(row)} />
+            {row.ipc.vat > 0 ? <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.inclVat, { amount: amount(row.ipc.vat) })}</span> : null}
+          </span>
+        ),
         sortValue: ({ ipc }) => ipc.totalReceivable,
-        footer: <Money value={totals.totalReceivable} plain />,
+        footer: (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={totals.totalReceivable} plain />
+            {totals.vat > 0 ? <span className="text-xs font-normal whitespace-nowrap text-ink-2">{tr(m.inclVat, { amount: amount(totals.vat) })}</span> : null}
+          </span>
+        ),
       },
       {
         key: 'received',
@@ -187,7 +190,7 @@ export default function IpcsPage() {
         hideBelow: 'sm',
       },
     ];
-  }, [tr, L, date, path, projectId, totals, dayCount, today]);
+  }, [tr, L, date, amount, path, projectId, totals, dayCount, today]);
 
   const openNew = () => setNewOpen(true);
 

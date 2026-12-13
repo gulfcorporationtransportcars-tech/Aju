@@ -56,7 +56,6 @@ export const m = defineMessages({
   receive: { en: 'Receive', ar: 'استلام' },
   recordPayment: { en: 'Record payment', ar: 'تسجيل دفعة' },
   pay: { en: 'Pay', ar: 'سداد' },
-  printPo: { en: 'Print purchase order', ar: 'طباعة أمر الشراء' },
   printGrn: { en: 'Print goods received note', ar: 'طباعة إشعار الاستلام' },
   comparePrices: { en: 'Compare prices', ar: 'مقارنة الأسعار' },
   backToOrders: { en: 'Purchase orders', ar: 'أوامر الشراء' },

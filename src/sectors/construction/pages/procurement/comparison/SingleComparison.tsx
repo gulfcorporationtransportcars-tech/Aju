@@ -63,7 +63,6 @@ const t = defineMessages({
     en: 'Search the catalog above, or pick one of the items that are below their minimum stock.',
     ar: 'ابحث في الأصناف أعلاه، أو اختر أحد الأصناف التي نزلت عن الحد الأدنى للمخزون.',
   },
-  stockPanel: { en: 'Stock position', ar: 'وضع المخزون' },
   suggested: { en: 'Suggested order', ar: 'الكمية المقترحة للطلب' },
   onOrderLabel: { en: 'On approved orders', ar: 'على أوامر معتمدة' },
   awaitingLabel: { en: 'On orders awaiting approval', ar: 'على أوامر بانتظار الاعتماد' },

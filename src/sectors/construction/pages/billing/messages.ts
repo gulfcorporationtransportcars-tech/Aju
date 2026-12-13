@@ -48,7 +48,7 @@ export const m = defineMessages({
   colAdvance: { en: 'Adv. recovery', ar: 'استرداد المقدمة' },
   colRetention: { en: 'Retention', ar: 'المحتجز' },
   colNet: { en: 'Net certified', ar: 'صافي المستخلص' },
-  colVat: { en: 'VAT', ar: 'الضريبة' },
+  inclVat: { en: 'incl. VAT {amount}', ar: 'منه ضريبة {amount}' },
   colReceivable: { en: 'Receivable', ar: 'المستحق' },
   periodTo: { en: 'Period to {date}', ar: 'الفترة حتى {date}' },
   colReceived: { en: 'Received', ar: 'المحصَّل' },
