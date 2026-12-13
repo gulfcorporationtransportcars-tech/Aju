@@ -32,7 +32,7 @@ import {
   type Column,
 } from '@/core/ui';
 import { LedgerEntryDrawer } from './components/LedgerEntryDrawer';
-import { SectorChip } from './components/SectorChip';
+import { SectorChip } from '@/group/shared/SectorChip';
 import {
   applyLedgerFilters,
   buildReversalIndex,
@@ -52,7 +52,7 @@ import {
   type LedgerSource,
 } from './lib/ledgerView';
 import { LEDGER_KINDS } from './lib/pnl';
-import { useQueryUpdate } from './lib/usePeriod';
+import { useQueryUpdate } from '@/group/shared/query';
 import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from './messages';
 
 const PAGE_SIZE = 25;

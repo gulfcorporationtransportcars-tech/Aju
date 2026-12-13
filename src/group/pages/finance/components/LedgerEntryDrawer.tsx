@@ -6,7 +6,7 @@ import { getLedgerCategory, type LedgerEntry } from '@/core/ledger';
 import { Alert, Badge, Button, Drawer, KeyValue, Money } from '@/core/ui';
 import { dimensionInfo, posterId, refTypeLabel, type ReversalIndex } from '../lib/ledgerView';
 import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from '../messages';
-import { SectorChip } from './SectorChip';
+import { SectorChip } from '@/group/shared/SectorChip';
 
 export interface LedgerEntryDrawerProps {
   entry: LedgerEntry | null;

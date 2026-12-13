@@ -27,7 +27,7 @@ import {
 } from '@/core/ui';
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { DepartmentChip } from '../shared/DepartmentChip';
-import { useQueryParams } from '../shared/useQueryParams';
+import { useQueryParams } from '@/group/shared/query';
 import { AUDIT_DEPARTMENTS, departmentLabel, isDepartmentId } from '../shared/departments';
 import { ActionBadge } from './ActionBadge';
 import { ActivitySummary } from './ActivitySummary';

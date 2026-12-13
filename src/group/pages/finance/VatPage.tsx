@@ -38,12 +38,13 @@ import {
 } from '@/core/ui';
 import type { LucideIcon } from 'lucide-react';
 import { AmountLink } from './components/AmountLink';
-import { SectorChip } from './components/SectorChip';
+import { SectorChip } from '@/group/shared/SectorChip';
 import { isSectorId, type KindFilter } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
 import { fiscalYearLabel, fiscalYearShort, type DateRange } from './lib/period';
 import { quarterStatus, VAT_RETURN_DUE_DAYS, VAT_SCOPES, vatYear, type QuarterStatus, type VatFigures, type VatScope } from './lib/vat';
-import { usePeriod, useQueryUpdate } from './lib/usePeriod';
+import { useQueryUpdate } from '@/group/shared/query';
+import { usePeriod } from './lib/usePeriod';
 import { fm, QUARTER_STATUS } from './messages';
 import { VatSummaryDoc } from './VatSummaryDoc';
 

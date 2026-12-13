@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { todayISO } from '@/core/date';
 import { ledgerFiscalYears, useLedgerEntries, type LedgerEntry } from '@/core/ledger';
+import { liveSearchParams } from '@/group/shared/query';
 import {
   comparisonRange,
   parsePeriod,
@@ -13,28 +14,6 @@ import {
 } from './period';
 
 const PERIOD_KEYS = ['fy', 'period', 'month', 'from', 'to'] as const;
-
-/**
- * The query string as the address bar has it right now. The router publishes a
- * change to components a moment after writing it to the address bar, so an
- * update built from the last render could drop a change made just before it.
- */
-export function liveSearchParams(): URLSearchParams {
-  return new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
-}
-
-/** Change query parameters in place (replacing the history entry), starting from the live address bar. */
-export function useQueryUpdate(): (mutate: (params: URLSearchParams) => void) => void {
-  const [, setParams] = useSearchParams();
-  return useCallback(
-    (mutate) => {
-      const next = liveSearchParams();
-      mutate(next);
-      setParams(next, { replace: true });
-    },
-    [setParams],
-  );
-}
 
 export interface PeriodState {
   entries: LedgerEntry[];

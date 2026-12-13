@@ -1,4 +1,4 @@
-/** A sector's identity wherever it is named: its icon on its own accent, then its name. */
+/** A workspace's identity wherever the portal names one: its icon on its own accent, then its name. Shared by the finance and administration screens. */
 import { useI18n } from '@/core/i18n';
 import { WORKSPACES } from '@/core/sectors';
 import type { WorkspaceId } from '@/core/types';

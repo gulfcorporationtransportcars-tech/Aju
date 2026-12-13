@@ -19,14 +19,15 @@ import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
 import type { SectorId } from '@/core/types';
 import { Alert, Button, EmptyState, Field, LinkButton, PageHeader, Panel, Select, Switch, useToast } from '@/core/ui';
 import { PeriodControls } from './components/PeriodControls';
-import { SectorChip } from './components/SectorChip';
+import { SectorChip } from '@/group/shared/SectorChip';
 import { StatementTable } from './components/StatementTable';
 import { isSectorId } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
 import { comparisonLabel, monthsInRange, periodLabel, periodTag, rangeLabel } from './lib/period';
 import { monthlyTrend } from './lib/pnl';
 import { buildStatement, MAX_MONTH_COLUMNS, rowChange, statementLayout, type StatementColumn, type StatementRow } from './lib/statement';
-import { usePeriod, useQueryUpdate } from './lib/usePeriod';
+import { useQueryUpdate } from '@/group/shared/query';
+import { usePeriod } from './lib/usePeriod';
 import { fm } from './messages';
 import { PnlStatementDoc } from './PnlStatementDoc';
 

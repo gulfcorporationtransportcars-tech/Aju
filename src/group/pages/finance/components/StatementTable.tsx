@@ -11,7 +11,7 @@ import { rowChange } from '../lib/statement';
 import { fm } from '../messages';
 import { AmountLink } from './AmountLink';
 import { Delta } from './Delta';
-import { SectorChip } from './SectorChip';
+import { SectorChip } from '@/group/shared/SectorChip';
 
 export interface StatementTableProps {
   statement: Statement;

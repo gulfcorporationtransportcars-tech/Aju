@@ -47,7 +47,7 @@ import {
   type MenuItem,
 } from '@/core/ui';
 import { DepartmentChip } from '../shared/DepartmentChip';
-import { useQueryParams } from '../shared/useQueryParams';
+import { useQueryParams } from '@/group/shared/query';
 import { departmentIcon, departmentLabel, DEPARTMENTS, isWorkspaceId, workspaceName } from '../shared/departments';
 import { AccessMatrix } from './AccessMatrix';
 import {

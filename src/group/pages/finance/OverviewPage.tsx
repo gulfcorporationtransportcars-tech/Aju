@@ -42,7 +42,7 @@ import {
 } from '@/core/ui';
 import { Delta } from './components/Delta';
 import { PeriodControls } from './components/PeriodControls';
-import { SectorChip } from './components/SectorChip';
+import { SectorChip } from '@/group/shared/SectorChip';
 import { ledgerQuery, withQuery } from './lib/links';
 import { comparisonLabel, fiscalYearShort, periodLabel } from './lib/period';
 import { categoryLabel, entriesInRange, expenseStructure, groupPnl, monthlyTrend, pctChange, type SectorPnl } from './lib/pnl';

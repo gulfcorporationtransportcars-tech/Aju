@@ -9,7 +9,7 @@ import '@/sectors/logistics/data';
 import '@/sectors/restaurant/data';
 import { defineMessages } from '@/core/i18n';
 import { WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '@/core/layout';
-import { routes as adminRoutes } from './pages/admin/routes';
+import { routes as adminRoutes, useAuditBadge } from './pages/admin/routes';
 import { routes as financeRoutes } from './pages/finance/routes';
 
 const m = defineMessages({
@@ -30,7 +30,8 @@ const nav: WorkspaceNavItem[] = [
   { to: 'vat', label: m.vat, icon: Percent, section: m.finance },
   { to: 'ledger', label: m.ledger, icon: BookOpen, section: m.finance },
   { to: 'users', label: m.users, icon: UsersRound, section: m.administration },
-  { to: 'audit', label: m.audit, icon: History, section: m.administration },
+  // Badge: failed sign-in attempts in the last 24 hours.
+  { to: 'audit', label: m.audit, icon: History, section: m.administration, badge: useAuditBadge },
   { to: 'settings', label: m.settings, icon: Settings, section: m.administration },
 ];
 
