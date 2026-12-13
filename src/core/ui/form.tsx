@@ -367,6 +367,93 @@ export function Checkbox({ checked, onChange, label, disabled = false, className
   );
 }
 
+/* -------------------------------- RadioGroup ------------------------------- */
+
+export interface RadioOption<T extends string = string> {
+  value: T;
+  label: ReactNode;
+  /** A second, quieter line under the label. */
+  hint?: ReactNode;
+  disabled?: boolean;
+  /** Rendered as `data-testid` on the option. */
+  testId?: string;
+}
+
+export interface RadioGroupProps<T extends string = string> {
+  value: T | null;
+  onChange: (value: T) => void;
+  options: readonly RadioOption<T>[];
+  /** Name the group when it is not inside a `Field` (which labels it). */
+  'aria-label'?: string;
+  /** `row` lays short options side by side (they wrap); default is a column of full-width rows. */
+  direction?: 'column' | 'row';
+  disabled?: boolean;
+  className?: string;
+}
+
+/**
+ * One choice out of a few that deserve to be read in full (a status with its consequence, a payment
+ * method). For two to four short words use `SegmentedControl`; for a long list use `Select` or `Combobox`.
+ * Arrow keys move the choice, as with any radio group.
+ */
+export function RadioGroup<T extends string = string>({
+  value,
+  onChange,
+  options,
+  'aria-label': ariaLabel,
+  direction = 'column',
+  disabled = false,
+  className,
+}: RadioGroupProps<T>) {
+  const control = useFieldControl({ group: true });
+  const name = useId();
+  return (
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabel ? undefined : control.labelId}
+      aria-describedby={control.describedBy}
+      aria-invalid={control.invalid || undefined}
+      className={cn(direction === 'row' ? 'flex flex-wrap gap-2' : 'grid gap-2', className)}
+    >
+      {options.map((option) => {
+        const off = disabled || option.disabled === true;
+        return (
+          <label
+            key={option.value}
+            data-testid={option.testId}
+            className={cn(
+              'flex min-w-0 items-start gap-2.5 rounded-md border border-line bg-surface px-3 py-2.5 text-sm transition-[background-color,border-color]',
+              'has-[:checked]:border-accent has-[:checked]:bg-accent-soft has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
+              off ? 'cursor-not-allowed text-ink-3' : 'cursor-pointer text-ink not-has-[:checked]:hover:border-line-strong',
+            )}
+          >
+            <span className="relative mt-px inline-grid size-[18px] shrink-0 place-items-center">
+              <input
+                type="radio"
+                name={name}
+                value={option.value}
+                checked={value === option.value}
+                disabled={off}
+                onChange={() => onChange(option.value)}
+                className={cn(
+                  'peer size-full cursor-[inherit] appearance-none rounded-full border border-ink-3 bg-surface outline-none transition-[border-color]',
+                  'checked:border-accent disabled:border-line-strong disabled:bg-sunken',
+                )}
+              />
+              <span className="pointer-events-none absolute size-2.5 rounded-full bg-accent opacity-0 peer-checked:opacity-100 peer-disabled:bg-ink-3" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 leading-5">
+              <span className="block font-medium">{option.label}</span>
+              {isShown(option.hint) ? <span className="mt-0.5 block text-[13px] font-normal text-ink-2">{option.hint}</span> : null}
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 /** On / off setting that applies immediately. The thumb travels towards the inline end when on. */
 export function Switch({ checked, onChange, label, disabled = false, className }: SwitchProps) {
   const control = useFieldControl({ group: true });

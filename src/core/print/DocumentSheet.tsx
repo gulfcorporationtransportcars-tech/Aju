@@ -219,6 +219,15 @@ export interface DocParty {
   lines: readonly ReactNode[];
 }
 
+/** One signature box of a document's closing block. */
+export interface DocSignature {
+  caption: BiText;
+  /** Printed under the line: who signed (a `<Bi>` for a bilingual name, or plain text). */
+  name?: ReactNode;
+  /** A captured signature (data URL), drawn above the line. */
+  image?: string | null;
+}
+
 export interface DocumentSheetProps {
   /** e.g. `{ en: 'Tax Invoice', ar: 'فاتورة ضريبية' }` */
   title: BiText;
@@ -240,8 +249,11 @@ export interface DocumentSheetProps {
   amountInWords?: Baisa;
   /** Terms and conditions / remarks. */
   notes?: BiText | ReactNode;
-  /** Signature boxes, e.g. Prepared by / Received by. */
-  signatures?: readonly BiText[];
+  /**
+   * Signature boxes, e.g. Prepared by / Received by. A plain caption leaves the box empty for a pen; a
+   * `DocSignature` can also print the signer's name under the line and a captured signature image above it.
+   */
+  signatures?: readonly (BiText | DocSignature)[];
   /** QR block (tracking / verification). */
   qr?: { value: string; caption?: BiText };
   /** Extra line in the page footer. */
@@ -441,11 +453,16 @@ export function DocumentSheet({
 
                   {signatures && signatures.length > 0 ? (
                     <div className="doc-signatures" style={cols(Math.min(signatures.length, 4))}>
-                      {signatures.map((signature, index) => (
-                        <div className="doc-signature" key={`${signature.en}-${index}`}>
-                          <Bi className="doc-signature__caption" en={signature.en} ar={signature.ar} />
-                        </div>
-                      ))}
+                      {signatures.map((entry, index) => {
+                        const signature: DocSignature = 'caption' in entry ? entry : { caption: entry };
+                        return (
+                          <div className="doc-signature" key={`${signature.caption.en}-${index}`}>
+                            {signature.image ? <img className="doc-signature__image" src={signature.image} alt="" /> : null}
+                            <Bi className="doc-signature__caption" en={signature.caption.en} ar={signature.caption.ar} />
+                            {signature.name != null && signature.name !== false ? <div className="doc-signature__name">{signature.name}</div> : null}
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </div>

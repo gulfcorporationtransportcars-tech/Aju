@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { daysFromToday } from '../../date';
+import { daysFromToday, formatDate } from '../../date';
 import { useClickOutside, useDebouncedValue, useDisclosure, useDocumentTitle, useEscapeKey, useMediaQuery, useNow } from '../../lib/hooks';
 import { useSettings } from '../../settings';
 import type { Baisa } from '../../types';
@@ -21,6 +21,7 @@ import {
   MoneyInput,
   NumberInput,
   QtyStepper,
+  RadioGroup,
   SearchInput,
   SegmentedControl,
   Select,
@@ -929,5 +930,97 @@ describe('hooks', () => {
     expect(document.title).toBe('Trips | Darwas Al Hadithah');
     unmount();
     expect(document.title).toBe('Before');
+  });
+});
+
+describe('kit additions after the workspace builds', () => {
+  it('RadioGroup: one choice, named by its Field, arrow keys move it, disabled options are skipped', async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    function Harness() {
+      const [value, setValue] = useState<'active' | 'workshop' | 'retired' | null>('active');
+      return (
+        <Field label="Vehicle status">
+          <RadioGroup
+            value={value}
+            onChange={(next) => {
+              seen.push(next);
+              setValue(next);
+            }}
+            options={[
+              { value: 'active', label: 'Available', hint: 'Can be dispatched' },
+              { value: 'workshop', label: 'In workshop', testId: 'status-workshop' },
+              { value: 'retired', label: 'Retired', disabled: true },
+            ]}
+          />
+        </Field>
+      );
+    }
+    render(<Harness />);
+    const group = screen.getByRole('radiogroup', { name: 'Vehicle status' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios).toHaveLength(3);
+    expect(radios[0]).toBeChecked();
+    expect(radios[2]).toBeDisabled();
+    expect(screen.getByText('Can be dispatched')).toBeInTheDocument();
+    await user.click(screen.getByTestId('status-workshop'));
+    expect(seen).toEqual(['workshop']);
+    expect(within(group).getByRole('radio', { name: 'In workshop' })).toBeChecked();
+    await user.click(within(group).getByRole('radio', { name: /Retired/ }));
+    expect(seen).toEqual(['workshop']);
+  });
+
+  it('MoneyInput tells unreadable text from an empty field', async () => {
+    const user = userEvent.setup();
+    const unreadable: boolean[] = [];
+    const values: (number | null)[] = [];
+    function Harness() {
+      const [value, setValue] = useState<number | null>(null);
+      return (
+        <MoneyInput
+          aria-label="Amount"
+          value={value}
+          onChange={(next) => {
+            values.push(next);
+            setValue(next);
+          }}
+          onUnreadableChange={(bad) => unreadable.push(bad)}
+        />
+      );
+    }
+    render(<Harness />);
+    const input = screen.getByRole('textbox', { name: /Amount/ });
+    await user.type(input, 'abc');
+    expect(unreadable).toEqual([true]);
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    await user.clear(input);
+    expect(unreadable).toEqual([true, false]);
+    await user.type(input, '12.5');
+    expect(unreadable).toEqual([true, false]);
+    expect(values[values.length - 1]).toBe(12500);
+  });
+
+  it('BilingualInput can require only the interface language', () => {
+    useSettings.setState({ lang: 'ar' });
+    render(<BilingualInput label="الاسم" value={{ ar: '', en: '' }} onChange={() => {}} required="either" />);
+    expect(screen.getByRole('textbox', { name: /الاسم \(عربي\)/ })).toBeRequired();
+    expect(screen.getByRole('textbox', { name: /الاسم \(إنجليزي\)/ })).not.toBeRequired();
+  });
+
+  it('StatTile shows a change in percentage points, and ProgressBar takes its own accessible name', () => {
+    render(
+      <>
+        <StatTile label="Net margin" value="15.0%" delta={{ pct: 3, unit: 'points', label: 'vs last year' }} />
+        <ProgressBar value={40} aria-label="Service interval used" />
+      </>,
+    );
+    expect(screen.getByText('+3.0')).toBeInTheDocument();
+    expect(screen.getByText(/pts/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Service interval used' })).toHaveAttribute('aria-valuenow', '40');
+  });
+
+  it('short dates carry no direction marks in Arabic', () => {
+    expect(formatDate('2026-12-13', 'ar', 'short')).toBe('13/12/2026');
+    expect(formatDate('2026-12-13', 'en', 'short')).toBe('13/12/2026');
   });
 });

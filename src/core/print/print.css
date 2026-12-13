@@ -571,7 +571,23 @@
     margin-top: 4mm;
   }
   .doc-signature {
+    position: relative;
     padding-top: 12mm;
+  }
+  /* Paper is laid out left to right, so a captured signature sits at the left of its box in both languages. */
+  .doc-signature__image {
+    position: absolute;
+    top: 0.5mm;
+    left: 0;
+    height: 11mm;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: left bottom;
+  }
+  .doc-signature__name {
+    margin-top: 0.5mm;
+    font-size: 7.5pt;
+    line-height: 1.4;
   }
   .doc-signature__caption {
     padding-top: 1mm;

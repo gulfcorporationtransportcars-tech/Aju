@@ -9,7 +9,6 @@ import type { Msg } from '@/core/i18n';
 import type { Baisa, ISODate, ISODateTime } from '@/core/types';
 import { matchesSearch } from '@/core/ui';
 import {
-  CASH_MOVEMENT_LABELS,
   ORDER_MODES,
   ORDER_MODE_LABELS,
   ORDER_RETENTION_DAYS,
@@ -464,9 +463,6 @@ export function movementTotals(movements: readonly CashMovement[]): Record<CashM
   for (const movement of movements) totals[movement.kind] += movement.amount;
   return totals;
 }
-
-/** Bilingual name of a movement kind (for paper). */
-export const movementLabel = (kind: CashMovement['kind']): Msg => CASH_MOVEMENT_LABELS[kind];
 
 /** Whole minutes between two instants (0 when the end is missing or earlier). */
 export function minutesBetween(from: ISODateTime, to: ISODateTime | number): number {

@@ -394,7 +394,7 @@ export function Combobox({
                     >
                       <span className={cn('min-w-0 flex-1 break-words', isSelected && 'font-medium')}>{option.label}</span>
                       {option.hint ? (
-                        <span className={cn('shrink-0 text-xs', isActive ? 'text-accent-ink' : 'text-ink-3')}>{option.hint}</span>
+                        <span className={cn('max-w-[45%] shrink-0 truncate text-xs', isActive ? 'text-accent-ink' : 'text-ink-3')}>{option.hint}</span>
                       ) : null}
                       {isSelected ? <Check className="size-4 shrink-0 text-accent-ink" aria-hidden="true" /> : null}
                     </li>
