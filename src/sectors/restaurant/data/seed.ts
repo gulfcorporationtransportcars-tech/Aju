@@ -1149,7 +1149,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
     waiter,
     { mode: 'dine_in', tableId: tableId('T6'), guests: 2 },
     [
-      line('mishkak_platter', 1, { options: ['hot'], note: 'مستوي جيداً' }),
+      line('mishkak_platter', 1, { options: ['hot'], note: 'ناضج تماماً' }),
       line('chicken_biryani', 1, { sizeId: 'large', options: ['medium', 'add_egg'] }),
       line('french_fries'),
       line('iced_spanish_latte'),

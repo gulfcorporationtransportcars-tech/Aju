@@ -96,7 +96,7 @@ export function tinyCafe(): RestaurantData {
     modifierGroups: [
       {
         id: 'mod_spice',
-        name_ar: 'درجة الحرارة',
+        name_ar: 'مستوى الحدّة',
         name_en: 'Spice level',
         min: 1,
         max: 1,

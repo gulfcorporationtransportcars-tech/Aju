@@ -87,7 +87,7 @@ export const SEED_MODIFIER_GROUPS: readonly ModifierGroup[] = [
   },
   {
     id: modifierGroupId('spice'),
-    name_ar: 'درجة الحرارة',
+    name_ar: 'مستوى الحدّة',
     name_en: 'Spice level',
     min: 1,
     max: 1,

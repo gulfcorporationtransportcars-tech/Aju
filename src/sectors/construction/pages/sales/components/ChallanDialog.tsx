@@ -10,6 +10,7 @@ import { common } from '@/core/i18n/common';
 import type { ISODate } from '@/core/types';
 import { Alert, Button, DateInput, Field, Input, Modal, NumberInput, Textarea, useToast } from '@/core/ui';
 import {
+  bilingualText,
   createDeliveryChallan,
   errorMessage,
   orderFulfilment,
@@ -31,7 +32,7 @@ export interface ChallanDialogProps {
 }
 
 export function ChallanDialog({ open, onClose, order, onCreated }: ChallanDialogProps) {
-  const { tr, L } = useI18n();
+  const { tr, L, lang } = useI18n();
   const toast = useToast();
   const formId = useId();
   const skus = useConstruction((s) => s.skus);
@@ -55,7 +56,7 @@ export function ChallanDialog({ open, onClose, order, onCreated }: ChallanDialog
     setQuantities(available());
     setVehiclePlate('');
     setDriverName('');
-    setReceiverName(customer?.contactName ?? '');
+    setReceiverName(bilingualText(customer, 'contactName', lang));
     setDate(todayISO());
     setNotes('');
     setError(null);

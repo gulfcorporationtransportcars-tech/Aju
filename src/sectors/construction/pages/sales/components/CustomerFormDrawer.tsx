@@ -10,6 +10,7 @@ import type { Baisa } from '@/core/types';
 import {
   Alert,
   BilingualInput,
+  type BilingualValue,
   Button,
   Drawer,
   Field,
@@ -32,6 +33,7 @@ import {
   type CustomerType,
   type PriceTier,
 } from '@/sectors/construction/data';
+import { freeTextInput, freeTextValue } from '@/sectors/construction/shared/bilingual';
 import { m } from '../messages';
 import { CustomerTypeBadge } from './badges';
 
@@ -70,7 +72,7 @@ export function CustomerFormDrawer({ open, onClose, customer, onSaved }: Custome
   const [name, setName] = useState({ ar: '', en: '' });
   const [address, setAddress] = useState({ ar: '', en: '' });
   const [phone, setPhone] = useState('');
-  const [contactName, setContactName] = useState('');
+  const [contactName, setContactName] = useState<BilingualValue>({ ar: '', en: '' });
   const [cr, setCr] = useState('');
   const [vatin, setVatin] = useState('');
   const [type, setType] = useState<CustomerType>('cash');
@@ -85,7 +87,7 @@ export function CustomerFormDrawer({ open, onClose, customer, onSaved }: Custome
     setName({ ar: customer?.name_ar ?? '', en: customer?.name_en ?? '' });
     setAddress({ ar: customer?.address_ar ?? '', en: customer?.address_en ?? '' });
     setPhone(customer?.phone ?? '');
-    setContactName(customer?.contactName ?? '');
+    setContactName(freeTextValue(customer, 'contactName'));
     setCr(customer?.cr ?? '');
     setVatin(customer?.vatin ?? '');
     setType(customer?.type ?? 'cash');
@@ -111,7 +113,7 @@ export function CustomerFormDrawer({ open, onClose, customer, onSaved }: Custome
       address_ar: address.ar,
       address_en: address.en,
       phone,
-      contactName,
+      ...freeTextInput('contactName', contactName),
       cr,
       vatin,
       priceTier: tier,
@@ -158,12 +160,10 @@ export function CustomerFormDrawer({ open, onClose, customer, onSaved }: Custome
       >
         {error ? <Alert tone="bad">{error}</Alert> : null}
         <BilingualInput label={tr(t.customerName)} value={name} onChange={setName} required />
+        <BilingualInput label={tr(m.contact)} value={contactName} onChange={setContactName} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr(common.phone)} required>
             <Input ltr type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={24} name="phone" placeholder="+968 9000 0000" />
-          </Field>
-          <Field label={tr(m.contact)}>
-            <Input value={contactName} onChange={(event) => setContactName(event.target.value)} maxLength={80} name="contactName" />
           </Field>
           <Field label={tr(m.crNumber)}>
             <Input ltr value={cr} onChange={(event) => setCr(event.target.value)} maxLength={20} name="cr" />

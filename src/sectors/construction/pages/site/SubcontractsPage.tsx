@@ -30,6 +30,7 @@ import {
   type TabItem,
 } from '@/core/ui';
 import {
+  bilingualText,
   subcontractStatusLabels,
   subcontractSummaries,
   useConstruction,

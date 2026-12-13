@@ -25,6 +25,7 @@ import { useWorkspace } from '@/core/layout';
 import type { Baisa } from '@/core/types';
 import { Alert, DataTable, EmptyState, KeyValue, LinkButton, Money, Panel, ProgressBar, StatTile, type Column } from '@/core/ui';
 import {
+  bilingualText,
   costTypeLabels,
   dlpEndDate,
   progressTrend,

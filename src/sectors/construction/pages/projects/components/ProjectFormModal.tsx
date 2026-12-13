@@ -37,6 +37,7 @@ import {
   type ProjectType,
 } from '@/sectors/construction/data';
 import { m } from '../messages';
+import { freeTextInput, freeTextValue } from '@/sectors/construction/shared/bilingual';
 
 interface FormState {
   name: BilingualValue;
@@ -44,7 +45,7 @@ interface FormState {
   location: BilingualValue;
   wilayat: BilingualValue;
   type: ProjectType;
-  clientContact: string;
+  clientContact: BilingualValue;
   clientPhone: string;
   contractValue: Baisa | null;
   startDate: ISODate | '';
@@ -74,7 +75,7 @@ function initialState(project: Project | undefined, defaults: { siteEngineerId: 
       location: { ar: project.location_ar, en: project.location_en },
       wilayat: { ar: project.wilayat_ar, en: project.wilayat_en },
       type: project.type,
-      clientContact: project.clientContact,
+      clientContact: freeTextValue(project, 'clientContact'),
       clientPhone: project.clientPhone,
       contractValue: project.contractValue,
       startDate: project.startDate,
@@ -97,7 +98,7 @@ function initialState(project: Project | undefined, defaults: { siteEngineerId: 
     location: { ar: '', en: '' },
     wilayat: { ar: '', en: '' },
     type: 'villa',
-    clientContact: '',
+    clientContact: { ar: '', en: '' },
     clientPhone: '',
     contractValue: null,
     startDate: today,
@@ -207,7 +208,7 @@ export function ProjectFormModal({ open, onClose, project, onSaved }: ProjectFor
       wilayat_ar: form.wilayat.ar,
       wilayat_en: form.wilayat.en,
       type: form.type,
-      clientContact: form.clientContact,
+      ...freeTextInput('clientContact', form.clientContact),
       clientPhone: form.clientPhone,
       contractValue: form.contractValue,
       startDate: form.startDate,
@@ -307,10 +308,8 @@ export function ProjectFormModal({ open, onClose, project, onSaved }: ProjectFor
             error={errorOf('clientName')}
             required
           />
+          <BilingualInput label={tr(m.clientContact)} value={form.clientContact} onChange={(value) => set('clientContact', value)} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={tr(m.clientContact)}>
-              <Input value={form.clientContact} onChange={(event) => set('clientContact', event.target.value)} autoComplete="off" />
-            </Field>
             <Field label={tr(m.clientPhone)}>
               <Input ltr type="tel" value={form.clientPhone} onChange={(event) => set('clientPhone', event.target.value)} placeholder="+968 9000 0000" autoComplete="off" />
             </Field>

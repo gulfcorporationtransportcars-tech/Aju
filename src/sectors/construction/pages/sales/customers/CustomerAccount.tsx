@@ -26,6 +26,7 @@ import {
   type Column,
 } from '@/core/ui';
 import {
+  bilingualText,
   invoiceBalance,
   orderFulfilment,
   paymentMethodLabels,

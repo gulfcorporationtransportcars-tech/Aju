@@ -13,6 +13,7 @@ import type { Baisa, ISODate } from '@/core/types';
 import {
   Alert,
   BilingualInput,
+  type BilingualValue,
   Button,
   Combobox,
   DateInput,
@@ -37,6 +38,7 @@ import {
   type SubcontractOrder,
   type Subcontractor,
 } from '@/sectors/construction/data';
+import { freeTextInput, freeTextValue } from '@/sectors/construction/shared/bilingual';
 import { formatPct, sortProjects } from '../lib';
 import { m } from '../messages';
 
@@ -58,7 +60,7 @@ export function SubcontractorFormModal({ onClose, subcontractorId, onSaved }: Su
 
   const [name, setName] = useState({ ar: editing?.name_ar ?? '', en: editing?.name_en ?? '' });
   const [trade, setTrade] = useState({ ar: editing?.trade_ar ?? '', en: editing?.trade_en ?? '' });
-  const [contactName, setContactName] = useState(editing?.contactName ?? '');
+  const [contactName, setContactName] = useState<BilingualValue>(() => freeTextValue(editing, 'contactName'));
   const [phone, setPhone] = useState(editing?.phone ?? '');
   const [cr, setCr] = useState(editing?.cr ?? '');
   const [vatRegistered, setVatRegistered] = useState(editing?.vatRegistered ?? false);
@@ -73,7 +75,7 @@ export function SubcontractorFormModal({ onClose, subcontractorId, onSaved }: Su
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid) return;
-    const input = { name_ar: name.ar, name_en: name.en, trade_ar: trade.ar, trade_en: trade.en, phone, contactName, cr, vatRegistered };
+    const input = { name_ar: name.ar, name_en: name.en, trade_ar: trade.ar, trade_en: trade.en, phone, ...freeTextInput('contactName', contactName), cr, vatRegistered };
     const result = editing ? updateSubcontractor(editing.id, { ...input, active }) : addSubcontractor(input);
     if (!result.ok) {
       setFailure(result.error);
@@ -123,10 +125,8 @@ export function SubcontractorFormModal({ onClose, subcontractorId, onSaved }: Su
           hint={tr(m.specialtyHint)}
           error={half(trade) ? tr(m.errBothLanguages) : undefined}
         />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Field label={tr(m.contactPerson)}>
-            <Input name="contactName" value={contactName} onChange={(event) => setContactName(event.target.value)} maxLength={60} dir="auto" />
-          </Field>
+        <BilingualInput label={tr(m.contactPerson)} value={contactName} onChange={setContactName} />
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr(common.phone)} required error={phoneError}>
             <Input
               ltr

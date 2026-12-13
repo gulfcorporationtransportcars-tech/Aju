@@ -2,7 +2,7 @@
 import { useEffect, useId, useState } from 'react';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import { Alert, BilingualInput, Button, Checkbox, Drawer, Field, Input, NumberInput, Switch, useToast } from '@/core/ui';
+import { Alert, BilingualInput, type BilingualValue, Button, Checkbox, Drawer, Field, Input, NumberInput, Switch, useToast } from '@/core/ui';
 import {
   SKU_CATEGORIES,
   addSupplier,
@@ -12,6 +12,7 @@ import {
   type SkuCategory,
   type Supplier,
 } from '@/sectors/construction/data';
+import { freeTextInput, freeTextValue } from '@/sectors/construction/shared/bilingual';
 
 const t = defineMessages({
   addTitle: { en: 'Add supplier', ar: 'إضافة مورّد' },
@@ -65,7 +66,7 @@ export function SupplierFormDrawer({ open, onClose, supplier, onSaved }: Supplie
   const [address, setAddress] = useState({ ar: '', en: '' });
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [contactName, setContactName] = useState('');
+  const [contactName, setContactName] = useState<BilingualValue>({ ar: '', en: '' });
   const [cr, setCr] = useState('');
   const [vatin, setVatin] = useState('');
   const [vatRegistered, setVatRegistered] = useState(true);
@@ -81,7 +82,7 @@ export function SupplierFormDrawer({ open, onClose, supplier, onSaved }: Supplie
     setAddress({ ar: supplier?.address_ar ?? '', en: supplier?.address_en ?? '' });
     setPhone(supplier?.phone ?? '');
     setEmail(supplier?.email ?? '');
-    setContactName(supplier?.contactName ?? '');
+    setContactName(freeTextValue(supplier, 'contactName'));
     setCr(supplier?.cr ?? '');
     setVatin(supplier?.vatin ?? '');
     setVatRegistered(supplier?.vatRegistered ?? true);
@@ -113,7 +114,7 @@ export function SupplierFormDrawer({ open, onClose, supplier, onSaved }: Supplie
       address_en: address.en,
       phone,
       email,
-      contactName,
+      ...freeTextInput('contactName', contactName),
       cr,
       vatin,
       vatRegistered,
@@ -159,15 +160,13 @@ export function SupplierFormDrawer({ open, onClose, supplier, onSaved }: Supplie
         {error ? <Alert tone="bad">{error}</Alert> : null}
         <BilingualInput label={tr(t.name)} value={name} onChange={setName} required error={touched ? nameError : undefined} />
         <BilingualInput label={tr(t.address)} value={address} onChange={setAddress} />
+        <BilingualInput label={tr(t.contact)} value={contactName} onChange={setContactName} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr(common.phone)} required error={touched ? phoneError : undefined}>
             <Input ltr type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={24} placeholder="+968 9xxx xxxx" name="phone" />
           </Field>
           <Field label={tr(common.email)} error={emailError ?? undefined}>
             <Input ltr type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={80} name="email" />
-          </Field>
-          <Field label={tr(t.contact)}>
-            <Input value={contactName} onChange={(event) => setContactName(event.target.value)} maxLength={60} dir="auto" name="contactName" />
           </Field>
           <Field label={tr(t.cr)}>
             <Input ltr value={cr} onChange={(event) => setCr(event.target.value)} maxLength={20} name="cr" />

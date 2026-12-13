@@ -31,6 +31,7 @@ import {
   type TabItem,
 } from '@/core/ui';
 import {
+  bilingualText,
   errorMessage,
   purchaseOrderReceipt,
   removeSupplierPrice,
