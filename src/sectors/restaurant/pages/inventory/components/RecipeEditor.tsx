@@ -173,6 +173,10 @@ function RecipeBody({ item, sizeId, canEdit, onDirtyChange, onCancel, footerSlot
   const stored: readonly RecipeLine[] = recipe?.lines ?? NO_LINES;
   /** The size has no recipe of its own and falls back on the dish's general recipe. */
   const inherited = sizeId !== null && !!recipe && recipe.sizeId === null;
+  /** Other sizes that fall back on the same general recipe: a change here must not change theirs. */
+  const sharesGeneral = inherited && (item.sizes ?? []).some((s) => s.id !== sizeId && findRecipe(data.recipes, item.id, s.id)?.sizeId === null);
+  /** Where the recipe is saved: the general recipe when this size is the only one using it, else the size's own. */
+  const saveSizeId = inherited && !sharesGeneral ? null : sizeId;
   const [draft, setDraft] = useState<DraftLine[]>(() => toDraft(stored));
   const [showProblems, setShowProblems] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -195,7 +199,7 @@ function RecipeBody({ item, sizeId, canEdit, onDirtyChange, onCancel, footerSlot
   };
 
   const save = (toSave: readonly RecipeLine[]) => {
-    const result = setRecipe(item.id, sizeId, toSave);
+    const result = setRecipe(item.id, saveSizeId, toSave);
     if (!result.ok) {
       toast.error(tr(errorMessage(result.error)));
       return;
@@ -221,8 +225,8 @@ function RecipeBody({ item, sizeId, canEdit, onDirtyChange, onCancel, footerSlot
   };
 
   const meterTone = lines.length === 0 ? 'accent' : figures.foodCostPct > FOOD_COST_TARGET_PCT ? 'bad' : figures.foodCostPct > HINT_TARGET_PCT ? 'warn' : 'good';
-  const removing = draft.length === 0 && stored.length > 0 && !inherited;
-  const canSave = canEdit && (changed || inherited) && (draft.length > 0 || removing);
+  const removing = draft.length === 0 && stored.length > 0 && !sharesGeneral;
+  const canSave = canEdit && changed && draft.length > 0;
 
   return (
     <>
@@ -247,7 +251,7 @@ function RecipeBody({ item, sizeId, canEdit, onDirtyChange, onCancel, footerSlot
           ) : undefined
         }
       >
-        {inherited ? (
+        {sharesGeneral ? (
           <Alert tone="info" className="mb-3">
             {tr(m.inheritsGeneral)}
           </Alert>

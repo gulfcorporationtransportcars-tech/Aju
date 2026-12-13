@@ -91,7 +91,7 @@ export function IngredientFormModal({ ingredient, onClose, onAdded }: Ingredient
     setError(null);
   };
 
-  const nameMissing = form.name.ar.trim() === '' && form.name.en.trim() === '';
+  const nameMissing = form.name.ar.trim() === '' || form.name.en.trim() === '';
   const packMissing = form.packQty === null || !(form.packQty > 0);
   const shelfMissing = form.perishable && (form.shelfLife === null || !(form.shelfLife > 0));
   const invalid = nameMissing || packMissing || shelfMissing;

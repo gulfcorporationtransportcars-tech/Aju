@@ -138,7 +138,7 @@ function IngredientDetail({ row, path, canOpenKitchenLead }: { row: InventoryRow
   // The chart reads in kilograms / litres once a day's usage reaches four digits.
   const chartUnit = usage.some((day) => day.qty >= 1000) ? bigUnitOf(row.unit) : row.unit;
   const chartData = usage.map((day) => ({ key: day.date, label: dayLabel(day.date), values: { used: toDisplay(day.qty, chartUnit) } }));
-  const chartSeries = [{ id: 'used', label: `${tr(m.usageSeries)} (${tr(UNIT_LABELS[chartUnit])})`, color: 'accent' as const }];
+  const chartSeries = [{ id: 'used', label: `${tr(m.usageSeries)} (${tr(UNIT_LABELS[chartUnit])})` }];
   const chartFormat = (value: number) => `${num(value, value >= 100 || Number.isInteger(value) ? 0 : value >= 10 ? 1 : 2)} ${tr(UNIT_LABELS[chartUnit])}`;
 
   const source = (lot: StockBatch) =>
