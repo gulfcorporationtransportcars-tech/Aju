@@ -12,6 +12,7 @@ import { daysBetween, todayISO } from '@/core/date';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
+import { ratioPct } from '@/core/money';
 import { useVat } from '@/core/settings';
 import {
   Badge,
@@ -290,7 +291,7 @@ export function SingleComparison() {
   const series = [{ id: 'cost', label: tr(t.costSeries) }];
   const chartData = rows.map((row) => ({ label: L(row.offer.supplier), values: { cost: row.unitCost } }));
 
-  const avgDelta = best && avgInUnit ? ((best.unitCost - avgInUnit) * 100) / avgInUnit : undefined;
+  const avgDelta = best && avgInUnit ? ratioPct(best.unitCost - avgInUnit, avgInUnit) : undefined;
   const level = sku ? stockStatus(sku) : 'ok';
 
   return (

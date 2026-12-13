@@ -8,6 +8,7 @@ import { BadgeCheck, ListPlus, Plus, ShoppingBasket, ShoppingCart, Split, Trash2
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
+import { ratioPct } from '@/core/money';
 import {
   Alert,
   Badge,
@@ -56,7 +57,7 @@ const t = defineMessages({
   noSingle: { en: 'No supplier lists every item', ar: 'لا يوجد مورّد يدرج جميع الأصناف' },
   noSingleHint: { en: 'Use the split below', ar: 'استخدم التوزيع أدناه' },
   cheapestSplit: { en: 'Cheapest split', ar: 'أرخص توزيع' },
-  splitHint: { en: 'Across {n} suppliers', ar: 'على {n} مورّدين' },
+  splitHint: { en: 'Suppliers: {n}', ar: 'عدد المورّدين: {n}' },
   splitHintOne: { en: 'All from one supplier', ar: 'الكل من مورّد واحد' },
   saving: { en: 'Saving by splitting', ar: 'الوفر عند التوزيع' },
   savingHint: { en: '{pct}% less than the single supplier', ar: 'أقل بـ {pct}% من المورّد الواحد' },
@@ -339,7 +340,7 @@ export function BasketComparison() {
             <StatTile
               label={tr(t.saving)}
               value={<Money value={saving} />}
-              hint={single && saving > 0 ? tr(t.savingHint, { pct: num((saving * 100) / single.total, 1) }) : single ? tr(t.noSaving) : tr(t.noSingleHint)}
+              hint={single && saving > 0 ? tr(t.savingHint, { pct: num(ratioPct(saving, single.total), 1) }) : single ? tr(t.noSaving) : tr(t.noSingleHint)}
             />
           </div>
 

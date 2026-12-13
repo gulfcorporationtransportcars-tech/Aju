@@ -53,7 +53,7 @@ import { PriceRowModal } from '../components/PriceRowModal';
 import { SupplierFormDrawer } from '../components/SupplierFormDrawer';
 import { SupplierPaymentDialog } from '../components/SupplierPaymentDialog';
 import { useDayCount, usePermissions, useUrlState } from '../hooks';
-import { billBalance, csvAmount, isReceivable, poPrefillQuery } from '../lib';
+import { atLeast, billBalance, csvAmount, isReceivable, poPrefillQuery } from '../lib';
 import { m } from '../messages';
 
 const t = defineMessages({
@@ -275,7 +275,7 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
                     label={tr(t.orderThis, { code: row.sku.code })}
                     onClick={() =>
                       navigate(
-                        path(`purchase-orders?${poPrefillQuery({ supplierId: supplier.id, items: [{ skuId: row.sku.id, qty: Math.max(row.sku.reorderQty, row.price.minOrderQty) }] })}`),
+                        path(`purchase-orders?${poPrefillQuery({ supplierId: supplier.id, items: [{ skuId: row.sku.id, qty: atLeast(row.sku.reorderQty, row.price.minOrderQty) }] })}`),
                       )
                     }
                   />
