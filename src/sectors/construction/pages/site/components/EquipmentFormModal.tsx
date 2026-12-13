@@ -60,7 +60,7 @@ export function EquipmentFormModal({ onClose, equipmentId, onSaved }: EquipmentF
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || type === '' || dailyRate === null) return;
+    if (!valid) return;
     const input = { code: tag, name_ar: name.ar, name_en: name.en, type, ownership, dailyRate, plate, rentedFrom: ownership === 'rented' ? rentedFrom : '' };
     const result = editing ? updateEquipment(editing.id, input) : addEquipment(input);
     if (!result.ok) {

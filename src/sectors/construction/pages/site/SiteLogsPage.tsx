@@ -84,7 +84,7 @@ const dayMonth = (date: ISODate): string => `${date.slice(8, 10)}/${date.slice(5
 const isDate = (value: string | null): value is ISODate => value !== null && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 export default function SiteLogsPage() {
-  const { tr, L, lang, date, time, money, month: monthName } = useI18n();
+  const { tr, L, lang, date, time, month: monthName } = useI18n();
   const { path } = useWorkspace();
   const data = useConstruction();
   const permissions = usePermissions();
@@ -356,7 +356,7 @@ export default function SiteLogsPage() {
             label={tr(m.period)}
             value={`${period}`}
             onChange={(value) => setParams({ period: value === '14' ? null : value })}
-            options={PERIODS.map((days) => ({ value: `${days}` as `${PeriodDays}`, label: tr(m.lastDays, { n: days }) }))}
+            options={PERIODS.map((days) => ({ value: `${days}` as `${PeriodDays}`, label: tr(m.periodOption, { n: days }) }))}
           />
         </div>
 

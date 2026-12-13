@@ -36,7 +36,7 @@ import {
   type SubcontractStatus,
   type SubcontractSummary,
 } from '@/sectors/construction/data';
-import { BoqItemCell, ProjectCell, ProjectFilter, SubcontractStatusBadge } from './components/bits';
+import { ProjectCell, ProjectFilter, SubcontractStatusBadge } from './components/bits';
 import { SubcontractDrawer } from './components/SubcontractDrawer';
 import { SubcontractFormModal, SubcontractorFormModal } from './components/SubcontractForms';
 import { useCounted, usePermissions, useUrlState } from './hooks';

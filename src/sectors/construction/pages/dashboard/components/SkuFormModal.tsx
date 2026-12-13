@@ -101,7 +101,7 @@ export function SkuFormModal({ open, onClose, sku, defaultCategory, canSeeCost, 
     const issue = check.rows[row.key]?.[field];
     if (!issue) return undefined;
     // A duplicate is worth saying at once; "required" waits until the cell was visited.
-    const visited = touchedRows[row.key]?.[field] || (editing && sku.units.some((unit) => unit.unit === row.unit));
+    const visited = touchedRows[row.key]?.[field] || sku?.units.some((unit) => unit.unit === row.unit);
     return visited || issue === m.errUnitDuplicate ? tr(issue) : undefined;
   };
 

@@ -122,16 +122,17 @@ export default function WastagePage() {
         return (
           <div className="flex min-w-40 flex-col">
             <span className="font-medium">{name}</span>
-            <span className="inline-flex items-center gap-1 text-[13px] text-ink-2">
+            <span className="inline-flex flex-wrap items-center gap-x-1 text-[13px] text-ink-2">
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
               {tr(thing.kind === 'dish' ? m.preparedDish : m.rawIngredient)}
+              <span className="ms-1 sm:hidden">{qtyCell(row.entry)}</span>
             </span>
           </div>
         );
       },
       sortValue: (row) => what(row.entry).name,
     },
-    { key: 'qty', header: tr(m.quantity), align: 'end', cell: (row) => qtyCell(row.entry) },
+    { key: 'qty', header: tr(m.quantity), align: 'end', cell: (row) => qtyCell(row.entry), hideBelow: 'sm' },
     { key: 'reason', header: tr(m.colReason), cell: (row) => <ReasonBadge reason={row.entry.reason} />, sortValue: (row) => WASTAGE_REASONS.indexOf(row.entry.reason) },
     {
       key: 'note',
