@@ -92,10 +92,10 @@ export function KeyValue({ items, columns = 2, dense = false, className }: KeyVa
     // are flush right in both languages: amounts are written left-to-right, so that is the edge
     // on which their decimals (and Arabic text) line up.
     return (
-      <dl className={cn('grid grid-cols-[max-content_auto] justify-between gap-x-4 divide-y divide-line', className)}>
+      <dl className={cn('grid grid-cols-[minmax(0,max-content)_auto] justify-between gap-x-4 divide-y divide-line', className)}>
         {items.map((item, index) => (
           <div key={index} className={cn('col-span-2 grid grid-cols-subgrid items-baseline', dense ? 'py-1.5' : 'py-2.5')}>
-            <dt className="text-[13px] text-ink-2">{item.label}</dt>
+            <dt className="min-w-0 text-[13px] text-ink-2">{item.label}</dt>
             <dd className="min-w-0 text-sm text-ink ltr:text-end rtl:text-start">{item.value}</dd>
           </div>
         ))}

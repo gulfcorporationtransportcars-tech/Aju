@@ -280,7 +280,7 @@ export function DataTable<T>({
         </div>
       ) : null}
 
-      <div className="scrollbar-thin overflow-x-auto" style={maxHeight ? { maxHeight, overflowY: 'auto' } : undefined}>
+      <div className="scrollbar-thin relative overflow-x-auto print:static" style={maxHeight ? { maxHeight, overflowY: 'auto' } : undefined}>
         <table className="w-full border-separate border-spacing-0 text-sm">
           {caption ? <caption className="sr-only">{caption}</caption> : null}
           <thead>

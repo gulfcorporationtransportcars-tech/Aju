@@ -156,6 +156,8 @@ export interface LinkButtonProps {
   replace?: boolean;
   onClick?: MouseEventHandler<HTMLAnchorElement>;
   'aria-label'?: string;
+  /** Rendered as `data-testid`. */
+  testId?: string;
 }
 
 /** A router `<Link>` styled as a button — for navigation; use `Button` for actions. */
@@ -174,6 +176,7 @@ export function LinkButton({
   replace,
   onClick,
   'aria-label': ariaLabel,
+  testId,
 }: LinkButtonProps) {
   const iconClass = cn('shrink-0', ICON[size], flipIcon && 'rtl-flip');
   return (
@@ -185,6 +188,7 @@ export function LinkButton({
       replace={replace}
       onClick={onClick}
       aria-label={ariaLabel}
+      data-testid={testId}
       className={cn(buttonClasses({ variant, size, block }), className)}
     >
       {Icon ? <Icon className={iconClass} aria-hidden="true" /> : null}

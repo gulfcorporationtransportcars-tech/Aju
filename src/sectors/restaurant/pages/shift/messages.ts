@@ -32,8 +32,8 @@ export const m = defineMessages({
 
   /* ----------------------------- cash entry -------------------------------- */
   entryMode: { en: 'How to enter the cash', ar: 'طريقة إدخال النقد' },
-  entryAmount: { en: 'Type the amount', ar: 'إدخال المبلغ' },
-  entryCount: { en: 'Count notes and coins', ar: 'عدّ الأوراق والعملات' },
+  entryAmount: { en: 'Type amount', ar: 'إدخال المبلغ' },
+  entryCount: { en: 'Count cash', ar: 'عدّ النقد' },
   notes: { en: 'Notes', ar: 'الأوراق النقدية' },
   coins: { en: 'Coins', ar: 'العملات المعدنية' },
   pieces: { en: 'Pieces of {denomination}', ar: 'عدد فئة {denomination}' },
@@ -233,7 +233,10 @@ export const m = defineMessages({
   stripNet: { en: 'Net sales', ar: 'صافي المبيعات' },
   stripVat: { en: 'VAT', ar: 'ضريبة القيمة المضافة' },
   stripAverage: { en: 'Average ticket', ar: 'متوسط الفاتورة' },
-  stripLabel: { en: 'Totals of {period}', ar: 'إجماليات {period}' },
+  stripToday: { en: 'Totals for today', ar: 'إجماليات اليوم' },
+  stripYesterday: { en: 'Totals for yesterday', ar: 'إجماليات أمس' },
+  stripRecent: { en: 'Totals for the last {n} days', ar: 'إجماليات آخر {n} أيام' },
+  stripDay: { en: 'Totals for {date}', ar: 'إجماليات يوم {date}' },
   stripReceiptsHint: { en: '{open} open, {refunds} refunded, {voids} cancelled', ar: 'مفتوحة: {open}، مستردة: {refunds}، ملغاة: {voids}' },
   stripNetHint: { en: 'After discounts and refunds, excluding VAT', ar: 'بعد الخصومات والمبالغ المستردة ودون الضريبة' },
   stripVatHint: { en: 'Total incl. VAT {total}', ar: 'الإجمالي شامل الضريبة {total}' },

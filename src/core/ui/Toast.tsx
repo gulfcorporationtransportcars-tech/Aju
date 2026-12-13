@@ -173,7 +173,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           role="region"
           aria-label={tr(m.notifications)}
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-end sm:p-6"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-end sm:p-6 [[data-overlay-open]_&]:top-0 [[data-overlay-open]_&]:bottom-auto [[data-overlay-open]_&]:pt-[max(1rem,env(safe-area-inset-top))] [[data-overlay-open]_&]:sm:items-center"
         >
           {toasts.map((toast) => (
             <ToastCard key={toast.id} toast={toast} onDismiss={api.dismiss} />

@@ -20,3 +20,4 @@ export * from './Combobox';
 export * from './Stepper';
 export * from './PinPad';
 export * from './SignaturePad';
+export * from './DocText';

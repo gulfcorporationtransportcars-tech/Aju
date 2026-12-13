@@ -203,7 +203,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUs
               id={MAIN_ID}
               ref={mainRef}
               tabIndex={-1}
-              className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none print:overflow-visible"
+              className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none print:static print:overflow-visible"
             >
               <div className={fullscreen ? 'h-full' : 'mx-auto w-full max-w-[100rem] px-4 py-5 sm:px-6 sm:py-6 print:max-w-none print:p-0'}>
                 <ErrorBoundary resetKey={pathname}>

@@ -123,7 +123,11 @@ export function Combobox({
         return { total: options.length, shown };
       }
       const matches = searchable.filter((entry) => terms.every((term) => entry.text.includes(term)));
-      return { total: matches.length, shown: matches.slice(0, MAX_RENDERED).map((entry) => entry.option) };
+      // Options that start with what was typed come first; the rest keep their given order.
+      const typed = terms.join(' ');
+      const leading = matches.filter((entry) => entry.text.startsWith(typed));
+      const ranked = leading.length > 0 && leading.length < matches.length ? [...leading, ...matches.filter((entry) => !entry.text.startsWith(typed))] : matches;
+      return { total: ranked.length, shown: ranked.slice(0, MAX_RENDERED).map((entry) => entry.option) };
     },
     [options, searchable, selected],
   );

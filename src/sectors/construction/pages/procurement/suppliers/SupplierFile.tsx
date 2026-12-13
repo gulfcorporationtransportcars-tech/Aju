@@ -605,7 +605,7 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
         }}
       />
       {payBill ? <SupplierPaymentDialog open onClose={() => setPayBillId(null)} bill={payBill} supplier={supplier} /> : null}
-      <PrintPreview open={printing} onClose={() => setPrinting(false)} title={tr(t.statementTitle, { name: L(supplier) })} fileName={`statement-${supplier.name_en}`}>
+      <PrintPreview open={printing} onClose={() => setPrinting(false)} title={tr(t.statementTitle, { name: L(supplier) })} fileName={`statement-${supplier.name_en.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}`}>
         <SupplierStatementDocument supplier={supplier} bills={openBills} asOf={today} />
       </PrintPreview>
     </>

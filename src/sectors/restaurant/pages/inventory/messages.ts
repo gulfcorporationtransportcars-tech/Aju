@@ -293,7 +293,8 @@ export const m = defineMessages({
   discardedToastBody: { en: '{entries} logged, {value} written off.', ar: 'سُجّل {entries} في سجل الهدر بقيمة {value}.' },
   nothingExpired: { en: 'Nothing had expired.', ar: 'لا توجد دفعات منتهية.' },
   seeWastage: { en: 'See the wastage log', ar: 'عرض سجل الهدر' },
-  moreAlerts: { en: 'and {n} more', ar: 'و{n} غيرها' },
+  showAll: { en: 'Show all {n}', ar: 'عرض الكل ({n})' },
+  showFewer: { en: 'Show fewer', ar: 'عرض أقل' },
 
   // detail
   detailNotFoundTitle: { en: 'This ingredient does not exist', ar: 'هذه المادة الخام غير موجودة' },

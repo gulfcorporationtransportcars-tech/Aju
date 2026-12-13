@@ -168,6 +168,8 @@ function registerOverlay(entry: OverlayEntry): () => void {
     document.addEventListener('keydown', handleDocumentKeyDown);
     document.addEventListener('focusin', handleDocumentFocusIn);
     releaseScrollLock = lockPageScroll();
+    // Toasts move to the top while a dialog or drawer is open, so they never cover its action row.
+    document.documentElement.setAttribute('data-overlay-open', '');
   }
   return () => {
     const index = overlayStack.indexOf(entry);
@@ -177,6 +179,7 @@ function registerOverlay(entry: OverlayEntry): () => void {
       document.removeEventListener('focusin', handleDocumentFocusIn);
       releaseScrollLock?.();
       releaseScrollLock = null;
+      document.documentElement.removeAttribute('data-overlay-open');
     }
   };
 }
@@ -494,9 +497,21 @@ export interface DrawerProps {
   width?: 'md' | 'lg' | 'xl';
   /** Logical edge: `end` is the right edge in English and the left edge in Arabic. */
   side?: 'end' | 'start';
+  /** Element to focus on open; defaults to the first control in the body. */
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }
 
-export function Drawer({ open, onClose, title, description, footer, children, width = 'md', side = 'end' }: DrawerProps) {
+export function Drawer({
+  open,
+  onClose,
+  title,
+  description,
+  footer,
+  children,
+  width = 'md',
+  side = 'end',
+  initialFocusRef,
+}: DrawerProps) {
   const edge = DRAWER_SIDE[side];
   return (
     <DialogShell
@@ -506,6 +521,7 @@ export function Drawer({ open, onClose, title, description, footer, children, wi
       description={description}
       footer={footer}
       dismissible
+      initialFocusRef={initialFocusRef}
       backdropClassName={edge.backdrop}
       panelClassName={cn('h-full pb-[env(safe-area-inset-bottom)]', DRAWER_WIDTH[width], edge.panel)}
       closingClassName={edge.closing}

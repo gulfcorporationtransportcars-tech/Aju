@@ -12,6 +12,7 @@ const m = defineMessages({
   unfavourable: { en: 'unfavourable change', ar: 'تغيّر سلبي' },
   noChange: { en: 'no change', ar: 'بلا تغيير' },
   progress: { en: 'Progress', ar: 'نسبة الإنجاز' },
+  points: { en: 'pts', ar: 'نقطة' },
 });
 
 /** A value made only of digits and number punctuation gets the LTR `num` treatment. */
@@ -27,8 +28,10 @@ const VALUE_FIGURES =
   '[&_[data-money-unit]]:text-[0.58em] [&_[data-money-unit]]:font-medium [&_[data-money-unit]]:text-ink-2';
 
 export interface StatTileDelta {
-  /** Change in percent; the sign gives the direction. */
+  /** Change in percent (or in percentage points, see `unit`); the sign gives the direction. */
   pct: number;
+  /** `points` for the change of a rate (a margin moving from 12% to 15% is +3.0 pts). Default `percent`. */
+  unit?: 'percent' | 'points';
   /** Which direction is good news. Default `up`; pass `down` for costs, delays, wastage. */
   goodWhen?: 'up' | 'down';
   /** What it is compared with, e.g. "vs last month". */
@@ -108,7 +111,7 @@ export function StatTile({ label, value, hint, icon, tone, delta, to, onClick, f
   );
 }
 
-function Delta({ pct, goodWhen = 'up', label }: StatTileDelta) {
+function Delta({ pct, goodWhen = 'up', label, unit = 'percent' }: StatTileDelta) {
   const { tr, num } = useI18n();
   const direction = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
   const good = direction === 'flat' ? null : direction === goodWhen;
@@ -118,7 +121,13 @@ function Delta({ pct, goodWhen = 'up', label }: StatTileDelta) {
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
       <span className={cn('inline-flex items-center gap-0.5 font-medium', good === null ? 'text-ink-2' : good ? 'text-good' : 'text-bad')}>
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-        <span className="num">{`${sign}${num(Math.abs(pct), 1)}%`}</span>
+        {unit === 'points' ? (
+          <span>
+            <span className="num">{`${sign}${num(Math.abs(pct), 1)}`}</span> {tr(m.points)}
+          </span>
+        ) : (
+          <span className="num">{`${sign}${num(Math.abs(pct), 1)}%`}</span>
+        )}
         <span className="sr-only">{tr(good === null ? m.noChange : good ? m.favourable : m.unfavourable)}</span>
       </span>
       {label ? <span>{label}</span> : null}

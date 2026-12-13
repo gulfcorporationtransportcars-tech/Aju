@@ -144,14 +144,14 @@ export default function OrdersPage() {
     if (params.has('status')) patchParams({ status: null });
   };
 
-  const periodName =
+  const stripTitle =
     preset === 'today'
-      ? tr(m.periodToday)
+      ? tr(m.stripToday)
       : preset === 'yesterday'
-        ? tr(m.periodYesterday)
+        ? tr(m.stripYesterday)
         : preset === 'recent'
-          ? tr(m.periodRecent, { n: ORDER_RETENTION_DAYS + 1 })
-          : date(period.from, 'long');
+          ? tr(m.stripRecent, { n: ORDER_RETENTION_DAYS + 1 })
+          : tr(m.stripDay, { date: date(period.from, 'long') });
 
   const guestCell = (order: Order) => {
     if (order.mode === 'dine_in') {
@@ -329,7 +329,10 @@ export default function OrdersPage() {
         </Alert>
       ) : null}
 
-      <section aria-label={tr(m.stripLabel, { period: periodName })} className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="orders-strip">
+      <h2 id="orders-strip-title" className="mb-2 text-sm font-medium text-ink-2">
+        {stripTitle}
+      </h2>
+      <section aria-labelledby="orders-strip-title" className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="orders-strip">
         <StatTile
           label={tr(m.stripReceipts)}
           value={num(revenue.orders)}

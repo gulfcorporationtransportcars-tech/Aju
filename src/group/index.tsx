@@ -35,16 +35,7 @@ const nav: WorkspaceNavItem[] = [
   { to: 'settings', label: m.settings, icon: Settings, section: m.administration },
 ];
 
-/**
- * Every page sits in a positioned box. Visually hidden texts (table captions, chart descriptions) are
- * absolutely positioned; without a positioned ancestor inside the page area they belong to the document
- * instead, make it taller than the window, and a wheel turn over the top bar then slides the whole
- * workspace up. Inside this box they scroll with the page like everything else.
- */
-const routes: WorkspaceRoute[] = [...financeRoutes, ...adminRoutes].map((route) => ({
-  ...route,
-  element: <div className="relative">{route.element}</div>,
-}));
+const routes: WorkspaceRoute[] = [...financeRoutes, ...adminRoutes];
 
 export default function GroupApp() {
   return <WorkspaceShell workspace="group" nav={nav} routes={routes} />;
