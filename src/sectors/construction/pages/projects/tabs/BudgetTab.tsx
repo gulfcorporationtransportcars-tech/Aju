@@ -71,6 +71,16 @@ export function BudgetTab({ project }: { project: Project }) {
   const columns = useMemo<Column<TableRow>[]>(() => {
     const amount = (value: number) => <Money value={value} plain />;
     const actualOf = (entry: TableRow) => (entry.kind === 'item' ? entry.row.actual : entry.actual);
+    // The per-type breakdown gives way first when the table is narrow (sidebar open, 1280–1440 px), so the
+    // actual total, the variance and the cost-used vs progress column with its alert always stay in view. The
+    // breakdown stays in the CSV export and the job cost ledger tab.
+    const narrowFirst: Record<(typeof COST_TYPES)[number], 768 | 896 | 1024 | 1152 | 1280> = {
+      other: 1280,
+      equipment: 1152,
+      subcontract: 1024,
+      labor: 896,
+      material: 768,
+    };
     const typeColumns: Column<TableRow>[] = COST_TYPES.filter((type) => type !== 'other' || showOther).map((type) => ({
       key: type,
       header: tr(costTypeLabels[type]),
@@ -79,6 +89,7 @@ export function BudgetTab({ project }: { project: Project }) {
       sortValue: (entry: TableRow) => actualOf(entry)[type],
       footer: amount(totals[type]),
       hideBelow: 'md' as const,
+      hideBelowWidth: narrowFirst[type],
     }));
     return [
       {

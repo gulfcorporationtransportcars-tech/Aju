@@ -6,7 +6,6 @@
  *  - `CertificatePaymentDialog` — pay a certificate (never more than its balance).
  */
 import { useId, useState, type FormEvent } from 'react';
-import { TriangleAlert } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -153,9 +152,12 @@ export function CertifyDialog({
         ? tr(m.errBeforeOrderDate, { date: formatDay(order.date) })
         : undefined;
   const valid = gross !== null && gross > 0 && !grossError && reference.trim() !== '' && !dateError && remaining > 0;
-  // Certifying beyond the physical progress is the QS's call (an advance on materials, say), but it is flagged.
+  // Certifying beyond the physical progress is the QS's call (an advance on materials, say), but it is flagged
+  // plainly, with the part of this certificate that no reported progress covers.
   const certifiedAfterPct = gross !== null && gross > 0 ? ratioPct(summary.certified + gross, order.value) : 0;
-  const aheadOfProgress = !grossError && certifiedAfterPct > order.progressPct;
+  const workValue = percentOf(order.value, order.progressPct);
+  const aheadAmount = gross !== null && gross > 0 ? Math.min(gross, Math.max(0, summary.certified + gross - workValue)) : 0;
+  const aheadOfProgress = !grossError && aheadAmount > 0;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -225,6 +227,14 @@ export function CertifyDialog({
                 </Button>
               </div>
             </Field>
+            {aheadOfProgress ? (
+              <Alert tone="warn" title={tr(m.certifyAheadTitle)}>
+                <span data-testid="certify-ahead-warning">
+                  {tr(m.certifyAheadWarning, { pct: formatPct(certifiedAfterPct), progress: formatPct(order.progressPct) })}{' '}
+                  {tr(m.certifyAheadAmount, { amount: money(aheadAmount) })}
+                </span>
+              </Alert>
+            ) : null}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={tr(m.subcontractorReference)} required hint={tr(m.subcontractorReferenceHint)}>
                 <Input
@@ -269,12 +279,6 @@ export function CertifyDialog({
                 <p className="mt-2 border-t border-line pt-2 text-[13px] text-ink-2">
                   {tr(m.certifyPostNote, { amount: money(preview.gross), code: project?.code ?? '—' })}
                 </p>
-                {aheadOfProgress ? (
-                  <p className="mt-2 flex items-start gap-1.5 text-[13px] font-medium text-warn">
-                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                    <span>{tr(m.certifyAheadWarning, { pct: formatPct(certifiedAfterPct), progress: formatPct(order.progressPct) })}</span>
-                  </p>
-                ) : null}
               </div>
             ) : null}
           </>

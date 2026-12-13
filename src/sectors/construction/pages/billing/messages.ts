@@ -242,7 +242,14 @@ export const m = defineMessages({
     en: 'Certification is the tax point: VAT is charged at the rate in force today, {new}, not at {old} as submitted. Gross, advance recovery and retention stay as submitted.',
     ar: 'الاعتماد هو تاريخ استحقاق الضريبة: تُحتسب بالنسبة السارية اليوم {new} وليس بنسبة {old} كما قُدّم المستخلص. ويبقى الإجمالي واسترداد الدفعة المقدمة والمحتجز كما قُدّمت.',
   },
-  noVatRate: { en: 'no VAT', ar: 'بدون ضريبة' },
+  certifyVatNowOff: {
+    en: 'Certification is the tax point: VAT is no longer charged, so none is posted, although the certificate was submitted with VAT at {old}. Gross, advance recovery and retention stay as submitted.',
+    ar: 'الاعتماد هو تاريخ استحقاق الضريبة: لم تعد الضريبة تُحتسب فلا تُرحَّل، مع أن المستخلص قُدّم بضريبة نسبتها {old}. ويبقى الإجمالي واسترداد الدفعة المقدمة والمحتجز كما قُدّمت.',
+  },
+  certifyVatNowOn: {
+    en: 'Certification is the tax point: VAT is charged at the rate in force today, {new}, although the certificate was submitted without VAT. Gross, advance recovery and retention stay as submitted.',
+    ar: 'الاعتماد هو تاريخ استحقاق الضريبة: تُحتسب الضريبة بالنسبة السارية اليوم {new}، مع أن المستخلص قُدّم بدون ضريبة. ويبقى الإجمالي واسترداد الدفعة المقدمة والمحتجز كما قُدّمت.',
+  },
   certifyDate: { en: 'Certification date', ar: 'تاريخ الاعتماد' },
   certifyBeforePeriod: {
     en: 'The certification date cannot be before the period end ({date}).',

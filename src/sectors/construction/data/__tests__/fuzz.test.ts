@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { verifyAuditChain } from '@/core/audit';
 import { addDays, todayISO } from '@/core/date';
-import { seedLedgerOnce } from '@/core/ledger';
+import { reverseLedgerByRef, seedLedgerOnce } from '@/core/ledger';
 import { seededTools } from '@/core/lib/ids';
 import type { Result } from '@/core/types';
 import * as store from '../store';
@@ -19,7 +19,7 @@ import { as, ledger, resetAll, type Who } from './helpers';
 const NOT_MONEY = new Set([
   'qty', 'baseQty', 'factor', 'stockQty', 'minStock', 'reorderQty', 'balanceAfter', 'deliveredQty', 'invoicedQty', 'receivedQty',
   'issuedQty', 'minOrderQty', 'leadTimeDays', 'paymentTermsDays', 'quantity', 'progressPct', 'completionPct', 'previousPct',
-  'cumulativePct', 'discountPct', 'ratePct', 'vatRatePct', 'advancePct', 'advanceRecoveryPct', 'retentionPct', 'retentionCapPct',
+  'cumulativePct', 'discountPct', 'maxDiscountPct', 'ratePct', 'vatRatePct', 'advancePct', 'advanceRecoveryPct', 'retentionPct', 'retentionCapPct',
   'dlpMonths', 'count', 'hours', 'seq', 'sort', 'stockBefore', 'stockAfter',
 ]);
 // Mostly users who are allowed to act (so the rules themselves get hammered), with every other role mixed in.
@@ -261,6 +261,8 @@ describe('fuzz — the rules hold under random pressure', () => {
     const demo = buildSeed();
     store.resetConstructionData(demo.data);
     seedLedgerOnce(`fuzz-${seed}`, demo.ledger);
+    // As the store does on first load: today's voided counter sale is reversed by reference.
+    for (const reversal of demo.reversals) reverseLedgerByRef(reversal.ref, reversal.memo);
     const outcome = hammer(seed, 1500);
     // The run really exercised both paths.
     expect(outcome.ok).toBeGreaterThan(200);

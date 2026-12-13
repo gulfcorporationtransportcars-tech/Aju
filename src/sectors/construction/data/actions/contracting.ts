@@ -11,6 +11,7 @@ import {
   isCertified,
   laborCostOf,
   manpowerRowCost,
+  purchaseVatRatePct,
   requisitionBaseQty,
   retentionPosition,
   subcontractCertificateAmounts,
@@ -38,6 +39,7 @@ import type {
   ProjectExpenseInput,
   ProjectInput,
   ProjectStatus,
+  ReasonInput,
   Requisition,
   RequisitionInput,
   RequisitionIssue,
@@ -66,6 +68,8 @@ import {
   isPct,
   isQty,
   moveStock,
+  reasonFields,
+  reasonIn,
   stockShortfall,
   type PaymentError,
 } from './shared';
@@ -578,24 +582,24 @@ export function approveRequisition(tx: Tx, requisitionId: string): Result<Requis
 export function rejectRequisition(
   tx: Tx,
   requisitionId: string,
-  reason: string,
+  reason: ReasonInput,
 ): Result<Requisition, RequisitionFlowError | 'reason_required'> {
   if (!tx.can(CAN.approveRequisition)) return err('forbidden');
   const current = tx.find('requisitions', requisitionId);
   if (!current) return err('not_found');
   if (current.status !== 'submitted') return err('invalid_status');
-  if (!clean(reason)) return err('reason_required');
+  if (!reasonIn(reason, 'ar')) return err('reason_required');
   const next: Requisition = {
     ...current,
     status: 'rejected',
     decidedBy: tx.userId,
     decidedAt: tx.now,
-    rejectionReason: clean(reason),
+    ...reasonFields('rejectionReason', reason),
   };
   tx.put('requisitions', next);
   tx.log('reject', 'requisition', next.number, {
-    en: `Rejected material requisition ${next.number} — ${clean(reason)}`,
-    ar: `رفض طلب المواد ${next.number} — ${clean(reason)}`,
+    en: `Rejected material requisition ${next.number} — ${reasonIn(reason, 'en')}`,
+    ar: `رفض طلب المواد ${next.number} — ${reasonIn(reason, 'ar')}`,
   });
   return ok(next);
 }
@@ -750,6 +754,25 @@ export function issueRequisition(
     { project: project.code, cost: total, partial: !complete },
   );
   return ok(next);
+}
+
+/**
+ * The manager's one-step "approve and issue": approve a submitted requisition, then issue everything on it from
+ * the warehouse at average cost — the owner's "manager approval → stock auto-deducts and posts to the project's
+ * job cost". All or nothing: when the stock does not cover every line (or the project is not on site) nothing
+ * is approved either, and the error says why. Needs both rights (`approveRequisition` and `issueRequisition`).
+ */
+export function approveAndIssueRequisition(
+  tx: Tx,
+  requisitionId: string,
+): Result<
+  Requisition,
+  RequisitionFlowError | 'project_not_active' | 'invalid_lines' | 'exceeds_requested' | 'nothing_to_issue' | InsufficientStockError
+> {
+  if (!tx.can(CAN.approveRequisition) || !tx.can(CAN.issueRequisition)) return err('forbidden');
+  const approved = approveRequisition(tx, requisitionId);
+  if (!approved.ok) return approved;
+  return issueRequisition(tx, requisitionId);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1478,6 +1501,7 @@ export function certifySubcontractPayment(
     net,
     vat,
     payable,
+    vatRatePct: purchaseVatRatePct(subcontractor.vatRegistered, tx.vat),
     payments: [],
     paidAmount: 0,
     status: 'unpaid',
@@ -1570,15 +1594,46 @@ export function closeSubcontractOrder(
     ...(totals.retentionHeld > 0 ? { retentionReleasedOn: date } : {}),
   };
   tx.put('subcontractOrders', next);
+  // The retention held becomes money owed to the subcontractor: a release certificate that stays in the work
+  // order's balance until it is paid (`recordSubcontractPayment`). No cost is posted — the certificates already
+  // posted their gross.
+  let release: SubcontractPayment | undefined;
+  if (totals.retentionHeld > 0) {
+    release = {
+      id: tx.id('spc'),
+      number: tx.number('SPC', { date }),
+      orderId: order.id,
+      projectId: order.projectId,
+      date,
+      reference: `${order.number}/RET`,
+      gross: 0,
+      retention: 0,
+      net: totals.retentionHeld,
+      vat: 0,
+      payable: totals.retentionHeld,
+      vatRatePct: 0,
+      payments: [],
+      paidAmount: 0,
+      status: 'unpaid',
+      certifiedBy: tx.userId,
+      kind: 'retention_release',
+    };
+    tx.add('subcontractPayments', release);
+  }
   tx.log(
     'status',
     'subcontract_order',
     order.number,
-    {
-      en: `Closed subcontract ${order.number}; retention of ${formatOMR(totals.retentionHeld, 'en')} released to the subcontractor`,
-      ar: `إقفال أمر مقاول الباطن ${order.number}؛ الإفراج عن محتجز بقيمة ${formatOMR(totals.retentionHeld, 'ar')} للمقاول`,
-    },
-    { certified: totals.certified, retentionReleased: totals.retentionHeld },
+    release
+      ? {
+          en: `Closed subcontract ${order.number}; retention of ${formatOMR(totals.retentionHeld, 'en')} released to the subcontractor and payable under ${release.number}`,
+          ar: `إقفال أمر مقاول الباطن ${order.number}؛ الإفراج عن محتجز بقيمة ${formatOMR(totals.retentionHeld, 'ar')} للمقاول، مستحق الدفع بموجب ${release.number}`,
+        }
+      : {
+          en: `Closed subcontract ${order.number}`,
+          ar: `إقفال أمر مقاول الباطن ${order.number}`,
+        },
+    { certified: totals.certified, retentionReleased: totals.retentionHeld, ...(release ? { releaseCertificate: release.number } : {}) },
   );
   return ok(next);
 }

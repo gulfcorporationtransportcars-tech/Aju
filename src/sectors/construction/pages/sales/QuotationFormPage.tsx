@@ -20,6 +20,7 @@ import {
   getConstruction,
   previewSale,
   sendQuotation,
+  STANDARD_QUOTATION_TERMS,
   updateQuotation,
   useConstruction,
   vocab,
@@ -64,11 +65,8 @@ const t = defineMessages({
 });
 
 const DEFAULT_VALIDITY_DAYS = 14;
-/** Standard terms printed on a quotation. Document text, not interface text: both languages travel together. */
-const STANDARD_TERMS = [
-  'Prices are in Omani Rials and exclude VAT, which is added at the rate in force. Delivery within Sur is included; other areas by arrangement. Goods remain subject to availability at the time of order.',
-  'الأسعار بالريال العُماني ولا تشمل ضريبة القيمة المضافة التي تُضاف بالنسبة السارية. التوصيل داخل صور مشمول، والمناطق الأخرى حسب الاتفاق. توفّر الأصناف مرهون بالمخزون وقت تأكيد الطلب.',
-].join('\n');
+/** Standard terms printed on a quotation (the same text the demo quotations carry). */
+const STANDARD_TERMS = STANDARD_QUOTATION_TERMS;
 
 interface FormState {
   customerId: string | null;

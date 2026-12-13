@@ -509,6 +509,30 @@ export const errorMessages: Record<PlainError, Msg> = {
   },
 };
 
+/**
+ * The standard terms a new quotation starts with (and the demo quotations carry). Document text, not interface
+ * text: both languages travel together and print as typed.
+ */
+export const STANDARD_QUOTATION_TERMS = [
+  'Prices are in Omani Rials and exclude VAT, which is added at the rate in force. Delivery within Sur is included; other areas by arrangement. Goods remain subject to availability at the time of order.',
+  'الأسعار بالريال العُماني ولا تشمل ضريبة القيمة المضافة التي تُضاف بالنسبة السارية. التوصيل داخل صور مشمول، والمناطق الأخرى حسب الاتفاق. توفّر الأصناف مرهون بالمخزون وقت تأكيد الطلب.',
+].join('\n');
+
+/**
+ * A free-text reason (void, rejection, cancellation) in the reader's language: the `<field>_ar` / `<field>_en`
+ * twin when it was given in both languages, else the text as it was typed.
+ * `reasonText(invoice, 'voidReason', lang)`.
+ */
+export function reasonText(record: object | null | undefined, field: string, lang: 'ar' | 'en'): string {
+  if (!record) return '';
+  const r = record as Record<string, unknown>;
+  for (const key of [`${field}_${lang}`, `${field}_${lang === 'ar' ? 'en' : 'ar'}`, field]) {
+    const value = r[key];
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  return '';
+}
+
 const INSUFFICIENT_STOCK = 'insufficient_stock:';
 
 /** The SKU code carried by an `insufficient_stock:<SKU>` error, or `undefined` for any other code. */

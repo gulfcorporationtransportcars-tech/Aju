@@ -9,7 +9,7 @@ import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useVat } from '@/core/settings';
 import type { Baisa, ISODate } from '@/core/types';
-import { Alert, Button, DataTable, DateInput, Field, KeyValue, Modal, Money, useToast, type Column } from '@/core/ui';
+import { Alert, Button, DataTable, DateInput, DocText, Field, KeyValue, Modal, Money, useToast, type Column } from '@/core/ui';
 import {
   certifyIpc,
   dueDateFrom,
@@ -166,7 +166,6 @@ export function CertifyDialog({ open, onClose, ipc, project }: { open: boolean; 
   // Certification is the tax point: what `certifyIpc` will post is VAT at the rate in force now.
   const taxed = ipcVatAt(ipc, vat.ratePct);
   const rateChanged = ipcVatChanged(ipc, vat.ratePct);
-  const rateText = (pct: number) => (pct > 0 ? formatPct(pct) : tr(m.noVatRate));
   const [certifiedOn, setCertifiedOn] = useState<ISODate | ''>(today);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -195,7 +194,7 @@ export function CertifyDialog({ open, onClose, ipc, project }: { open: boolean; 
       open={open}
       onClose={onClose}
       title={tr(m.certifyTitle, { number: ipc.number })}
-      description={tr(m.certifyIntro, { project: project.code })}
+      description={<DocText text={tr(m.certifyIntro, { project: project.code })} />}
       footer={
         <>
           <Button onClick={onClose}>{tr(common.cancel)}</Button>
@@ -217,7 +216,13 @@ export function CertifyDialog({ open, onClose, ipc, project }: { open: boolean; 
         {failure ? <Alert tone="bad">{failure}</Alert> : null}
         {rateChanged ? (
           <Alert tone="warn" title={tr(m.staleVatTitle)}>
-            <span data-testid="ipc-certify-vat-changed">{tr(m.certifyVatChanged, { new: rateText(taxed.vatRatePct), old: rateText(ipc.vatRatePct) })}</span>
+            <span data-testid="ipc-certify-vat-changed">
+              {taxed.vatRatePct === 0
+                ? tr(m.certifyVatNowOff, { old: formatPct(ipc.vatRatePct) })
+                : ipc.vatRatePct === 0
+                  ? tr(m.certifyVatNowOn, { new: formatPct(taxed.vatRatePct) })
+                  : tr(m.certifyVatChanged, { new: formatPct(taxed.vatRatePct), old: formatPct(ipc.vatRatePct) })}
+            </span>
           </Alert>
         ) : null}
         <KeyValue

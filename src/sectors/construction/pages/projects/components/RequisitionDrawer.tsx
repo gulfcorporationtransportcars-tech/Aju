@@ -17,6 +17,7 @@ import {
   Button,
   ConfirmDialog,
   DataTable,
+  DocText,
   Drawer,
   Field,
   KeyValue,
@@ -30,6 +31,7 @@ import {
   type Column,
 } from '@/core/ui';
 import {
+  approveAndIssueRequisition,
   approveRequisition,
   cancelRequisition,
   closeRequisition,
@@ -60,7 +62,7 @@ export interface RequisitionDrawerProps {
 }
 
 export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false }: RequisitionDrawerProps) {
-  const { tr, L, date, dateTime, money } = useI18n();
+  const { tr, L, lang, date, dateTime, money } = useI18n();
   const { path } = useWorkspace();
   const toast = useToast();
   const data = useConstruction();
@@ -96,6 +98,21 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
     closeDialog();
     if (result.ok) toast.success(success);
     else toast.error(tr(errorMessage(result.error)));
+  };
+
+  // The manager may approve and issue in one step when the warehouse covers every line and the project is on site.
+  const canApproveAndIssue = canDecide && permissions.canIssue && project.status === 'active';
+
+  const submitApproveAndIssue = () => {
+    const result = approveAndIssueRequisition(requisition.id);
+    closeDialog();
+    if (!result.ok) {
+      toast.error(tr(errorMessage(result.error)));
+      return;
+    }
+    const issue = result.value.issues.at(-1);
+    if (issue) setJustIssued(issue.id);
+    toast.success(tr(m.issuedToast, { number: requisition.number, amount: money(issue?.total ?? 0), code: project.code }));
   };
 
   const submitReject = (event: FormEvent) => {
@@ -451,21 +468,49 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
         </div>
       </Drawer>
 
-      <ConfirmDialog
+      <Modal
         open={dialog === 'approve'}
+        onClose={closeDialog}
+        size="md"
         title={tr(m.approveTitle, { number: requisition.number })}
-        message={
+        footer={
           <>
-            {tr(m.approveBody, { code: project.code, amount: money(estimate.estimatedCost) })}
-            {estimate.budget && overrun > 0 ? (
-              <span className="mt-2 block font-medium text-warn">{tr(m.approveBodyOverrun, { item: estimate.budget.item.code, amount: money(overrun) })}</span>
+            <Button onClick={closeDialog}>{tr(common.cancel)}</Button>
+            <Button
+              variant={canApproveAndIssue && shortItems.length === 0 ? 'secondary' : 'primary'}
+              icon={Check}
+              onClick={() => run(approveRequisition(requisition.id), tr(m.approved, { number: requisition.number }))}
+              data-testid="requisition-approve-confirm"
+            >
+              {canApproveAndIssue && shortItems.length === 0 ? tr(m.approveOnly) : tr(m.approve)}
+            </Button>
+            {canApproveAndIssue && shortItems.length === 0 ? (
+              <Button variant="primary" icon={PackageCheck} onClick={submitApproveAndIssue} data-testid="requisition-approve-issue">
+                {tr(m.approveAndIssue)}
+              </Button>
             ) : null}
           </>
         }
-        confirmLabel={tr(m.approve)}
-        onCancel={closeDialog}
-        onConfirm={() => run(approveRequisition(requisition.id), tr(m.approved, { number: requisition.number }))}
-      />
+      >
+        <div className="flex flex-col gap-3 text-sm text-ink-2">
+          <p>
+            <DocText text={tr(m.approveCost, { code: project.code, amount: money(estimate.estimatedCost) })} />
+          </p>
+          {estimate.budget && overrun > 0 ? (
+            <p className="font-medium text-warn">{tr(m.approveBodyOverrun, { item: estimate.budget.item.code, amount: money(overrun) })}</p>
+          ) : null}
+          {canApproveAndIssue && shortItems.length === 0 ? (
+            <p data-testid="requisition-approve-note">
+              <DocText text={tr(m.approveIssueChoice, { code: project.code })} />
+            </p>
+          ) : (
+            <p data-testid="requisition-approve-note">{tr(m.approveStockNote)}</p>
+          )}
+          {shortItems.length > 0 ? (
+            <Alert tone="warn">{tr(m.approveShortNote, { items: shortItems.map((line) => line.line.skuCode).join(lang === 'ar' ? '، ' : ', ') })}</Alert>
+          ) : null}
+        </div>
+      </Modal>
       <ConfirmDialog
         open={dialog === 'cancel'}
         tone="danger"

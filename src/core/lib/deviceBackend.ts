@@ -54,6 +54,26 @@ export interface DeviceWrite {
   parent?: string | null;
 }
 
+/** How {@link DeviceBackend.writeMany} goes about it. */
+export interface DeviceWriteOptions {
+  /**
+   * Put every write as it is, without reading the stored revisions first, and
+   * commit — all of it in the task of the call. A guarded write (the default)
+   * puts nothing until its read of the stored revisions has answered, a task
+   * later: a page that goes away in between (it is being closed, or has just
+   * navigated away) never commits it. Only for a caller that knows that no
+   * later revision of these keys can be stored (see `flushOnHide` in
+   * `deviceStore.ts`). Nothing is left out: resolves with `[]`.
+   */
+  blind?: boolean;
+  /**
+   * Withdraw a guarded write that has not committed yet: it is aborted and
+   * rejects (name `AbortError`), and none of it lands. A write that is
+   * already committing lands as usual.
+   */
+  signal?: AbortSignal;
+}
+
 export interface DeviceBackend {
   readonly kind: 'indexeddb' | (string & {});
   /** Every warm entry (all keys except the cold ones), revision entries (`darwas:v1:rev:…`) included. */
@@ -66,8 +86,10 @@ export interface DeviceBackend {
    * Write values together with their revisions in ONE read-write transaction.
    * A write whose revision is not later than the one stored is left out;
    * resolves with those, as `[key, stored revision row]` (see {@link formatRevisionRow}).
+   * With `{ blind: true }` nothing is read or left out, and the transaction
+   * is committed in the task of the call (see {@link DeviceWriteOptions}).
    */
-  writeMany(writes: readonly DeviceWrite[]): Promise<Array<[key: string, stored: string]>>;
+  writeMany(writes: readonly DeviceWrite[], options?: DeviceWriteOptions): Promise<Array<[key: string, stored: string]>>;
   deleteMany(keys: readonly string[]): Promise<void>;
   /** Remove everything, warm and cold. */
   clear(): Promise<void>;
@@ -79,7 +101,22 @@ export interface DeviceBackend {
   close(): void;
 }
 
-const failure = (error: unknown, fallback: string): Error => (error instanceof Error ? error : new Error(fallback));
+/**
+ * The error to reject with. What the database raises keeps its name — the
+ * facade tells a full disk (`QuotaExceededError`) from a broken connection by
+ * it — also when it is not an `Error` of this realm (a `DOMException` made by
+ * a test environment's DOM, or by another frame, fails `instanceof Error`).
+ */
+export function failure(error: unknown, fallback: string): Error {
+  if (error instanceof Error) return error;
+  if (typeof error === 'object' && error !== null && typeof (error as { name?: unknown }).name === 'string') {
+    const { name, message } = error as { name: string; message?: unknown };
+    return Object.assign(new Error(typeof message === 'string' && message ? message : fallback, { cause: error }), { name });
+  }
+  return new Error(fallback);
+}
+
+const withdrawn = (): Error => Object.assign(new Error('The write was withdrawn before it committed'), { name: 'AbortError' });
 
 function wrapDatabase(db: IDBDatabase): DeviceBackend {
   let open = true;
@@ -99,14 +136,20 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
    * `work` calls `done` once it has issued its last request, and wraps what it
    * does inside a request's callback in `guard` (an error there must undo the
    * whole transaction, not surface as an uncaught error with half of it saved).
+   * Aborting `signal` aborts the transaction unless it is already committing.
    */
   function transact<T>(
     mode: IDBTransactionMode,
     work: (store: IDBObjectStore, done: () => void, guard: (step: () => void) => void) => () => T,
+    signal?: AbortSignal,
   ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       if (!open) {
         reject(new Error('The device database is closed'));
+        return;
+      }
+      if (signal?.aborted) {
+        reject(withdrawn());
         return;
       }
       let tx: IDBTransaction;
@@ -124,10 +167,25 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
       tx.onerror = (event) => {
         cause ??= (event.target as IDBRequest | null)?.error ?? null;
       };
-      tx.onabort = () => reject(failure(tx.error ?? cause, 'The device database aborted the transaction'));
-      // Do not wait for each request's callback before committing a write.
+      const onSignal = () => {
+        cause ??= withdrawn();
+        try {
+          tx.abort();
+        } catch {
+          /* already committing: it lands */
+        }
+      };
+      signal?.addEventListener('abort', onSignal, { once: true });
+      const settle = () => signal?.removeEventListener('abort', onSignal);
+      tx.onabort = () => {
+        settle();
+        reject(failure(tx.error ?? cause, 'The device database aborted the transaction'));
+      };
+      // Commit as soon as the last request is issued — a write without waiting for each request's callback, a read
+      // too: a transaction that waits for this page to tell it to commit holds back every write queued behind it, and
+      // when the page goes away first, the browser aborts them all.
       const done = () => {
-        if (mode !== 'readwrite' || typeof tx.commit !== 'function') return;
+        if (typeof tx.commit !== 'function') return;
         try {
           tx.commit();
         } catch {
@@ -158,7 +216,10 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
         undo(error);
         return;
       }
-      tx.oncomplete = () => resolve(result());
+      tx.oncomplete = () => {
+        settle();
+        resolve(result());
+      };
     });
   }
 
@@ -196,34 +257,44 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
         done();
         return () => undefined;
       }),
-    writeMany: (writes) =>
-      transact('readwrite', (store, done, guard) => {
-        const skipped: Array<[string, string]> = [];
-        const apply = (write: DeviceWrite) => {
-          if (write.value === null) store.delete(write.key);
-          else store.put(write.value, write.key);
-          if (write.rev !== null) store.put(formatRevisionRow(write.rev, write.parent), revisionKeyOf(write.key));
-        };
-        let waiting = 0;
-        for (const write of writes) {
-          if (write.rev === null) {
-            apply(write);
-            continue;
+    writeMany: (writes, options = {}) =>
+      transact(
+        'readwrite',
+        (store, done, guard) => {
+          const skipped: Array<[string, string]> = [];
+          const apply = (write: DeviceWrite) => {
+            if (write.value === null) store.delete(write.key);
+            else store.put(write.value, write.key);
+            if (write.rev !== null) store.put(formatRevisionRow(write.rev, write.parent), revisionKeyOf(write.key));
+          };
+          if (options.blind) {
+            // Everything now, and committed now: nothing waits for a later task of this page.
+            for (const write of writes) apply(write);
+            done();
+            return () => skipped;
           }
-          // Read the stored revision and decide inside the same transaction: nothing can slip in between.
-          waiting += 1;
-          const read = store.get(revisionKeyOf(write.key));
-          read.onsuccess = () =>
-            guard(() => {
-              const stored: unknown = read.result;
-              if (typeof stored === 'string' && !isNewerRevision(write.rev, parseRevisionRow(stored).rev)) skipped.push([write.key, stored]);
-              else apply(write);
-              if (--waiting === 0) done();
-            });
-        }
-        if (waiting === 0) done();
-        return () => skipped;
-      }),
+          let waiting = 0;
+          for (const write of writes) {
+            if (write.rev === null) {
+              apply(write);
+              continue;
+            }
+            // Read the stored revision and decide inside the same transaction: nothing can slip in between.
+            waiting += 1;
+            const read = store.get(revisionKeyOf(write.key));
+            read.onsuccess = () =>
+              guard(() => {
+                const stored: unknown = read.result;
+                if (typeof stored === 'string' && !isNewerRevision(write.rev, parseRevisionRow(stored).rev)) skipped.push([write.key, stored]);
+                else apply(write);
+                if (--waiting === 0) done();
+              });
+          }
+          if (waiting === 0) done();
+          return () => skipped;
+        },
+        options.signal,
+      ),
     deleteMany: (keys) =>
       transact('readwrite', (store, done) => {
         for (const key of keys) {

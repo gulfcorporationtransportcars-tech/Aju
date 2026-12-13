@@ -37,6 +37,9 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
   const [projectId, setProjectId] = useState<string | null>(null);
   const [periodEnd, setPeriodEnd] = useState<ISODate | ''>(today);
   const [failure, setFailure] = useState<string | null>(null);
+  // Set once the draft exists: the dialog stays up, busy, until its page has opened, so a second click of a
+  // double-click lands on this dialog and never on the register underneath.
+  const [created, setCreated] = useState<string | null>(null);
 
   const billable = useMemo(() => [...data.projects].filter(isBillable).sort((a, b) => a.code.localeCompare(b.code)), [data.projects]);
 
@@ -46,6 +49,7 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
     setProjectId(initial ?? (billable.length === 1 ? billable[0]!.id : null));
     setPeriodEnd(todayISO());
     setFailure(null);
+    setCreated(null);
     // Start afresh each time the dialog opens — not when the data changes underneath it.
   }, [open, initialProjectId]);
 
@@ -68,7 +72,7 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
           : lastPeriodEnd && periodEnd < lastPeriodEnd
             ? tr(m.periodBeforePrevious, { date: date(lastPeriodEnd) })
             : null;
-  const valid = Boolean(project) && !openIpc && !nothingToCertify && !periodError;
+  const valid = !created && Boolean(project) && !openIpc && !nothingToCertify && !periodError;
 
   const submit = () => {
     if (!project || !valid || periodEnd === '') return;
@@ -77,8 +81,9 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
       setFailure(tr(errorMessage(result.error)));
       return;
     }
+    setCreated(result.value.id);
     toast.success(tr(m.draftCreated, { number: result.value.number }));
-    onClose();
+    // Navigate first; the register (and this dialog with it) goes away once the certificate's page is shown.
     navigate(path(`ipcs/${result.value.id}`));
   };
 
@@ -92,7 +97,7 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
       footer={
         <>
           <Button onClick={onClose}>{tr(common.cancel)}</Button>
-          <Button type="submit" form={formId} variant="primary" icon={FilePlus2} disabled={!valid} data-testid="ipc-create-draft">
+          <Button type="submit" form={formId} variant="primary" icon={FilePlus2} disabled={!valid} loading={Boolean(created)} data-testid="ipc-create-draft">
             {tr(m.createDraft)}
           </Button>
         </>
@@ -142,7 +147,7 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
             </Field>
           </div>
 
-          {project && openIpc ? (
+          {project && openIpc && !created ? (
             <Alert
               tone="warn"
               title={tr(errorMessage('ipc_in_progress'))}
@@ -154,7 +159,7 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
             />
           ) : null}
 
-          {project && !openIpc && nothingToCertify ? (
+          {project && !openIpc && !created && nothingToCertify ? (
             <Alert
               tone="warn"
               title={tr(errorMessage('nothing_to_certify'))}
@@ -166,7 +171,7 @@ export function NewIpcModal({ open, onClose, initialProjectId }: NewIpcModalProp
             />
           ) : null}
 
-          {project && preview && !openIpc && !nothingToCertify ? (
+          {project && preview && (created || (!openIpc && !nothingToCertify)) ? (
             <section aria-labelledby={`${formId}-preview`} className="overflow-hidden rounded-lg border border-line">
               <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-line bg-canvas px-4 py-2.5">
                 <h3 id={`${formId}-preview`} className="text-sm font-semibold text-ink">

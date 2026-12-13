@@ -18,6 +18,7 @@ import type {
   Customer,
   CustomerInput,
   DeliveryChallan,
+  DiscountApproval,
   DispatchInput,
   InsufficientStockError,
   InvoiceLine,
@@ -26,6 +27,7 @@ import type {
   PaymentMethod,
   Quotation,
   QuotationInput,
+  ReasonInput,
   SalesInvoice,
   SalesLine,
   SalesOrder,
@@ -44,13 +46,17 @@ import { generateBarcode, roundQty } from '../units';
 import {
   addNeed,
   applyPayment,
+  approveDiscount,
   buildPayment,
   buildSalesLines,
   clean,
+  discountText,
   isDate,
   isMoney,
   isQty,
   moveStock,
+  reasonFields,
+  reasonIn,
   stockShortfall,
   totalsOf,
   type LineError,
@@ -362,7 +368,14 @@ export function updateCustomer(tx: Tx, customerId: string, patch: CustomerPatch)
 /*  Quotations                                                                */
 /* -------------------------------------------------------------------------- */
 
-type QuotationError = 'forbidden' | 'not_found' | 'customer_inactive' | 'invalid_date' | 'invalid_status' | LineError;
+type QuotationError =
+  | 'forbidden'
+  | 'not_found'
+  | 'customer_inactive'
+  | 'invalid_date'
+  | 'invalid_status'
+  | 'discount_approval_required'
+  | LineError;
 
 function activeCustomer(tx: Tx, customerId: string): Result<Customer, 'not_found' | 'customer_inactive'> {
   const customer = tx.find('customers', customerId);
@@ -371,13 +384,19 @@ function activeCustomer(tx: Tx, customerId: string): Result<Customer, 'not_found
   return ok(customer);
 }
 
-export function createQuotation(tx: Tx, input: QuotationInput): Result<Quotation, Exclude<QuotationError, 'invalid_status'>> {
+export function createQuotation(
+  tx: Tx,
+  input: QuotationInput,
+  approval?: CreditApproval,
+): Result<Quotation, Exclude<QuotationError, 'invalid_status'>> {
   if (!tx.can(CAN.sell)) return err('forbidden');
   const customer = activeCustomer(tx, input.customerId);
   if (!customer.ok) return customer;
   if (!isDate(input.validUntil) || input.validUntil < tx.today) return err('invalid_date');
   const lines = buildSalesLines(tx, input.lines, customer.value.priceTier);
   if (!lines.ok) return lines;
+  const discount = approveDiscount(tx, lines.value, customer.value.priceTier, approval);
+  if (!discount.ok) return discount;
 
   const quotation: Quotation = {
     id: tx.id('qt'),
@@ -391,22 +410,33 @@ export function createQuotation(tx: Tx, input: QuotationInput): Result<Quotation
     ...(clean(input.notes) ? { notes: clean(input.notes) } : {}),
     createdBy: tx.userId,
     createdAt: tx.now,
+    ...(discount.value ? { discountApproval: discount.value } : {}),
   };
   tx.add('quotations', quotation);
+  const extra = discountText(discount.value);
   tx.log(
-    'create',
+    discount.value ? 'discount' : 'create',
     'quotation',
     quotation.number,
     {
-      en: `Created quotation ${quotation.number} for ${customer.value.name_en} (${formatOMR(quotation.totals.total, 'en')})`,
-      ar: `إنشاء عرض السعر ${quotation.number} للعميل ${customer.value.name_ar} (${formatOMR(quotation.totals.total, 'ar')})`,
+      en: `Created quotation ${quotation.number} for ${customer.value.name_en} (${formatOMR(quotation.totals.total, 'en')})${extra.en}`,
+      ar: `إنشاء عرض السعر ${quotation.number} للعميل ${customer.value.name_ar} (${formatOMR(quotation.totals.total, 'ar')})${extra.ar}`,
     },
-    { total: quotation.totals.total, lines: quotation.lines.length },
+    {
+      total: quotation.totals.total,
+      lines: quotation.lines.length,
+      ...(discount.value ? { discountApprovedBy: discount.value.approvedBy, maxDiscountPct: discount.value.maxDiscountPct } : {}),
+    },
   );
   return ok(quotation);
 }
 
-export function updateQuotation(tx: Tx, quotationId: string, patch: Partial<QuotationInput>): Result<Quotation, QuotationError> {
+export function updateQuotation(
+  tx: Tx,
+  quotationId: string,
+  patch: Partial<QuotationInput>,
+  approval?: CreditApproval,
+): Result<Quotation, QuotationError> {
   if (!tx.can(CAN.sell)) return err('forbidden');
   const current = tx.find('quotations', quotationId);
   if (!current) return err('not_found');
@@ -421,6 +451,10 @@ export function updateQuotation(tx: Tx, quotationId: string, patch: Partial<Quot
     if (!built.ok) return built;
     lines = built.value;
   }
+  // Re-priced lines (or a customer on another price tier) are checked again; untouched lines keep their approval.
+  const repriced = patch.lines !== undefined || customer.value.id !== current.customerId;
+  const discount = repriced ? approveDiscount(tx, lines, customer.value.priceTier, approval) : ok(current.discountApproval);
+  if (!discount.ok) return discount;
   const next: Quotation = {
     ...current,
     customerId: customer.value.id,
@@ -431,6 +465,8 @@ export function updateQuotation(tx: Tx, quotationId: string, patch: Partial<Quot
     status: 'draft',
   };
   delete next.sentAt;
+  if (discount.value) next.discountApproval = discount.value;
+  else delete next.discountApproval;
   if (patch.notes !== undefined) {
     if (clean(patch.notes)) next.notes = clean(patch.notes);
     else delete next.notes;
@@ -470,7 +506,7 @@ export function sendQuotation(
 export function rejectQuotation(
   tx: Tx,
   quotationId: string,
-  reason?: string,
+  reason?: ReasonInput,
 ): Result<Quotation, 'forbidden' | 'not_found' | 'invalid_status'> {
   if (!tx.can(CAN.sell)) return err('forbidden');
   const current = tx.find('quotations', quotationId);
@@ -480,12 +516,13 @@ export function rejectQuotation(
     ...current,
     status: 'rejected',
     decidedAt: tx.now,
-    ...(clean(reason) ? { rejectionReason: clean(reason) } : {}),
+    ...reasonFields('rejectionReason', reason),
   };
+  const why = { en: reasonIn(reason, 'en'), ar: reasonIn(reason, 'ar') };
   tx.put('quotations', next);
   tx.log('reject', 'quotation', next.number, {
-    en: `Quotation ${next.number} declined by the customer${clean(reason) ? ` — ${clean(reason)}` : ''}`,
-    ar: `رفض العميل عرض السعر ${next.number}${clean(reason) ? ` — ${clean(reason)}` : ''}`,
+    en: `Quotation ${next.number} declined by the customer${why.en ? ` — ${why.en}` : ''}`,
+    ar: `رفض العميل عرض السعر ${next.number}${why.ar ? ` — ${why.ar}` : ''}`,
   });
   return ok(next);
 }
@@ -500,6 +537,7 @@ type OrderError =
   | 'customer_inactive'
   | 'invalid_date'
   | 'credit_limit_exceeded'
+  | 'discount_approval_required'
   | LineError;
 
 export function orderStatusOf(lines: readonly SalesOrderLine[]): Exclude<SalesOrderStatus, 'cancelled'> {
@@ -518,6 +556,7 @@ interface OrderDraft {
   quotationId?: string;
   deliveryAddress?: string;
   notes?: string;
+  discountApproval?: DiscountApproval;
 }
 
 /** Credit-limit enforcement + order creation, shared by direct orders and accepted quotations. */
@@ -564,6 +603,7 @@ function placeOrder(
     createdBy: tx.userId,
     createdAt: tx.now,
     ...(override ? { creditOverride: override } : {}),
+    ...(draft.discountApproval ? { discountApproval: draft.discountApproval } : {}),
   };
   tx.add('salesOrders', order);
   return ok({ order, ...(override ? { override } : {}) });
@@ -585,6 +625,8 @@ export function createSalesOrder(tx: Tx, input: SalesOrderInput, approval?: Cred
   if (lpoDate !== undefined && (!isDate(lpoDate) || lpoDate > tx.today)) return err('invalid_date');
   const lines = buildSalesLines(tx, input.lines, customer.value.priceTier);
   if (!lines.ok) return lines;
+  const discount = approveDiscount(tx, lines.value, customer.value.priceTier, approval);
+  if (!discount.ok) return discount;
   const lpoNumber = clean(input.lpoNumber);
   const placed = placeOrder(
     tx,
@@ -594,24 +636,27 @@ export function createSalesOrder(tx: Tx, input: SalesOrderInput, approval?: Cred
       ...(lpoNumber ? { lpoNumber, lpoDate: lpoDate ?? tx.today } : {}),
       ...(clean(input.deliveryAddress) ? { deliveryAddress: clean(input.deliveryAddress) } : {}),
       ...(clean(input.notes) ? { notes: clean(input.notes) } : {}),
+      ...(discount.value ? { discountApproval: discount.value } : {}),
     },
     approval,
   );
   if (!placed.ok) return placed;
   const { order, override } = placed.value;
   const extra = overrideText(override);
+  const discounted = discountText(discount.value);
   tx.log(
-    override ? 'approve' : 'create',
+    override ? 'approve' : discount.value ? 'discount' : 'create',
     'sales_order',
     order.number,
     {
-      en: `Created sales order ${order.number} for ${customer.value.name_en} (${formatOMR(order.totals.total, 'en')}${lpoNumber ? `, LPO ${lpoNumber}` : ''})${extra.en}`,
-      ar: `إنشاء أمر البيع ${order.number} للعميل ${customer.value.name_ar} (${formatOMR(order.totals.total, 'ar')}${lpoNumber ? `، أمر الشراء ${lpoNumber}` : ''})${extra.ar}`,
+      en: `Created sales order ${order.number} for ${customer.value.name_en} (${formatOMR(order.totals.total, 'en')}${lpoNumber ? `, LPO ${lpoNumber}` : ''})${extra.en}${discounted.en}`,
+      ar: `إنشاء أمر البيع ${order.number} للعميل ${customer.value.name_ar} (${formatOMR(order.totals.total, 'ar')}${lpoNumber ? `، أمر الشراء ${lpoNumber}` : ''})${extra.ar}${discounted.ar}`,
     },
     {
       total: order.totals.total,
       creditOverride: !!override,
       ...(override ? { exceededBy: override.exceededBy, approvedBy: override.approvedBy, creditLimit: override.limit } : {}),
+      ...(discount.value ? { discountApprovedBy: discount.value.approvedBy, maxDiscountPct: discount.value.maxDiscountPct } : {}),
     },
   );
   return ok(order);
@@ -632,6 +677,7 @@ export function acceptQuotation(
   | 'invalid_date'
   | 'customer_inactive'
   | 'credit_limit_exceeded'
+  | 'discount_approval_required'
 > {
   if (!tx.can(CAN.sell)) return err('forbidden');
   const quotation = tx.find('quotations', quotationId);
@@ -645,6 +691,9 @@ export function acceptQuotation(
   if (!lpoNumber && customer.value.type === 'credit') return err('lpo_required');
   const lpoDate = lpo?.lpoDate ?? tx.today;
   if (!isDate(lpoDate) || lpoDate > tx.today) return err('invalid_date');
+  // Quoted prices were approved when the quotation was priced; one priced before approvals existed is checked now.
+  const discount = quotation.discountApproval ? ok(quotation.discountApproval) : approveDiscount(tx, quotation.lines, customer.value.priceTier, approval);
+  if (!discount.ok) return discount;
 
   const placed = placeOrder(
     tx,
@@ -655,6 +704,7 @@ export function acceptQuotation(
       ...(lpoNumber ? { lpoNumber, lpoDate } : {}),
       quotationId: quotation.id,
       ...(quotation.notes ? { notes: quotation.notes } : {}),
+      ...(discount.value ? { discountApproval: discount.value } : {}),
     },
     approval,
   );
@@ -683,19 +733,19 @@ export function acceptQuotation(
 export function cancelSalesOrder(
   tx: Tx,
   orderId: string,
-  reason: string,
+  reason: ReasonInput,
 ): Result<SalesOrder, 'forbidden' | 'not_found' | 'invalid_status' | 'has_deliveries' | 'reason_required'> {
   if (!tx.can(CAN.sell)) return err('forbidden');
   const order = tx.find('salesOrders', orderId);
   if (!order) return err('not_found');
   if (order.status === 'cancelled' || order.status === 'closed') return err('invalid_status');
   if (order.status !== 'open' || order.lines.some((l) => l.deliveredQty > 0)) return err('has_deliveries');
-  if (!clean(reason)) return err('reason_required');
-  const next: SalesOrder = { ...order, status: 'cancelled', cancelledReason: clean(reason), closedAt: tx.now };
+  if (!reasonIn(reason, 'ar')) return err('reason_required');
+  const next: SalesOrder = { ...order, status: 'cancelled', ...reasonFields('cancelledReason', reason), closedAt: tx.now };
   tx.put('salesOrders', next);
   tx.log('status', 'sales_order', next.number, {
-    en: `Cancelled sales order ${next.number} — ${clean(reason)}`,
-    ar: `إلغاء أمر البيع ${next.number} — ${clean(reason)}`,
+    en: `Cancelled sales order ${next.number} — ${reasonIn(reason, 'en')}`,
+    ar: `إلغاء أمر البيع ${next.number} — ${reasonIn(reason, 'ar')}`,
   });
   return ok(next);
 }
@@ -937,7 +987,14 @@ export function counterSale(
   input: CounterSaleInput,
 ): Result<
   SalesInvoice,
-  'forbidden' | 'not_found' | 'customer_inactive' | 'invalid_input' | 'insufficient_tender' | LineError | InsufficientStockError
+  | 'forbidden'
+  | 'not_found'
+  | 'customer_inactive'
+  | 'invalid_input'
+  | 'insufficient_tender'
+  | 'discount_approval_required'
+  | LineError
+  | InsufficientStockError
 > {
   if (!tx.can(CAN.sell)) return err('forbidden');
   const customer = activeCustomer(tx, input?.customerId ?? WALK_IN_CUSTOMER_ID);
@@ -946,6 +1003,8 @@ export function counterSale(
   if (method !== 'cash' && method !== 'card' && method !== 'bank_transfer') return err('invalid_input');
   const built = buildSalesLines(tx, input.lines, customer.value.priceTier);
   if (!built.ok) return built;
+  const discount = approveDiscount(tx, built.value, customer.value.priceTier, input.approval);
+  if (!discount.ok) return discount;
   const needs = new Map<string, number>();
   for (const line of built.value) addNeed(needs, line.skuId, line.baseQty);
   const shortfall = stockShortfall(tx, needs);
@@ -995,18 +1054,27 @@ export function counterSale(
     status: 'paid',
     ...(method === 'cash' && tendered !== undefined ? { tendered, change: tendered - totals.total } : {}),
     createdBy: tx.userId,
+    ...(discount.value ? { discountApproval: discount.value } : {}),
   };
   tx.add('invoices', invoice);
   postSale(tx, invoice, 'counter_sale');
+  const discounted = discountText(discount.value);
   tx.log(
-    'post',
+    discount.value ? 'discount' : 'post',
     'counter_sale',
     number,
     {
-      en: `Counter sale ${number} — ${lines.length} line(s), ${formatOMR(totals.total, 'en')} (${method.replace('_', ' ')})`,
-      ar: `بيع نقدي من المعرض ${number} — ${lines.length} بند، ${formatOMR(totals.total, 'ar')}`,
+      en: `Counter sale ${number} — ${lines.length} line(s), ${formatOMR(totals.total, 'en')} (${method.replace('_', ' ')})${discounted.en}`,
+      ar: `بيع نقدي من المعرض ${number} — ${lines.length} بند، ${formatOMR(totals.total, 'ar')}${discounted.ar}`,
     },
-    { net: totals.taxable + totals.exempt, vat: totals.vat, total: totals.total, cogs: invoice.cogs, method },
+    {
+      net: totals.taxable + totals.exempt,
+      vat: totals.vat,
+      total: totals.total,
+      cogs: invoice.cogs,
+      method,
+      ...(discount.value ? { discountApprovedBy: discount.value.approvedBy, maxDiscountPct: discount.value.maxDiscountPct } : {}),
+    },
   );
   return ok(invoice);
 }
@@ -1040,13 +1108,13 @@ export function recordCustomerPayment(
 export function voidInvoice(
   tx: Tx,
   invoiceId: string,
-  reason: string,
+  reason: ReasonInput,
 ): Result<SalesInvoice, 'forbidden' | 'not_found' | 'invalid_status' | 'reason_required' | 'has_payments'> {
   if (!tx.can(CAN.manageSales)) return err('forbidden');
   const invoice = tx.find('invoices', invoiceId);
   if (!invoice) return err('not_found');
   if (invoice.status === 'void') return err('invalid_status');
-  if (!clean(reason)) return err('reason_required');
+  if (!reasonIn(reason, 'ar')) return err('reason_required');
   // A credit invoice the customer has already paid against must be settled by refund, not voided.
   if (invoice.paymentType === 'credit' && invoice.payments.length > 0) return err('has_payments');
 
@@ -1088,7 +1156,7 @@ export function voidInvoice(
     paidAmount: 0,
     voidedAt: tx.now,
     voidedBy: tx.userId,
-    voidReason: clean(reason),
+    ...reasonFields('voidReason', reason),
     // A paid cash invoice is refunded: the receipts stay on file, the amount handed back is recorded.
     ...(invoice.paidAmount > 0 ? { refundedAmount: invoice.paidAmount } : {}),
   };
@@ -1108,8 +1176,8 @@ export function voidInvoice(
     invoice.kind === 'counter' ? 'counter_sale' : 'sales_invoice',
     invoice.number,
     {
-      en: `Voided tax invoice ${invoice.number} (${formatOMR(invoice.totals.total, 'en')}) — ${clean(reason)}`,
-      ar: `إلغاء الفاتورة الضريبية ${invoice.number} (${formatOMR(invoice.totals.total, 'ar')}) — ${clean(reason)}`,
+      en: `Voided tax invoice ${invoice.number} (${formatOMR(invoice.totals.total, 'en')}) — ${reasonIn(reason, 'en')}`,
+      ar: `إلغاء الفاتورة الضريبية ${invoice.number} (${formatOMR(invoice.totals.total, 'ar')}) — ${reasonIn(reason, 'ar')}`,
     },
     { total: invoice.totals.total, kind: invoice.kind, stockReturned: invoice.kind === 'counter', refunded: invoice.paidAmount },
   );

@@ -46,6 +46,8 @@ export interface SeedProject {
   retentionCapPct?: number;
   dlpMonths: number;
   paymentTermsDays: number;
+  /** Signed but not started: stays in `planning` (no start, no advance, no cost). */
+  planning?: boolean;
   boq: readonly SeedBoqItem[];
 }
 
@@ -192,8 +194,13 @@ export const COMMERCIAL: SeedProject = {
   ]),
 };
 
-/** Commercial BOQ progress % at its first certificate. */
+/**
+ * Commercial BOQ progress % at each of its certificates (about one a month and a half, as the consultant
+ * certifies): substructure, then the ground-floor frame. The latest one is certified in the current month.
+ */
 export const COMMERCIAL_IPC_PROGRESS: readonly Record<string, number>[] = [
+  { 'A.1': 100, 'A.2': 60, 'A.3': 30 },
+  { 'A.1': 100, 'A.2': 100, 'A.3': 100, 'B.1': 42 },
   { 'A.1': 100, 'A.2': 100, 'A.3': 100, 'B.1': 80 },
 ];
 
@@ -218,7 +225,8 @@ export const BOUNDARY: SeedProject = {
   advancePct: 0,
   advanceRecoveryPct: 0,
   retentionPct: 10,
-  dlpMonths: 12,
+  // A short maintenance period for minor works: it has ended, so the second half of the retention is due.
+  dlpMonths: 4,
   paymentTermsDays: 30,
   boq: boq([
     ['1.1', 'sub', 'Excavation and reinforced strip footings', 'الحفر والقواعد الشريطية المسلحة', 'm3', 185, 42, [0.52, 0.2, 0.12, 0], 100, 0.97, [-298, -262]],
@@ -227,6 +235,39 @@ export const BOUNDARY: SeedProject = {
     ['1.4', 'ext', 'Sliding steel gates', 'بوابات حديدية منزلقة', 'nr', 2, 1450, [0, 0, 0, 0.84], 100, 1, [-190, -165]],
     ['1.5', 'ext', 'Guard room, 3 × 4 m', 'غرفة حارس بمقاس 3 × 4 م', 'ls', 1, 3650, [0.52, 0.28, 0.03, 0], 100, 0.98, [-225, -160]],
     ['1.6', 'ext', 'Car shade and interlock paving', 'مظلة سيارات وتبليط إنترلوك', 'ls', 1, 2324, [0.5, 0.24, 0.05, 0.05], 100, 0.96, [-185, -155]],
+  ]),
+};
+
+/** Contract signed last week, mobilisation next month: a project still in planning. */
+export const FITOUT: SeedProject = {
+  key: 'fitout',
+  name_en: 'Dental clinic fit-out, Al Ayjah',
+  name_ar: 'تجهيز عيادة أسنان، العيجة',
+  clientName_en: 'Al Ayjah Medical Centre',
+  clientName_ar: 'مركز العيجة الطبي',
+  clientContact: 'د. منى الغيلاني',
+  clientPhone: '+968 9918 3307',
+  type: 'fit_out',
+  location_en: 'Ground floor, building 41, Al Ayjah, Sur',
+  location_ar: 'الطابق الأرضي، المبنى 41، العيجة، صور',
+  wilayat_en: 'Sur',
+  wilayat_ar: 'صور',
+  contractValue: 24600,
+  createdDay: -6,
+  startDay: 18,
+  handoverDay: 88,
+  advancePct: 10,
+  advanceRecoveryPct: 10,
+  retentionPct: 5,
+  dlpMonths: 12,
+  paymentTermsDays: 30,
+  planning: true,
+  boq: boq([
+    ['1.1', 'blk', 'Gypsum board partitions and sound insulation', 'قواطع من ألواح الجبس مع عزل صوتي', 'm2', 260, 14.5, [0.5, 0.32, 0.02, 0], 0, 1, [0, 0]],
+    ['1.2', 'fin', 'Vinyl flooring and wall protection', 'أرضيات فينيل وحماية الجدران', 'm2', 210, 18, [0.6, 0.25, 0, 0], 0, 1, [0, 0]],
+    ['1.3', 'fin', 'False ceilings and painting', 'أسقف معلّقة ودهانات', 'm2', 230, 9.5, [0.45, 0.38, 0.02, 0], 0, 1, [0, 0]],
+    ['1.4', 'mep', 'Dental chair services: power, water, suction and compressed air', 'تمديدات كراسي الأسنان: كهرباء وماء وشفط وهواء مضغوط', 'ls', 1, 8640, [0, 0, 0, 0.84], 0, 1, [0, 0]],
+    ['1.5', 'mep', 'Lighting, sockets and data points', 'الإنارة والمقابس ونقاط الشبكة', 'ls', 1, 6225, [0.55, 0.3, 0, 0], 0, 1, [0, 0]],
   ]),
 };
 

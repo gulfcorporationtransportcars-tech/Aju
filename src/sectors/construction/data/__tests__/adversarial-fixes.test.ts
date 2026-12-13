@@ -551,7 +551,9 @@ describe('I. selector boundaries', () => {
   });
 
   it('credit limit: an order that lands exactly on the limit passes, one baisa more does not', () => {
-    as('sales');
+    // The manager prices these lines far below list (approving the discount by being signed in), but the credit
+    // limit still takes an explicit override.
+    as('mgr');
     const priced = (unitPrice: number) => ({ customerId: f.creditCustomer.id, lpoNumber: 'L', lines: [{ skuId: f.exempt.id, unit: 'pcs' as const, qty: 1, unitPrice }] });
     ok(api.createSalesOrder(priced(4999999)));
     expect(api.customerCreditStatus(data(), f.creditCustomer.id, 1)).toMatchObject({ used: 4999999, available: 1, wouldBe: 5000000, wouldExceed: false, exceededBy: 0, overLimit: false });

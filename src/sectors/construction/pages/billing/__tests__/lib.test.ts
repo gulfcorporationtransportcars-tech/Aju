@@ -9,6 +9,8 @@ import {
   ipcFlowStep,
   ipcIsStale,
   ipcRegisterRows,
+  ipcStaleCauses,
+  ipcVatChanged,
   ipcRegisterTotals,
   isBillable,
   isOpenIpc,
@@ -123,6 +125,34 @@ describe('certificate helpers', () => {
     };
     expect(ipcIsStale(fresh, moved)).toBe(true);
     expect(ipcIsStale(fresh, { ...fresh, items: fresh.items.slice(1) })).toBe(true);
+  });
+
+  it('tells a VAT-rate change apart from moved progress, variations or position (CN-B-05)', () => {
+    const fresh = previewIpc(data, villa.id, 5)!;
+    // VAT only: no work cause, but the rate differs from the one in force.
+    const vatOnly = { ...fresh, vatRatePct: 7.5, vat: fresh.vat + 1, totalReceivable: fresh.totalReceivable + 1 };
+    expect(ipcStaleCauses(vatOnly, fresh)).toEqual([]);
+    expect(ipcVatChanged(vatOnly, 5)).toBe(true);
+    expect(ipcVatChanged(fresh, 5)).toBe(false);
+    expect(ipcVatChanged(fresh, 0)).toBe(true);
+    // Progress moved on one BOQ item.
+    const moved: IpcComputation = {
+      ...fresh,
+      items: fresh.items.map((item, index) => (index === 0 ? { ...item, cumulativePct: item.cumulativePct === 100 ? 90 : 100 } : item)),
+    };
+    expect(ipcStaleCauses(moved, fresh)).toEqual(['progress']);
+    // An approved variation's completion changed.
+    if (fresh.variations.length > 0) {
+      const varied: IpcComputation = {
+        ...fresh,
+        variations: fresh.variations.map((variation, index) => (index === 0 ? { ...variation, completionPct: variation.completionPct === 100 ? 50 : 100 } : variation)),
+      };
+      expect(ipcStaleCauses(varied, fresh)).toEqual(['variations']);
+    }
+    // Same work, another advance / retention position.
+    expect(ipcStaleCauses({ ...fresh, advanceRecovery: fresh.advanceRecovery + 1, netCertified: fresh.netCertified - 1 }, fresh)).toEqual(['position']);
+    expect(ipcStaleCauses(fresh, fresh)).toEqual([]);
+    expect(ipcStaleCauses(fresh, undefined)).toEqual([]);
   });
 
   it('derives the advance and retention positions after a certificate', () => {

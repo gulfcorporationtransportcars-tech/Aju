@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, daysBetween, startOfMonth, todayISO } from '@/core/date';
+import { getLedgerCategory } from '@/core/ledger';
 import { omr } from '@/core/money';
 import {
   LEDGER,
@@ -74,7 +75,9 @@ describe('seed — integrity', () => {
     const early = buildSeed();
     vi.setSystemTime(new Date('2027-03-17T13:30:00Z')); // 17:30 in Oman
     const late = buildSeed();
-    const rungUp = (b: SeedBundle) => b.data.invoices.filter((i) => i.kind === 'counter' && i.date === todayISO()).length;
+    // Today's voided sale is rung up and voided whatever the hour; the tickets that stand depend on the time of day.
+    const standing = (b: SeedBundle) => b.data.invoices.filter((i) => i.kind === 'counter' && i.status !== 'void' && i.date === todayISO());
+    const rungUp = (b: SeedBundle) => standing(b).length;
     expect(rungUp(early)).toBe(3);
     expect(rungUp(late)).toBeGreaterThan(5);
     expect(rungUp(late)).toBeLessThanOrEqual(10);
@@ -85,7 +88,7 @@ describe('seed — integrity', () => {
     const before = (b: SeedBundle) => JSON.stringify(b.data.stockMovements.filter((m) => m.date < todayISO()));
     expect(before(late)).toBe(before(early));
     // Stock only differs by what was sold in between.
-    const soldLater = late.data.invoices.filter((i) => i.kind === 'counter' && i.date === todayISO()).slice(3);
+    const soldLater = standing(late).slice(3);
     for (const sku of early.data.skus) {
       const sold = soldLater.reduce((s, i) => s + i.lines.filter((l) => l.skuId === sku.id).reduce((x, l) => x + l.baseQty, 0), 0);
       expect(late.data.skus.find((x) => x.id === sku.id)!.stockQty).toBeCloseTo(sku.stockQty - sold, 4);
@@ -220,7 +223,7 @@ describe('seed — integrity', () => {
     }
     expect(new Set(data.skus.map((s) => s.code)).size).toBe(data.skus.length);
     expect(new Set(data.skus.flatMap((s) => [s.barcode, ...s.units.map((u) => u.barcode).filter(Boolean)])).size).toBeGreaterThan(data.skus.length);
-    expect(new Set(data.projects.map((p) => p.code)).size).toBe(3);
+    expect(new Set(data.projects.map((p) => p.code)).size).toBe(4);
   });
 
   it('reconciles the stock ledger with stock on hand and never goes negative', () => {
@@ -300,12 +303,32 @@ describe('seed — integrity', () => {
       expect(arabic.test(event.summary.ar)).toBe(true);
       expect(arabic.test(event.summary.en)).toBe(false);
     }
+    // Reasons the staff gave (void, rejections, cancellation) are on file in both languages.
+    const reasons: string[] = [];
+    walk(data, (key, value, path) => {
+      if (['voidReason', 'rejectionReason', 'cancelledReason'].includes(key) && typeof value === 'string') reasons.push(path);
+    });
+    expect(reasons.length).toBeGreaterThanOrEqual(6);
+    const twinned = [
+      ...data.invoices.filter((i) => i.voidReason).map((i) => [i.voidReason_ar, i.voidReason_en]),
+      ...data.quotations.filter((q) => q.rejectionReason).map((q) => [q.rejectionReason_ar, q.rejectionReason_en]),
+      ...data.salesOrders.filter((o) => o.cancelledReason).map((o) => [o.cancelledReason_ar, o.cancelledReason_en]),
+      ...data.purchaseOrders.filter((o) => o.rejectionReason).map((o) => [o.rejectionReason_ar, o.rejectionReason_en]),
+      ...data.requisitions.filter((r) => r.rejectionReason).map((r) => [r.rejectionReason_ar, r.rejectionReason_en]),
+      ...data.variations.filter((v) => v.rejectionReason).map((v) => [v.rejectionReason_ar, v.rejectionReason_en]),
+    ];
+    expect(twinned.length).toBe(reasons.length);
+    for (const [ar, en] of twinned) {
+      expect(arabic.test(ar ?? '')).toBe(true);
+      expect(en && !arabic.test(en)).toBe(true);
+    }
   });
 
   it('dates everything relative to today, with nothing recorded in the future', () => {
     const now = new Date().toISOString();
     const future: string[] = [];
-    const plannedDates = new Set(['validUntil', 'dueDate', 'expectedDate', 'neededBy', 'handoverDate', 'plannedTo', 'from']);
+    // A project still in planning starts on a later day.
+    const plannedDates = new Set(['validUntil', 'dueDate', 'expectedDate', 'neededBy', 'handoverDate', 'plannedTo', 'from', 'startDate']);
     walk(data, (key, value, path) => {
       if (typeof value !== 'string') return;
       if (/^\d{4}-\d{2}-\d{2}T/.test(value) && value > now) future.push(path);
@@ -341,8 +364,11 @@ describe('seed — integrity', () => {
       expect(built.ledger.every((p) => p.date! >= monthStart && p.date! <= todayISO()), moment).toBe(true);
       const numbers = built.data.invoices.map((i) => i.number);
       expect(new Set(numbers).size, moment).toBe(numbers.length);
-      expect(built.data.projects.map((p) => p.status), moment).toEqual(['completed', 'active', 'active']);
-      expect(built.data.ipcs.filter((i) => isCertified(i)).length, moment).toBe(7);
+      expect(built.data.projects.map((p) => p.status), moment).toEqual(['completed', 'active', 'active', 'planning']);
+      expect(built.data.ipcs.filter((i) => isCertified(i)).length, moment).toBe(9);
+      expect(built.data.ipcs.filter((i) => i.status === 'submitted').length, moment).toBe(1);
+      // Today's voided counter sale: its postings are in this month's ledger, to be reversed by reference.
+      expect(built.reversals.map((r) => r.by), moment).toEqual(['CN-2001']);
     }
   });
 });
@@ -427,7 +453,7 @@ describe('seed — the demo scenario', () => {
     expect([...new Set(data.supplierBills.map((b) => b.status))].sort()).toEqual(['paid', 'partially_paid', 'unpaid']);
   });
 
-  it('runs an active villa at about 55 % with three certificates, variations and a capped retention', () => {
+  it('runs an active villa at about 55 % with three certificates (and a fourth submitted), variations and a capped retention', () => {
     const villa = project('villa');
     expect(villa).toMatchObject({ status: 'active', contractValue: omr(86500), advancePct: 10, advanceRecoveryPct: 10, retentionPct: 10, retentionCapPct: 5, dlpMonths: 12, advanceReceived: omr(8650) });
     expect(villa.name_en).toContain('G+1');
@@ -438,12 +464,14 @@ describe('seed — the demo scenario', () => {
     expect(progress).toBeGreaterThan(52);
     expect(progress).toBeLessThan(58);
 
-    const ipcs = data.ipcs.filter((i) => i.projectId === villa.id).sort((a, b) => a.seq - b.seq);
-    expect(ipcs.map((i) => i.status)).toEqual(['paid', 'paid', 'certified']);
-    expect(ipcs.map((i) => i.number)).toEqual([1, 2, 3].map((n) => `IPC-${villa.code.replace('PRJ-', '')}-0${n}`));
+    const all = data.ipcs.filter((i) => i.projectId === villa.id).sort((a, b) => a.seq - b.seq);
+    expect(all.map((i) => i.status)).toEqual(['paid', 'paid', 'certified', 'submitted']);
+    expect(all.map((i) => i.number)).toEqual([1, 2, 3, 4].map((n) => `IPC-${villa.code.replace('PRJ-', '')}-0${n}`));
     // 10 % advance recovery on every certificate; retention stops at 5 % of the contract (4,325.000).
-    for (const ipc of ipcs) expect(ipc.advanceRecovery).toBe(Math.round(ipc.thisGross * 0.1));
-    expect(ipcs.map((i) => i.retentionCapped)).toEqual([false, false, true]);
+    for (const ipc of all) expect(ipc.advanceRecovery).toBe(Math.round(ipc.thisGross * 0.1));
+    expect(all.map((i) => i.retentionCapped)).toEqual([false, false, true, true]);
+    expect(all[3]!.retention).toBe(0);
+    const ipcs = all.filter(isCertified);
     expect(ipcs.reduce((s, i) => s + i.retention, 0)).toBe(omr(4325));
     expect(retentionLedger(data, villa.id, today)).toMatchObject({ held: omr(4325), released: 0, capReached: true });
 
@@ -451,7 +479,7 @@ describe('seed — the demo scenario', () => {
     expect([...states].sort()).toEqual(['approved', 'proposed', 'rejected']);
     expect(revisedContractValue(data, villa)).toBe(omr(86500 + 2850 - 420));
     const summary = projectSummary(data, villa.id, today)!;
-    expect(summary.uncertifiedWork).toBeGreaterThan(0); // work done since IPC 3 — ready for IPC 4
+    expect(summary.uncertifiedWork).toBeGreaterThan(0); // work done since IPC 3 — IPC 4 awaits certification
     expect(summary.advanceOutstanding).toBe(omr(8650) - ipcs.reduce((s, i) => s + i.advanceRecovery, 0));
     expect(summary.outstanding).toBe(ipcs[2]!.totalReceivable);
     expect(summary.daysToHandover).toBe(95);
@@ -505,28 +533,47 @@ describe('seed — the demo scenario', () => {
     for (const cert of data.subcontractPayments) {
       const order = data.subcontractOrders.find((o) => o.id === cert.orderId)!;
       expect(cert.retention).toBe(Math.round((cert.gross * order.retentionPct) / 100));
-      expect(cert.payable).toBe(cert.gross - cert.retention + cert.vat);
+      if (cert.kind === 'retention_release') {
+        // The retention held on a closed order, owed (and here paid) to the subcontractor.
+        expect(order.status).toBe('closed');
+        expect(cert).toMatchObject({ gross: 0, vat: 0, net: order.retentionReleased, payable: order.retentionReleased, status: 'paid' });
+        expect(cert.payments[0]!.reference).toBeTruthy();
+      } else {
+        expect(cert.payable).toBe(cert.gross - cert.retention + cert.vat);
+      }
     }
+    expect(data.subcontractPayments.filter((c) => c.kind === 'retention_release')).toHaveLength(1);
   });
 
-  it('has a commercial building at about 30 % with one certificate and a completed job in its DLP', () => {
+  it('has a commercial building at about 30 % with three certificates, a completed job past its DLP and a project in planning', () => {
     const commercial = project('commercial');
     expect(commercial).toMatchObject({ status: 'active', contractValue: omr(412000) });
     expect(commercial.name_en).toContain('G+3');
     const progress = weightedProgress(data, commercial.id);
     expect(progress).toBeGreaterThan(26);
     expect(progress).toBeLessThan(34);
-    expect(data.ipcs.filter((i) => i.projectId === commercial.id)).toHaveLength(1);
+    const certificates = data.ipcs.filter((i) => i.projectId === commercial.id).sort((a, b) => a.seq - b.seq);
+    expect(certificates.map((i) => i.status)).toEqual(['paid', 'paid', 'partially_paid']);
+    // About a certificate a month: only the latest falls in the current month.
+    expect(daysBetween(certificates[2]!.certifiedDate!, today)).toBe(8);
+    expect(daysBetween(certificates[1]!.certifiedDate!, today)).toBeGreaterThan(31);
 
     const boundary = project('boundary');
     expect(boundary.status).toBe('completed');
     expect(boundary.practicalCompletionDate! < today).toBe(true);
-    expect(dlpEndDate(boundary)! > today).toBe(true);
+    // Its short defects period has ended: the second half of the retention is due for release.
+    expect(dlpEndDate(boundary)! < today).toBe(true);
     expect(weightedProgress(data, boundary.id)).toBe(100);
     const ledger = retentionLedger(data, boundary.id, today)!;
     expect(ledger).toMatchObject({ held: omr(3840), released: omr(1920), balance: omr(1920) });
-    expect(ledger.schedule.map((s) => s.status)).toEqual(['released', 'scheduled']);
+    expect(ledger.schedule.map((s) => s.status)).toEqual(['released', 'due']);
     expect(ledger.nextRelease).toMatchObject({ kind: 'dlp_end', amount: omr(1920), dueDate: dlpEndDate(boundary) });
+
+    const planning = data.projects.find((p) => p.status === 'planning')!;
+    expect(planning).toMatchObject({ type: 'fit_out', advanceReceived: 0 });
+    expect(planning.startDate > today).toBe(true);
+    expect(data.projectCosts.some((c) => c.projectId === planning.id)).toBe(false);
+    expect(data.boqItems.filter((b) => b.projectId === planning.id).reduce((s, b) => s + b.amount, 0)).toBe(planning.contractValue);
     expect(data.ipcs.filter((i) => i.projectId === boundary.id).every((i) => i.status === 'paid')).toBe(true);
   });
 });
@@ -538,7 +585,9 @@ describe('seed — ledger and audit extracts', () => {
   const vat = (category: string) => seed.ledger.filter((p) => p.category === category).reduce((s, p) => s + (p.vat ?? 0), 0);
 
   it('posts exactly what the documents of the current month imply', () => {
-    const invoices = data.invoices.filter((i) => i.status !== 'void' && inMonth(i.date));
+    // A voided invoice of this month posts here too: the store reverses it by reference after seeding.
+    const reversed = new Set(seed.reversals.map((r) => r.ref));
+    const invoices = data.invoices.filter((i) => (i.status !== 'void' || reversed.has(i.number)) && inMonth(i.date));
     expect(posted(LEDGER.MATERIAL_SALES)).toBe(invoices.reduce((s, i) => s + i.totals.taxable + i.totals.exempt, 0));
     expect(vat(LEDGER.MATERIAL_SALES)).toBe(invoices.reduce((s, i) => s + i.totals.vat, 0));
     expect(posted(LEDGER.MATERIAL_COGS)).toBe(invoices.reduce((s, i) => s + i.cogs, 0));
@@ -563,6 +612,38 @@ describe('seed — ledger and audit extracts', () => {
     expect(vat(LEDGER.PURCHASE_VAT)).toBe(data.grns.filter((g) => inMonth(g.date)).reduce((s, g) => s + g.vat, 0));
     const adjustments = data.stockMovements.filter((m) => m.type === 'adjustment' && inMonth(m.date));
     expect(posted(LEDGER.STOCK_ADJUSTMENT)).toBe(adjustments.reduce((s, m) => s - m.value, 0));
+  });
+
+  it('keeps the month-to-date margin in the range of an ordinary month (the 13th, as the group audit saw it)', () => {
+    vi.useFakeTimers();
+    for (const moment of ['2026-12-11T05:00:00Z', '2026-12-13T08:00:00Z', '2026-12-14T15:00:00Z']) {
+      vi.setSystemTime(new Date(moment));
+      const built = buildSeed();
+      const reversed = new Set(built.reversals.map((r) => r.ref));
+      let revenue = 0;
+      let costs = 0;
+      for (const posting of built.ledger) {
+        if (posting.ref && reversed.has(posting.ref)) continue; // netted to zero once the store reverses it
+        if (getLedgerCategory('construction', posting.category).kind === 'revenue') revenue += posting.amount;
+        else costs += posting.amount;
+      }
+      const margin = ((revenue - costs) * 100) / revenue;
+      // The baseline months run at 8–14 %; certified work this month is matched by the site cost behind it.
+      expect(margin, moment).toBeGreaterThanOrEqual(8);
+      expect(margin, moment).toBeLessThanOrEqual(20);
+    }
+  });
+
+  it('voids one counter sale of today the way a live void does: originals posted, then reversed by reference', () => {
+    expect(seed.reversals).toHaveLength(1);
+    const voided = data.invoices.find((i) => i.number === seed.reversals[0]!.ref)!;
+    expect(voided).toMatchObject({ kind: 'counter', status: 'void', date: today, voidedBy: 'CN-2001' });
+    expect(voided.voidReason_ar).toMatch(/[؀-ۿ]/);
+    expect(voided.voidReason_en).not.toMatch(/[؀-ۿ]/);
+    const own = seed.ledger.filter((p) => p.ref === voided.number);
+    expect(own.map((p) => p.category).sort()).toEqual([LEDGER.MATERIAL_COGS, LEDGER.MATERIAL_SALES]);
+    expect(own.find((p) => p.category === LEDGER.MATERIAL_SALES)!.amount).toBe(voided.totals.taxable + voided.totals.exempt);
+    expect(seed.reversals[0]).toMatchObject({ by: 'CN-2001', memo: { en: expect.stringContaining(voided.number) } });
   });
 
   it('accrues overheads to date and never posts a zero or a foreign category', () => {

@@ -31,13 +31,16 @@ import {
   BOUNDARY_IPC_PROGRESS,
   COMMERCIAL,
   COMMERCIAL_IPC_PROGRESS,
+  FITOUT,
   VILLA,
   VILLA_IPC_PROGRESS,
   type SeedProject,
 } from './seed/projects';
+import { STANDARD_QUOTATION_TERMS } from './messages';
 import { WALK_IN_CUSTOMER, emptyConstructionData } from './state';
 import { Tx, type Actor, type TxEnv } from './tx';
 import type {
+  BilingualReason,
   BudgetType,
   ConstructionData,
   CostType,
@@ -69,6 +72,12 @@ export interface SeedBundle {
   audits: AuditEvent[];
   /** Last document sequence used per prefix and fiscal year (for `ensureDocSequence`). */
   sequences: { prefix: string; year: number; last: number }[];
+  /**
+   * Documents of the current month the history voided: `ledger` carries their original postings, and the store
+   * reverses them by reference right after seeding (`reverseLedgerByRef`), exactly as a live void does — so the
+   * ledger holds an original-plus-reversal pair. `by` is the employee who voided it.
+   */
+  reversals: { ref: string; memo: { en: string; ar: string }; by: string }[];
   /** Steps that failed while replaying — always empty for a healthy seed (asserted by the tests). */
   errors: string[];
 }
@@ -333,7 +342,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     inv?: readonly { d: number; type: 'cash' | 'credit'; pay?: readonly { d: number; f: number }[]; method?: PaymentMethod }[];
     /** Created by the manager with a credit-limit override. */
     override?: boolean;
-    cancel?: { d: number; reason: string };
+    cancel?: { d: number; reason: BilingualReason };
   }
 
   const order = (spec: OrderSpec): void => {
@@ -347,6 +356,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
             customerId: customerId.get(spec.cust)!,
             validUntil: addDays(tx.today, 14),
             lines: salesLines(spec.lines),
+            notes: STANDARD_QUOTATION_TERMS,
           }),
         );
       });
@@ -429,7 +439,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   order({ d: -16, cust: 'bilad', lpo: 'BSB-0356', lines: [['PLB-PVC-4', 'length', 90], ['PLB-PVC-2', 'length', 120], ['PLB-PPR-25', 'bundle', 18], ['PLB-ELB-4', 'box', 8], ['PLB-GV-1', 'box', 6], ['PLB-TNK-500', 'pcs', 6]], del: [{ d: -15, q: [90, 120, 18, 8, 6, 6] }], inv: [{ d: -15, type: 'credit', pay: [{ d: -2, f: 1 }] }] });
   order({ d: -14, cust: 'sharqiyah', lpo: 'ASC/LPO/2254', lines: [['BLK-H8', 'pallet', 300], ['BLK-H4', 'pallet', 60], ['CEM-OPC-50', 'ton', 75], ['AGG-SND-P', 'trip', 9]], del: [{ d: -13, q: [220, 60, 75, 9] }], inv: [{ d: -13, type: 'credit' }] });
   order({ d: -13, cust: 'hamood', lines: [['CEM-TA-25', 'pallet', 2], ['CEM-WHT-25', 'bag', 12], ['PLB-PVC-4', 'length', 14], ['PLB-ELB-4', 'pcs', 20]], del: [{ d: -13, q: [2, 12, 14, 20] }], inv: [{ d: -13, type: 'cash' }] });
-  order({ d: -12, cust: 'ashkharah', lpo: 'AT-PO-0785', lines: [['BLK-H4', 'pallet', 20], ['CEM-OPC-50', 'ton', 10]], cancel: { d: -11, reason: 'Customer postponed the project and withdrew the LPO' } });
+  order({ d: -12, cust: 'ashkharah', lpo: 'AT-PO-0785', lines: [['BLK-H4', 'pallet', 20], ['CEM-OPC-50', 'ton', 10]], cancel: { d: -11, reason: { en: 'Customer postponed the project and withdrew the LPO', ar: 'أجّل العميل المشروع وسحب أمر الشراء' } } });
   order({ d: -11, cust: 'qalhat', lpo: 'QCS-PO-0931', lines: [['STL-RB-12', 'ton', 9], ['STL-RB-10', 'ton', 6], ['STL-BRC-A142', 'sheet', 90], ['CEM-OPC-50', 'ton', 60]], del: [{ d: -10, q: [9, 6, 90, 60] }], inv: [{ d: -9, type: 'credit' }] });
   order({ d: -10, cust: 'ashkharah', lpo: 'AT-PO-0792', override: true, lines: [['BLK-H6', 'pallet', 180], ['BLK-H4', 'pallet', 80], ['CEM-OPC-50', 'ton', 25]], del: [{ d: -9, q: [180, 80, 25] }], inv: [{ d: -9, type: 'credit' }] });
   order({ d: -10, cust: 'tiwi', lines: [['PLB-PVC-2', 'length', 60], ['PLB-GV-1', 'box', 3], ['PLB-PPR-25', 'bundle', 8]], del: [{ d: -10, q: [60, 3, 8] }], inv: [{ d: -10, type: 'cash' }] });
@@ -444,11 +454,16 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   order({ d: -1, quote: -2, cust: 'saif', lines: [['BLK-H8', 'pallet', 20], ['CEM-OPC-50', 'ton', 8], ['STL-RB-10', 'ton', 1], ['AGG-SND-W', 'trip', 1]] });
 
   // Quotations that did not (yet) become orders: two sent and still valid, one draft, one rejected, two expired.
-  const quote = (d: number, cust: string, validDays: number, lines: readonly LineSpec[], then: 'sent' | 'draft' | { rejectDay: number; reason: string }) => {
+  const quote = (d: number, cust: string, validDays: number, lines: readonly LineSpec[], then: 'sent' | 'draft' | { rejectDay: number; reason: BilingualReason }) => {
     const ref: { quotation?: Quotation } = {};
     at(d, 1100, 'sales', `quotation ${cust}`, () => {
       ref.quotation = must(
-        trading.createQuotation(tx, { customerId: customerId.get(cust)!, validUntil: addDays(tx.today, validDays), lines: salesLines(lines) }),
+        trading.createQuotation(tx, {
+          customerId: customerId.get(cust)!,
+          validUntil: addDays(tx.today, validDays),
+          lines: salesLines(lines),
+          notes: STANDARD_QUOTATION_TERMS,
+        }),
       );
     });
     if (then === 'draft') return;
@@ -463,7 +478,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   };
   quote(-22, 'bilad', 14, [['ELC-DB-12', 'pcs', 12], ['ELC-MCB-20', 'box', 10], ['ELC-CBL-4', 'roll', 40]], 'sent');
   quote(-18, 'hamood', 14, [['BLK-INT-6', 'pallet', 12], ['CEM-OPC-50', 'ton', 4], ['AGG-SUB', 'trip', 2]], 'sent');
-  quote(-15, 'wadi', 14, [['STL-RB-16', 'ton', 10], ['STL-RB-20', 'ton', 5]], { rejectDay: -13, reason: 'Customer found a lower steel price from a Muscat trader' });
+  quote(-15, 'wadi', 14, [['STL-RB-16', 'ton', 10], ['STL-RB-20', 'ton', 5]], { rejectDay: -13, reason: { en: 'Customer found a lower steel price from a Muscat trader', ar: 'وجد العميل سعراً أقل للحديد لدى تاجر في مسقط' } });
   quote(-3, 'rasalhadd', 14, [['CEM-OPC-50', 'ton', 180], ['STL-RB-12', 'ton', 20], ['STL-RB-16', 'ton', 14], ['TMB-PLY-18', 'sheet', 200]], 'sent');
   quote(-1, 'qalhat', 14, [['BLK-H8', 'pallet', 160], ['AGG-SND-P', 'trip', 8], ['CEM-SRC-50', 'ton', 30]], 'sent');
   quote(0, 'carpentry', 10, [['TMB-PLY-18', 'sheet', 40], ['TMB-PLY-12', 'sheet', 60], ['HDW-NL-3', 'carton', 4]], 'draft');
@@ -516,16 +531,23 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
       });
     }
   }
-  // One counter sale voided the same afternoon (goods returned to stock).
+  // One counter sale of this morning voided by the manager (goods back in stock, cash refunded). It is TODAY's,
+  // so it always falls in the current month and the store can reverse its ledger postings the way a live void
+  // does (dated the day of the void): the group ledger then holds an original-plus-reversal pair.
   {
     const ref: { sale?: SalesInvoice } = {};
-    at(-3, 1705, 'sales', 'counter sale to void', () => {
+    at(0, 740, 'sales', 'counter sale to void', () => {
       ref.sale = must(
         trading.counterSale(tx, { lines: salesLines([['PLB-PVC-4', 'length', 12], ['PLB-ELB-4', 'pcs', 16]]), payment: { method: 'cash' } }),
       );
     });
-    at(-3, 1740, 'mgr', 'void counter sale', () => {
-      must(trading.voidInvoice(tx, ref.sale!.id, 'Wrong pipe size sold — customer returned the goods the same day'));
+    at(0, 755, 'mgr', 'void counter sale', () => {
+      must(
+        trading.voidInvoice(tx, ref.sale!.id, {
+          en: 'Wrong pipe size sold — the customer brought the goods back within the hour',
+          ar: 'بيع مقاس أنابيب خاطئ — أعاد العميل البضاعة خلال ساعة',
+        }),
+      );
     });
   }
 
@@ -549,7 +571,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     due: number;
     submit?: number;
     approve?: number;
-    reject?: { d: number; reason: string };
+    reject?: { d: number; reason: BilingualReason };
     /** Receipts: day, quantity per line, supplier invoice number. */
     grn?: readonly { d: number; q: readonly number[]; invoice: string; pay?: readonly { d: number; f: number }[] }[];
   }
@@ -615,7 +637,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   po({ d: -18, sup: 'muttrah', due: 3, submit: -18, approve: -17, lines: [['PLB-PPR-25', 'bundle', 40], ['ELC-CBL-2.5', 'roll', 80], ['ELC-MCB-20', 'box', 20], ['ELC-BOX-3X3', 'box', 30], ['PLB-GV-1', 'box', 10], ['PLB-ELB-4', 'box', 12]], grn: [{ d: -14, q: [40, 80, 20, 30, 10, 12], invoice: 'MSE-0027390' }] });
   po({ d: -15, sup: 'ruwi', due: 4, submit: -15, approve: -14, lines: [['TMB-PLY-18', 'bundle', 8], ['HDW-NL-3', 'carton', 12], ['HDW-CD-9', 'box', 8], ['TMB-PLY-12', 'bundle', 3], ['TMB-WW-2X2', 'bundle', 8]], grn: [{ d: -10, q: [8, 12, 8, 0, 0], invoice: 'RTH-4471/A' }] });
   po({ d: -12, sup: 'nizwa', due: 3, submit: -12, approve: -11, lines: [['PNT-WSH-18', 'drum', 60], ['PNT-PRM-18', 'drum', 50], ['PNT-ENM-3.6', 'carton', 30], ['PNT-PTY-25', 'bag', 200], ['HDW-WPM-4', 'roll', 80]], grn: [{ d: -9, q: [60, 50, 30, 200, 80], invoice: 'NPT/INV/3620' }] });
-  po({ d: -9, sup: 'barka', due: 3, submit: -9, reject: { d: -8, reason: 'Quoted timber price is above the Ruwi Timber list — ask for a requote' }, lines: [['TMB-WW-2X4', 'bundle', 20]] });
+  po({ d: -9, sup: 'barka', due: 3, submit: -9, reject: { d: -8, reason: { en: 'Quoted timber price is above the Ruwi Timber list — ask for a requote', ar: 'سعر الخشب المعروض أعلى من قائمة أسعار أخشاب روي — اطلب عرض سعر جديد' } }, lines: [['TMB-WW-2X4', 'bundle', 20]] });
   po({ d: -6, sup: 'waha', due: 7, submit: -6, approve: -5, lines: [['CEM-OPC-50', 'ton', 160], ['CEM-WHT-25', 'bag', 160], ['CEM-TA-25', 'pallet', 6]] });
   po({ d: -4, sup: 'sohar', due: 6, submit: -4, approve: -3, lines: [['STL-RB-12', 'ton', 20], ['STL-BRC-A142', 'sheet', 200]] });
   po({ d: -2, sup: 'surblocks', due: 3, submit: -2, lines: [['BLK-H8', 'pallet', 300], ['BLK-INT-6', 'pallet', 40]] });
@@ -678,6 +700,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
         boqId.set(`${seed.key}/${item.code}`, created.id);
       }
     });
+    if (seed.planning) return;
     at(seed.startDay, 800, 'mgr', `start ${seed.key}`, () => {
       projects.set(seed.key, must(contracting.setProjectStatus(tx, projects.get(seed.key)!.id, 'active')));
     });
@@ -690,7 +713,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   };
 
   const variations = new Map<string, VariationOrder>();
-  const variation = (key: string, projectKey: string, d: number, amount: number, description_en: string, description_ar: string, decision?: { d: number; approve: boolean; reason?: string }) => {
+  const variation = (key: string, projectKey: string, d: number, amount: number, description_en: string, description_ar: string, decision?: { d: number; approve: boolean; reason?: BilingualReason }) => {
     at(d, 1000, 'qs', `variation ${key}`, () => {
       variations.set(
         key,
@@ -700,7 +723,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     if (decision) {
       at(decision.d, 1500, 'mgr', `decide variation ${key}`, () => {
         const id = variations.get(key)!.id;
-        variations.set(key, must(decision.approve ? billing.approveVariation(tx, id) : billing.rejectVariation(tx, id, decision.reason ?? '')));
+        variations.set(key, must(decision.approve ? billing.approveVariation(tx, id) : billing.rejectVariation(tx, id, decision.reason ?? { en: '', ar: '' })));
       });
     }
   };
@@ -760,7 +783,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   openProject(VILLA);
   variation('pergola', 'villa', -95, 2850, 'Additional car shade and garden pergola requested by the owner', 'إضافة مظلة سيارات وبرجولة للحديقة بطلب المالك', { d: -90, approve: true });
   variation('ceiling', 'villa', -60, -420, 'Omission of the false ceiling in the store and laundry rooms', 'إلغاء السقف المعلّق في غرفتي المخزن والغسيل', { d: -55, approve: true });
-  variation('lighting', 'villa', -35, 780, 'Additional external façade lighting', 'إنارة إضافية للواجهات الخارجية', { d: -32, approve: false, reason: 'Owner declined the price and will arrange the lighting separately' });
+  variation('lighting', 'villa', -35, 780, 'Additional external façade lighting', 'إنارة إضافية للواجهات الخارجية', { d: -32, approve: false, reason: { en: 'Owner declined the price and will arrange the lighting separately', ar: 'رفض المالك السعر وسيتولى تركيب الإنارة بنفسه' } });
   variation('porcelain', 'villa', -4, 1960, 'Upgrade of the floor tiles to 60 × 60 cm porcelain', 'ترقية بلاط الأرضيات إلى بورسلان 60 × 60 سم');
   ipc({ project: 'villa', progress: VILLA_IPC_PROGRESS[0]!, period: -132, certify: -128, pay: [{ d: -104, f: 1 }] });
   ipc({ project: 'villa', progress: VILLA_IPC_PROGRESS[1]!, vo: { ceiling: 100 }, period: -52, certify: -48, pay: [{ d: -19, f: 1 }] });
@@ -768,11 +791,27 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   at(-1, 1700, 'qs', 'variation progress villa', () => {
     must(billing.setVariationProgress(tx, variations.get('pergola')!.id, 60));
   });
+  // IPC 4 of the villa: drafted from yesterday's surveyed progress and submitted to the owner's engineer, who has
+  // not certified it yet (after the progress sync below, which runs at 17:30).
+  {
+    const ref: { ipc?: Ipc } = {};
+    at(-1, 1745, 'qs', 'draft IPC 4 villa', () => {
+      ref.ipc = must(billing.draftIpc(tx, projects.get('villa')!.id, { periodEnd: date(-1) }));
+    });
+    at(-1, 1750, 'qs', 'submit IPC 4 villa', () => {
+      must(billing.submitIpc(tx, ref.ipc!.id));
+    });
+  }
 
-  // (2) Commercial building — one certificate, certified last week and part paid on account.
+  // (2) Commercial building — three certificates: two paid, the latest certified last week and part paid on account.
   openProject(COMMERCIAL);
   variation('transformer', 'commercial', -3, 9800, 'Additional transformer room required by the electricity distribution company', 'غرفة محوّل إضافية بطلب شركة توزيع الكهرباء');
-  ipc({ project: 'commercial', progress: COMMERCIAL_IPC_PROGRESS[0]!, period: -12, certify: -8, pay: [{ d: -1, f: 0.42 }] });
+  ipc({ project: 'commercial', progress: COMMERCIAL_IPC_PROGRESS[0]!, period: -88, certify: -84, pay: [{ d: -52, f: 1 }] });
+  ipc({ project: 'commercial', progress: COMMERCIAL_IPC_PROGRESS[1]!, period: -42, certify: -38, pay: [{ d: -9, f: 1 }] });
+  ipc({ project: 'commercial', progress: COMMERCIAL_IPC_PROGRESS[2]!, period: -12, certify: -8, pay: [{ d: -1, f: 0.42 }] });
+
+  // (4) A clinic fit-out signed last week: in planning until the site is handed over.
+  openProject(FITOUT);
 
   /* ------------------------------ requisitions ---------------------------- */
 
@@ -782,7 +821,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     item?: string;
     lines: readonly (readonly [code: string, qty: number, unit?: Unit])[];
     approve?: number;
-    reject?: { d: number; reason: string };
+    reject?: { d: number; reason: BilingualReason };
     cancel?: number;
     /** Issues: day and (optionally) the quantity per line in base units; omitted = everything outstanding. */
     issue?: readonly { d: number; q?: readonly number[] }[];
@@ -832,7 +871,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   mr({ d: -15, project: 'villa', item: 'E.1', lines: [['ELC-CND-20', 6, 'bundle'], ['ELC-BOX-3X3', 3, 'box'], ['ELC-CBL-2.5', 10], ['ELC-CBL-4', 3]], approve: -15, issue: [{ d: -14 }] });
   mr({ d: -13, project: 'villa', item: 'E.3', lines: [['PLB-PVC-4', 20], ['PLB-PVC-2', 30], ['PLB-PPR-25', 60], ['PLB-ELB-4', 40], ['PLB-GV-1', 8]], approve: -13, issue: [{ d: -12 }] });
   mr({ d: -11, project: 'villa', item: 'D.2', lines: [['AGG-SND-P', 12], ['CEM-OPC-50', 3, 'ton']], approve: -11, issue: [{ d: -10 }] });
-  mr({ d: -9, project: 'villa', lines: [['HDW-WB-85', 6], ['HDW-SHV', 10]], reject: { d: -9, reason: 'Use the wheelbarrows and shovels returned from the Al Kamil site' } });
+  mr({ d: -9, project: 'villa', lines: [['HDW-WB-85', 6], ['HDW-SHV', 10]], reject: { d: -9, reason: { en: 'Use the wheelbarrows and shovels returned from the Al Kamil site', ar: 'استخدموا العربات اليدوية والمجارف المرتجعة من موقع الكامل' } } });
   mr({ d: -8, project: 'villa', item: 'F.2', lines: [['BLK-H8', 1200], ['CEM-OPC-50', 40], ['STL-RB-10', 30], ['AGG-SND-W', 6]], approve: -8, issue: [{ d: -7, q: [800, 40, 30, 6] }], note: 'قواعد السور الخارجي والمداميك الأولى' });
   mr({ d: -6, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60], ['CEM-WHT-25', 10], ['AGG-SND-W', 8]], approve: -6, issue: [{ d: -5 }] });
   mr({ d: -5, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60]], cancel: -4, note: 'مكرر لطلب البلاط المرفوع في اليوم السابق' });
@@ -1062,6 +1101,8 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     /** Certificates: day, gross OMR, reference, progress % after it, payment day (full). */
     certs?: readonly { d: number; gross: number; reference: string; progress: number; pay?: number }[];
     close?: number;
+    /** Day the retention released at closing was paid to the subcontractor. */
+    releasePaid?: number;
   }
   const swo = (spec: SwoSpec): void => {
     const ref: { order?: SubcontractOrder } = {};
@@ -1104,8 +1145,14 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
         must(contracting.closeSubcontractOrder(tx, ref.order!.id));
       });
     }
+    if (spec.releasePaid !== undefined) {
+      at(spec.releasePaid, 1230, 'qs', `pay retention ${spec.sub}`, () => {
+        const release = tx.data.subcontractPayments.find((c) => c.orderId === ref.order!.id && c.kind === 'retention_release')!;
+        must(contracting.recordSubcontractPayment(tx, release.id, { amount: release.payable, method: 'bank_transfer', reference: bankRef() }));
+      });
+    }
   };
-  swo({ d: -190, project: 'villa', sub: 'waterproofing', item: 'A.4', value: 690, retentionPct: 10, scope_en: 'Anti-termite soil treatment and bituminous waterproofing to footings and tie beams', scope_ar: 'معالجة التربة ضد النمل الأبيض والعزل البيتوميني للقواعد والميدات', certs: [{ d: -176, gross: 690, reference: 'SWI/INV/0412', progress: 100, pay: -160 }], close: -120 });
+  swo({ d: -190, project: 'villa', sub: 'waterproofing', item: 'A.4', value: 690, retentionPct: 10, scope_en: 'Anti-termite soil treatment and bituminous waterproofing to footings and tie beams', scope_ar: 'معالجة التربة ضد النمل الأبيض والعزل البيتوميني للقواعد والميدات', certs: [{ d: -176, gross: 690, reference: 'SWI/INV/0412', progress: 100, pay: -160 }], close: -120, releasePaid: -112 });
   swo({ d: -152, project: 'villa', sub: 'electrical', item: 'E.1', value: 1560, retentionPct: 5, scope_en: 'Labour for electrical first fix: conduits, boxes and wire pulling', scope_ar: 'مصنعية تأسيس الكهرباء: تمديد المواسير وتثبيت العلب وسحب الأسلاك', certs: [{ d: -44, gross: 780, reference: 'ABE-APP-01', progress: 50, pay: -36 }, { d: -8, gross: 312, reference: 'ABE-APP-02', progress: 70 }] });
   swo({ d: -62, project: 'villa', sub: 'waterproofing', item: 'F.1', value: 1450, retentionPct: 10, scope_en: 'Roof waterproofing membrane, insulation boards and protection screed', scope_ar: 'عزل السطح بالأغشية وألواح العزل الحراري وخرسانة الحماية', certs: [{ d: -36, gross: 580, reference: 'SWI/INV/0467', progress: 40, pay: -21 }] });
   swo({ d: -30, project: 'villa', sub: 'aluminium', item: 'D.7', value: 3400, retentionPct: 10, scope_en: 'Supply and installation of aluminium windows, sliding doors and double glazing', scope_ar: 'توريد وتركيب نوافذ الألمنيوم والأبواب المنزلقة والزجاج المزدوج', certs: [{ d: -4, gross: 340, reference: 'GCA-2291', progress: 10 }] });
@@ -1245,18 +1292,24 @@ export const MONTHLY_OVERHEADS: readonly { category: keyof typeof LEDGER; monthl
   { category: 'ADMIN', monthly: 1900, vatable: true, en: 'Administration — month to date', ar: 'المصروفات الإدارية — حتى تاريخه' },
 ];
 
-function currentMonthLedger(tx: Tx, today: ISODate): LedgerInput[] {
+function currentMonthLedger(tx: Tx, today: ISODate): { ledger: LedgerInput[]; reversals: SeedBundle['reversals'] } {
   const monthStart = startOfMonth(today);
   const kept: LedgerInput[] = [];
   const earlier: LedgerInput[] = [];
+  const reversals: SeedBundle['reversals'] = [];
   for (const effect of tx.effects) {
     if (effect.kind === 'post') {
       if ((effect.input.date ?? today) >= monthStart) kept.push(effect.input);
       else earlier.push(effect.input);
       continue;
     }
-    // A reversal cancels this month's postings of the document outright …
-    for (let i = kept.length - 1; i >= 0; i--) if (kept[i]!.ref === effect.ref) kept.splice(i, 1);
+    // A reversal of this month's postings keeps the originals: the store reverses them by reference once they
+    // are posted, as a live void does, so the ledger shows the pair (the seed's voids are dated today, the day
+    // the core dates a reversal) …
+    if (kept.some((p) => p.ref === effect.ref)) {
+      const by = tx.audits.find((a) => a.action === 'void' && a.entityId === effect.ref)?.actor?.id ?? 'system';
+      reversals.push({ ref: effect.ref, memo: effect.memo, by });
+    }
     // … and mirrors, in this month, postings the baseline of an earlier month already covers.
     if (effect.date >= monthStart) {
       for (const posted of earlier.filter((p) => p.ref === effect.ref)) {
@@ -1281,7 +1334,7 @@ function currentMonthLedger(tx: Tx, today: ISODate): LedgerInput[] {
       source: 'seed',
     });
   }
-  return kept;
+  return { ledger: kept, reversals };
 }
 
 /** The approvals, rejections, certifications and other notable moments of the replay — about two dozen. */
@@ -1347,12 +1400,14 @@ export function buildSeed(): SeedBundle {
   const real = replay(planOpenings(dry.tx.data), today, realNow);
   const data = real.tx.data;
   data.projectCosts = [
-    ...broughtForwardCosts(data, [VILLA, COMMERCIAL, BOUNDARY], real.projects, real.boqId, real.date),
+    ...broughtForwardCosts(data, [VILLA, COMMERCIAL, BOUNDARY, FITOUT], real.projects, real.boqId, real.date),
     ...data.projectCosts,
   ].sort((a, b) => a.date.localeCompare(b.date));
+  const current = currentMonthLedger(real.tx, today);
   return {
     data,
-    ledger: currentMonthLedger(real.tx, today),
+    ledger: current.ledger,
+    reversals: current.reversals,
     audits: auditExtract(real.tx.audits),
     sequences: [...real.tx.sequences.values()],
     errors: [...dry.errors.map((e) => `dry run — ${e}`), ...real.errors],

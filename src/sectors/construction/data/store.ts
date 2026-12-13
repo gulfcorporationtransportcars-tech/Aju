@@ -25,7 +25,7 @@ import { persist } from 'zustand/middleware';
 import { audit, seedAuditOnce, useAudit } from '@/core/audit';
 import { getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
 import { nowISO, todayISO } from '@/core/date';
-import { postLedger, postLedgerMany, reverseLedgerByRef, seedLedgerOnce, useLedger } from '@/core/ledger';
+import { postLedger, postLedgerMany, reverseLedgerByRef, seedLedgerOnce, setLedgerActorResolver, useLedger } from '@/core/ledger';
 import { uid } from '@/core/lib/ids';
 import { persistConfig, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence, peekDocNumber } from '@/core/numbering';
@@ -35,7 +35,7 @@ import * as billing from './actions/billing';
 import * as contracting from './actions/contracting';
 import * as procurement from './actions/procurement';
 import * as trading from './actions/trading';
-import { buildLedgerBaseline, buildSeed } from './seed';
+import { buildLedgerBaseline, buildSeed, type SeedBundle } from './seed';
 import { emptyConstructionData } from './state';
 import { Tx, type Actor, type TxEnv } from './tx';
 import type { ConstructionData, Sku, SkuUnit } from './types';
@@ -137,8 +137,27 @@ function seedDemoData(): void {
     for (const sequence of seed.sequences) ensureDocSequence(sequence.prefix, sequence.last, sequence.year);
   }
   seedLedgerOnce(LEDGER_CURRENT_KEY, seed.ledger);
+  if (needsLedger) reverseSeededVoids(seed.reversals);
   seedAuditOnce(AUDIT_SEED_KEY, seed.audits);
   if (seed.errors.length && import.meta.env?.DEV) console.error('[construction] seed replay errors', seed.errors);
+}
+
+/**
+ * The demo history voids a counter sale of today: its postings were just seeded, and are now reversed by
+ * reference exactly as a live void reverses them — so the group ledger holds an original-plus-reversal pair
+ * from the first launch. The reversal is the voiding manager's posting, not that of whoever happens to open
+ * the department first, so the ledger's poster is pointed at the manager for the duration of the call.
+ */
+function reverseSeededVoids(reversals: SeedBundle['reversals']): void {
+  for (const reversal of reversals) {
+    setLedgerActorResolver(() => reversal.by);
+    try {
+      reverseLedgerByRef(reversal.ref, reversal.memo);
+    } finally {
+      // The resolver the auth module registers (`core/auth`): postings belong to the signed-in user.
+      setLedgerActorResolver(() => getCurrentUser()?.employeeId);
+    }
+  }
 }
 seedDemoData();
 
@@ -508,6 +527,16 @@ export const closeRequisition = action(contracting.closeRequisition);
  * `exceeds_requested` · `nothing_to_issue` · `insufficient_stock:<SKU>`.
  */
 export const issueRequisition = action(contracting.issueRequisition);
+
+/**
+ * Approve a submitted requisition and issue all of it from the warehouse in one step (MANAGER: needs both the
+ * approve and the issue right). All or nothing — if any line is short of stock (`insufficient_stock:<SKU>`) or
+ * the project is not on site, the requisition stays submitted. Same effects as `approveRequisition` followed by
+ * `issueRequisition` with nothing omitted: stock deducted at average cost, `material` job cost, `SITE_MATERIALS`.
+ * Errors: `forbidden` · `not_found` · `invalid_status` · `project_not_active` · `nothing_to_issue` ·
+ * `insufficient_stock:<SKU>`.
+ */
+export const approveAndIssueRequisition = action(contracting.approveAndIssueRequisition);
 
 /* -------------------------------------------------------------------------- */
 /*  S63 — site operations                                                     */

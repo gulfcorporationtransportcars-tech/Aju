@@ -477,6 +477,11 @@ export const m = defineMessages({
     en: 'After this certificate {pct} of the order value is certified, while the work is {progress} complete.',
     ar: 'بعد هذه الشهادة يصبح المعتمد {pct} من قيمة الأمر، بينما نسبة إنجاز العمل {progress}.',
   },
+  certifyAheadTitle: { en: 'This certifies more than the work reported', ar: 'هذه الشهادة تعتمد أكثر من الأعمال المنجزة المسجّلة' },
+  certifyAheadAmount: {
+    en: '{amount} of it is not covered by the progress reported. If the work is done, update the progress first; certify ahead of it only for a reason such as materials delivered to site.',
+    ar: 'منها {amount} لا تغطيه نسبة الإنجاز المسجّلة. إن كان العمل قد أُنجز فحدّث نسبة الإنجاز أولاً، ولا تعتمد قبله إلا لسبب مثل مواد سُلّمت إلى الموقع.',
+  },
   fillRemaining: { en: 'All that is left', ar: 'كامل المتبقي' },
   errExceedsRemaining: { en: 'Only {amount} of the work order is left to certify.', ar: 'المتبقي للاعتماد من أمر العمل {amount} فقط.' },
   errBeforeOrderDate: { en: 'The work order is dated {date}. Choose that day or a later one.', ar: 'تاريخ أمر العمل {date}. اختر ذلك اليوم أو يوماً بعده.' },

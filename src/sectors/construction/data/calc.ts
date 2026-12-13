@@ -9,6 +9,7 @@ import type {
   ConstructionData,
   CostBudget,
   DeliveryChallan,
+  DiscountCheck,
   EquipmentAllocation,
   Ipc,
   IpcComputation,
@@ -32,7 +33,7 @@ import type {
   SubcontractOrder,
   VatSetting,
 } from './types';
-import { roundQty, unitFactor, unitPriceFor } from './units';
+import { isWholeUnit, roundQty, unitFactor, unitPriceFor } from './units';
 import { isMoney, isPct, isQty } from './validate';
 
 /* --------------------------------- trading -------------------------------- */
@@ -59,6 +60,8 @@ export function priceSalesLine(sku: Sku | undefined, input: SalesLineInput, tier
   if (!isQty(input.qty) || !isPct(discountPct) || !isMoney(unitPrice)) return err('invalid_lines');
   const qty = roundQty(input.qty);
   if (qty <= 0) return err('invalid_lines');
+  // Bags, bars, pieces, pallets … are sold whole.
+  if (isWholeUnit(input.unit) && !Number.isInteger(qty)) return err('invalid_lines');
   return ok({
     skuId: sku.id,
     skuCode: sku.code,
@@ -73,6 +76,47 @@ export function priceSalesLine(sku: Sku | undefined, input: SalesLineInput, tier
     amount: lineAmount(unitPrice, qty, discountPct),
     vatable: sku.vatable,
   });
+}
+
+/**
+ * Largest line discount (%) a sales officer may give on their own, counted against the customer's tier price
+ * for the unit — a unit price typed below that price counts as a discount too. Beyond it, a sale below the
+ * average cost of the goods, or a document worth nothing, the manager approves (`CreditApproval`).
+ */
+export const DISCOUNT_APPROVAL_PCT = 5;
+
+/**
+ * THE discount rule of quotations, sales orders and counter sales: the deepest discount against the tier
+ * price, whether a line sells below the average cost of its goods, and whether the whole document is free.
+ * The actions refuse `discount_approval_required` when `needsApproval` and no manager approves; the previews
+ * call the same function.
+ */
+export function discountCheck(
+  lines: readonly Pick<PricedSalesLine, 'skuId' | 'unit' | 'factor' | 'qty' | 'amount'>[],
+  skus: ReadonlyMap<string, Pick<Sku, 'baseUnit' | 'units' | 'retailPrice' | 'wholesalePrice' | 'avgCost'>>,
+  tier: PriceTier,
+): DiscountCheck {
+  let maxDiscountPct = 0;
+  let belowCost = false;
+  let total = 0;
+  for (const line of lines) {
+    total += line.amount;
+    const sku = skus.get(line.skuId);
+    if (!sku) continue;
+    const list = lineTotal(unitPriceFor(sku, line.unit, tier), line.qty);
+    if (Number.isFinite(list) && list > 0 && line.amount < list) {
+      maxDiscountPct = Math.max(maxDiscountPct, Math.round(((list - line.amount) * 10000) / list) / 100);
+    }
+    const cost = roundBaisa(sku.avgCost * line.factor * line.qty);
+    if (cost > 0 && line.amount < cost) belowCost = true;
+  }
+  const zeroTotal = lines.length > 0 && total <= 0;
+  return {
+    maxDiscountPct,
+    belowCost,
+    zeroTotal,
+    needsApproval: maxDiscountPct > DISCOUNT_APPROVAL_PCT + 1e-9 || belowCost || zeroTotal,
+  };
 }
 
 /** Totals of a sales document at a VAT configuration (prices are net of VAT; zero-rated lines stay out of the taxable amount). */
@@ -186,6 +230,11 @@ export function purchaseTotals(
   for (const line of lines) subtotal += line.amount;
   const inputVat = supplierVatRegistered ? percentOf(subtotal, vat.ratePct) : 0;
   return { subtotal, vat: inputVat, total: subtotal + inputVat };
+}
+
+/** VAT rate (%) of a purchase document: the configured rate for a VAT-registered party, else 0 (also while VAT is off). */
+export function purchaseVatRatePct(supplierVatRegistered: boolean, vat: VatSetting): number {
+  return supplierVatRegistered && vat.vatEnabled ? vat.ratePct : 0;
 }
 
 /** `unpaid` / `partially_paid` / `paid` from a total and the amount settled. */
@@ -538,9 +587,10 @@ export function subcontractTotals(
     if (cert.orderId !== order.id) continue;
     certified += cert.gross;
     retentionHeld += cert.retention;
+    // A retention release is money owed like a certificate, but certifies no work.
     payable += cert.payable;
     paid += cert.paidAmount;
-    certificates += 1;
+    if (cert.kind !== 'retention_release') certificates += 1;
   }
   return {
     value: order.value,

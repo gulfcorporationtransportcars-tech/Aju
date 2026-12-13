@@ -69,6 +69,20 @@ export function unitPriceFor(
   return roundBaisa((tier === 'wholesale' ? sku.wholesalePrice : sku.retailPrice) * factor);
 }
 
+/**
+ * Units that are counted, not measured: a sales line in one of them is a whole number (3 bags, never 3.5).
+ * Measured units (`ton`, `m3`, `m2`, `m`, `kg`, `litre`, `gallon`, `trip`, `day`, `ls`) take decimals.
+ */
+export const WHOLE_UNITS: ReadonlySet<Unit> = new Set<Unit>([
+  'bag', 'pallet', 'bar', 'pcs', 'sheet', 'roll', 'length', 'carton', 'box', 'bundle', 'drum', 'set', 'nr',
+]);
+
+/** Whether quantities in `unit` are whole numbers (see `WHOLE_UNITS`). */
+export const isWholeUnit = (unit: Unit): boolean => WHOLE_UNITS.has(unit);
+
+/** Decimals a quantity input in `unit` accepts: 0 for counted units, 3 for measured ones. */
+export const qtyDecimalsFor = (unit: Unit): number => (isWholeUnit(unit) ? 0 : 3);
+
 /** Moving-average cost of one `unit`, rounded to the baisa. Returns `NaN` for an unknown unit. */
 export function unitCostFor(sku: UnitTable & Pick<Sku, 'avgCost'>, unit: Unit): Baisa {
   const factor = unitFactor(sku, unit);

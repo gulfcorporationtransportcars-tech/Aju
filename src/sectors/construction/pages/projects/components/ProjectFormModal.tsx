@@ -148,6 +148,9 @@ export function ProjectFormModal({ open, onClose, project, onSaved }: ProjectFor
   );
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [failure, setFailure] = useState<string | null>(null);
+  // A new project opens its file: the dialog stays up, busy, until that page shows, so the second click of a
+  // double-click cannot create a second project or land on the register underneath.
+  const [opening, setOpening] = useState(false);
 
   const set = <K extends FieldKey>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -193,7 +196,7 @@ export function ProjectFormModal({ open, onClose, project, onSaved }: ProjectFor
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || form.contractValue === null) return;
+    if (!valid || opening || form.contractValue === null) return;
     const input: ProjectInput = {
       name_ar: form.name.ar,
       name_en: form.name.en,
@@ -224,6 +227,11 @@ export function ProjectFormModal({ open, onClose, project, onSaved }: ProjectFor
       return;
     }
     toast.success(tr(project ? m.projectUpdated : m.projectCreated, { code: result.value.code }));
+    if (!project && onSaved) {
+      setOpening(true);
+      onSaved(result.value);
+      return;
+    }
     onClose();
     onSaved?.(result.value);
   };
@@ -246,7 +254,7 @@ export function ProjectFormModal({ open, onClose, project, onSaved }: ProjectFor
       footer={
         <>
           <Button onClick={onClose}>{tr(common.cancel)}</Button>
-          <Button type="submit" form={formId} variant="primary" disabled={!valid}>
+          <Button type="submit" form={formId} variant="primary" disabled={!valid || opening} loading={opening}>
             {project ? tr(common.saveChanges) : tr(m.createProject)}
           </Button>
         </>

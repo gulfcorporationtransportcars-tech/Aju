@@ -209,6 +209,8 @@ describe('tax invoices', () => {
       counterSale({
         lines: [{ skuId: f.cement.id, unit: 'bag', qty: 10 }, { skuId: f.exempt.id, unit: 'pcs', qty: 2, discountPct: 10 }],
         payment: { method: 'card', reference: 'POS-1' },
+        // 10 % is beyond what a sales officer may give on their own: the manager's PIN approves it.
+        approval: { managerPin: '4263' },
       }),
     );
     expect(sale.totals).toMatchObject({ taxable: omr(14.5), exempt: omr(18), vat: omr(0.725), total: omr(33.225) });

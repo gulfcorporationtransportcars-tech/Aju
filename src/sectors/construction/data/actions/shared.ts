@@ -1,9 +1,12 @@
 /** Building blocks shared by the business rules (internal). */
 import { roundBaisa, type DocumentTotals } from '@/core/money';
 import { err, ok, type Baisa, type ISODate, type ISODateTime, type Result } from '@/core/types';
-import { coversStock, documentTotals, movingAverageCost, priceSalesLine, settlementStatus } from '../calc';
+import { coversStock, discountCheck, documentTotals, movingAverageCost, priceSalesLine, settlementStatus } from '../calc';
 import type { Tx, VatConfig } from '../tx';
 import type {
+  CreditApproval,
+  DiscountApproval,
+  ReasonInput,
   InsufficientStockError,
   LineError,
   Payment,
@@ -135,6 +138,57 @@ export function buildSalesLines(tx: Tx, inputs: readonly SalesLineInput[], tier:
 /** Document totals at the VAT configuration in force. */
 export function totalsOf(lines: readonly Pick<SalesLine, 'amount' | 'vatable'>[], vat: VatConfig): DocumentTotals {
   return documentTotals(lines, vat);
+}
+
+/**
+ * The manager's approval a discount needs (`discountCheck`): `undefined` when the lines are within what a sales
+ * officer may give. A signed-in manager (or the owner) is the approver; anyone else needs a manager's PIN.
+ */
+export function approveDiscount(
+  tx: Tx,
+  lines: readonly SalesLine[],
+  tier: PriceTier,
+  approval: CreditApproval | undefined,
+): Result<DiscountApproval | undefined, 'discount_approval_required'> {
+  const skus = new Map(tx.data.skus.map((s) => [s.id, s] as const));
+  const check = discountCheck(lines, skus, tier);
+  if (!check.needsApproval) return ok(undefined);
+  const approver = tx.isManager ? tx.actor : approval?.managerPin ? tx.env.verifyManagerPin(approval.managerPin) : null;
+  if (!approver) return err('discount_approval_required');
+  return ok({ approvedBy: approver.id, at: tx.now, maxDiscountPct: check.maxDiscountPct, belowCost: check.belowCost, zeroTotal: check.zeroTotal });
+}
+
+/** Audit wording for an approved discount (empty when none). */
+export function discountText(approval: DiscountApproval | undefined): { en: string; ar: string } {
+  if (!approval) return { en: '', ar: '' };
+  const what = approval.zeroTotal
+    ? { en: 'free of charge', ar: 'بلا مقابل' }
+    : approval.belowCost
+      ? { en: 'below cost', ar: 'بأقل من التكلفة' }
+      : { en: `discount ${approval.maxDiscountPct}%`, ar: `خصم ${approval.maxDiscountPct}%` };
+  return {
+    en: ` — ${what.en} approved by ${approval.approvedBy}`,
+    ar: ` — ${what.ar} باعتماد ${approval.approvedBy}`,
+  };
+}
+
+/* --------------------------------- reasons -------------------------------- */
+
+/** The reason as text in one language (`ar` | `en`), whether it was given as plain text or in both languages. */
+export function reasonIn(reason: ReasonInput | undefined, lang: 'ar' | 'en'): string {
+  if (reason === undefined || reason === null) return '';
+  return typeof reason === 'string' ? clean(reason) : clean(reason[lang]) || clean(reason[lang === 'ar' ? 'en' : 'ar']);
+}
+
+/**
+ * The record fields of a reason: `{ [field]: text }` for a plain reason, plus `<field>_ar` / `<field>_en` when
+ * it was given in both languages (the plain field then holds the Arabic text).
+ */
+export function reasonFields<F extends string>(field: F, reason: ReasonInput | undefined): Record<string, string> {
+  const ar = reasonIn(reason, 'ar');
+  if (!ar) return {};
+  if (typeof reason === 'string') return { [field]: ar };
+  return { [field]: ar, [`${field}_ar`]: ar, [`${field}_en`]: reasonIn(reason, 'en') };
 }
 
 /* -------------------------------- payments -------------------------------- */

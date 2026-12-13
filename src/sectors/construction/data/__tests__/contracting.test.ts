@@ -11,6 +11,7 @@ import {
   addSubcontractor,
   allocateEquipment,
   allocationCostToDate,
+  approveAndIssueRequisition,
   approveEquipmentRequest,
   approveRequisition,
   cancelRequisition,
@@ -195,6 +196,36 @@ describe('site material requisitions', () => {
     const pnl = profitAndLoss(ledger(), { sector: 'construction' });
     expect([pnl.revenue, pnl.directCost, pnl.outputVat, pnl.inputVat]).toEqual([0, omr(116.2), 0, 0]);
     expect(errorOf(issueRequisition(mr.id))).toBe('invalid_status');
+  });
+
+  it('lets the manager approve and issue in one step, all or nothing (CN-A-09)', () => {
+    const mr = requisition();
+    // Only someone who may both approve and issue.
+    as('store');
+    expect(errorOf(approveAndIssueRequisition(mr.id))).toBe('forbidden');
+    as('site');
+    expect(errorOf(approveAndIssueRequisition(mr.id))).toBe('forbidden');
+    as('mgr');
+    const done = ok(approveAndIssueRequisition(mr.id));
+    expect(done).toMatchObject({ status: 'issued', decidedBy: 'CN-2001', issuedCost: omr(116.2) });
+    expect(done.issues[0]!.issuedBy).toBe('CN-2001');
+    // Approval moved the stock: 60 bags of cement and 12.5 m³ of sand left, cost on the project's job cost.
+    expect(sku(f.cement.id).stockQty).toBe(940);
+    expect(sku(f.sand.id).stockQty).toBe(87.5);
+    expect(costs().map((c) => [c.type, c.amount, c.source, c.ref])).toEqual([
+      ['material', omr(76.2), 'requisition', mr.number],
+      ['material', omr(40), 'requisition', mr.number],
+    ]);
+    expect(ledgerFor(mr.number)).toMatchObject([{ category: LEDGER.SITE_MATERIALS, amount: omr(116.2), vat: 0, dimension: p.code }]);
+    expect(errorOf(approveAndIssueRequisition(mr.id))).toBe('invalid_status');
+
+    // Short of stock: nothing happens — the requisition stays submitted and no stock moves.
+    as('site');
+    const big = ok(createRequisition({ projectId: p.id, neededBy: addDays(todayISO(), 2), lines: [{ skuId: f.sand.id, qty: 500 }] }));
+    as('mgr');
+    expect(errorOf(approveAndIssueRequisition(big.id))).toBe(`insufficient_stock:${f.sand.code}`);
+    expect(req(big.id).status).toBe('submitted');
+    expect(sku(f.sand.id).stockQty).toBe(87.5);
   });
 
   it('allows partial issues up to the approved quantity and never beyond stock', () => {

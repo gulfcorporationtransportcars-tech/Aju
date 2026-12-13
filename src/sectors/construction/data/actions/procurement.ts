@@ -4,7 +4,7 @@
  */
 import { formatOMR, lineTotal } from '@/core/money';
 import { err, ok, type Baisa, type ISODate, type Result } from '@/core/types';
-import { dueDateFrom, pricePurchaseLine, purchaseTotals, type PurchaseLineError } from '../calc';
+import { dueDateFrom, pricePurchaseLine, purchaseTotals, purchaseVatRatePct, type PurchaseLineError } from '../calc';
 import { LEDGER } from '../ledger';
 import { CAN } from '../permissions';
 import type { Tx } from '../tx';
@@ -18,13 +18,14 @@ import type {
   PurchaseOrderInput,
   PurchaseOrderLine,
   PurchaseOrderStatus,
+  ReasonInput,
   Supplier,
   SupplierBill,
   SupplierInput,
   SupplierPrice,
 } from '../types';
 import { roundQty } from '../units';
-import { applyPayment, buildPayment, clean, isDate, isMoney, isQty, moveStock, type PaymentError } from './shared';
+import { applyPayment, buildPayment, clean, isDate, isMoney, isQty, moveStock, reasonFields, reasonIn, type PaymentError } from './shared';
 
 const CATEGORIES = ['cement', 'steel', 'blocks', 'timber', 'aggregates', 'plumbing', 'electrical', 'paints', 'hardware'];
 
@@ -191,8 +192,12 @@ function buildPoLines(tx: Tx, supplierId: string, inputs: readonly PurchaseLineI
   return ok(lines);
 }
 
-function poMoney(tx: Tx, supplier: Supplier, lines: readonly PurchaseOrderLine[]): Pick<PurchaseOrder, 'subtotal' | 'vat' | 'total'> {
-  return purchaseTotals(lines, supplier.vatRegistered, tx.vat);
+function poMoney(
+  tx: Tx,
+  supplier: Supplier,
+  lines: readonly PurchaseOrderLine[],
+): Pick<PurchaseOrder, 'subtotal' | 'vat' | 'total' | 'vatRatePct'> {
+  return { ...purchaseTotals(lines, supplier.vatRegistered, tx.vat), vatRatePct: purchaseVatRatePct(supplier.vatRegistered, tx.vat) };
 }
 
 export function createPurchaseOrder(tx: Tx, input: PurchaseOrderInput): Result<PurchaseOrder, Exclude<PoError, 'invalid_status'>> {
@@ -304,24 +309,24 @@ export function approvePurchaseOrder(tx: Tx, orderId: string): Result<PurchaseOr
 export function rejectPurchaseOrder(
   tx: Tx,
   orderId: string,
-  reason: string,
+  reason: ReasonInput,
 ): Result<PurchaseOrder, PoFlowError | 'reason_required'> {
   if (!tx.can(CAN.approvePurchase)) return err('forbidden');
   const current = tx.find('purchaseOrders', orderId);
   if (!current) return err('not_found');
   if (current.status !== 'pending_approval') return err('invalid_status');
-  if (!clean(reason)) return err('reason_required');
+  if (!reasonIn(reason, 'ar')) return err('reason_required');
   const next: PurchaseOrder = {
     ...current,
     status: 'cancelled',
     rejectedBy: tx.userId,
-    rejectionReason: clean(reason),
+    ...reasonFields('rejectionReason', reason),
     cancelledAt: tx.now,
   };
   tx.put('purchaseOrders', next);
   tx.log('reject', 'purchase_order', next.number, {
-    en: `Rejected purchase order ${next.number} — ${clean(reason)}`,
-    ar: `رفض أمر الشراء ${next.number} — ${clean(reason)}`,
+    en: `Rejected purchase order ${next.number} — ${reasonIn(reason, 'en')}`,
+    ar: `رفض أمر الشراء ${next.number} — ${reasonIn(reason, 'ar')}`,
   });
   return ok(next);
 }
@@ -445,6 +450,7 @@ export function receiveGoods(
     });
   }
   const { subtotal: net, vat } = purchaseTotals(grnLines, supplier.vatRegistered, tx.vat);
+  const vatRatePct = purchaseVatRatePct(supplier.vatRegistered, tx.vat);
   const grn: Grn = {
     id,
     number,
@@ -456,6 +462,7 @@ export function receiveGoods(
     lines: grnLines,
     net,
     vat,
+    vatRatePct,
     total: net + vat,
     billId,
     receivedBy: tx.userId,
@@ -473,6 +480,7 @@ export function receiveGoods(
     dueDate: dueDateFrom(date, supplier.paymentTermsDays),
     net,
     vat,
+    vatRatePct,
     total: net + vat,
     payments: [],
     paidAmount: 0,

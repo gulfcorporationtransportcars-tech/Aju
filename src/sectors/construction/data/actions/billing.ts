@@ -14,12 +14,13 @@ import type {
   IpcStatus,
   PaymentInput,
   Project,
+  ReasonInput,
   RetentionRelease,
   RetentionReleaseKind,
   VariationInput,
   VariationOrder,
 } from '../types';
-import { buildPayment, clean, isDate, isPct, type PaymentError } from './shared';
+import { buildPayment, clean, isDate, isPct, reasonFields, reasonIn, type PaymentError } from './shared';
 
 /* -------------------------------------------------------------------------- */
 /*  Variation orders                                                          */
@@ -113,24 +114,24 @@ export function approveVariation(
 export function rejectVariation(
   tx: Tx,
   variationId: string,
-  reason: string,
+  reason: ReasonInput,
 ): Result<VariationOrder, 'forbidden' | 'not_found' | 'invalid_status' | 'reason_required'> {
   if (!tx.can(CAN.approveVariation)) return err('forbidden');
   const current = tx.find('variations', variationId);
   if (!current) return err('not_found');
   if (current.status !== 'proposed') return err('invalid_status');
-  if (!clean(reason)) return err('reason_required');
+  if (!reasonIn(reason, 'ar')) return err('reason_required');
   const next: VariationOrder = {
     ...current,
     status: 'rejected',
     decidedDate: tx.today,
     decidedBy: tx.userId,
-    rejectionReason: clean(reason),
+    ...reasonFields('rejectionReason', reason),
   };
   tx.put('variations', next);
   tx.log('reject', 'variation', next.number, {
-    en: `Rejected variation ${next.number} — ${clean(reason)}`,
-    ar: `رفض أمر التغيير ${next.number} — ${clean(reason)}`,
+    en: `Rejected variation ${next.number} — ${reasonIn(reason, 'en')}`,
+    ar: `رفض أمر التغيير ${next.number} — ${reasonIn(reason, 'ar')}`,
   });
   return ok(next);
 }

@@ -67,7 +67,7 @@ function refused(result: Result<unknown, string>, code: string, before: string):
 const NOT_MONEY = new Set([
   'qty', 'baseQty', 'factor', 'stockQty', 'minStock', 'reorderQty', 'balanceAfter', 'deliveredQty', 'invoicedQty', 'receivedQty',
   'issuedQty', 'minOrderQty', 'leadTimeDays', 'paymentTermsDays', 'quantity', 'progressPct', 'completionPct', 'previousPct',
-  'cumulativePct', 'discountPct', 'ratePct', 'vatRatePct', 'advancePct', 'advanceRecoveryPct', 'retentionPct', 'retentionCapPct',
+  'cumulativePct', 'discountPct', 'maxDiscountPct', 'ratePct', 'vatRatePct', 'advancePct', 'advanceRecoveryPct', 'retentionPct', 'retentionCapPct',
   'dlpMonths', 'count', 'hours', 'seq', 'sort', 'stockBefore', 'stockAfter', 'version',
 ]);
 function nonIntegerMoney(value: unknown, path = ''): string[] {
@@ -101,6 +101,8 @@ describe('A. arithmetic worked by hand', () => {
       { skuId: f.sand.id, unit: 'm3' as const, qty: 2.5, discountPct: 10 },
       { skuId: f.exempt.id, unit: 'pcs' as const, qty: 3 },
     ],
+    // 10 % is more than a sales officer may give: the manager types the PIN at the counter.
+    approval: { managerPin: '4263' },
   });
 
   it('counter sale at 5 % VAT: totals, change, COGS, stock and ledger', () => {
@@ -228,9 +230,9 @@ describe('A. arithmetic worked by hand', () => {
 
     // A sale after the receipts costs out at the NEW average: 100 bags × 1.272 = 127.200
     as('sales');
-    const sale = ok(api.counterSale({ lines: [{ skuId: f.cement.id, unit: 'pallet', qty: 2.5 }], payment: { method: 'cash' } }));
+    const sale = ok(api.counterSale({ lines: [{ skuId: f.cement.id, unit: 'bag', qty: 100 }], payment: { method: 'cash' } }));
     expect(sale.cogs).toBe(127200);
-    // Retail pallet: 1.450 × 40 = 58.000; 2.5 pallets = 145.000
+    // Retail bag 1.450; 100 bags (two and a half pallets) = 145.000
     expect(sale.totals.taxable).toBe(145000);
   });
 

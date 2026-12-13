@@ -535,6 +535,24 @@ export const m = defineMessages({
     ar: 'هذا يجعل تكلفة مواد البند {item} تتجاوز موازنتها بمبلغ {amount}',
   },
   approved: { en: 'Requisition {number} approved', ar: 'تم اعتماد الطلب {number}' },
+  approveAndIssue: { en: 'Approve and issue', ar: 'اعتماد وصرف' },
+  approveOnly: { en: 'Approve only', ar: 'اعتماد فقط' },
+  approveCost: {
+    en: 'Estimated cost to {code}: {amount} at today’s average cost.',
+    ar: 'التكلفة التقديرية على المشروع {code}: {amount} بمتوسط التكلفة اليوم.',
+  },
+  approveIssueChoice: {
+    en: '“Approve and issue” deducts the stock now and posts the cost to the job cost of {code}. “Approve only” leaves the issue to the storekeeper: stock does not move until the materials are issued.',
+    ar: '«اعتماد وصرف» يخصم الكميات من المخزون الآن ويقيّد التكلفة على تكلفة المشروع {code}. أما «اعتماد فقط» فيترك الصرف لأمين المستودع، ولا يتحرك المخزون قبل صرف المواد.',
+  },
+  approveStockNote: {
+    en: 'Approving does not move stock: the stock is deducted, and the cost posted to the project, when the storekeeper issues the materials.',
+    ar: 'الاعتماد لا يحرّك المخزون: تُخصم الكميات وتُقيَّد التكلفة على المشروع عند صرف أمين المستودع للمواد.',
+  },
+  approveShortNote: {
+    en: 'The warehouse is short of {items}, so it cannot all be issued now.',
+    ar: 'ينقص المستودع {items}، لذا لا يمكن صرف الطلب كاملاً الآن.',
+  },
   rejectTitle: { en: 'Reject {number}', ar: 'رفض الطلب {number}' },
   rejectBody: { en: 'The site engineer sees this reason on the requisition.', ar: 'يظهر هذا السبب لمهندس الموقع في الطلب.' },
   rejectReason: { en: 'Reason for rejecting', ar: 'سبب الرفض' },

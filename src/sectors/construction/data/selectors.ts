@@ -23,6 +23,7 @@ import {
   computeIpc,
   coversStock,
   creditExposure,
+  discountCheck,
   dlpEndDate,
   documentTotals,
   invoiceBalance,
@@ -54,6 +55,7 @@ import type {
   CostType,
   Customer,
   DeliveryChallan,
+  DiscountCheck,
   Equipment,
   EquipmentAllocation,
   InsufficientStockError,
@@ -1946,6 +1948,11 @@ export interface SalePreview {
    * `createSalesOrder` / `acceptQuotation` will answer `credit_limit_exceeded` unless a manager approves.
    */
   credit?: CreditStatus;
+  /**
+   * The discount rule (`discountCheck`) on the valid lines: `discount.needsApproval` means every sales action
+   * answers `discount_approval_required` unless a manager approves (a signed-in manager is the approver).
+   */
+  discount: DiscountCheck;
 }
 
 /**
@@ -1988,7 +1995,9 @@ export function previewSale(
     row.shortBy = roundQty(required - row.onHand);
     stockError ??= `insufficient_stock:${row.line.skuCode}`;
   }
-  const totals = documentTotals(lines.flatMap((row) => (row.line ? [row.line] : [])), vat);
+  const priced = lines.flatMap((row) => (row.line ? [row.line] : []));
+  const totals = documentTotals(priced, vat);
+  const discount = discountCheck(priced, skus, tier);
   const customerError = !customer ? 'not_found' : !customer.active ? 'customer_inactive' : undefined;
   return {
     ...(customer ? { customer } : {}),
@@ -2000,6 +2009,7 @@ export function previewSale(
     ...(stockError ? { stockError } : {}),
     inStock: !stockError,
     ...(customer?.type === 'credit' ? { credit: customerCreditStatus(data, customer.id, totals.total) } : {}),
+    discount,
   };
 }
 
