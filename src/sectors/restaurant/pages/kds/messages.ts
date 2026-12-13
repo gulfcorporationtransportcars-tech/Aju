@@ -98,7 +98,7 @@ export const m = defineMessages({
   viewOnly: { en: 'View only. This ticket is worked by {station}.', ar: 'للعرض فقط. تُحضَّر هذه التذكرة في {station}.' },
   servedNotice: { en: 'Ticket {no} handed over', ar: 'سُلّمت التذكرة {no}' },
   undo: { en: 'Undo', ar: 'تراجع' },
-  soldOutButton: { en: 'Sold out', ar: 'غير المتوفر' },
+  soldOutButton: { en: 'Sold out', ar: 'غير متوفر' },
   soldOutCount: { en: '{n} sold out', ar: 'غير المتوفر: {n}' },
   soldOutTitle: { en: 'Sold-out items', ar: 'الأصناف غير المتوفرة' },
   soldOutHint: {

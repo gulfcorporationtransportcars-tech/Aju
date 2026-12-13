@@ -467,7 +467,7 @@ export const m = defineMessages({
   logDishBreakdown: { en: 'Stock this deducts', ar: 'ما سيُخصم من المخزون' },
   logDishNoRecipe: { en: 'This dish has no recipe yet, so it cannot be costed. Log its ingredients instead.', ar: 'لا توجد وصفة لهذا الصنف بعد فلا يمكن حساب تكلفته. سجّل مكوناته مباشرة.' },
   logChooseFirst: { en: 'Choose what was wasted to see its cost.', ar: 'اختر ما أُتلف لعرض تكلفته.' },
-  logSubmit: { en: 'Log wastage', ar: 'تسجيل الهدر' },
+  logSubmit: { en: 'Log wastage', ar: 'تسجيل هدر' },
   logAnother: { en: 'Log another', ar: 'تسجيل قيد آخر' },
   logDoneTitle: { en: 'Wastage logged', ar: 'تم تسجيل الهدر' },
   logDoneCost: { en: 'Cost written off', ar: 'التكلفة المشطوبة' },

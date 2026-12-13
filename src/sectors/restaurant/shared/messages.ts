@@ -8,7 +8,7 @@ export const paper = defineMessages({
     ar: 'فاتورة مبدئية وليست فاتورة ضريبية، وتصدر الفاتورة الضريبية عند الدفع.',
   },
   branch: { en: 'Branch', ar: 'الفرع' },
-  cashier: { en: 'Cashier', ar: 'الكاشير' },
+  cashier: { en: 'Cashier', ar: 'أمين الصندوق' },
   waiter: { en: 'Waiter', ar: 'النادل' },
   orderType: { en: 'Order type', ar: 'نوع الطلب' },
   table: { en: 'Table', ar: 'الطاولة' },

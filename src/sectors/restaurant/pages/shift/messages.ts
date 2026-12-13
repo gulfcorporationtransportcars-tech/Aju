@@ -394,7 +394,7 @@ export const m = defineMessages({
 
   /* --------------------------------- paper --------------------------------- */
   paperOrder: { en: 'Order', ar: 'الطلب' },
-  paperCashier: { en: 'Cashier', ar: 'الكاشير' },
+  paperCashier: { en: 'Cashier', ar: 'أمين الصندوق' },
   paperBranch: { en: 'Branch', ar: 'الفرع' },
   paperShift: { en: 'Shift', ar: 'الوردية' },
   paperOpened: { en: 'Opened', ar: 'الفتح' },

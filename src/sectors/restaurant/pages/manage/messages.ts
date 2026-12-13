@@ -140,7 +140,7 @@ export const dash = defineMessages({
   },
   shiftNone: { en: 'No shift is open', ar: 'لا توجد وردية مفتوحة' },
   shiftNoneBody: { en: 'Orders can be taken, but no payment until a shift is opened.', ar: 'يمكن تسجيل الطلبات، لكن لا يُحصَّل أي مبلغ قبل فتح الوردية.' },
-  shiftOpenNow: { en: 'Open a shift', ar: 'افتح الوردية' },
+  shiftOpenNow: { en: 'Open a shift', ar: 'فتح الوردية' },
   shiftGo: { en: 'Shift details', ar: 'تفاصيل الوردية' },
 
   alertsTitle: { en: 'Needs attention', ar: 'يحتاج إلى متابعة' },
