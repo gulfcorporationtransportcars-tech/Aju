@@ -1282,6 +1282,7 @@ export type ConstructionError =
   | 'nothing_to_release'
   | 'retention_outstanding'
   | 'variation_exceeds_contract'
+  | 'vat_rate_changed'
   | InsufficientStockError;
 
 /** Why a sales / requisition line was refused. */

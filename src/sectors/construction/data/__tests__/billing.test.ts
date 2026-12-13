@@ -193,6 +193,29 @@ describe('interim payment certificates', () => {
     expect(getConstruction().ipcs[0]!.thisGross).toBe(omr(21330));
   });
 
+  it('never posts VAT at a rate that is no longer in force (CN-B-05)', () => {
+    progress(30, 0, 33); // gross 18,330.000
+    useSettings.setState({ vatEnabled: true, vatRatePct: 7.5 });
+    const draft = ok(draftIpc(p.id));
+    expect(draft).toMatchObject({ vatRatePct: 7.5, vat: omr(1374.75) });
+    // VAT switched off after drafting: the draft cannot go to the client at the old rate…
+    useSettings.setState({ vatEnabled: false });
+    expect(errorOf(submitIpc(draft.id))).toBe('vat_rate_changed');
+    expect(getConstruction().ipcs[0]!.status).toBe('draft');
+    // …until it is recalculated at the rate in force.
+    expect(ok(recalculateIpc(draft.id))).toMatchObject({ thisGross: omr(18330), vatRatePct: 0, vat: 0, totalReceivable: omr(11914.5) });
+    ok(submitIpc(draft.id));
+    // A rate change after submission is charged at certification (the tax point), on the submitted work.
+    useSettings.setState({ vatEnabled: true, vatRatePct: 5 });
+    const ipc = ok(certifyIpc(draft.id));
+    expect(ipc).toMatchObject({ thisGross: omr(18330), netCertified: omr(11914.5), vatRatePct: 5, vat: omr(916.5), totalReceivable: omr(12831) });
+    expect(ledgerFor(ipc.number)).toHaveLength(1);
+    expect(ledgerFor(ipc.number)[0]).toMatchObject({ amount: omr(18330), vat: omr(916.5) });
+    expect(lastAudit()?.summary_en).toContain('VAT at the rate in force on certification');
+    // The receivable the client is asked for is the certified one.
+    expect(ipcHistory(getConstruction(), p.id)[0]).toMatchObject({ balance: omr(12831) });
+  });
+
   it('records client payments up to the amount receivable', () => {
     progress(30, 0, 33);
     const draft = ok(draftIpc(p.id));

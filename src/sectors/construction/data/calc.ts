@@ -568,3 +568,17 @@ export function movingAverageCost(stockQty: number, avgCost: Baisa, inQty: numbe
   const after = roundQty(stockQty + inQty);
   return stockQty > STOCK_EPSILON && after > 0 ? roundBaisa((stockQty * avgCost + inValue) / after) : roundBaisa(inValue / inQty);
 }
+
+/**
+ * The VAT of a payment certificate at `vatRatePct` — charged on the value of work this certificate covers
+ * (`thisGross`, never below zero), the base `computeIpc` uses — and the amount receivable that follows.
+ * Certification is the tax point: `certifyIpc` charges VAT at the rate in force on that day with this function,
+ * and screens use it to show what certifying would post.
+ */
+export function ipcVatAt(
+  ipc: Pick<IpcComputation, 'thisGross' | 'netCertified'>,
+  vatRatePct: number,
+): { vatRatePct: number; vat: Baisa; totalReceivable: Baisa } {
+  const vat = percentOf(Math.max(0, ipc.thisGross), vatRatePct);
+  return { vatRatePct, vat, totalReceivable: ipc.netCertified + vat };
+}

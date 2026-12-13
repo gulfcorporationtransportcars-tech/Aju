@@ -492,14 +492,18 @@ describe('A. arithmetic worked by hand', () => {
       const off = ok(api.draftIpc(p.id));
       expect(off).toMatchObject({ thisGross: 12000000, vatRatePct: 0, vat: 0, totalReceivable: 12000000 - 2400000 - 900000 });
       setVat(true, 12.5);
+      // A draft computed at another rate does not go to the client until it is recalculated.
+      expect(errorOf(api.submitIpc(off.id))).toBe('vat_rate_changed');
       const re = ok(api.recalculateIpc(off.id));
       // VAT 12.5 % of 12,000,000 = 1,500,000
       expect(re).toMatchObject({ vatRatePct: 12.5, vat: 1500000, netCertified: 8700000, totalReceivable: 10200000 });
       ok(api.submitIpc(re.id));
-      setVat(true, 5); // a later change of rate does not rewrite a submitted certificate
+      // Certification is the tax point: a rate changed after submission is charged on certification, on the same
+      // submitted work (5 % of 12,000,000 = 600,000); gross, advance recovery and retention stay as submitted.
+      setVat(true, 5);
       const certified = ok(api.certifyIpc(re.id));
-      expect(certified.vat).toBe(1500000);
-      expect(sumLedger(ledgerFor(certified.number))).toEqual({ amount: 12000000, vat: 1500000 });
+      expect(certified).toMatchObject({ thisGross: 12000000, netCertified: 8700000, vatRatePct: 5, vat: 600000, totalReceivable: 9300000 });
+      expect(sumLedger(ledgerFor(certified.number))).toEqual({ amount: 12000000, vat: 600000 });
     });
 
     it('never certifies the same work twice and keeps one open certificate per project', () => {
@@ -1193,8 +1197,11 @@ describe('G. a long mixed sequence never produces a fractional baisa or negative
       else if (dice === 14) {
         const open = d.ipcs.find((i) => i.status === 'draft' || i.status === 'submitted');
         if (!open) count(api.draftIpc(made.project.id));
-        else if (open.status === 'draft') count(api.submitIpc(open.id));
-        else count(api.certifyIpc(open.id));
+        else if (open.status === 'draft') {
+          const submitted = api.submitIpc(open.id);
+          // A draft computed at a VAT rate no longer in force is recalculated first, as the certificate screen asks.
+          count(!submitted.ok && submitted.error === 'vat_rate_changed' ? api.recalculateIpc(open.id) : submitted);
+        } else count(api.certifyIpc(open.id));
       } else {
         const ipc = r.pick(d.ipcs.length ? d.ipcs : [undefined]);
         if (ipc) count(api.recordIpcPayment(ipc.id, { amount: r.int(1, 999999), method: 'bank_transfer' }));

@@ -5,7 +5,7 @@
  */
 import { formatOMR, percentOf, roundBaisa } from '@/core/money';
 import { err, ok, type ISODate, type Result } from '@/core/types';
-import { approvedVariationsValue, computeIpc, dlpEndDate, dueDateFrom, retentionPosition, settlementStatus } from '../calc';
+import { approvedVariationsValue, computeIpc, dlpEndDate, dueDateFrom, ipcVatAt, retentionPosition, settlementStatus } from '../calc';
 import { LEDGER } from '../ledger';
 import { CAN } from '../permissions';
 import type { Tx } from '../tx';
@@ -202,6 +202,9 @@ export function recordAdvanceReceived(
 
 const isOpen = (status: IpcStatus) => status === 'draft' || status === 'submitted';
 
+/** A VAT rate as the settings screen writes it (`7.5%`), kept in reading order inside Arabic text. */
+const ratePct = (pct: number): string => `\u2066${Number(pct.toFixed(2))}%\u2069`;
+
 export const ipcNumber = (projectCode: string, seq: number): string =>
   `IPC-${projectCode.replace(/^PRJ-/, '')}-${String(seq).padStart(2, '0')}`;
 
@@ -292,11 +295,13 @@ export function recalculateIpc(
   return ok(next);
 }
 
-export function submitIpc(tx: Tx, ipcId: string): Result<Ipc, 'forbidden' | 'not_found' | 'invalid_status'> {
+export function submitIpc(tx: Tx, ipcId: string): Result<Ipc, 'forbidden' | 'not_found' | 'invalid_status' | 'vat_rate_changed'> {
   if (!tx.can(CAN.billing)) return err('forbidden');
   const current = tx.find('ipcs', ipcId);
   if (!current) return err('not_found');
   if (current.status !== 'draft') return err('invalid_status');
+  // The certificate goes to the client with the VAT rate in force: a draft computed at another rate is recalculated first.
+  if (current.vatRatePct !== tx.vat.ratePct) return err('vat_rate_changed');
   const next: Ipc = { ...current, status: 'submitted', submittedAt: tx.now };
   tx.put('ipcs', next);
   tx.log('status', 'ipc', next.number, {
@@ -349,10 +354,14 @@ export function certifyIpc(
   const date = opts.date ?? tx.today;
   if (!isDate(date) || date < current.periodEnd) return err('invalid_date');
   if (date > tx.today) return err('future_date');
-  // From here the progress snapshot and every amount of the certificate are frozen.
+  // Certification is the tax point: VAT is charged at the rate in force now, on the work certified. The progress
+  // snapshot and the other amounts stay as submitted; from here every amount of the certificate is frozen.
+  const taxed = ipcVatAt(current, tx.vat.ratePct);
+  const rateChanged = taxed.vatRatePct !== current.vatRatePct;
   const next: Ipc = {
     ...current,
-    status: current.totalReceivable <= 0 ? 'paid' : 'certified',
+    ...taxed,
+    status: taxed.totalReceivable <= 0 ? 'paid' : 'certified',
     certifiedDate: date,
     certifiedBy: tx.userId,
     dueDate: dueDateFrom(date, project.paymentTermsDays),
@@ -374,8 +383,8 @@ export function certifyIpc(
     'ipc',
     next.number,
     {
-      en: `Certified ${next.number} on ${project.code}: gross ${formatOMR(next.thisGross, 'en')}, advance recovery ${formatOMR(next.advanceRecovery, 'en')}, retention ${formatOMR(next.retention, 'en')}, receivable ${formatOMR(next.totalReceivable, 'en')}`,
-      ar: `اعتماد المستخلص ${next.number} للمشروع ${project.code}: الإجمالي ${formatOMR(next.thisGross, 'ar')}، استرداد الدفعة المقدمة ${formatOMR(next.advanceRecovery, 'ar')}، المحتجز ${formatOMR(next.retention, 'ar')}، المستحق ${formatOMR(next.totalReceivable, 'ar')}`,
+      en: `Certified ${next.number} on ${project.code}: gross ${formatOMR(next.thisGross, 'en')}, advance recovery ${formatOMR(next.advanceRecovery, 'en')}, retention ${formatOMR(next.retention, 'en')}, receivable ${formatOMR(next.totalReceivable, 'en')}${rateChanged ? `; VAT at the rate in force on certification, ${ratePct(next.vatRatePct)} (submitted at ${ratePct(current.vatRatePct)})` : ''}`,
+      ar: `اعتماد المستخلص ${next.number} للمشروع ${project.code}: الإجمالي ${formatOMR(next.thisGross, 'ar')}، استرداد الدفعة المقدمة ${formatOMR(next.advanceRecovery, 'ar')}، المحتجز ${formatOMR(next.retention, 'ar')}، المستحق ${formatOMR(next.totalReceivable, 'ar')}${rateChanged ? `؛ الضريبة بالنسبة السارية عند الاعتماد ${ratePct(next.vatRatePct)} (قُدّم بنسبة ${ratePct(current.vatRatePct)})` : ''}`,
     },
     {
       project: project.code,
@@ -384,6 +393,7 @@ export function certifyIpc(
       retention: next.retention,
       vat: next.vat,
       totalReceivable: next.totalReceivable,
+      ...(rateChanged ? { vatRatePct: next.vatRatePct, submittedVatRatePct: current.vatRatePct } : {}),
     },
   );
   return ok(next);

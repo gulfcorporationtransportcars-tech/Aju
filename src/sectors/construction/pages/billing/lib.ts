@@ -213,6 +213,45 @@ export function ipcIsStale(ipc: IpcComputation, fresh: IpcComputation | undefine
   return fresh.items.some((item) => stored.get(item.boqItemId) !== item.cumulativePct);
 }
 
+/** True when an open certificate carries another VAT rate than the one in force (`useVat().ratePct`). */
+export const ipcVatChanged = (ipc: Pick<IpcComputation, 'vatRatePct'>, ratePct: number): boolean => ipc.vatRatePct !== ratePct;
+
+/** What, apart from the VAT rate, moved since an open certificate was computed. */
+export type IpcStaleCause = 'progress' | 'variations' | 'position';
+
+const WORK_AMOUNTS = COMPUTED_AMOUNTS.filter((key) => key !== 'vatRatePct' && key !== 'vat' && key !== 'totalReceivable');
+
+/**
+ * Why recalculating an open certificate now would change its work figures, VAT aside: BOQ progress moved, the
+ * approved variations changed, or — with both unchanged — an earlier certificate, the advance or the retention
+ * position did. Empty when only the VAT rate (or nothing) changed.
+ */
+export function ipcStaleCauses(ipc: IpcComputation, fresh: IpcComputation | undefined): IpcStaleCause[] {
+  if (!fresh) return [];
+  const causes: IpcStaleCause[] = [];
+  const stored = new Map(ipc.items.map((item) => [item.boqItemId, item.cumulativePct]));
+  if (
+    ipc.boqWorkDone !== fresh.boqWorkDone ||
+    ipc.items.length !== fresh.items.length ||
+    fresh.items.some((item) => stored.get(item.boqItemId) !== item.cumulativePct)
+  ) {
+    causes.push('progress');
+  }
+  const variations = new Map(ipc.variations.map((variation) => [variation.variationId, variation]));
+  if (
+    ipc.variationWorkDone !== fresh.variationWorkDone ||
+    ipc.variations.length !== fresh.variations.length ||
+    fresh.variations.some((variation) => {
+      const before = variations.get(variation.variationId);
+      return !before || before.amount !== variation.amount || before.completionPct !== variation.completionPct;
+    })
+  ) {
+    causes.push('variations');
+  }
+  if (causes.length === 0 && WORK_AMOUNTS.some((key) => ipc[key] !== fresh[key])) causes.push('position');
+  return causes;
+}
+
 /** Advance still to be recovered once this certificate's recovery is taken. */
 export const advanceOutstandingAfter = (ipc: Pick<IpcComputation, 'advanceOutstandingBefore' | 'advanceRecovery'>): Baisa =>
   Math.max(0, ipc.advanceOutstandingBefore - ipc.advanceRecovery);
