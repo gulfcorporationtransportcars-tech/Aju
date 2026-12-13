@@ -7,12 +7,14 @@ import { BadgeCheck, Calculator } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
+import { useVat } from '@/core/settings';
 import type { Baisa, ISODate } from '@/core/types';
 import { Alert, Button, DataTable, DateInput, Field, KeyValue, Modal, Money, useToast, type Column } from '@/core/ui';
 import {
   certifyIpc,
   dueDateFrom,
   errorMessage,
+  ipcVatAt,
   recalculateIpc,
   useConstruction,
   vocab,
@@ -21,7 +23,7 @@ import {
   type Project,
 } from '@/sectors/construction/data';
 import { useDayCount } from '../hooks';
-import { formatPct, ipcIsStale } from '../lib';
+import { formatPct, ipcIsStale, ipcVatChanged } from '../lib';
 import { m } from '../messages';
 
 /* ------------------------------- recalculate ------------------------------ */
@@ -160,6 +162,11 @@ export function CertifyDialog({ open, onClose, ipc, project }: { open: boolean; 
   const dayCount = useDayCount();
   const formId = useId();
   const today = todayISO();
+  const vat = useVat();
+  // Certification is the tax point: what `certifyIpc` will post is VAT at the rate in force now.
+  const taxed = ipcVatAt(ipc, vat.ratePct);
+  const rateChanged = ipcVatChanged(ipc, vat.ratePct);
+  const rateText = (pct: number) => (pct > 0 ? formatPct(pct) : tr(m.noVatRate));
   const [certifiedOn, setCertifiedOn] = useState<ISODate | ''>(today);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -208,15 +215,23 @@ export function CertifyDialog({ open, onClose, ipc, project }: { open: boolean; 
         }}
       >
         {failure ? <Alert tone="bad">{failure}</Alert> : null}
+        {rateChanged ? (
+          <Alert tone="warn" title={tr(m.staleVatTitle)}>
+            <span data-testid="ipc-certify-vat-changed">{tr(m.certifyVatChanged, { new: rateText(taxed.vatRatePct), old: rateText(ipc.vatRatePct) })}</span>
+          </Alert>
+        ) : null}
         <KeyValue
           columns={1}
           dense
           items={[
             { label: tr(m.certifyRevenue), value: <Money value={ipc.thisGross} /> },
-            { label: tr(m.certifyVat), value: <Money value={ipc.vat} /> },
+            {
+              label: taxed.vatRatePct > 0 ? tr(m.certifyVatAt, { pct: formatPct(taxed.vatRatePct) }) : tr(m.certifyNoVat),
+              value: <Money value={taxed.vat} />,
+            },
             { label: tr(vocab.advanceRecovery), value: <Money value={ipc.advanceRecovery} /> },
             { label: tr(vocab.retentionHeld), value: <Money value={ipc.retention} /> },
-            { label: tr(vocab.totalReceivable), value: <Money value={ipc.totalReceivable} strong /> },
+            { label: tr(vocab.totalReceivable), value: <Money value={taxed.totalReceivable} strong /> },
           ]}
         />
         <div className="grid gap-4 sm:grid-cols-2">

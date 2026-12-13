@@ -32,6 +32,7 @@ import {
   discardIpcDraft,
   errorMessage,
   ipcHistory,
+  ipcVatAt,
   isCertified,
   paymentMethodLabels,
   previewIpc,
@@ -48,7 +49,7 @@ import { IpcDocument } from './components/IpcDocument';
 import { IpcBoqPanel, IpcVariationsPanel } from './components/IpcTables';
 import { IpcPaymentDialog } from './components/ReceiptDialog';
 import { useDayCount, usePermissions, useUserName } from './hooks';
-import { ipcFlowStep, ipcIsStale, isOpenIpc } from './lib';
+import { formatPct, ipcFlowStep, ipcStaleCauses, ipcVatChanged, isOpenIpc } from './lib';
 import { m } from './messages';
 
 type Dialog = 'recalculate' | 'certify' | 'discard' | 'payment' | 'print' | null;
@@ -107,7 +108,13 @@ export default function IpcDetailPage() {
   const next = index >= 0 ? history[index + 1]?.ipc : undefined;
   const certified = isCertified(ipc);
   const open = isOpenIpc(ipc);
-  const stale = open && ipcIsStale(ipc, fresh);
+  // Why the open certificate is out of date: the VAT rate in force, and / or the work behind it.
+  const vatChanged = open && ipcVatChanged(ipc, vat.ratePct);
+  const causes = open ? ipcStaleCauses(ipc, fresh) : [];
+  const workChanged = causes.length > 0;
+  const stale = vatChanged || workChanged;
+  // A draft at a rate no longer in force cannot go to the client (`submitIpc` refuses it too).
+  const submitBlocked = ipc.status === 'draft' && vatChanged;
   const lastPayment = ipc.payments[ipc.payments.length - 1];
 
   const run = (result: { ok: true } | { ok: false; error: string }, success: string) => {
@@ -117,6 +124,48 @@ export default function IpcDetailPage() {
     }
     toast.success(success);
     return true;
+  };
+
+  /** The banner's text: what changed, then what recalculating (or certifying) would give. */
+  const staleBody = (): string => {
+    if (!fresh) return '';
+    const rate = (pct: number) => formatPct(pct);
+    const sentences: string[] = [];
+    if (vatChanged) {
+      sentences.push(
+        vat.ratePct === 0
+          ? tr(m.staleVatOff, { old: rate(ipc.vatRatePct) })
+          : ipc.vatRatePct === 0
+            ? tr(m.staleVatOn, { new: rate(vat.ratePct) })
+            : tr(m.staleVatRate, { old: rate(ipc.vatRatePct), new: rate(vat.ratePct) }),
+      );
+      if (workChanged) sentences.push(tr(m.staleWorkToo));
+    }
+    if (fresh.thisGross <= 0) {
+      sentences.push(tr(m.staleNothing));
+    } else if (ipc.status === 'draft' || workChanged) {
+      // What recalculating gives now: the gross when it moves, always the amount the client is asked for.
+      if (fresh.thisGross !== ipc.thisGross) {
+        sentences.push(
+          tr(m.staleGrossAndTotal, {
+            gross: money(fresh.thisGross),
+            grossWas: money(ipc.thisGross),
+            total: money(fresh.totalReceivable),
+            totalWas: money(ipc.totalReceivable),
+          }),
+        );
+      } else if (fresh.totalReceivable !== ipc.totalReceivable) {
+        sentences.push(tr(m.staleTotalOnly, { total: money(fresh.totalReceivable), totalWas: money(ipc.totalReceivable) }));
+      } else {
+        sentences.push(tr(m.staleSameAmounts));
+      }
+    }
+    if (vatChanged && ipc.status === 'draft' && fresh.thisGross > 0) sentences.push(tr(m.staleSubmitFirst));
+    if (vatChanged && ipc.status === 'submitted') {
+      const taxed = ipcVatAt(ipc, vat.ratePct);
+      sentences.push(tr(m.staleVatAtCertify, { total: money(taxed.totalReceivable), totalWas: money(ipc.totalReceivable) }));
+    }
+    return sentences.join(' ');
   };
 
   const discard = () => {
@@ -187,7 +236,15 @@ export default function IpcDetailPage() {
               {tr(m.printIpc)}
             </Button>
             {canBill && ipc.status === 'draft' ? (
-              <Button variant="primary" icon={Send} flipIcon onClick={() => run(submitIpc(ipc.id), tr(m.submitted, { number: ipc.number }))} data-testid="ipc-submit">
+              <Button
+                variant="primary"
+                icon={Send}
+                flipIcon
+                disabled={submitBlocked}
+                title={submitBlocked ? tr(errorMessage('vat_rate_changed')) : undefined}
+                onClick={() => run(submitIpc(ipc.id), tr(m.submitted, { number: ipc.number }))}
+                data-testid="ipc-submit"
+              >
                 {tr(m.submitIpc)}
               </Button>
             ) : null}
@@ -233,16 +290,24 @@ export default function IpcDetailPage() {
         {stale && fresh ? (
           <Alert
             tone="warn"
-            title={tr(m.staleTitle)}
+            title={tr(
+              vatChanged
+                ? m.staleVatTitle
+                : causes[0] === 'progress'
+                  ? m.staleTitle
+                  : causes[0] === 'variations'
+                    ? m.staleVariationsTitle
+                    : m.stalePositionTitle,
+            )}
             action={
-              canBill && fresh.thisGross > 0 ? (
+              canBill && fresh.thisGross > 0 && (ipc.status === 'draft' || workChanged) ? (
                 <Button size="sm" icon={Calculator} onClick={() => setDialog('recalculate')} data-testid="ipc-stale-recalculate">
                   {tr(m.recalculate)}
                 </Button>
               ) : undefined
             }
           >
-            {fresh.thisGross > 0 ? tr(m.staleBody, { fresh: money(fresh.thisGross), stored: money(ipc.thisGross) }) : tr(m.staleNothing)}
+            <span data-testid="ipc-stale-body">{staleBody()}</span>
           </Alert>
         ) : ipc.status === 'draft' ? (
           <Alert tone="info">{tr(m.draftNote)}</Alert>

@@ -135,8 +135,17 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
       negative: true,
     },
     { label: vocab.netCertified, value: ipc.netCertified, emphasis: true },
+    // VAT is charged on this certificate's gross (the value of work certified), so its line names that base.
     ...(ipc.vatRatePct > 0
-      ? [{ label: { en: `VAT ${pct(ipc.vatRatePct)}`, ar: `ضريبة القيمة المضافة ${pct(ipc.vatRatePct)}` }, value: ipc.vat }]
+      ? [
+          {
+            label: {
+              en: `VAT ${pct(ipc.vatRatePct)} on ${ltr(formatAmount(Math.max(0, ipc.thisGross)))}`,
+              ar: `ضريبة القيمة المضافة ${pct(ipc.vatRatePct)} على ${ltr(formatAmount(Math.max(0, ipc.thisGross)))}`,
+            },
+            value: ipc.vat,
+          },
+        ]
       : []),
     { label: vocab.totalReceivable, value: ipc.totalReceivable, emphasis: true },
     ...(certified && ipc.paidAmount > 0
@@ -194,7 +203,7 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
           ],
         },
       ]}
-      totals={<DocTotals totals={totals} totalLabel={{ en: 'Gross (OMR)', ar: 'الإجمالي (ر.ع.)' }} extraRows={extraRows} hideSubtotal />}
+      totals={<DocTotals totals={totals} totalLabel={{ en: 'Gross this certificate (OMR)', ar: 'إجمالي هذا المستخلص (ر.ع.)' }} extraRows={extraRows} hideSubtotal />}
       amountInWords={ipc.totalReceivable}
       notes={notes}
       signatures={[

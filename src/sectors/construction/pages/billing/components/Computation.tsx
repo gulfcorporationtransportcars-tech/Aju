@@ -5,10 +5,11 @@
  */
 import type { ReactNode } from 'react';
 import { useI18n } from '@/core/i18n';
+import { formatAmount } from '@/core/money';
 import type { Baisa } from '@/core/types';
 import { Badge, Money, cn } from '@/core/ui';
 import { vocab, type IpcComputation, type Project } from '@/sectors/construction/data';
-import { advanceOutstandingAfter, formatPct, retentionCapReached, retentionHeldAfter } from '../lib';
+import { advanceOutstandingAfter, formatPct, ltr, retentionCapReached, retentionHeldAfter } from '../lib';
 import { m } from '../messages';
 import { SignedAmount } from './bits';
 
@@ -158,8 +159,13 @@ export function Computation({ computation: c, project, compact = false, classNam
         )}
       </Row>
       <Row label={tr(vocab.netCertified)} value={c.netCertified} kind="subtotal" testId="ipc-net-certified" />
+      {/* VAT is charged on the value of work this certificate covers (its gross), not on the net after deductions. */}
       <Row
-        label={c.vatRatePct > 0 ? tr(m.vatAt, { pct: formatPct(c.vatRatePct) }) : tr(m.vatDisabled)}
+        label={
+          c.vatRatePct > 0
+            ? tr(m.vatOn, { pct: formatPct(c.vatRatePct), base: ltr(formatAmount(Math.max(0, c.thisGross))) })
+            : tr(m.vatDisabled)
+        }
         value={c.vat}
         testId="ipc-vat"
       />

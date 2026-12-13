@@ -287,8 +287,46 @@ export interface Quotation {
   sentAt?: ISODateTime;
   decidedAt?: ISODateTime;
   rejectionReason?: string;
+  /** The reason in each language, when it was given in both (read with `reasonText`). */
+  rejectionReason_ar?: string;
+  rejectionReason_en?: string;
   /** Sales order created when the customer's LPO was accepted. */
   salesOrderId?: string;
+  /** Present when a manager approved a discount or price above what a sales officer may give. */
+  discountApproval?: DiscountApproval;
+}
+
+/**
+ * A reason given in both languages (the demo history; a screen that collects both). Every action that takes a
+ * reason accepts a plain string (stored as typed) or this pair: the plain field then holds the Arabic text and
+ * the `<field>_ar` / `<field>_en` twins hold each language — read them with `reasonText(record, field, lang)`.
+ */
+export interface BilingualReason {
+  ar: string;
+  en: string;
+}
+export type ReasonInput = string | BilingualReason;
+
+/** Why a sales document needs a manager's approval before it is issued (see `DISCOUNT_APPROVAL_PCT`). */
+export interface DiscountCheck {
+  /** Largest discount of any line against the customer's tier price for its unit (%), price cuts included. */
+  maxDiscountPct: number;
+  /** A line is sold below the average cost of the goods. */
+  belowCost: boolean;
+  /** The document is worth nothing (every line discounted to zero). */
+  zeroTotal: boolean;
+  /** Any of the above beyond what a sales officer may give on their own. */
+  needsApproval: boolean;
+}
+
+/** A manager's approval of a discount or price cut on a quotation, sales order or counter sale. */
+export interface DiscountApproval {
+  /** Employee id of the approving manager. */
+  approvedBy: string;
+  at: ISODateTime;
+  maxDiscountPct: number;
+  belowCost: boolean;
+  zeroTotal: boolean;
 }
 
 export interface QuotationInput {
@@ -338,7 +376,11 @@ export interface SalesOrder {
   createdAt: ISODateTime;
   /** Present when a manager approved the order over the customer's credit limit. */
   creditOverride?: CreditOverride;
+  /** Present when a manager approved a discount or price above what a sales officer may give. */
+  discountApproval?: DiscountApproval;
   cancelledReason?: string;
+  cancelledReason_ar?: string;
+  cancelledReason_en?: string;
   closedAt?: ISODateTime;
 }
 
@@ -351,7 +393,10 @@ export interface SalesOrderInput {
   notes?: string;
 }
 
-/** How a credit-limit breach may be approved. */
+/**
+ * How a credit-limit breach, or a discount beyond `DISCOUNT_APPROVAL_PCT`, may be approved. A signed-in manager
+ * needs no PIN for a discount (they are the approver); a credit-limit excess always takes `managerOverride`.
+ */
 export interface CreditApproval {
   /** The signed-in user is a manager and approves the excess. */
   managerOverride?: boolean;
@@ -448,11 +493,15 @@ export interface SalesInvoice {
   voidedAt?: ISODateTime;
   voidedBy?: string;
   voidReason?: string;
+  voidReason_ar?: string;
+  voidReason_en?: string;
   /**
    * Money handed back to the customer when a PAID invoice (counter sale, cash order invoice) was voided.
    * A void invoice has `paidAmount` 0; `payments` keeps the receipts that were refunded.
    */
   refundedAmount?: Baisa;
+  /** Present when a manager approved a discount or price above what a sales officer may give (counter sales). */
+  discountApproval?: DiscountApproval;
 }
 
 export interface CounterSaleInput {
@@ -466,6 +515,8 @@ export interface CounterSaleInput {
     /** Cash handed over; must cover the total. The change is stored on the invoice. */
     tendered?: Baisa;
   };
+  /** A manager's approval of a discount beyond `DISCOUNT_APPROVAL_PCT` (PIN typed at the counter). */
+  approval?: CreditApproval;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -549,6 +600,11 @@ export interface PurchaseOrder {
   subtotal: Baisa;
   /** Input VAT expected at the rate configured when the order was last saved. */
   vat: Baisa;
+  /**
+   * VAT rate (%) `vat` was worked out at: the configured rate for a VAT-registered supplier, 0 otherwise or
+   * while VAT is disabled. Absent on orders saved before the rate was stored.
+   */
+  vatRatePct?: number;
   total: Baisa;
   notes?: string;
   createdBy: string;
@@ -559,6 +615,8 @@ export interface PurchaseOrder {
   /** Set when a manager rejected the order (status becomes `cancelled`). */
   rejectedBy?: string;
   rejectionReason?: string;
+  rejectionReason_ar?: string;
+  rejectionReason_en?: string;
   cancelledAt?: ISODateTime;
   cancelledReason?: string;
   /** Why a partially received order was closed with its balance dropped (status `received`). */
@@ -609,6 +667,8 @@ export interface Grn {
   lines: GrnLine[];
   net: Baisa;
   vat: Baisa;
+  /** VAT rate (%) `vat` was worked out at (0 for a supplier that is not VAT-registered). */
+  vatRatePct?: number;
   total: Baisa;
   billId: string;
   receivedBy: string;
@@ -628,6 +688,8 @@ export interface SupplierBill {
   dueDate: ISODate;
   net: Baisa;
   vat: Baisa;
+  /** VAT rate (%) `vat` was worked out at (0 for a supplier that is not VAT-registered). */
+  vatRatePct?: number;
   total: Baisa;
   payments: Payment[];
   paidAmount: Baisa;
@@ -841,6 +903,8 @@ export interface Requisition {
   decidedBy?: string;
   decidedAt?: ISODateTime;
   rejectionReason?: string;
+  rejectionReason_ar?: string;
+  rejectionReason_en?: string;
   issues: RequisitionIssue[];
   /** Total cost issued to the project so far. */
   issuedCost: Baisa;
@@ -1059,10 +1123,19 @@ export interface SubcontractPayment {
   vat: Baisa;
   /** `net + vat` — what is paid to the subcontractor now. */
   payable: Baisa;
+  /** VAT rate (%) `vat` was worked out at (0 for a subcontractor that is not VAT-registered). */
+  vatRatePct?: number;
   payments: Payment[];
   paidAmount: Baisa;
   status: SettlementStatus;
   certifiedBy: string;
+  /**
+   * `retention_release`: the retention held on the order, paid back to the subcontractor when the order was
+   * closed — `gross`, `retention` and `vat` are 0 and `net` = `payable` = the retention released. It is paid
+   * like a certificate (`recordSubcontractPayment`) and posts no cost (the cost was posted at gross when certified).
+   * Absent on an ordinary payment certificate.
+   */
+  kind?: 'retention_release';
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1085,6 +1158,8 @@ export interface VariationOrder extends BilingualField<'description'> {
   decidedDate?: ISODate;
   decidedBy?: string;
   rejectionReason?: string;
+  rejectionReason_ar?: string;
+  rejectionReason_en?: string;
   /** Share of the variation executed (0–100), used by IPCs. */
   completionPct: number;
 }
