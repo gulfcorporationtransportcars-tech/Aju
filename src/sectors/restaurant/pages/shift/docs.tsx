@@ -1,6 +1,7 @@
 /**
- * Paper of the shift & orders module, all on 80mm thermal stock through the print kit: the receipt reprint
- * (`ThermalReceipt`), and the Z-report, the cash movement slip and the refund note (`ThermalReport`).
+ * Paper of the shift & orders module, all on 80mm thermal stock through the print kit: the Z-report, the cash
+ * movement slip and the refund note (`ThermalReport`). The receipt itself (and its reprint) is the café's one
+ * order paper, `OrderPaper` from `@/sectors/restaurant/shared`.
  *
  * The documents take everything as props (no context, no store), so they can go into `PrintPreview` or `printNow`.
  */
@@ -28,14 +29,11 @@ import {
   type VatMode,
   type ZReport,
 } from '@/sectors/restaurant/data';
+import type { BiName } from '@/sectors/restaurant/shared';
 import { movementSigned, varianceState, zReportSections, type VarianceState } from './lib';
 import { m } from './messages';
 
-/** A person's name in both languages, as printed. */
-export interface BiName {
-  en: string;
-  ar: string;
-}
+export type { BiName } from '@/sectors/restaurant/shared';
 
 const code = (value: string | number): ReactNode => <span className="doc-num">{value}</span>;
 const figure = (value: Baisa): ReactNode => <span className="doc-num">{formatAmount(value)}</span>;
@@ -56,74 +54,6 @@ const SIGNATURE_LINE = <span className="doc-num">________________</span>;
 function branchFact(branch: BranchConfig | undefined): ThermalMeta[] {
   if (!branch || getBranch(branch.id)) return [];
   return [{ label: m.paperBranch, value: person({ en: branch.name_en, ar: branch.name_ar }) }];
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Receipt                                                                   */
-/* -------------------------------------------------------------------------- */
-
-export interface ReceiptDocProps {
-  order: Order;
-  /** Restaurant branch of the order: receipt footer, and its name when the company profile does not list it. */
-  branch?: BranchConfig;
-  vat: VatMode;
-  cashier?: BiName;
-  /** Label of the dine-in table (`T4`). */
-  tableLabel?: string;
-  /** Marks the slip as a reprint made at this instant. */
-  reprintedAt?: ISODateTime;
-}
-
-/** The 80mm receipt of a paid order (a simplified tax invoice with C.R. and TIN), as first printed or as a reprint. */
-export function ReceiptDoc({ order, branch, vat, cashier, tableLabel, reprintedAt }: ReceiptDocProps) {
-  const totals = orderTotals(order, vat);
-  // A paid order keeps its totals as they were charged: whether its prices included VAT shows in the frozen figures.
-  const pricesIncludeVat = order.totals ? totals.ratePct > 0 && totals.gross !== totals.subtotal : vat.vatEnabled && vat.menuPricesIncludeVat;
-  const tenders = orderTenders(order);
-  const hasCash = order.payments.some((payment) => payment.method === 'cash');
-
-  const meta: ThermalMeta[] = [
-    ...branchFact(branch),
-    ...(cashier ? [{ label: m.paperCashier, value: person(cashier) }] : []),
-    { label: m.paperOrderType, value: bi(ORDER_MODE_LABELS[order.mode]) },
-    ...(tableLabel ? [{ label: m.paperTable, value: code(tableLabel) }] : []),
-    ...(order.mode === 'dine_in' && order.guests ? [{ label: m.paperGuests, value: code(order.guests) }] : []),
-    ...(order.customerName ? [{ label: m.paperCustomer, value: typed(order.customerName) }] : []),
-    ...(order.carPlate ? [{ label: m.paperCar, value: code(order.carPlate) }] : []),
-    ...(order.channel ? [{ label: m.paperChannel, value: bi(DELIVERY_CHANNEL_LABELS[order.channel]) }] : []),
-    ...(order.externalRef ? [{ label: m.paperAppRef, value: code(order.externalRef) }] : []),
-    { label: m.paperOrder, value: code(order.number) },
-    { label: m.paperTicket, value: code(order.ticketNo) },
-    ...(order.refund ? [{ label: m.paperStatus, value: bi(m.paperRefunded) }, { label: m.paperRefundDate, value: stamp(order.refund.at) }] : []),
-    ...(reprintedAt ? [{ label: m.paperReprint, value: stamp(reprintedAt) }] : []),
-  ];
-
-  const footer = branch && (branch.receiptFooter_ar || branch.receiptFooter_en) ? { en: branch.receiptFooter_en, ar: branch.receiptFooter_ar } : undefined;
-
-  return (
-    <ThermalReceipt
-      branchId={order.branchId}
-      title={rc.taxInvoice}
-      number={order.receiptNo ?? order.number}
-      dateTime={order.paidAt ?? order.openedAt}
-      meta={meta}
-      lines={receiptLines(order)}
-      totals={totals}
-      tenders={order.payments.map((payment) => ({
-        label: payment.part
-          ? {
-              en: `${PAYMENT_METHOD_LABELS[payment.method].en} (${translate(m.paperPart, 'en', { n: payment.part })})`,
-              ar: `${PAYMENT_METHOD_LABELS[payment.method].ar} (${translate(m.paperPart, 'ar', { n: payment.part })})`,
-            }
-          : PAYMENT_METHOD_LABELS[payment.method],
-        amount: payment.tendered ?? payment.amount,
-      }))}
-      change={hasCash ? tenders.change : undefined}
-      footer={footer}
-      qr={order.receiptNo}
-      pricesIncludeVat={pricesIncludeVat}
-    />
-  );
 }
 
 /* -------------------------------------------------------------------------- */
