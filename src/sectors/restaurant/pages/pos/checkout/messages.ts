@@ -275,6 +275,7 @@ export const m = defineMessages({
   mergedBill: { en: 'Bill {n} merged into this bill', ar: 'دُمجت الفاتورة {n} مع هذه الفاتورة' },
   moved: { en: 'Moved to table {label}', ar: 'نُقل الطلب إلى الطاولة {label}' },
   hasDiscount: { en: 'Has a discount', ar: 'عليها خصم' },
+  fewerSeats: { en: 'Fewer seats than guests', ar: 'المقاعد أقل من الضيوف' },
   mergeNeedsNoDiscount: {
     en: 'This bill has a discount. Remove it before merging, then apply one to the merged bill.',
     ar: 'على هذه الفاتورة خصم. أزله قبل الدمج ثم طبّق الخصم على الفاتورة المدمجة.',

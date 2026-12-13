@@ -4,7 +4,7 @@
  * total, worked out the way the store will (a percentage discount carries over).
  */
 import type { ReactNode } from 'react';
-import { ChevronsLeftRight, MessageSquareText, Plus, X } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, MessageSquareText, Plus, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useVat } from '@/core/settings';
 import { Alert, cn, IconButton, Money } from '@/core/ui';
@@ -231,7 +231,7 @@ function SplitLineRow({ line, onTap, tapLabel, onAll, allLabel, back = false, di
         <Money value={lineAmount(line)} plain tone="none" className="shrink-0 text-[15px] font-semibold text-ink" />
       </button>
       {onAll ? (
-        <IconButton icon={ChevronsLeftRight} size="lg" label={allLabel} onClick={onAll} disabled={disabled} className="my-auto me-1 size-12 shrink-0" data-testid="split-line-all" />
+        <IconButton icon={back ? ChevronsLeft : ChevronsRight} flipIcon size="lg" label={allLabel} onClick={onAll} disabled={disabled} className="my-auto me-1 size-12 shrink-0" data-testid="split-line-all" />
       ) : null}
     </li>
   );

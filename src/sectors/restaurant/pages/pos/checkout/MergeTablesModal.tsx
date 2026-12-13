@@ -74,6 +74,8 @@ export function MergeTablesModal({ orderId, open, onClose }: CheckoutDialogProps
   const siblings = own.orders.map((bill, index) => ({ bill, n: index + 1 })).filter(({ bill }) => bill.id !== order.id);
   const others = mergeCandidates(floor, order.tableId);
   const blockedHere = !!order.discount;
+  // Everyone seated with this order (its split bills included) moves together.
+  const party = own.guests;
 
   const finish = (message: string) => {
     setSettled({ order, tables });
@@ -239,6 +241,11 @@ export function MergeTablesModal({ orderId, open, onClose }: CheckoutDialogProps
                           <Armchair className="size-4 shrink-0" aria-hidden="true" />
                           {countLabel(state.table.seats, SEAT_FORMS, lang)}
                         </span>
+                        {state.table.seats < party ? (
+                          <Badge tone="warn" className="mt-1">
+                            {tr(m.fewerSeats)}
+                          </Badge>
+                        ) : null}
                       </Tile>
                     ))}
                   </div>
