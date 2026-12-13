@@ -74,6 +74,10 @@ Options added after the kit review (they are not repeated in the sections below)
   one language and mirrors it.
 - `ProgressBar` takes `aria-label` for a bar without a visible label (table cells).
 - `Combobox` truncates a long option `hint` instead of squeezing the label.
+- `DataTable` column `footer` may be a function `(rows) => ReactNode`; it receives the rows left after the
+  search box (all pages), so a total follows the filter.
+- `ltr(text)` from `@/core/i18n` keeps a percentage, code or number whole and left to right inside an Arabic
+  sentence or label (`tr(m.margin, { pct: ltr(pct(57.6)) })`). `common.vatPct` already isolates its rate.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the
   signer's name under the line and a captured signature above it, in the document's usual closing block.
 - End-to-end tests: `npx playwright test --trace off` (Chromium; `e2e/helpers.ts` has `signIn`,
