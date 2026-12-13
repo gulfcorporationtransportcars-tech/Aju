@@ -258,7 +258,6 @@ export const m = defineMessages({
   colStatus: { en: 'Status', ar: 'الحالة' },
   colTotal: { en: 'Total (OMR)', ar: 'الإجمالي (ر.ع.)' },
   ticket: { en: 'Ticket {n}', ar: 'تذكرة {n}' },
-  tableLabel: { en: 'Table {label}', ar: 'طاولة {label}' },
   guestsCount: { en: '{n} guests', ar: 'الضيوف: {n}' },
   walkIn: { en: 'Walk-in guest', ar: 'زبون بدون اسم' },
   notPaidYet: { en: 'Not paid yet', ar: 'لم يُدفع بعد' },
@@ -269,7 +268,7 @@ export const m = defineMessages({
   rowCancelled: { en: 'Cancelled', ar: 'ملغي' },
   rowDiscarded: { en: 'Discarded', ar: 'مستبعد' },
   rowMerged: { en: 'Merged', ar: 'مدمج' },
-  refundOf: { en: 'Refund of {receipt}', ar: 'استرداد الإيصال {receipt}' },
+  refundOf: { en: 'Refund of receipt', ar: 'استرداد الإيصال' },
   noOrdersTitle: { en: 'No orders in this period', ar: 'لا توجد طلبات في هذه الفترة' },
   noOrdersBody: { en: 'Orders appear here as soon as they are opened at the point of sale.', ar: 'تظهر الطلبات هنا فور فتحها من نقطة البيع.' },
   noMatchTitle: { en: 'No order matches these filters', ar: 'لا يوجد طلب يطابق عوامل التصفية' },
@@ -292,7 +291,6 @@ export const m = defineMessages({
   csvVat: { en: 'VAT (OMR)', ar: 'الضريبة (ر.ع.)' },
 
   /* ----------------------------- order drawer ------------------------------ */
-  orderDetail: { en: 'Order {number}', ar: 'الطلب {number}' },
   orderFacts: { en: 'Order details', ar: 'بيانات الطلب' },
   orderType: { en: 'Order type', ar: 'نوع الطلب' },
   openedBy: { en: 'Opened by', ar: 'فتح الطلب' },
@@ -331,7 +329,6 @@ export const m = defineMessages({
   noPayments: { en: 'No payment has been taken.', ar: 'لم يُحصَّل أي مبلغ.' },
   guestPart: { en: 'Guest {n}', ar: 'الضيف {n}' },
   tenderedChange: { en: 'Handed over {tendered}, change {change}', ar: 'المستلم {tendered}، الباقي {change}' },
-  cardRef: { en: 'Reference {ref}', ar: 'المرجع {ref}' },
   auditTitle: { en: 'Approvals and audit trail', ar: 'الاعتمادات وسجل التدقيق' },
   noAudit: { en: 'No approvals were needed for this order.', ar: 'لم يتطلب هذا الطلب أي اعتماد.' },
   cancelledBlock: { en: 'Order cancelled', ar: 'أُلغي الطلب' },

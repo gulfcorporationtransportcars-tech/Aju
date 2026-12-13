@@ -8,7 +8,6 @@ import { useI18n } from '@/core/i18n';
 import { useNow } from '@/core/lib/hooks';
 import { Alert, Avatar, Badge, Button, DataTable, EmptyState, IconButton, KeyValue, LinkButton, Money, Panel, StatTile, type Column } from '@/core/ui';
 import {
-  CASH_MOVEMENT_KINDS,
   CASH_MOVEMENT_LABELS,
   ORDER_MODES,
   ORDER_MODE_LABELS,
@@ -37,6 +36,8 @@ export interface LiveShiftProps {
 }
 
 const MOVEMENT_BUTTON = { drop: m.drop, pay_out: m.payOut, pay_in: m.payIn } as const;
+/** Cash out first (drop, pay-out), then cash in. */
+const MOVEMENT_ORDER: readonly CashMovementKind[] = ['drop', 'pay_out', 'pay_in'];
 
 export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovement, onPrintSlip, onClose }: LiveShiftProps) {
   const { tr, lang, num, money, dateTime, time, duration } = useI18n();
@@ -100,7 +101,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
             columns={3}
             dense
             items={[
-              { label: tr(m.openedAt), value: <span className="num">{dateTime(shift.openedAt)}</span> },
+              { label: tr(m.openedAt), value: <span className="tabular">{dateTime(shift.openedAt)}</span> },
               { label: tr(m.duration), value: duration(minutesBetween(shift.openedAt, now)) },
               { label: tr(rc.openingFloat), value: <Money value={shift.openingFloat} tone="none" /> },
             ]}
@@ -209,7 +210,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
         title={tr(m.cashMovements)}
         subtitle={tr(m.cashMovementsSub)}
         padding="none"
-        actions={CASH_MOVEMENT_KINDS.map((kind) => (
+        actions={MOVEMENT_ORDER.map((kind) => (
           <Button key={kind} size="lg" icon={MOVEMENT_LOOK[kind].icon} onClick={() => onMovement(kind)} data-testid={`movement-${kind}`}>
             {tr(MOVEMENT_BUTTON[kind])}
           </Button>
@@ -220,7 +221,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
         ) : (
           <>
             <dl aria-label={tr(m.movementTotalsLabel)} className="grid grid-cols-3 gap-x-4 border-b border-line px-4 py-3">
-              {CASH_MOVEMENT_KINDS.map((kind) => (
+              {MOVEMENT_ORDER.map((kind) => (
                 <div key={kind} className="min-w-0">
                   <dt className="text-[13px] text-ink-2">{tr({ drop: m.cashDrops, pay_out: m.payOuts, pay_in: m.payIns }[kind])}</dt>
                   <dd className="text-[15px] font-semibold text-ink">

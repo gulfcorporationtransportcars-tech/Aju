@@ -4,7 +4,7 @@
  */
 import { useId, useMemo, useState } from 'react';
 import { BadgeCheck, Calculator } from 'lucide-react';
-import { formatNumber, todayISO } from '@/core/date';
+import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import type { Baisa, ISODate } from '@/core/types';
@@ -21,7 +21,7 @@ import {
   type Project,
 } from '@/sectors/construction/data';
 import { useDayCount } from '../hooks';
-import { ipcIsStale } from '../lib';
+import { formatPct, ipcIsStale } from '../lib';
 import { m } from '../messages';
 
 /* ------------------------------- recalculate ------------------------------ */
@@ -87,7 +87,7 @@ export function RecalculateDialog({
     { key: 'netCertified', label: tr(vocab.netCertified), stored: ipc.netCertified, fresh: fresh.netCertified, strong: true },
     {
       key: 'vat',
-      label: tr(common.vatPct, { rate: formatNumber(fresh.vatRatePct, { maxDecimals: 2 }) }),
+      label: tr(m.vatAt, { pct: formatPct(fresh.vatRatePct) }),
       stored: ipc.vat,
       fresh: fresh.vat,
     },

@@ -34,6 +34,7 @@ import {
   findBranch,
   findOrder,
   findOrderByNumberOrReceipt,
+  rc,
   revenueOf,
   useRestaurant,
   type Order,
@@ -156,8 +157,11 @@ export default function OrdersPage() {
       const label = tableLabels.get(order.tableId ?? '');
       return (
         <>
-          {label ? tr(m.tableLabel, { label: '' }) : null}
-          {label ? <span className="num">{label}</span> : null}
+          {label ? (
+            <>
+              {tr(rc.table)} <span className="num">{label}</span>
+            </>
+          ) : null}
           {order.guests ? <span className="text-ink-3">{` (${tr(m.guestsCount, { n: order.guests })})`}</span> : null}
         </>
       );
@@ -196,8 +200,7 @@ export default function OrdersPage() {
           <span className="text-[13px] text-ink-2">
             {row.kind === 'refund' ? (
               <>
-                {tr(m.refundOf, { receipt: '' })}
-                <span className="num">{row.order.receiptNo}</span>
+                {tr(m.refundOf)} <span className="num">{row.order.receiptNo}</span>
               </>
             ) : (
               tr(m.ticket, { n: row.order.ticketNo })

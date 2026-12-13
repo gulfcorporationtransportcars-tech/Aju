@@ -136,7 +136,7 @@ export function ProjectPosition({ project, canBill, onDraft }: ProjectPositionPr
             columns={1}
             dense
             items={[
-              { label: tr(m.colHeld), value: <Money value={ledger.held} plain /> },
+              { label: tr(m.retentionHeldToDate), value: <Money value={ledger.held} plain /> },
               {
                 label: ledger.retentionCapPct !== undefined ? tr(m.retentionCapOf, { pct: formatPct(ledger.retentionCapPct) }) : tr(m.retCap),
                 value: ledger.capAmount !== undefined ? <Money value={ledger.capAmount} plain /> : <span className="text-ink-2">{tr(m.retentionNoCap)}</span>,

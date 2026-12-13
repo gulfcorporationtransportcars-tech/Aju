@@ -162,7 +162,7 @@ export default function VariationsPage() {
   const columns = useMemo<Column<Row>[]>(
     () => [
       {
-        // The variation, whether it adds or omits and — when every project is listed — the project it belongs to.
+        // The variation, the day it was proposed and — when every project is listed — the project it belongs to.
         key: 'number',
         header: tr(m.colVariation),
         cell: ({ variation, project: owner }) => (
@@ -173,7 +173,7 @@ export default function VariationsPage() {
                 {L(owner)}
               </span>
             )}
-            <span className="text-xs text-ink-2">{tr(variation.amount < 0 ? m.omission : m.addition)}</span>
+            <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.proposedShort, { date: date(variation.proposedDate, 'short') })}</span>
             {/* On a phone the status column is off-screen, so the status rides along with the number. */}
             <span className="mt-0.5 sm:hidden">
               <VariationStatusBadge status={variation.status} size="sm" />
@@ -201,13 +201,13 @@ export default function VariationsPage() {
         footer: <SignedAmount value={totals.approved} />,
       },
       {
-        // The status with the date it took effect: proposed on, or decided on.
+        // The status with the day the manager decided, once there is a decision.
         key: 'status',
         header: tr(common.status),
         cell: ({ variation }) => (
           <span className="flex flex-col items-start gap-1">
             <VariationStatusBadge status={variation.status} size="sm" />
-            <span className="tabular text-xs whitespace-nowrap text-ink-2">{date(variation.decidedDate ?? variation.proposedDate, 'short')}</span>
+            {variation.decidedDate ? <span className="tabular text-xs whitespace-nowrap text-ink-2">{date(variation.decidedDate, 'short')}</span> : null}
           </span>
         ),
         sortValue: ({ variation }) => `${tr(variationStatusLabels[variation.status])} ${variation.decidedDate ?? variation.proposedDate}`,

@@ -77,7 +77,7 @@ export function OpenShiftPanel({ lastShift, onViewZReport }: OpenShiftPanelProps
             dense
             items={[
               { label: tr(rc.cashier), value: staffName(z.cashierId, lang) },
-              { label: tr(m.closedAt), value: <span className="num">{dateTime(z.closedAt)}</span> },
+              { label: tr(m.closedAt), value: <span className="tabular">{dateTime(z.closedAt)}</span> },
               { label: tr(m.receipts), value: <span className="num">{z.orders}</span> },
               { label: tr(rc.netSales), value: <Money value={z.netSales} tone="none" /> },
               { label: tr(rc.countedCash), value: <Money value={z.countedCash} tone="none" /> },

@@ -113,8 +113,8 @@ function ZReportBody({ shift, z }: { shift: Shift; z: ZReport }) {
           { label: tr(m.shiftNo), value: <span className="num">{z.shiftNumber}</span> },
           { label: tr(rc.cashier), value: staffName(z.cashierId, lang) },
           { label: tr(m.closedBy), value: staffName(z.closedBy, lang) },
-          { label: tr(m.openedAt), value: <span className="num">{dateTime(z.openedAt)}</span> },
-          { label: tr(m.closedAt), value: <span className="num">{dateTime(z.closedAt)}</span> },
+          { label: tr(m.openedAt), value: <span className="tabular">{dateTime(z.openedAt)}</span> },
+          { label: tr(m.closedAt), value: <span className="tabular">{dateTime(z.closedAt)}</span> },
           { label: tr(m.duration), value: duration(minutesBetween(z.openedAt, z.closedAt)) },
         ]}
       />

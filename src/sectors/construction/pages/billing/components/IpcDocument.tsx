@@ -6,7 +6,6 @@
 import type { ReactNode } from 'react';
 import { findUser } from '@/core/auth';
 import { arabicDays, formatDate, formatNumber } from '@/core/date';
-import { translate } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { formatAmount, sumBy, type DocumentTotals } from '@/core/money';
 import {
@@ -121,7 +120,6 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
     total: ipc.thisGross,
     ratePct: 0,
   };
-  const rate = { rate: formatNumber(ipc.vatRatePct, { maxDecimals: 2 }) };
   const extraRows: DocTotalsExtraRow[] = [
     {
       label: {
@@ -138,7 +136,7 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
     },
     { label: vocab.netCertified, value: ipc.netCertified, emphasis: true },
     ...(ipc.vatRatePct > 0
-      ? [{ label: { en: translate(common.vatPct, 'en', rate), ar: translate(common.vatPct, 'ar', rate) }, value: ipc.vat }]
+      ? [{ label: { en: `VAT ${pct(ipc.vatRatePct)}`, ar: `ضريبة القيمة المضافة ${pct(ipc.vatRatePct)}` }, value: ipc.vat }]
       : []),
     { label: { en: 'Total receivable (OMR)', ar: 'إجمالي المستحق (ر.ع.)' }, value: ipc.totalReceivable, emphasis: true },
     ...(certified && ipc.paidAmount > 0

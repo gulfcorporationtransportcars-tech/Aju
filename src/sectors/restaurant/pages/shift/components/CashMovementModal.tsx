@@ -5,7 +5,6 @@ import { common } from '@/core/i18n/common';
 import type { Baisa } from '@/core/types';
 import { Alert, Button, Field, Input, Modal, MoneyInput, SegmentedControl, useToast } from '@/core/ui';
 import {
-  CASH_MOVEMENT_KINDS,
   CASH_MOVEMENT_LABELS,
   addCashMovement,
   errorMessage,
@@ -18,6 +17,8 @@ import {
 import { m } from '../messages';
 import { MOVEMENT_LOOK } from './common';
 
+/** Cash out first (drop, pay-out), then cash in. */
+const KIND_ORDER: readonly CashMovementKind[] = ['drop', 'pay_out', 'pay_in'];
 const HINTS: Record<CashMovementKind, Msg> = { drop: m.dropHint, pay_out: m.payOutHint, pay_in: m.payInHint };
 const SUBMIT: Record<CashMovementKind, Msg> = { drop: m.recordDrop, pay_out: m.recordPayOut, pay_in: m.recordPayIn };
 const QUICK_REASONS: Record<CashMovementKind, readonly Msg[]> = {
@@ -104,7 +105,7 @@ export function CashMovementModal({ shift, kind: initialKind, onClose, onRecorde
             setKind(next);
             setRefusal(null);
           }}
-          options={CASH_MOVEMENT_KINDS.map((value) => ({ value, label: tr(CASH_MOVEMENT_LABELS[value]), testId: `movement-kind-${value}` }))}
+          options={KIND_ORDER.map((value) => ({ value, label: tr(CASH_MOVEMENT_LABELS[value]), testId: `movement-kind-${value}` }))}
         />
         <div onBlur={() => setTouched((seen) => ({ ...seen, amount: true }))}>
           <Field label={tr(common.amount)} error={amountError} required>

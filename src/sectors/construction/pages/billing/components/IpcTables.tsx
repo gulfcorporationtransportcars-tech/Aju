@@ -55,7 +55,7 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         key: 'description',
         header: tr(common.description),
         cell: ({ description, section }) => (
-          <span className="flex max-w-80 min-w-48 flex-col">
+          <span className="flex max-w-80 min-w-32 flex-col sm:min-w-48">
             <span>{description}</span>
             {section ? <span className="text-xs text-ink-2">{section}</span> : null}
           </span>
@@ -69,6 +69,7 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         cell: ({ item }) => <Money value={item.amount} plain />,
         sortValue: ({ item }) => item.amount,
         footer: <Money value={sumBy(ipc.items, (item) => item.amount)} plain />,
+        hideBelow: 'sm',
       },
       {
         key: 'previousPct',
@@ -91,6 +92,7 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         cell: ({ item }) => <Money value={item.cumulativeValue} plain />,
         sortValue: ({ item }) => item.cumulativeValue,
         footer: <Money value={ipc.boqWorkDone} plain />,
+        hideBelow: 'sm',
       },
       {
         key: 'previousValue',
@@ -99,6 +101,7 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         cell: ({ item }) => <Money value={item.previousValue} plain className="text-ink-2" />,
         sortValue: ({ item }) => item.previousValue,
         footer: <Money value={sumBy(ipc.items, (item) => item.previousValue)} plain />,
+        hideBelow: 'sm',
       },
       {
         key: 'thisValue',

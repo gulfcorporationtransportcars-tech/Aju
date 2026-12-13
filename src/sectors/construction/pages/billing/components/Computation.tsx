@@ -4,9 +4,7 @@
  * figure, and the notes under the advance and retention rows explain why a deduction is what it is.
  */
 import type { ReactNode } from 'react';
-import { formatNumber } from '@/core/date';
 import { useI18n } from '@/core/i18n';
-import { common } from '@/core/i18n/common';
 import type { Baisa } from '@/core/types';
 import { Badge, Money, cn } from '@/core/ui';
 import { vocab, type IpcComputation, type Project } from '@/sectors/construction/data';
@@ -161,7 +159,7 @@ export function Computation({ computation: c, project, compact = false, classNam
       </Row>
       <Row label={tr(vocab.netCertified)} value={c.netCertified} kind="subtotal" testId="ipc-net-certified" />
       <Row
-        label={c.vatRatePct > 0 ? tr(common.vatPct, { rate: formatNumber(c.vatRatePct, { maxDecimals: 2 }) }) : tr(m.vatDisabled)}
+        label={c.vatRatePct > 0 ? tr(m.vatAt, { pct: formatPct(c.vatRatePct) }) : tr(m.vatDisabled)}
         value={c.vat}
         testId="ipc-vat"
       />

@@ -184,7 +184,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
   );
   const voidedLines = order.lines.filter((line) => line.void);
   const discountDetail = order.discount ? (order.discount.kind === 'percent' ? pct(order.discount.value, Number.isInteger(order.discount.value) ? 0 : 1) : money(order.discount.value)) : '';
-  const stamp = (at: string) => <span className="num">{dateTime(at)}</span>;
+  const stamp = (at: string) => <span className="tabular">{dateTime(at)}</span>;
 
   return (
     <div className="flex flex-col gap-6" data-testid="order-detail">
@@ -233,7 +233,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
       {status === 'refunded' && order.refund && order.void ? (
         <Alert tone="warn" icon={Undo2} title={tr(m.refundedBlock)}>
           <div className="flex flex-col gap-1">
-            <p className="num">{dateTime(order.refund.at)}</p>
+            <p className="tabular">{dateTime(order.refund.at)}</p>
             <p>
               {tr(rc.reason)}: <span dir="auto">{order.void.reason}</span>
             </p>
@@ -255,7 +255,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
       {status === 'cancelled' && order.void ? (
         <Alert tone="bad" icon={Ban} title={tr(m.cancelledBlock)}>
           <div className="flex flex-col gap-1">
-            <p className="num">{dateTime(order.void.at)}</p>
+            <p className="tabular">{dateTime(order.void.at)}</p>
             <p>
               {tr(rc.reason)}: <span dir="auto">{order.void.reason}</span>
             </p>
@@ -405,7 +405,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
                         {L(entry, 'summary')}
                       </p>
                       <p className="text-[13px] text-ink-2">
-                        <span className="num">{dateTime(entry.at)}</span> {L(entry, 'actorName')}
+                        <span className="tabular">{dateTime(entry.at)}</span> {L(entry, 'actorName')}
                       </p>
                     </li>
                   ))}

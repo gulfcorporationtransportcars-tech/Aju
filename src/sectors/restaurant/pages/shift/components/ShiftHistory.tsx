@@ -38,7 +38,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       header: tr(m.csvDate),
       cell: (row) => (
         <div>
-          <span className="num">{date(row.zReport.openedAt)}</span>
+          <span className="tabular">{date(row.zReport.openedAt)}</span>
           <span className="num block text-[13px] text-ink-2">{`${time(row.zReport.openedAt)} – ${time(row.zReport.closedAt)}`}</span>
         </div>
       ),
