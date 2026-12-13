@@ -649,9 +649,11 @@ export default function CounterPage() {
               <div className="flex flex-col gap-3 border-t border-line p-4">
                 {preview.stockError ? <Alert tone="bad">{tr(errorMessage(preview.stockError))}</Alert> : null}
                 {preview.discount.needsApproval ? (
-                  <Alert tone={isManager ? 'info' : 'warn'} data-testid="discount-needs-approval">
-                    {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
-                  </Alert>
+                  <div data-testid="discount-needs-approval">
+                    <Alert tone={isManager ? 'info' : 'warn'}>
+                      {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
+                    </Alert>
+                  </div>
                 ) : null}
                 {error ? <Alert tone="bad">{error}</Alert> : null}
                 <p className="flex items-baseline justify-between gap-3">

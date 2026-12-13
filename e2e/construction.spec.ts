@@ -391,6 +391,83 @@ test('counter sale: scan a code, take cash, stock drops and the paid tax invoice
   expect(await stockOf(page, 'CEM-WHT-25')).toBeCloseTo(before - 2, 4);
 });
 
+test('counter discount: beyond 5 % the salesperson needs the manager’s PIN; one print action switches A4 and 80 mm', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signInAs(page, SALES);
+  await open(page, 'counter');
+  const scan = page.getByTestId('counter-scan');
+  await scan.fill('ELC-DB-12');
+  await scan.press('Enter');
+  await expect(page.getByTestId('cart-line-ELC-DB-12')).toBeVisible();
+  // 100 % off: the audit found this going through as a free tax invoice.
+  await type(page.getByLabel(/^Discount %: /), '100');
+  await expect(page.getByTestId('discount-needs-approval')).toBeVisible();
+  await page.getByTestId('complete-sale').click();
+  const pin = page.getByTestId('discount-approval');
+  await expect(pin).toContainText('100%');
+  await expect(pin).toContainText('free of charge');
+  for (const digit of '1111') await page.getByRole('dialog').last().getByTestId(`pin-key-${digit}`).click();
+  await expect(page.getByRole('dialog').last()).toContainText('This PIN does not belong to a manager');
+  await expect(page.locator('.print-host')).toHaveCount(0);
+  for (const digit of '4263') await page.getByRole('dialog').last().getByTestId(`pin-key-${digit}`).click();
+
+  // Approved: the invoice prints; the preview's toolbar switches to the 80 mm receipt, cashier in both languages.
+  const sheet = page.locator('.print-host');
+  await expect(sheet).toContainText('Tax Invoice');
+  await page.getByTestId('paper-80').click();
+  await expect(sheet).toContainText('الكاشير');
+  await expect(sheet).toContainText('يوسف بن خميس البلوشي');
+  const invoiceNo = documentNumber(await sheet.innerText(), 'SINV');
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await open(page, 'sales?tab=invoices');
+  await main(page).getByRole('link', { name: invoiceNo }).click();
+  await expect(heading(page)).toContainText(invoiceNo);
+  // One print button on the invoice too (no separate receipt button).
+  await expect(page.getByTestId('print-receipt')).toHaveCount(0);
+
+  // The manager signed in is the approver: no PIN asked.
+  await switchTo(page, MANAGER);
+  await open(page, 'counter');
+  await page.getByTestId('counter-scan').fill('ELC-DB-12');
+  await page.getByTestId('counter-scan').press('Enter');
+  await type(page.getByLabel(/^Discount %: /), '20');
+  await page.getByTestId('complete-sale').click();
+  await expect(page.locator('.print-host')).toContainText('Tax Invoice');
+  await expect(page.getByTestId('discount-approval')).toHaveCount(0);
+});
+
+test('first launch: today’s voided counter sale is an original-plus-reversal pair, the month’s margin is an ordinary one, the reason reads in Arabic', async ({ page }) => {
+  await signInAs(page, MANAGER, 'ar');
+  const ledger = await page.evaluate(async () => {
+    const dev = window.__darwasDeviceStore!;
+    await dev.flush();
+    const state = JSON.parse(dev.get('ledger')!).state as { entries: { id: string; sector: string; date: string; kind: string; amount: number; ref?: string; reversalOf?: string; postedBy?: string }[] };
+    const today = new Date(Date.now() + 4 * 3_600_000).toISOString().slice(0, 10);
+    const mine = state.entries.filter((e) => e.sector === 'construction');
+    const month = mine.filter((e) => e.date >= `${today.slice(0, 8)}01`);
+    const revenue = month.filter((e) => e.kind === 'revenue').reduce((sum, e) => sum + e.amount, 0);
+    const costs = month.filter((e) => e.kind !== 'revenue').reduce((sum, e) => sum + e.amount, 0);
+    const reversals = mine.filter((e) => e.reversalOf);
+    return {
+      day: Number(today.slice(8, 10)),
+      margin: revenue > 0 ? ((revenue - costs) * 100) / revenue : 0,
+      pairs: reversals.map((r) => ({ ref: r.ref, by: r.postedBy, date: r.date, today, original: mine.find((e) => e.id === r.reversalOf)?.amount, amount: r.amount })),
+      construction: JSON.parse(dev.get('construction')!).state as { invoices: { id: string; number: string }[] },
+    };
+  });
+  expect(ledger.pairs.length).toBeGreaterThanOrEqual(2);
+  for (const pair of ledger.pairs) expect(pair).toMatchObject({ by: 'CN-2001', date: pair.today, original: -pair.amount });
+  // The certified work of the month carries its site cost: no 64 % spike (8–20 % mid-month, as the baseline months).
+  expect(ledger.margin).toBeLessThan(30);
+  if (ledger.day >= 11 && ledger.day <= 14) expect(ledger.margin).toBeGreaterThanOrEqual(8);
+
+  // The voided invoice states its reason in the reader's language.
+  const voided = ledger.construction.invoices.find((invoice) => invoice.number === ledger.pairs[0]!.ref)!;
+  await open(page, `sales/invoices/${voided.id}`);
+  await expect(main(page)).toContainText('بيع مقاس أنابيب خاطئ');
+  await expect(main(page)).not.toContainText('Wrong pipe size');
+});
+
 /* -------------------------------- 4. procure to pay ------------------------------ */
 
 test('procure to pay: compare prices, order, approve, receive in two parts, pay part of the bill', async ({ page }) => {

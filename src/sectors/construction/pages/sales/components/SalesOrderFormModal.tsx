@@ -190,9 +190,11 @@ export function SalesOrderFormModal({ open, onClose, customerId: initialCustomer
           </section>
 
           {preview.discount.needsApproval && !preview.lineError ? (
-            <Alert tone={isManager ? 'info' : 'warn'} data-testid="discount-needs-approval">
-              {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
-            </Alert>
+            <div data-testid="discount-needs-approval">
+              <Alert tone={isManager ? 'info' : 'warn'}>
+                {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
+              </Alert>
+            </div>
           ) : null}
 
           <div className="grid gap-4 md:grid-cols-2">

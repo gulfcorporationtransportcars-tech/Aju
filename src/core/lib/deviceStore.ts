@@ -1035,7 +1035,8 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
    *     commit in this task — every action of which this window holds the
    *     latest revision of every key. No later revision can be in the database:
    *     a window stamps a revision before it saves it, a stamp only moves
-   *     forward, and this window has seen the stamps.
+   *     forward, and this window has read the stamps. (Two processes can, for a
+   *     moment, each read their own stamp as the latest: see 6.)
    *  5. Another window has stamped a later revision of a key after this window
    *     last looked, and its value could not be taken (its hand-over copy was
    *     refused, or its tick is not over). This window's unsaved write of the
@@ -1049,8 +1050,10 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
    *     database. So the whole action keeps the guarded write: the database
    *     leaves out what is older than what it holds, and this window, told of
    *     the later revision, takes the action back and says so. A page that goes
-   *     away first saves nothing of the action; the other window has it, or it
-   *     lost.
+   *     away first saves nothing of the action from here: in the first case the
+   *     other window has it all; in the second only a window that lives on can
+   *     take an action back, and another window may still take the rest of it
+   *     from its hand-over copies — as it could before this window hid.
    *  6. Announce the blind writes now, values included (`saving`), not after
    *     they commit: the page may not live to. Another window takes a key that
    *     is later than what it holds — the hand-over copy may have been refused —

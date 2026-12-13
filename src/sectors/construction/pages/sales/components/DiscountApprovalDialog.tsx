@@ -78,7 +78,6 @@ export function DiscountApprovalDialog({ open, onClose, check, onApprove }: Disc
           ]}
         />
         {check.zeroTotal ? <Alert tone="bad">{tr(m.zeroTotalNote)}</Alert> : check.belowCost ? <Alert tone="warn">{tr(m.belowCostNote)}</Alert> : null}
-        <Alert tone="warn">{tr(m.discountNeedsManager)}</Alert>
         <PinPad label={tr(m.managerPin)} onComplete={approveWithPin} error={pinError} busy={busy} />
       </div>
     </Modal>

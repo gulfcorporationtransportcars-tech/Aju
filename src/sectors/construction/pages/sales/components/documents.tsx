@@ -114,7 +114,7 @@ function staff(employeeId: string | undefined): ReactNode {
 function customerLines(customer: Customer | undefined, buyerName?: string): ReactNode[] {
   if (!customer) return [];
   const lines: ReactNode[] = [];
-  if (buyerName) lines.push(<strong dir="auto">{buyerName}</strong>);
+  if (buyerName) lines.push(<strong dir="auto" className="block text-start">{buyerName}</strong>);
   lines.push(<Bi en={customer.name_en} ar={customer.name_ar} />);
   if (customer.address_en || customer.address_ar) lines.push(<Bi en={customer.address_en} ar={customer.address_ar} />);
   if (customer.cr || customer.vatin) {
@@ -124,15 +124,22 @@ function customerLines(customer: Customer | undefined, buyerName?: string): Reac
       .join('، ');
     lines.push(<Bi en={en} ar={ar} />);
   }
-  if (customer.phone) {
-    lines.push(
-      <Bi
-        en={`${customer.contactName ? `Attn. ${customer.contactName}, ` : ''}${customer.phone}`}
-        ar={`${customer.contactName ? `عناية: ${customer.contactName}، ` : ''}${LRM}${customer.phone}`}
-      />,
-    );
-  }
+  if (customer.phone) lines.push(<Bi en={`Tel. ${customer.phone}`} ar={`هاتف ${LRM}${customer.phone}`} />);
+  if (customer.contactName) lines.push(attention(customer.contactName));
   return lines;
+}
+
+/**
+ * The contact person, typed in one language: printed once, on that language's side, with the matching
+ * "Attn." / "عناية" — never an English name inside the Arabic line or the other way round.
+ */
+function attention(name: string): ReactNode {
+  const arabic = /[\u0600-\u06FF]/.test(name);
+  return (
+    <span dir={arabic ? 'rtl' : 'ltr'} className="block text-start">
+      {arabic ? `عناية: ${name}` : `Attn. ${name}`}
+    </span>
+  );
 }
 
 type PricedLine = Pick<SalesLine, 'skuCode' | 'name_en' | 'name_ar' | 'qty' | 'unit' | 'unitPrice' | 'discountPct' | 'amount'>;
@@ -238,7 +245,7 @@ export function SalesOrderDocument({
       meta={meta}
       parties={[
         { heading: LABELS.customer, lines: customerLines(customer) },
-        ...(order.deliveryAddress ? [{ heading: LABELS.deliveryAddress, lines: [<span dir="auto">{order.deliveryAddress}</span>] }] : []),
+        ...(order.deliveryAddress ? [{ heading: LABELS.deliveryAddress, lines: [<span dir="auto" className="block text-start">{order.deliveryAddress}</span>] }] : []),
       ]}
       totals={<DocTotals totals={order.totals} />}
       amountInWords={order.totals.total}
@@ -286,13 +293,14 @@ export function ChallanDocument({
         { label: LABELS.salesOrder, value: code(order?.number ?? '—') },
         { label: LABELS.customerLpo, value: code(order?.lpoNumber ?? '—') },
         { label: LABELS.vehicle, value: code(challan.vehiclePlate) },
-        { label: LABELS.driver, value: <span dir="auto">{challan.driverName}</span> },
-        { label: LABELS.receiver, value: <span dir="auto">{challan.receiverName}</span> },
+        // Names typed in one language print once, on that language's side of the cell.
+        { label: LABELS.driver, value: <span dir="auto" className="block text-start">{challan.driverName}</span> },
+        { label: LABELS.receiver, value: <span dir="auto" className="block text-start">{challan.receiverName}</span> },
         { label: { en: 'Dispatched by', ar: 'صرفه' }, value: staff(challan.createdBy) },
       ]}
       parties={[
         { heading: LABELS.deliverTo, lines: customerLines(customer) },
-        ...(order?.deliveryAddress ? [{ heading: LABELS.deliveryAddress, lines: [<span dir="auto">{order.deliveryAddress}</span>] }] : []),
+        ...(order?.deliveryAddress ? [{ heading: LABELS.deliveryAddress, lines: [<span dir="auto" className="block text-start">{order.deliveryAddress}</span>] }] : []),
       ]}
       notes={
         challan.notes

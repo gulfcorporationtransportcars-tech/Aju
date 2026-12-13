@@ -247,9 +247,11 @@ export default function QuotationFormPage() {
         </Panel>
 
         {preview.discount.needsApproval && hasLines ? (
-          <Alert tone={isManager ? 'info' : 'warn'} data-testid="discount-needs-approval">
-            {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
-          </Alert>
+          <div data-testid="discount-needs-approval">
+            <Alert tone={isManager ? 'info' : 'warn'}>
+              {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
+            </Alert>
+          </div>
         ) : null}
 
         <Panel title={tr(t.totalsPanel)}>

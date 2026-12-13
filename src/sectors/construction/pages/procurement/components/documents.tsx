@@ -98,12 +98,14 @@ function supplierLines(supplier: Supplier | undefined): ReactNode[] {
       .join('، ');
     lines.push(<Bi en={en} ar={ar} />);
   }
-  if (supplier.phone) {
+  if (supplier.phone) lines.push(<Bi en={`Tel. ${supplier.phone}`} ar={`هاتف ${LRM}${supplier.phone}`} />);
+  // The contact person, typed in one language, prints once on that language's side.
+  if (supplier.contactName) {
+    const arabic = /[\u0600-\u06FF]/.test(supplier.contactName);
     lines.push(
-      <Bi
-        en={`${supplier.contactName ? `Attn. ${supplier.contactName}, ` : ''}${supplier.phone}`}
-        ar={`${supplier.contactName ? `عناية: ${supplier.contactName}، ` : ''}${LRM}${supplier.phone}`}
-      />,
+      <span dir={arabic ? 'rtl' : 'ltr'} className="block text-start">
+        {arabic ? `عناية: ${supplier.contactName}` : `Attn. ${supplier.contactName}`}
+      </span>,
     );
   }
   if (supplier.email) lines.push(code(supplier.email));
