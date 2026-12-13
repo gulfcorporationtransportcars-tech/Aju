@@ -18,6 +18,7 @@ import {
   vocab,
   type DeliveryChallan,
   type SalesOrder,
+  qtyDecimalsFor,
 } from '@/sectors/construction/data';
 import { floorQty, qtyText } from '../lib';
 import { m } from '../messages';
@@ -191,7 +192,7 @@ export function ChallanDialog({ open, onClose, order, onCreated }: ChallanDialog
                             value={quantities[row.line.id] ?? null}
                             onChange={(qty) => setQuantities((current) => ({ ...current, [row.line.id]: qty }))}
                             min={0}
-                            decimals={3}
+                            decimals={qtyDecimalsFor(row.line.unit)}
                             suffix={unit}
                             placeholder="0"
                             invalid={Boolean(lineError)}

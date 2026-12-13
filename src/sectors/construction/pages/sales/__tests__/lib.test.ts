@@ -135,3 +135,12 @@ describe('payment rows', () => {
 function skuOf(id: string): Sku {
   return data.skus.find((s) => s.id === id)!;
 }
+
+describe('VAT rate on screen', () => {
+  it('writes a non-integer rate as the settings screen and the documents do: 7.5, never 7.50', async () => {
+    const { vatRateText } = await import('../components/LineEditor');
+    expect(vatRateText(5)).toBe('5');
+    expect(vatRateText(7.5)).toBe('7.5');
+    expect(vatRateText(7.25)).toBe('7.25');
+  });
+});
