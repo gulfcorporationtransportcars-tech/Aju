@@ -189,6 +189,7 @@ export const m = defineMessages({
   compColIssued: { en: 'Issued', ar: 'تاريخ الإصدار' },
   compColExpires: { en: 'Expires', ar: 'تاريخ الانتهاء' },
   compColLeft: { en: 'Time left', ar: 'المدة المتبقية' },
+  compExpiresOn: { en: 'Expires {date}', ar: 'تنتهي في {date}' },
   compColBlocks: { en: 'Blocks dispatch', ar: 'تمنع الإرسال' },
   compColDaysLeft: { en: 'Days left', ar: 'الأيام المتبقية' },
   compColHolderKind: { en: 'Holder type', ar: 'نوع صاحب الوثيقة' },

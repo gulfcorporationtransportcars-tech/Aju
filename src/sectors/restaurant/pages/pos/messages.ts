@@ -43,6 +43,8 @@ export const m = defineMessages({
   tableAriaBusy: { en: 'Table {label}, {status}, {guests}, {total}', ar: 'الطاولة {label}، {status}، {guests}، {total}' },
   unsentCount: { en: '{n} not sent', ar: '{n} لم يُرسل' },
   readyCount: { en: '{n} ready', ar: '{n} جاهز' },
+  legendUnsent: { en: 'Items not sent', ar: 'أصناف لم تُرسل' },
+  legendReady: { en: 'Ready to serve', ar: 'جاهز للتقديم' },
   noTables: { en: 'This branch has no tables yet', ar: 'لا توجد طاولات في هذا الفرع بعد' },
   noTablesHint: { en: 'The manager draws the floor plan under Branches.', ar: 'يرسم المدير مخطط الصالة من شاشة الفروع.' },
 

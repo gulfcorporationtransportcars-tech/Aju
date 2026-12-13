@@ -62,6 +62,7 @@ export const m = defineMessages({
   salesByTender: { en: 'Sales by tender', ar: 'المبيعات حسب طريقة الدفع' },
   salesByTenderSub: { en: 'What was collected, cash net of change', ar: 'المبالغ المحصّلة، والنقد بعد خصم الباقي' },
   ordersByMode: { en: 'Receipts by order type', ar: 'الإيصالات حسب نوع الطلب' },
+  averageTicketLine: { en: 'Average ticket {amount}', ar: 'متوسط الفاتورة {amount}' },
   voidsAndRefunds: { en: 'Voids and refunds', ar: 'الإلغاءات والمبالغ المستردة' },
   nothingYet: { en: 'Nothing so far', ar: 'لا شيء حتى الآن' },
   blindNotice: { en: 'Blind count', ar: 'عدّ دون معرفة المتوقع' },

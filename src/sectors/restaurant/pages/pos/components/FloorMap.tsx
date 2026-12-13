@@ -11,7 +11,7 @@ import { cn } from '@/core/ui';
 import { TABLE_STATUS_LABELS, TABLE_ZONE_LABELS, type TableState } from '@/sectors/restaurant/data';
 import { countLabel, GUEST_FORMS, SEAT_FORMS, seatMarks, zoneBoxes } from '../lib';
 import { m } from '../messages';
-import { CountPill, Elapsed, TABLE_LOOK } from './bits';
+import { Elapsed, MarkDot, TABLE_LOOK } from './bits';
 
 /** Smallest plane on which every table of a usual floor plan is a 48px target; smaller screens scroll. */
 const MIN_PLANE = { width: 540, height: 380 };
@@ -179,10 +179,11 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
         />
       ))}
 
+      {/* Label, then the state's icon; the icon keeps the guest count apart from the table number. */}
       <span dir={dir} className="flex max-w-full items-center gap-1 text-base font-bold">
+        <span className="num">{table.label}</span>
         <Icon className="size-4 shrink-0" aria-hidden="true" />
         {guestsBesideIcon ? <span className="num -ms-0.5 text-[15px] font-semibold">{state.guests}</span> : null}
-        <span className="num">{table.label}</span>
       </span>
       {busy ? (
         <>
@@ -213,12 +214,9 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
         </>
       )}
 
-      {state.unsentCount > 0 ? (
-        <CountPill icon={PencilLine} count={state.unsentCount} tone="accent" label={tr(m.unsentCount, { n: state.unsentCount })} className="absolute -end-1.5 -top-2.5" />
-      ) : null}
-      {state.readyCount > 0 ? (
-        <CountPill icon={BellRing} count={state.readyCount} tone="good" label={tr(m.readyCount, { n: state.readyCount })} className="absolute -start-1.5 -top-2.5" />
-      ) : null}
+      {/* Corner marks (their meaning is in the legend and in the table's accessible name). */}
+      {state.unsentCount > 0 ? <MarkDot icon={PencilLine} tone="accent" label={tr(m.unsentCount, { n: state.unsentCount })} className="absolute -end-2 -top-2" /> : null}
+      {state.readyCount > 0 ? <MarkDot icon={BellRing} tone="good" label={tr(m.readyCount, { n: state.readyCount })} className="absolute -start-2 -top-2" /> : null}
     </button>
   );
 }

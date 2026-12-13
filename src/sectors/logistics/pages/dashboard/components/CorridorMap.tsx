@@ -507,7 +507,7 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                               ),
                             },
                             { label: tr(terms.driver), value: L(marker.row.driver) || tr(m.notAssigned) },
-                            { label: tr(terms.eta), value: <span className="num">{dateTime(trip.promisedDeliveryAt)}</span> },
+                            { label: tr(terms.eta), value: dateTime(trip.promisedDeliveryAt) },
                           ]}
                         />
                         <p className="mt-2 text-[13px] text-ink-2">

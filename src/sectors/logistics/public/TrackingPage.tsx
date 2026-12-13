@@ -12,7 +12,7 @@ import { ArrowRight, Clock, MapPin, PackageSearch, Search } from 'lucide-react';
 import { COMPANY } from '@/core/company';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import { useDocumentTitle, useNow } from '@/core/lib/hooks';
+import { useDocumentTitle, useMediaQuery, useNow } from '@/core/lib/hooks';
 import {
   Alert,
   Badge,
@@ -121,6 +121,8 @@ function TrackForm({ title }: { title?: string }) {
 
 function Shipment({ view }: { view: PublicTrackingView }) {
   const { tr, L, dateTime, num } = useI18n();
+  // Five steps side by side: the smaller markers and labels keep them apart on a phone.
+  const roomy = useMediaQuery('(min-width: 640px)');
   const StatusIcon = TRIP_STATUS_ICON[view.status];
   const cancelled = view.status === 'cancelled';
   const delivered = view.status === 'delivered';
@@ -168,6 +170,7 @@ function Shipment({ view }: { view: PublicTrackingView }) {
           <>
             <StatusPipeline
               className="mt-5"
+              size={roomy ? 'md' : 'sm'}
               label={tr(m.statusLabel)}
               current={view.status}
               tone={delivered ? 'good' : 'accent'}
@@ -193,15 +196,15 @@ function Shipment({ view }: { view: PublicTrackingView }) {
         <KeyValue
           columns={2}
           items={[
-            { label: tr(terms.pickup), value: <span className="num">{dateTime(view.pickupAt)}</span> },
-            { label: tr(terms.promisedDelivery), value: <span className="num">{dateTime(view.eta)}</span> },
+            { label: tr(terms.pickup), value: dateTime(view.pickupAt) },
+            { label: tr(terms.promisedDelivery), value: dateTime(view.eta) },
             ...(delivered && view.deliveredAt
               ? [
-                  { label: tr(m.deliveredAt), value: <span className="num">{dateTime(view.deliveredAt)}</span> },
+                  { label: tr(m.deliveredAt), value: dateTime(view.deliveredAt) },
                   { label: tr(terms.receivedBy), value: view.receivedBy ? L(view.receivedBy) || '—' : '—' },
                 ]
               : []),
-            { label: tr(m.distance), value: <span className="num">{tr(m.km, { n: num(view.distanceKm) })}</span> },
+            { label: tr(m.distance), value: tr(m.km, { n: num(view.distanceKm) }) },
           ]}
         />
       </Panel>

@@ -30,9 +30,13 @@ export interface CashEntryValue {
 
 export const emptyCashEntry = (mode: CashEntryMode): CashEntryValue => ({ mode, amount: null, counts: {} });
 
-/** The cash the entry stands for: the typed amount, or the total of the count (`null` while nothing valid is typed). */
+/**
+ * The cash the entry stands for: the typed amount, or the total of the count. `null` while nothing is typed or
+ * counted — an empty drawer is keyed as an amount of zero, never by leaving the count blank.
+ */
 export function cashEntryAmount(value: CashEntryValue): Baisa | null {
-  return value.mode === 'count' ? countedTotal(value.counts) : value.amount;
+  if (value.mode === 'amount') return value.amount;
+  return countedPieces(value.counts) > 0 ? countedTotal(value.counts) : null;
 }
 
 export interface CashEntryProps {

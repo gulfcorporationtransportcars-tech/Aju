@@ -70,16 +70,30 @@ export function Elapsed({ since, now, className }: { since: ISODateTime; now: nu
 
 /* ------------------------------- count pills ------------------------------ */
 
+const PILL_LOOK = {
+  accent: 'border-accent/40 bg-surface text-accent-ink',
+  good: 'border-good/40 bg-good-soft text-good',
+  warn: 'border-warn/40 bg-warn-soft text-warn',
+} as const;
+
 /** A small icon + number marker (lines not sent, lines ready at the pass). `label` is what a screen reader hears. */
-export function CountPill({ icon: Icon, count, tone, label, className }: { icon: LucideIcon; count: number; tone: 'accent' | 'good' | 'warn'; label: string; className?: string }) {
-  const look = tone === 'good' ? 'border-good/40 bg-good-soft text-good' : tone === 'warn' ? 'border-warn/40 bg-warn-soft text-warn' : 'border-accent/40 bg-surface text-accent-ink';
+export function CountPill({ icon: Icon, count, tone, label, className }: { icon: LucideIcon; count: number; tone: keyof typeof PILL_LOOK; label: string; className?: string }) {
   return (
-    <span title={label} className={cn('inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-1.5 text-[15px] leading-none font-semibold', look, className)}>
+    <span title={label} className={cn('inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-1.5 text-[15px] leading-none font-semibold', PILL_LOOK[tone], className)}>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
       <span className="num" aria-hidden="true">
         {count}
       </span>
       <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+/** The same marker without its number: a dot that fits on the corner of a table on the floor map. */
+export function MarkDot({ icon: Icon, tone, label, className }: { icon: LucideIcon; tone: keyof typeof PILL_LOOK; label?: string; className?: string }) {
+  return (
+    <span title={label} aria-hidden="true" className={cn('grid size-5 shrink-0 place-items-center rounded-full border', PILL_LOOK[tone], className)}>
+      <Icon className="size-3" />
     </span>
   );
 }

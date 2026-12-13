@@ -32,7 +32,7 @@ import {
   type Project,
   type VariationOrder,
 } from '@/sectors/construction/data';
-import { advanceOutstandingAfter, arabicMonths, ipcContractSnapshot, retentionHeldAfter } from '../lib';
+import { advanceOutstandingAfter, arabicMonths, ipcContractSnapshot, ltr, retentionHeldAfter } from '../lib';
 
 /* ------------------------------ paper helpers ----------------------------- */
 
@@ -40,7 +40,8 @@ import { advanceOutstandingAfter, arabicMonths, ipcContractSnapshot, retentionHe
 const day = (date: ISODate) => <span className="doc-num">{formatDate(date, 'en', 'short')}</span>;
 const figure = (value: Baisa) => <span className="doc-num">{formatAmount(value)}</span>;
 const code = (value: string) => <span className="doc-num">{value}</span>;
-const pct = (value: number) => `${formatNumber(value, { maxDecimals: 2 })}%`;
+/** A percentage kept in reading order inside Arabic text (`10%`, never `%10`). */
+const pct = (value: number) => ltr(`${formatNumber(value, { maxDecimals: 2 })}%`);
 const percent = (value: number) => <span className="doc-num">{pct(value)}</span>;
 
 /** A person's name in both languages from the employee id stored on a document. */
@@ -66,9 +67,9 @@ const boqColumns: readonly DocTableColumn<BoqLine>[] = [
     header: { en: 'Description of work', ar: 'وصف الأعمال' },
     cell: (line) => (line.boq ? <Bi en={line.boq.description_en} ar={line.boq.description_ar} /> : '—'),
   },
-  { key: 'amount', header: { en: 'Contract amount', ar: 'قيمة البند' }, cell: (line) => figure(line.item.amount), align: 'end', width: '21mm' },
-  { key: 'previousPct', header: { en: 'Prev. %', ar: 'السابق %' }, cell: (line) => percent(line.item.previousPct), align: 'end', width: '13mm' },
-  { key: 'cumulativePct', header: { en: 'To date %', ar: 'التراكمي %' }, cell: (line) => percent(line.item.cumulativePct), align: 'end', width: '14mm' },
+  { key: 'amount', header: { en: 'Contract amount', ar: 'قيمة البند' }, cell: (line) => figure(line.item.amount), align: 'end', width: '22mm' },
+  { key: 'previousPct', header: { en: 'Previous', ar: 'السابق' }, cell: (line) => percent(line.item.previousPct), align: 'end', width: '15mm' },
+  { key: 'cumulativePct', header: { en: 'To date', ar: 'التراكمي' }, cell: (line) => percent(line.item.cumulativePct), align: 'end', width: '15mm' },
   { key: 'cumulativeValue', header: { en: 'Value to date', ar: 'القيمة التراكمية' }, cell: (line) => figure(line.item.cumulativeValue), align: 'end', width: '21mm' },
   { key: 'previousValue', header: { en: 'Previous value', ar: 'القيمة السابقة' }, cell: (line) => figure(line.item.previousValue), align: 'end', width: '21mm' },
   { key: 'thisValue', header: { en: 'This period', ar: 'هذه الفترة' }, cell: (line) => figure(line.item.thisValue), align: 'end', width: '21mm' },
@@ -87,7 +88,7 @@ const variationColumns: readonly DocTableColumn<VariationLine>[] = [
     cell: (line) => (line.order ? <Bi en={line.order.description_en} ar={line.order.description_ar} /> : '—'),
   },
   { key: 'amount', header: { en: 'Amount (OMR)', ar: 'القيمة (ر.ع.)' }, cell: (line) => figure(line.variation.amount), align: 'end', width: '24mm' },
-  { key: 'completion', header: { en: 'Done %', ar: 'الإنجاز %' }, cell: (line) => percent(line.variation.completionPct), align: 'end', width: '16mm' },
+  { key: 'completion', header: { en: 'Done', ar: 'الإنجاز' }, cell: (line) => percent(line.variation.completionPct), align: 'end', width: '16mm' },
   { key: 'value', header: { en: 'Value to date', ar: 'القيمة التراكمية' }, cell: (line) => figure(line.variation.value), align: 'end', width: '24mm' },
 ];
 
@@ -211,20 +212,20 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
             { label: { en: 'Original contract value', ar: 'قيمة العقد الأصلية' }, value: figure(contract.original) },
             { label: { en: 'Approved variations', ar: 'أوامر التغيير المعتمدة' }, value: figure(contract.variations) },
             { label: vocab.revisedContractValue, value: figure(contract.revised) },
+            { label: vocab.grossCumulative, value: figure(ipc.grossCumulative) },
             { label: { en: 'BOQ work done to date', ar: 'المنجز من جدول الكميات' }, value: figure(ipc.boqWorkDone) },
             { label: { en: 'Variations done to date', ar: 'المنجز من أوامر التغيير' }, value: figure(ipc.variationWorkDone) },
-            { label: vocab.grossCumulative, value: figure(ipc.grossCumulative) },
             { label: vocab.previousCertified, value: figure(ipc.previousCertified) },
             { label: vocab.thisGross, value: figure(ipc.thisGross) },
             { label: { en: 'Advance received', ar: 'الدفعة المقدمة المستلمة' }, value: figure(ipc.advanceReceived) },
             { label: { en: 'Advance recovered before', ar: 'المسترد من المقدمة سابقاً' }, value: figure(ipc.advanceRecoveredBefore) },
             { label: { en: 'Advance outstanding after', ar: 'رصيد المقدمة بعد المستخلص' }, value: figure(advanceOutstandingAfter(ipc)) },
-            { label: { en: 'Retention held before', ar: 'المحتجز سابقاً' }, value: figure(ipc.retentionHeldBefore) },
-            { label: { en: 'Retention held after', ar: 'المحتجز بعد المستخلص' }, value: figure(retentionHeldAfter(ipc)) },
             {
               label: { en: 'Retention cap', ar: 'سقف المحتجز' },
               value: ipc.retentionCap !== undefined ? figure(ipc.retentionCap) : <Bi en="No cap" ar="بلا سقف" />,
             },
+            { label: { en: 'Retention held before', ar: 'المحتجز سابقاً' }, value: figure(ipc.retentionHeldBefore) },
+            { label: { en: 'Retention held after', ar: 'المحتجز بعد المستخلص' }, value: figure(retentionHeldAfter(ipc)) },
           ]}
         />
       </DocSection>

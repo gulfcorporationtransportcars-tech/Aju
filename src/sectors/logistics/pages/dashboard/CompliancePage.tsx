@@ -134,6 +134,17 @@ export default function CompliancePage() {
 
   /* ---------------------------------- table ---------------------------------- */
   const columns = useMemo<Column<ComplianceRow>[]>(() => {
+    const identity = (row: ComplianceRow) =>
+      row.ownerKind === 'vehicle' ? (
+        <>
+          <p className="font-medium text-ink">
+            <span className="num">{L(row, 'plate')}</span>
+          </p>
+          <p className="text-[13px] text-ink-2">{L(row, 'ownerName')}</p>
+        </>
+      ) : (
+        <p className="font-medium text-ink">{L(row, 'ownerName')}</p>
+      );
     const list: Column<ComplianceRow>[] = [
       {
         key: 'holder',
@@ -152,6 +163,12 @@ export default function CompliancePage() {
                   {tr(row.ownerKind === 'vehicle' ? m.compBlockedVehicle : m.compBlockedDriver)}
                 </Badge>
               ) : null}
+              {/* On a phone the other columns are folded into this one, so a row reads without scrolling sideways. */}
+              <div className="min-w-36 sm:hidden">
+                {identity(row)}
+                <p className="mt-1 text-[13px] text-ink">{tr(documentType[row.docType])}</p>
+                <p className="text-[13px] text-ink-2">{tr(m.compExpiresOn, { date: date(row.expiryDate) })}</p>
+              </div>
             </div>
           );
         },
@@ -159,26 +176,21 @@ export default function CompliancePage() {
       {
         key: 'identity',
         header: tr(m.compColIdentity),
+        hideBelow: 'sm',
         sortValue: (row) => (row.ownerKind === 'vehicle' ? L(row, 'plate') : L(row, 'ownerName')),
-        cell: (row) =>
-          row.ownerKind === 'vehicle' ? (
-            <div className="min-w-32">
-              <p className="num font-medium text-ink">{L(row, 'plate')}</p>
-              <p className="text-[13px] text-ink-2">{L(row, 'ownerName')}</p>
-            </div>
-          ) : (
-            <p className="min-w-32 font-medium text-ink">{L(row, 'ownerName')}</p>
-          ),
+        cell: (row) => <div className="min-w-32">{identity(row)}</div>,
       },
       {
         key: 'document',
         header: tr(m.compColDocument),
+        hideBelow: 'sm',
         sortValue: (row) => tr(documentType[row.docType]),
         cell: (row) => <span className="inline-block min-w-36">{tr(documentType[row.docType])}</span>,
       },
       {
         key: 'number',
         header: tr(m.compColNumber),
+        hideBelow: 'sm',
         sortValue: (row) => row.number,
         cell: (row) => (row.number ? <span className="num">{row.number}</span> : <span className="text-ink-3">—</span>),
       },
@@ -192,6 +204,7 @@ export default function CompliancePage() {
       {
         key: 'expires',
         header: tr(m.compColExpires),
+        hideBelow: 'sm',
         sortValue: (row) => row.expiryDate,
         cell: (row) => <span className="tabular whitespace-nowrap">{date(row.expiryDate)}</span>,
       },
@@ -211,11 +224,12 @@ export default function CompliancePage() {
           <Button
             size="sm"
             icon={RefreshCw}
+            className="max-sm:gap-0 max-sm:px-2"
             onClick={() => setRenewKey(row.key)}
             aria-label={tr(m.renewAria, { document: tr(documentType[row.docType]), holder: `${row.ownerCode} ${row.ownerKind === 'vehicle' ? L(row, 'plate') : L(row, 'ownerName')}` })}
             data-testid={`renew-${row.ownerCode}-${row.docType}`}
           >
-            {tr(m.renew)}
+            <span className="max-sm:sr-only">{tr(m.renew)}</span>
           </Button>
         ),
       });

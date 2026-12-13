@@ -5,7 +5,7 @@
  * It is drawn in three sizes: `wide` (the floor map taking the place of the menu), `docked` (a narrow column
  * beside the menu) and `stack` (a full-width step on phones).
  */
-import { ArrowLeft, LayoutList, Map as MapIcon, PanelLeftClose, Plus } from 'lucide-react';
+import { ArrowLeft, BellRing, LayoutList, Map as MapIcon, PanelLeftClose, PencilLine, Plus } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useNow } from '@/core/lib/hooks';
 import type { Msg } from '@/core/types';
@@ -13,7 +13,7 @@ import { Button, cn, EmptyState, IconButton, SegmentedControl } from '@/core/ui'
 import { TABLE_STATUS_LABELS, type Order, type OrderMode, type TableState, type TableStatus } from '@/sectors/restaurant/data';
 import { m } from '../messages';
 import type { FloorView } from '../prefs';
-import { MODE_ICON, TABLE_LOOK, TOUCH_EMPTY } from './bits';
+import { MarkDot, MODE_ICON, TABLE_LOOK, TOUCH_EMPTY } from './bits';
 import { FloorMap } from './FloorMap';
 import { OrderCard } from './OrderCard';
 import { TableList } from './TableList';
@@ -132,7 +132,7 @@ function FloorPanel({ layout, order, tables, branchName, floorView, onFloorView,
           <TableList tables={tables} activeTableId={activeTableId} now={now} onPick={onPickTable} />
         )}
       </div>
-      <FloorLegend tables={tables} />
+      <FloorLegend tables={tables} map={floorView === 'map'} />
     </>
   );
 }
@@ -140,7 +140,7 @@ function FloorPanel({ layout, order, tables, branchName, floorView, onFloorView,
 const LEGEND_ORDER: readonly TableStatus[] = ['free', 'occupied', 'bill_printed'];
 
 /** What the colours and icons of the floor mean, with how many tables are in each state. */
-function FloorLegend({ tables }: { tables: readonly TableState[] }) {
+function FloorLegend({ tables, map }: { tables: readonly TableState[]; map: boolean }) {
   const { tr } = useI18n();
   return (
     <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5 text-[15px] text-ink-2">
@@ -157,6 +157,18 @@ function FloorLegend({ tables }: { tables: readonly TableState[] }) {
           </li>
         );
       })}
+      {map && tables.some((state) => state.unsentCount > 0) ? (
+        <li className="flex items-center gap-1.5">
+          <MarkDot icon={PencilLine} tone="accent" />
+          <span>{tr(m.legendUnsent)}</span>
+        </li>
+      ) : null}
+      {map && tables.some((state) => state.readyCount > 0) ? (
+        <li className="flex items-center gap-1.5">
+          <MarkDot icon={BellRing} tone="good" />
+          <span>{tr(m.legendReady)}</span>
+        </li>
+      ) : null}
     </ul>
   );
 }
