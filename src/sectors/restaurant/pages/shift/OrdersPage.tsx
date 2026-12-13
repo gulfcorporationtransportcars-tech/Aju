@@ -372,7 +372,7 @@ export default function OrdersPage() {
           rowClassName={(row) => (row.kind === 'refund' ? 'bg-bad-soft/40' : undefined)}
           toolbar={
             <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-1 lg:flex-wrap lg:items-center">
-              <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchOrders)} className="col-span-2 lg:w-64" id="orders-search" />
+              <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchOrders)} className="col-span-2 lg:w-72" id="orders-search" />
               <Select
                 aria-label={tr(m.period)}
                 className="lg:w-36"

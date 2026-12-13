@@ -1,11 +1,34 @@
 /** Shared pieces of the kitchen screens: quantities in smart units, cost rates, stock status, staff names, the quantity input. */
 import { useId, type ReactNode } from 'react';
-import { CircleCheck, CircleX, ClipboardList, PackageMinus, type LucideIcon } from 'lucide-react';
+import {
+  CalendarX,
+  CircleCheck,
+  CircleHelp,
+  CircleX,
+  ClipboardList,
+  Flame,
+  Grab,
+  PackageMinus,
+  Soup,
+  Undo2,
+  Worm,
+  type LucideIcon,
+} from 'lucide-react';
 import { findUser } from '@/core/auth';
 import { translate, useI18n, type Msg } from '@/core/i18n';
 import type { Lang } from '@/core/types';
 import { Badge, cn, NumberInput, Select, type Tone } from '@/core/ui';
-import { STOCK_STATUS_LABELS, type IngredientUnit, type MilliBaisa, type StockStatus } from '@/sectors/restaurant/data';
+import {
+  STOCK_STATUS_LABELS,
+  WASTAGE_REASON_LABELS,
+  type IngredientUnit,
+  type MenuItem,
+  type MilliBaisa,
+  type RestaurantData,
+  type StockStatus,
+  type WastageEntry,
+  type WastageReason,
+} from '@/sectors/restaurant/data';
 import { fromDisplay, smartQty, toDisplay, unitChoices, unitRate, type DisplayUnit } from '../lib';
 import { m, UNIT_LABELS, UNIT_NAMES, type CountForms } from '../messages';
 
@@ -119,6 +142,59 @@ export function CountNeededBadge({ size }: { size?: 'sm' | 'md' }) {
       {tr(m.countNeeded)}
     </Badge>
   );
+}
+
+/* --------------------------------- wastage --------------------------------- */
+
+export const WASTAGE_REASON_ICON: Record<WastageReason, LucideIcon> = {
+  expired: CalendarX,
+  spoiled: Worm,
+  overcooked: Flame,
+  dropped: Grab,
+  returned: Undo2,
+  staff_meal: Soup,
+  other: CircleHelp,
+};
+
+/** A wastage reason as icon + label. */
+export function ReasonBadge({ reason, size }: { reason: WastageReason; size?: 'sm' | 'md' }) {
+  const { tr } = useI18n();
+  return (
+    <Badge icon={WASTAGE_REASON_ICON[reason]} size={size}>
+      {tr(WASTAGE_REASON_LABELS[reason])}
+    </Badge>
+  );
+}
+
+export interface WastedThing {
+  kind: 'ingredient' | 'dish';
+  name_ar: string;
+  name_en: string;
+  /** Portion size of a wasted dish. */
+  size_ar?: string;
+  size_en?: string;
+  /** Unit of a wasted ingredient (a dish is counted in portions). */
+  unit?: IngredientUnit;
+  item?: MenuItem;
+}
+
+/** What a wastage entry wrote off: the ingredient, or the prepared dish and its size. */
+export function wastedThing(data: Pick<RestaurantData, 'ingredients' | 'items'>, entry: WastageEntry): WastedThing {
+  if (entry.menuItemId) {
+    const item = data.items.find((i) => i.id === entry.menuItemId);
+    const size = entry.sizeId ? item?.sizes?.find((s) => s.id === entry.sizeId) : undefined;
+    const thing: WastedThing = { kind: 'dish', name_ar: item?.name_ar ?? entry.menuItemId, name_en: item?.name_en ?? entry.menuItemId };
+    if (item) thing.item = item;
+    if (size) {
+      thing.size_ar = size.name_ar;
+      thing.size_en = size.name_en;
+    }
+    return thing;
+  }
+  const ingredient = data.ingredients.find((i) => i.id === entry.ingredientId);
+  const thing: WastedThing = { kind: 'ingredient', name_ar: ingredient?.name_ar ?? entry.ingredientId ?? '', name_en: ingredient?.name_en ?? entry.ingredientId ?? '' };
+  if (ingredient) thing.unit = ingredient.unit;
+  return thing;
 }
 
 /* ------------------------------ quantity input ----------------------------- */
