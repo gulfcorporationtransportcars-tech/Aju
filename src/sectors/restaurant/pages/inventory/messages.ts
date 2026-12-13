@@ -485,6 +485,7 @@ export const m = defineMessages({
   enterQty: { en: 'Enter the quantity.', ar: 'أدخل الكمية.' },
   chooseReason: { en: 'Choose a reason.', ar: 'اختر السبب.' },
   quickAmounts: { en: 'Quick quantities', ar: 'كميات سريعة' },
+  quickAll: { en: 'All on hand', ar: 'كل المتوفر' },
 
   /* -------------------------------- restock ------------------------------- */
   restockTitle: { en: 'Supplier restock invoices', ar: 'فواتير التوريد' },
