@@ -505,6 +505,11 @@
     signature never sits on a page that does not show the amount it signs for. If it is taller than a page
     (very long terms), its parts still stay whole on their own.
   */
+  /*
+    Not done on purpose: "break-after: avoid" on the last line item. Chrome then honours it by breaking INSIDE
+    the closing block (total on one page, balance due and signatures on the next), which is worse than a closing
+    block alone on a page that carries the document number and "page x / y" at its foot.
+  */
   .doc-tail {
     break-inside: avoid;
     page-break-inside: avoid;
