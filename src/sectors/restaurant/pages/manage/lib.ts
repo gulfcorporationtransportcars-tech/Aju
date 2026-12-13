@@ -643,8 +643,12 @@ export function branchProblems(draft: BranchDraft, existingIds: readonly string[
 }
 
 export function branchInputOf(draft: BranchDraft): BranchInput {
+  return { id: normaliseBranchId(draft.id), ...branchPatchOf(draft) };
+}
+
+/** The details of a branch draft as a change to an existing branch (its code never changes). */
+export function branchPatchOf(draft: BranchDraft): Omit<BranchInput, 'id' | 'tables'> {
   return {
-    id: normaliseBranchId(draft.id),
     name_ar: draft.name.ar.trim(),
     name_en: draft.name.en.trim(),
     address_ar: draft.address.ar.trim(),

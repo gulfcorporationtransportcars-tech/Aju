@@ -3,7 +3,7 @@
  * guests carry the extra baisa), and take each guest's share by cash — with that guest's own change — or card.
  * The payments are recorded together, in one `payOrder`, once every guest has paid.
  */
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { CircleCheck, CircleDashed, HandCoins, RotateCcw, Undo2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -35,9 +35,32 @@ export interface SplitEvenlyProps {
   mayPay: boolean;
   /** A collected share no longer matches the bill. */
   stale: boolean;
+  /** The tender being keyed for the active guest (recorded from the dialog's footer). */
+  entry: ShareEntryState;
+  onEntry: (entry: ShareEntryState) => void;
 }
 
-export function SplitEvenly({ total, guests, onGuests, shares, collected, onCollect, onReset, active, onActive, mayCollect, mayPay, stale }: SplitEvenlyProps) {
+/** What is being keyed for the guest whose share is taken. */
+export interface ShareEntryState {
+  method: 'cash' | 'card';
+  text: string;
+  reference: string;
+}
+
+export const EMPTY_SHARE_ENTRY: ShareEntryState = { method: 'cash', text: '', reference: '' };
+
+/** The tender keyed for a share, once it covers the share (cash at least the share; a card exactly the share). */
+export function shareEntryTender(entry: ShareEntryState, share: Baisa): ShareTender | null {
+  if (entry.method === 'card') {
+    const reference = entry.reference.trim();
+    return { method: 'card', share, amount: share, ...(reference ? { reference } : {}) };
+  }
+  const reading = readAmount(entry.text);
+  if (reading.kind !== 'amount' || reading.value < share) return null;
+  return { method: 'cash', share, amount: reading.value };
+}
+
+export function SplitEvenly({ total, guests, onGuests, shares, collected, onCollect, onReset, active, onActive, mayCollect, mayPay, stale, entry, onEntry }: SplitEvenlyProps) {
   const { tr, money } = useI18n();
   const labelId = useId();
   const paidCount = collected.filter(Boolean).length;
@@ -45,7 +68,7 @@ export function SplitEvenly({ total, guests, onGuests, shares, collected, onColl
   const activeShare = active !== null ? shares[active] : undefined;
 
   return (
-    <div className="grid gap-x-6 gap-y-5 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" data-testid="split-evenly">
+    <div className="grid gap-x-6 gap-y-5 md:grid-cols-2" data-testid="split-evenly">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-2">
           <p id={labelId} className="text-[15px] font-medium text-ink">
@@ -125,7 +148,16 @@ export function SplitEvenly({ total, guests, onGuests, shares, collected, onColl
         {!mayPay ? (
           <Alert tone="info">{tr(pos.payCashierOnly)}</Alert>
         ) : active !== null && activeShare !== undefined ? (
-          <ShareEntry key={`${active}-${activeShare}`} index={active} share={activeShare} onRecord={(tender) => onCollect(active, tender)} />
+          <ShareEntry
+            index={active}
+            share={activeShare}
+            entry={entry}
+            onEntry={onEntry}
+            onRecord={() => {
+              const tender = shareEntryTender(entry, activeShare);
+              if (tender) onCollect(active, tender);
+            }}
+          />
         ) : paidCount === guests && !stale ? (
           <Alert tone="good" icon={CircleCheck}>
             {tr(m.allSharesPaid)}
@@ -166,57 +198,39 @@ function ShareStatus({ tender }: { tender: ShareTender | null }) {
   );
 }
 
-/** Taking one guest's share: cash with change, or card at the exact share. */
-function ShareEntry({ index, share, onRecord }: { index: number; share: Baisa; onRecord: (tender: ShareTender) => void }) {
+/** Taking one guest's share: cash with that guest's change, or card at the exact share. Recorded from the footer. */
+function ShareEntry({ index, share, entry, onEntry, onRecord }: { index: number; share: Baisa; entry: ShareEntryState; onEntry: (entry: ShareEntryState) => void; onRecord: () => void }) {
   const { tr, money } = useI18n();
-  const [method, setMethod] = useState<'cash' | 'card'>('cash');
-  const [text, setText] = useState('');
-  const [reference, setReference] = useState('');
+  const reading = entry.method === 'card' ? null : readAmount(entry.text);
 
-  const reading = method === 'card' ? ({ kind: 'amount', value: share } as const) : readAmount(text);
-  const handed = reading.kind === 'amount' ? reading.value : null;
-  const enough = handed !== null && handed >= share;
-
-  let message: TenderMessage | null = null;
-  if (method === 'cash') {
-    if (reading.kind === 'empty') message = { tone: 'info', text: tr(m.keyCash) };
+  let message: TenderMessage | null = entry.method === 'card' ? { tone: 'info', text: tr(m.shareDue, { n: index + 1, amount: money(share) }) } : null;
+  if (reading) {
+    if (reading.kind === 'empty') message = { tone: 'info', text: tr(m.shareKeyCash, { n: index + 1, amount: money(share) }) };
     else if (reading.kind === 'invalid') message = { tone: 'bad', text: tr(common.invalidAmount) };
-    else if (!enough) message = { tone: 'bad', text: tr(m.cashBelowShare, { amount: money(share) }) };
-    else if (handed > share) message = { tone: 'good', text: tr(m.changeIs, { amount: money(handed - share) }) };
+    else if (reading.value < share) message = { tone: 'bad', text: tr(m.cashBelowShare, { amount: money(share) }) };
+    else if (reading.value > share) message = { tone: 'good', text: tr(m.changeIs, { amount: money(reading.value - share) }) };
     else message = { tone: 'good', text: tr(m.sharePaidCashExact) };
   }
 
-  const record = () => {
-    if (!enough || handed === null) return;
-    const ref = reference.trim();
-    onRecord({ method, share, amount: method === 'card' ? share : handed, ...(method === 'card' && ref ? { reference: ref } : {}) });
-  };
-
   return (
     <section className="flex flex-col gap-3" aria-label={tr(m.guestN, { n: index + 1 })} data-testid="split-share-entry">
-      <h3 className="text-lg font-semibold text-ink">{tr(m.shareDue, { n: index + 1, amount: money(share) })}</h3>
       <TenderEntry
         methods={['cash', 'card']}
-        method={method}
+        method={entry.method}
         onMethod={(next) => {
           if (next === 'delivery_app') return;
-          setMethod(next);
-          setText(next === 'card' ? amountText(share) : '');
-          setReference('');
+          onEntry({ method: next, text: next === 'card' ? amountText(share) : '', reference: '' });
         }}
-        text={method === 'card' ? amountText(share) : text}
-        onText={setText}
-        reference={reference}
-        onReference={setReference}
+        text={entry.method === 'card' ? amountText(share) : entry.text}
+        onText={(text) => onEntry({ ...entry, text })}
+        reference={entry.reference}
+        onReference={(reference) => onEntry({ ...entry, reference })}
         due={share}
-        fixedAmount={method === 'card'}
+        fixedAmount={entry.method === 'card'}
         message={message}
-        onSubmit={record}
+        onSubmit={onRecord}
         testId="share"
       />
-      <Button size="touch" variant="primary" icon={CircleCheck} block disabled={!enough} onClick={record} data-testid="split-share-record">
-        {tr(m.recordShare, { n: index + 1 })}
-      </Button>
     </section>
   );
 }

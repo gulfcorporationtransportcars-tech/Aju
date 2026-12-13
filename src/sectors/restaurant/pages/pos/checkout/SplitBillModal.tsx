@@ -31,7 +31,7 @@ import { m } from './messages';
 import { BILL_FORMS, GUEST_FORMS_GEN, NoShiftAlert, OrderHeading, ticketText } from './parts';
 import { usePaymentDone } from './PaymentDone';
 import { SplitByItems } from './SplitByItems';
-import { MAX_SPLIT_GUESTS, SplitEvenly } from './SplitEvenly';
+import { EMPTY_SHARE_ENTRY, MAX_SPLIT_GUESTS, shareEntryTender, SplitEvenly, type ShareEntryState } from './SplitEvenly';
 import type { CheckoutDialogProps } from './types';
 
 type SplitMode = 'items' | 'evenly';
@@ -53,7 +53,13 @@ export function SplitBillModal({ orderId, open, onClose, onShowOrder }: Checkout
   const [target, setTarget] = useState(0);
   const [guests, setGuests] = useState(() => Math.min(MAX_SPLIT_GUESTS, Math.max(2, live?.guests ?? 2)));
   const [collected, setCollected] = useState<(ShareTender | null)[]>(() => emptyShares(Math.min(MAX_SPLIT_GUESTS, Math.max(2, live?.guests ?? 2))));
-  const [active, setActive] = useState<number | null>(null);
+  const [active, setActiveGuest] = useState<number | null>(null);
+  const [entry, setEntry] = useState<ShareEntryState>(EMPTY_SHARE_ENTRY);
+  // Each guest starts from an empty cash entry.
+  const setActive = (index: number | null) => {
+    setActiveGuest(index);
+    setEntry(EMPTY_SHARE_ENTRY);
+  };
   const [refusal, setRefusal] = useState<SplitError | PayError | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
   // The bill as it was when the split went through: the dialog keeps showing it while it closes.
@@ -105,6 +111,9 @@ export function SplitBillModal({ orderId, open, onClose, onShowOrder }: Checkout
   const newBills = plan.filter((bill) => billUnits(bill) > 0).length;
   const canSplit = checkSplit(lines, plan) === 'ok' && order.discount?.kind !== 'amount';
   const canComplete = mayPay && hasShift && !!tenders && !stale && total > 0;
+  const activeShare = mode === 'evenly' && active !== null && mayPay ? shares[active] : undefined;
+  /** The tender keyed for the active guest (`null` while it does not cover the share), `undefined` when no guest is being paid. */
+  const activeTender = activeShare !== undefined ? shareEntryTender(entry, activeShare) : undefined;
 
   const changeGuests = (count: number) => {
     const next = Math.min(MAX_SPLIT_GUESTS, Math.max(2, count));
@@ -167,6 +176,10 @@ export function SplitBillModal({ orderId, open, onClose, onShowOrder }: Checkout
               <Button size="touch" variant="primary" icon={Split} disabled={!canSplit} onClick={splitNow} className="px-5" data-testid="split-confirm">
                 {tr(m.splitInto, { count: countLabel(Math.max(1, newBills) + 1, BILL_FORMS, lang) })}
               </Button>
+            ) : activeTender !== undefined && active !== null ? (
+              <Button size="touch" variant="primary" icon={CircleCheck} disabled={!activeTender} onClick={() => activeTender && collect(active, activeTender)} className="px-5" data-testid="split-share-record">
+                {tr(m.recordShare, { n: active + 1 })}
+              </Button>
             ) : (
               <Button size="touch" variant="primary" icon={CircleCheck} disabled={!canComplete} onClick={payShares} className="px-5" data-testid="split-complete">
                 <span className="flex items-baseline gap-2">
@@ -218,6 +231,8 @@ export function SplitBillModal({ orderId, open, onClose, onShowOrder }: Checkout
                 mayCollect={mayPay && hasShift && !stale}
                 mayPay={mayPay}
                 stale={stale}
+                entry={entry}
+                onEntry={setEntry}
               />
             </>
           )}
