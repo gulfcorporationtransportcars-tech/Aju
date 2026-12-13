@@ -42,7 +42,6 @@ import {
   vocab,
   type Sku,
   type SkuCategory,
-  type StockStatus,
 } from '@/sectors/construction/data';
 import { Qty, StockStatusBadge } from './components/bits';
 import { SkuFormModal } from './components/SkuFormModal';
@@ -50,8 +49,6 @@ import { StockAdjustModal } from './components/StockAdjustModal';
 import { usePermissions } from './hooks';
 import { csvAmount, csvQty, isSkuCategory, mainAltUnit, qtyText, skuSearchText } from './lib';
 import { m } from './messages';
-
-const STATUS_RANK: Record<StockStatus, number> = { out: 0, low: 1, ok: 2 };
 
 type FormTarget = { mode: 'add' } | { mode: 'edit'; sku: Sku };
 type AdjustTarget = { skuId?: string };
@@ -148,8 +145,8 @@ export default function CatalogPage() {
         cell: (sku) => (
           <span className="flex max-w-72 min-w-44 flex-col gap-0.5">
             <span className="font-medium text-ink">{L(sku)}</span>
-            <span className="text-[13px] text-ink-2" lang={otherLang} dir={otherLang === 'ar' ? 'rtl' : 'ltr'}>
-              {otherLang === 'ar' ? sku.name_ar : sku.name_en}
+            <span className="text-[13px] text-ink-2">
+              <bdi lang={otherLang}>{otherLang === 'ar' ? sku.name_ar : sku.name_en}</bdi>
             </span>
             {sku.active ? null : (
               <span>
@@ -209,17 +206,18 @@ export default function CatalogPage() {
         sortValue: (sku) => sku.stockQty,
       },
       {
-        key: 'min',
-        header: tr(m.colMinimum),
-        align: 'end',
-        cell: (sku) => <span className="num">{qtyText(sku.minStock)}</span>,
-        sortValue: (sku) => sku.minStock,
-      },
-      {
         key: 'status',
-        header: tr(m.colStockStatus),
-        cell: (sku) => <StockStatusBadge status={stockStatus(sku)} size="sm" />,
-        sortValue: (sku) => STATUS_RANK[stockStatus(sku)],
+        header: tr(m.colStatusMin),
+        cell: (sku) => (
+          <span className="flex flex-col items-start gap-1">
+            <StockStatusBadge status={stockStatus(sku)} size="sm" />
+            <span className="text-xs whitespace-nowrap text-ink-2">
+              {tr(m.minimumOf, { qty: ltr(qtyText(sku.minStock)) })}
+            </span>
+          </span>
+        ),
+        // Most depleted first: nothing on hand, then the lowest cover of the minimum.
+        sortValue: (sku) => (sku.stockQty <= 0 ? -1 : sku.minStock > 0 ? sku.stockQty / sku.minStock : Number.MAX_SAFE_INTEGER),
       },
     ];
     if (canSeeCost) {
@@ -232,26 +230,22 @@ export default function CatalogPage() {
         hideBelow: 'sm',
       });
     }
-    list.push(
-      {
-        key: 'retail',
-        header: tr(m.colRetail),
-        align: 'end',
-        cell: (sku) => <Money value={sku.retailPrice} plain />,
-        sortValue: (sku) => sku.retailPrice,
-      },
-      {
-        key: 'wholesale',
-        header: tr(m.colWholesale),
-        align: 'end',
-        cell: (sku) => <Money value={sku.wholesalePrice} plain />,
-        sortValue: (sku) => sku.wholesalePrice,
-      },
-    );
+    list.push({
+      key: 'prices',
+      header: tr(m.colPrices),
+      align: 'end',
+      cell: (sku) => (
+        <span className="flex flex-col ltr:items-end rtl:items-start">
+          <Money value={sku.retailPrice} plain className="font-medium" />
+          <Money value={sku.wholesalePrice} plain className="text-ink-2" />
+        </span>
+      ),
+      sortValue: (sku) => sku.retailPrice,
+    });
     if (canSeeCost) {
       list.push({
         key: 'value',
-        header: tr(m.colValue),
+        header: tr(vocab.stockValue),
         align: 'end',
         cell: (sku) => <Money value={skuStockValue(sku)} plain />,
         sortValue: (sku) => skuStockValue(sku),
@@ -372,7 +366,7 @@ export default function CatalogPage() {
           ) : null}
         </section>
 
-        <div role="group" aria-label={tr(m.filterCategory)} className="flex flex-wrap gap-2" data-testid="category-chips">
+        <div role="group" aria-label={tr(m.filterCategory)} className="flex flex-wrap items-center gap-2" data-testid="category-chips">
           <CategoryChip label={tr(m.allCategories)} count={inScope.length} selected={category === null} onSelect={() => setParams({ category: '' })} testId="chip-all" />
           {SKU_CATEGORIES.map((value) => (
             <CategoryChip
@@ -386,6 +380,7 @@ export default function CatalogPage() {
           ))}
         </div>
 
+        <p className="-mb-2 text-[13px] text-ink-2">{tr(canSeeCost ? m.amountsNoteCost : m.amountsNote)}</p>
         <DataTable
           caption={tr(m.catalogCaption)}
           columns={columns}

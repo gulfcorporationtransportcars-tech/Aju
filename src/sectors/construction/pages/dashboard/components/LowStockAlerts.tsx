@@ -4,16 +4,17 @@
  * comparison and, for the people who buy, to a purchase order pre-filled with the SKU.
  */
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowRight, CircleCheck, Scale, ShoppingCart } from 'lucide-react';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
-import { DataTable, EmptyState, LinkButton, Money, Panel, ProgressBar, type Column } from '@/core/ui';
+import { DataTable, EmptyState, LinkButton, Money, Panel, ProgressBar, cn, type Column } from '@/core/ui';
 import { unitLabels, vocab, type LowStockRow } from '@/sectors/construction/data';
 import type { ModulePermissions } from '../hooks';
 import { STOCK_LOOK, purchaseOrderQuery, qtyText } from '../lib';
 import { m } from '../messages';
-import { Qty, ScreenLink, StockStatusBadge } from './bits';
+import { Qty, ScreenLink, StockStatusBadge, TEXT_LINK } from './bits';
 
 export function LowStockAlerts({ rows, permissions, className }: { rows: readonly LowStockRow[]; permissions: ModulePermissions; className?: string }) {
   const { tr, L } = useI18n();
@@ -40,21 +41,16 @@ export function LowStockAlerts({ rows, permissions, className }: { rows: readonl
         key: 'onHand',
         header: tr(m.lowOnHand),
         cell: ({ sku, status }) => (
-          <span className="flex min-w-36 flex-col gap-1">
+          <span className="flex min-w-36 flex-col items-start gap-1">
             <span className="whitespace-nowrap">
               <Qty value={sku.stockQty} strong />{' '}
               <span className="text-ink-2">{tr(m.ofMinimum, { min: ltr(qtyText(sku.minStock)), unit: tr(unitLabels[sku.baseUnit]) })}</span>
             </span>
-            <ProgressBar value={sku.stockQty} max={sku.minStock} tone={STOCK_LOOK[status].tone} size="sm" />
+            <ProgressBar value={sku.stockQty} max={sku.minStock} tone={STOCK_LOOK[status].tone} size="sm" className="w-full" />
+            {status === 'out' ? <StockStatusBadge status={status} size="sm" /> : null}
           </span>
         ),
         sortValue: ({ sku }) => (sku.minStock ? sku.stockQty / sku.minStock : 0),
-      },
-      {
-        key: 'status',
-        header: tr(m.colStockStatus),
-        cell: ({ status }) => <StockStatusBadge status={status} size="sm" />,
-        hideBelow: 'lg',
       },
       {
         key: 'suggested',
@@ -70,7 +66,7 @@ export function LowStockAlerts({ rows, permissions, className }: { rows: readonl
           onOrderQty <= 0 && awaitingApprovalQty <= 0 ? (
             <span className="text-ink-2">{tr(m.notOnOrder)}</span>
           ) : (
-            <span className="flex flex-col text-[13px]">
+            <span className="flex flex-col text-[13px] whitespace-nowrap">
               {onOrderQty > 0 ? <span className="text-ink">{tr(m.onOrderApproved, { qty: ltr(qtyText(onOrderQty)) })}</span> : null}
               {awaitingApprovalQty > 0 ? <span className="text-ink-2">{tr(m.onOrderAwaiting, { qty: ltr(qtyText(awaitingApprovalQty)) })}</span> : null}
             </span>
@@ -82,45 +78,50 @@ export function LowStockAlerts({ rows, permissions, className }: { rows: readonl
       list.push({
         key: 'bestPrice',
         header: tr(m.bestSupplierPrice),
-        cell: ({ sku, bestOffer }) =>
-          bestOffer ? (
-            <span className="flex min-w-36 flex-col">
-              <span className="whitespace-nowrap">
-                <Money value={bestOffer.unitCost} /> <span className="text-[13px] text-ink-2">{tr(m.perUnit, { unit: tr(unitLabels[sku.baseUnit]) })}</span>
-              </span>
-              <span className="text-[13px] text-ink-2">{L(bestOffer.supplier)}</span>
-            </span>
-          ) : (
-            <span className="text-ink-2">{tr(m.noSupplierPrice)}</span>
-          ),
+        cell: ({ sku, bestOffer }) => (
+          <span className="flex min-w-36 flex-col items-start">
+            {bestOffer ? (
+              <>
+                <span className="whitespace-nowrap">
+                  <Money value={bestOffer.unitCost} /> <span className="text-[13px] text-ink-2">{tr(m.perUnit, { unit: tr(unitLabels[sku.baseUnit]) })}</span>
+                </span>
+                <span className="text-[13px] text-ink-2">{L(bestOffer.supplier)}</span>
+              </>
+            ) : (
+              <span className="text-ink-2">{tr(m.noSupplierPrice)}</span>
+            )}
+            {canCompare ? (
+              <Link
+                to={path(`price-comparison?sku=${sku.id}`)}
+                className={cn(TEXT_LINK, 'inline-flex items-center gap-1 text-[13px] font-normal')}
+                aria-label={tr(m.comparePricesFor, { code: sku.code })}
+                data-testid={`compare-${sku.code}`}
+              >
+                <Scale className="size-3.5 shrink-0" aria-hidden="true" />
+                {tr(m.comparePrices)}
+              </Link>
+            ) : null}
+          </span>
+        ),
         sortValue: (row) => row.bestOffer?.unitCost,
       });
     }
-    if (canCompare || canPurchase) {
+    if (canPurchase) {
       list.push({
         key: 'actions',
         header: tr(common.actions),
         align: 'end',
         cell: ({ sku, suggestedOrderQty, bestOffer }) => (
-          <span className="flex flex-nowrap justify-end gap-1.5">
-            {canCompare ? (
-              <LinkButton to={path(`price-comparison?sku=${sku.id}`)} size="sm" icon={Scale} aria-label={tr(m.comparePricesFor, { code: sku.code })}>
-                {tr(m.comparePrices)}
-              </LinkButton>
-            ) : null}
-            {canPurchase ? (
-              <LinkButton
-                to={path(`purchase-orders?${purchaseOrderQuery(sku.id, suggestedOrderQty, bestOffer?.supplier.id)}`)}
-                size="sm"
-                variant="outline"
-                icon={ShoppingCart}
-                aria-label={tr(m.raisePoFor, { code: sku.code })}
-                testId={`raise-po-${sku.code}`}
-              >
-                {tr(m.raisePo)}
-              </LinkButton>
-            ) : null}
-          </span>
+          <LinkButton
+            to={path(`purchase-orders?${purchaseOrderQuery(sku.id, suggestedOrderQty, bestOffer?.supplier.id)}`)}
+            size="sm"
+            variant="outline"
+            icon={ShoppingCart}
+            aria-label={tr(m.raisePoFor, { code: sku.code })}
+            testId={`raise-po-${sku.code}`}
+          >
+            {tr(m.raisePo)}
+          </LinkButton>
         ),
       });
     }

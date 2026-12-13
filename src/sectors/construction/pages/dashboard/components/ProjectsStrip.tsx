@@ -2,19 +2,28 @@
  * Every active project in one row each: who it is for and where, how far it is, what it has cost against
  * its budget, when it is due and what has been certified and collected. The row opens the project file.
  */
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, HardHat, MapPin } from 'lucide-react';
 import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, EmptyState, LinkButton, Money, Panel, ProgressBar } from '@/core/ui';
-import { budgetAlertLabels, projectTypeLabels, vocab, type ProjectSummary } from '@/sectors/construction/data';
+import { projectTypeLabels, vocab, type BudgetAlert, type ProjectSummary } from '@/sectors/construction/data';
 import { costTone, daysText, handoverLook } from '../lib';
 import { m } from '../messages';
 import { TEXT_LINK } from './bits';
 
-export function ProjectsStrip({ projects, className }: { projects: readonly ProjectSummary[]; className?: string }) {
+export interface ProjectsStripProps {
+  projects: readonly ProjectSummary[];
+  /** The data layer's budget alerts — tells each row whether one of its alerts is an overrun. */
+  alerts: readonly BudgetAlert[];
+  className?: string;
+}
+
+export function ProjectsStrip({ projects, alerts, className }: ProjectsStripProps) {
   const { tr } = useI18n();
   const { path } = useWorkspace();
+  const overrun = useMemo(() => new Set(alerts.filter((alert) => alert.kind === 'over_budget').map((alert) => alert.project.id)), [alerts]);
   return (
     <Panel
       title={tr(m.projectsTitle)}
@@ -41,7 +50,7 @@ export function ProjectsStrip({ projects, className }: { projects: readonly Proj
       ) : (
         <ul className="divide-y divide-line" data-testid="projects-strip">
           {projects.map((summary) => (
-            <ProjectRow key={summary.project.id} summary={summary} />
+            <ProjectRow key={summary.project.id} summary={summary} overrun={overrun.has(summary.project.id)} />
           ))}
         </ul>
       )}
@@ -49,13 +58,11 @@ export function ProjectsStrip({ projects, className }: { projects: readonly Proj
   );
 }
 
-function ProjectRow({ summary }: { summary: ProjectSummary }) {
+function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: boolean }) {
   const { tr, L, lang, pct, money, amount } = useI18n();
   const { path } = useWorkspace();
   const { project } = summary;
   const handover = handoverLook(summary.daysToHandover);
-  const overBudget = summary.actual.total > summary.budget.total;
-  const alertKind = summary.alertCount > 0 ? (overBudget ? 'over_budget' : 'ahead_of_progress') : null;
   const file = path(`projects/${project.id}`);
 
   return (
@@ -94,13 +101,10 @@ function ProjectRow({ summary }: { summary: ProjectSummary }) {
           />
           <p className="mt-1 text-[13px] text-ink-2">{tr(m.budgetUsedOf, { actual: money(summary.actual.total), budget: money(summary.budget.total) })}</p>
         </div>
-        {alertKind ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Badge tone={alertKind === 'over_budget' ? 'bad' : 'warn'}>{tr(budgetAlertLabels[alertKind])}</Badge>
-            <Link to={`${file}?tab=budget&alerts=1`} className={cn(TEXT_LINK, 'text-[13px] font-normal')}>
-              {tr(m.projectAlerts, { n: summary.alertCount })}
-            </Link>
-          </div>
+        {summary.alertCount > 0 ? (
+          <Link to={`${file}?tab=budget&alerts=1`} className="inline-flex w-fit rounded-md" data-testid="project-alerts">
+            <Badge tone={overrun ? 'bad' : 'warn'}>{tr(m.projectAlerts, { n: summary.alertCount })}</Badge>
+          </Link>
         ) : null}
       </div>
 

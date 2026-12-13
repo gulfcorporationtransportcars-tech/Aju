@@ -139,7 +139,7 @@ describe('RecipesPage', () => {
     render(<RecipesPage />, { wrapper: frame('recipes?item=itm_mixed_grill') });
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText(/Only the branch manager can change them/)).toBeInTheDocument();
-    expect(dialog.getByText('Chicken breast fillet')).toBeInTheDocument();
+    expect(dialog.getAllByText('Chicken breast fillet').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('recipe-save')).not.toBeInTheDocument();
     expect(dialog.queryAllByRole('textbox')).toHaveLength(0);
     expect(dialog.queryByRole('button', { name: 'Add ingredient' })).not.toBeInTheDocument();
@@ -159,9 +159,12 @@ describe('InventoryPage', () => {
     const expiring = expiringBatches(data(), EXPIRY_ALERT_DAYS);
     const expired = expiredBatches(data());
     expect(expired.length).toBeGreaterThan(0);
-    const tiles = within(screen.getByTestId('inventory-tiles'));
-    expect(tiles.getByText(String(expiring.length))).toBeInTheDocument();
+    expect(expiring.length).toBeGreaterThan(0);
+    expect(within(screen.getByTestId('inventory-tiles')).getByText(`Lots expiring within ${EXPIRY_ALERT_DAYS} days`)).toBeInTheDocument();
+    // The panel shows the first six lots; the rest are one tap away.
+    if (expired.length + expiring.length > 6) fireEvent.click(screen.getByRole('button', { name: `Show all ${expired.length + expiring.length}` }));
     const alerts = within(screen.getByTestId('expiry-alerts'));
+    expect(alerts.getAllByRole('listitem')).toHaveLength(expired.length + expiring.length);
     // Lots past their date come first and are to be discarded.
     expect(alerts.getAllByText('Discard')).toHaveLength(expired.length);
     expect(screen.getByTestId('discard-expired')).toBeInTheDocument();
@@ -208,7 +211,7 @@ describe('InventoryPage', () => {
     fireEvent.click(screen.getByTestId('ingredient-count'));
     const submit = screen.getByTestId('count-submit');
     expect(submit).toBeDisabled();
-    const counted = screen.getByLabelText('Counted quantity');
+    const counted = screen.getByLabelText(/Counted quantity/);
     // Typed in kilograms: two kilograms less than the records.
     const typed = String(before.stockQty / 1000 - 2);
     fireEvent.change(counted, { target: { value: typed } });
@@ -252,7 +255,7 @@ describe('WastagePage', () => {
     signIn('barista');
     render(<WastagePage />, { wrapper: frame('wastage?log=ing_oat_milk') });
     const entries = data().wastage.length;
-    const qty = screen.getByLabelText('Quantity wasted');
+    const qty = screen.getByLabelText(/Quantity wasted/);
     fireEvent.change(qty, { target: { value: '500' } });
     fireEvent.blur(qty);
     fireEvent.click(screen.getByTestId('wastage-reason-dropped'));

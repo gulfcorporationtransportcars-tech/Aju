@@ -75,7 +75,7 @@ export default function DashboardPage() {
   const showProjects = opens('projects');
   const showSales = opens('sales');
 
-  const projects = showProjects ? <ProjectsStrip projects={dashboard.activeProjects} /> : null;
+  const projects = showProjects ? <ProjectsStrip projects={dashboard.activeProjects} alerts={alerts} /> : null;
   const budget = showProjects ? <BudgetAlerts alerts={alerts} className={pnl ? 'xl:col-span-7' : 'xl:col-span-12'} /> : null;
   const trading =
     showSales || canSeeCost ? (
