@@ -43,7 +43,7 @@ import {
 import { Delta } from './components/Delta';
 import { PeriodControls } from './components/PeriodControls';
 import { WORKSPACE_CHART_COLOR } from '@/group/shared/chartColors';
-import { formatRatePct } from '@/group/shared/format';
+import { commaJoin, formatRatePct } from '@/group/shared/format';
 import { SectorChip } from '@/group/shared/SectorChip';
 import { ledgerQuery, withQuery } from './lib/links';
 import { comparisonLabel, fiscalYearShort, periodLabel } from './lib/period';
@@ -527,7 +527,7 @@ export default function OverviewPage() {
               <h2 id="overview-expenses" className="text-base font-semibold text-ink">
                 {tr(fm.expenseStructure)}
               </h2>
-              <p className="mt-0.5 text-[13px] text-ink-2">{`${tr(fm.expenseStructureHint)}, ${periodText}`}</p>
+              <p className="mt-0.5 text-[13px] text-ink-2">{commaJoin(lang, tr(fm.expenseStructureHint), periodText)}</p>
             </div>
             <Select
               className="no-print w-full sm:w-64"
@@ -586,7 +586,7 @@ export default function OverviewPage() {
                   {
                     label: tr(fm.vatRate),
                     value: vat.vatEnabled ? (
-                      <Badge tone="good">{`${tr(fm.vatEnabled)}, ${formatRatePct(vat.ratePct)}`}</Badge>
+                      <Badge tone="good">{commaJoin(lang, tr(fm.vatEnabled), formatRatePct(vat.ratePct))}</Badge>
                     ) : (
                       <Badge tone="warn">{tr(fm.vatDisabled)}</Badge>
                     ),

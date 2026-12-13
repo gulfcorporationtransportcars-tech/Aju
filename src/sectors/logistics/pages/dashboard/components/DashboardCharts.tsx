@@ -32,12 +32,13 @@ export function FuelRevenueChart({ entries, today }: { entries: readonly LedgerE
   );
   const data = useMemo<ChartDatum[]>(
     () =>
-      year.months.map((row) => ({
-        key: row.month,
-        label: month(row.month, 'narrow'),
+      year.months.map((row): ChartDatum => {
         // A month that has not started carries no value at all (not a zero bar).
-        values: row.revenue === null || row.fuel === null ? {} : { revenue: row.revenue, fuel: row.fuel },
-      })),
+        const values: Record<string, number> = {};
+        if (row.revenue !== null) values.revenue = row.revenue;
+        if (row.fuel !== null) values.fuel = row.fuel;
+        return { key: row.month, label: month(row.month, 'narrow'), values };
+      }),
     [year, month],
   );
   const table = useMemo<ChartTable>(

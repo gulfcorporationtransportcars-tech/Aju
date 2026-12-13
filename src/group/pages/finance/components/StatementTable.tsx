@@ -11,6 +11,7 @@ import { rowChange } from '../lib/statement';
 import { fm } from '../messages';
 import { AmountLink } from './AmountLink';
 import { Delta } from './Delta';
+import { commaJoin } from '@/group/shared/format';
 import { SectorChip } from '@/group/shared/SectorChip';
 
 export interface StatementTableProps {
@@ -37,7 +38,7 @@ const ROW_SURFACE: Record<StatementRow['type'], string> = {
 const dash = <span className="text-ink-3">—</span>;
 
 export function StatementTable({ statement, caption, hasComparison, hrefFor }: StatementTableProps) {
-  const { tr, pct } = useI18n();
+  const { tr, lang, pct } = useI18n();
   const { layout, rows } = statement;
   const compared = Boolean(layout.previous);
   const span = layout.columns.length + 1 + (compared ? 3 : 0);
@@ -47,7 +48,7 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
     if (row.type === 'margin') return <span className="num">{pct(value)}</span>;
     if (row.type === 'category' && value === 0) return dash;
     const strong = emphasised || row.type !== 'category';
-    return <AmountLink value={value as Baisa} to={hrefFor(row, column)} strong={strong} label={`${tr(row.label)}, ${tr(column.label)}`} />;
+    return <AmountLink value={value as Baisa} to={hrefFor(row, column)} strong={strong} label={commaJoin(lang, tr(row.label), tr(column.label))} />;
   };
 
   return (

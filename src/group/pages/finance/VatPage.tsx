@@ -44,7 +44,7 @@ import { isSectorId, type KindFilter } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
 import { fiscalYearLabel, fiscalYearShort, type DateRange } from './lib/period';
 import { quarterStatus, rateWhenPosted, VAT_RETURN_DUE_DAYS, VAT_SCOPES, vatYear, type QuarterStatus, type VatFigures, type VatScope } from './lib/vat';
-import { formatRatePct } from '@/group/shared/format';
+import { commaJoin, formatRatePct } from '@/group/shared/format';
 import { vatRateChanges } from '@/group/shared/vatHistory';
 import { useQueryUpdate } from '@/group/shared/query';
 import { usePeriod } from './lib/usePeriod';
@@ -369,8 +369,8 @@ export default function VatPage() {
         />
       </Panel>
 
-      <section aria-label={`${fyShort}, ${scopeName}`} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label={tr(fm.taxableSales)} value={<Money value={total.taxableSales} />} hint={`${fyShort}, ${scopeName}`} />
+      <section aria-label={commaJoin(lang, fyShort, scopeName)} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label={tr(fm.taxableSales)} value={<Money value={total.taxableSales} />} hint={commaJoin(lang, fyShort, scopeName)} />
         <StatTile label={tr(fm.outputVat)} value={<Money value={total.outputVat} />} hint={tr(fm.onTaxableSales)} />
         <StatTile
           label={tr(fm.inputVat)}
@@ -397,7 +397,7 @@ export default function VatPage() {
       >
         <div className="scrollbar-thin relative overflow-x-auto">
           <table className="w-full border-separate border-spacing-0 text-sm">
-            <caption className="sr-only">{`${tr(fm.byQuarter, { fy: fyShort })}, ${scopeName}`}</caption>
+            <caption className="sr-only">{commaJoin(lang, tr(fm.byQuarter, { fy: fyShort }), scopeName)}</caption>
             <thead>
               <tr>
                 <th scope="col" className={cn(HEAD, 'text-start')}>
@@ -503,7 +503,7 @@ export default function VatPage() {
               value={sectorPeriod}
               onChange={(value) => setSectorPeriod(value as SectorPeriod)}
               options={[
-                { value: 'fy', label: `${tr(fm.wholeYear)}, ${fyShort}` },
+                { value: 'fy', label: commaJoin(lang, tr(fm.wholeYear), fyShort) },
                 ...year.quarters.map((row) => ({ value: String(row.quarter.index), label: tr(fm.quarterLong, { n: row.quarter.index }) })),
               ]}
             />
@@ -554,7 +554,7 @@ export default function VatPage() {
         </div>
       </div>
 
-      <PrintPreview open={printing} onClose={() => setPrinting(false)} title={`${tr(fm.vatTitle)}, ${fyShort}`} fileName={`VAT-summary-FY${fy}`}>
+      <PrintPreview open={printing} onClose={() => setPrinting(false)} title={commaJoin(lang, tr(fm.vatTitle), fyShort)} fileName={`VAT-summary-FY${fy}`}>
         <VatSummaryDoc
           year={year}
           scope={scope}

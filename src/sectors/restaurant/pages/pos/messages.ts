@@ -2,8 +2,6 @@
 import { defineMessages } from '@/core/i18n';
 
 export const m = defineMessages({
-  pageTitle: { en: 'Point of sale', ar: 'نقطة البيع' },
-
   /* Regions and steps */
   steps: { en: 'Point-of-sale steps', ar: 'خطوات نقطة البيع' },
   stepOrder: { en: 'Order', ar: 'الطلب' },
@@ -21,8 +19,8 @@ export const m = defineMessages({
   /* Shift chip */
   shiftOpenSince: { en: 'Shift open since {time}', ar: 'الوردية مفتوحة منذ {time}' },
   noOpenShift: { en: 'No open shift', ar: 'لا توجد وردية مفتوحة' },
-  noShiftHint: { en: 'Orders can be sent. Open a shift to take payment.', ar: 'يمكن إرسال الطلبات. افتح الوردية لتحصيل المبالغ.' },
-  noShiftAskCashier: { en: 'Orders can be sent. Ask the cashier to open a shift.', ar: 'يمكن إرسال الطلبات. اطلب من أمين الصندوق فتح الوردية.' },
+  noShiftHint: { en: 'Open a shift to take payment', ar: 'افتح الوردية لتحصيل المبالغ' },
+  noShiftAskCashier: { en: 'Ask the cashier to open a shift', ar: 'اطلب من أمين الصندوق فتحها' },
   goToShift: { en: 'Open the shift and cash drawer screen', ar: 'فتح شاشة الوردية ودرج النقد' },
 
   /* Open orders drawer */
@@ -31,7 +29,6 @@ export const m = defineMessages({
   noOpenOrders: { en: 'No open orders', ar: 'لا توجد طلبات مفتوحة' },
   noOpenOrdersHint: { en: 'Orders you hold or send to the kitchen wait here until they are paid.', ar: 'الطلبات المعلّقة أو المرسلة للمطبخ تنتظر هنا إلى أن تُدفع.' },
   onScreen: { en: 'On screen', ar: 'على الشاشة' },
-  openedAt: { en: 'Opened {time}', ar: 'فُتح {time}' },
   waitingFor: { en: 'Waiting', ar: 'مدة الانتظار' },
 
   /* Floor */
@@ -46,10 +43,8 @@ export const m = defineMessages({
   tableAriaBusy: { en: 'Table {label}, {status}, {guests}, {total}', ar: 'الطاولة {label}، {status}، {guests}، {total}' },
   unsentCount: { en: '{n} not sent', ar: '{n} لم يُرسل' },
   readyCount: { en: '{n} ready', ar: '{n} جاهز' },
-  bills: { en: '{n} bills', ar: '{n} فواتير' },
   noTables: { en: 'This branch has no tables yet', ar: 'لا توجد طاولات في هذا الفرع بعد' },
   noTablesHint: { en: 'The manager draws the floor plan under Branches.', ar: 'يرسم المدير مخطط الصالة من شاشة الفروع.' },
-  entrance: { en: 'Entrance', ar: 'المدخل' },
 
   /* Guests prompt */
   seatGuests: { en: 'Seat guests at table {label}', ar: 'استقبال الضيوف على الطاولة {label}' },
@@ -73,15 +68,11 @@ export const m = defineMessages({
   queueEmptyHintDelivery: { en: 'Choose the delivery channel, then add the items.', ar: 'اختر قناة التوصيل ثم أضف الأصناف.' },
   walkIn: { en: 'Walk-in customer', ar: 'زبون مباشر' },
   carUnknown: { en: 'Car not described', ar: 'السيارة غير موصوفة' },
-  ticket: { en: 'Ticket {n}', ar: 'تذكرة {n}' },
   allServed: { en: 'All served', ar: 'قُدِّم الكل' },
   inKitchen: { en: '{n} in the kitchen', ar: '{n} قيد التحضير' },
   nothingYet: { en: 'No items yet', ar: 'لا أصناف بعد' },
 
   /* Order details */
-  takeawayDetails: { en: 'Takeaway order details', ar: 'بيانات طلب السفري' },
-  driveUpDetails: { en: 'Drive-up order details', ar: 'بيانات طلب السيارة' },
-  deliveryDetails: { en: 'Delivery order details', ar: 'بيانات طلب التوصيل' },
   dineInDetails: { en: 'Table order details', ar: 'بيانات طلب الطاولة' },
   editDetails: { en: 'Edit order details', ar: 'تعديل بيانات الطلب' },
   customerName: { en: 'Customer name', ar: 'اسم الزبون' },
@@ -100,11 +91,9 @@ export const m = defineMessages({
   commissionPct: { en: '{pct}% commission', ar: 'عمولة {pct}%' },
   noCommission: { en: 'No commission', ar: 'بدون عمولة' },
   detailsSaved: { en: 'Order details saved', ar: 'حُفظت بيانات الطلب' },
-  orderStarted: { en: 'Order started', ar: 'بدأ الطلب' },
 
   /* Menu */
   categories: { en: 'Menu categories', ar: 'فئات القائمة' },
-  allCategories: { en: 'All', ar: 'الكل' },
   searchMenu: { en: 'Search the menu', ar: 'ابحث في القائمة' },
   searchResults: { en: 'Results for “{query}”', ar: 'نتائج البحث عن «{query}»' },
   noItemsFound: { en: 'No item matches “{query}”', ar: 'لا يوجد صنف يطابق «{query}»' },
@@ -114,7 +103,6 @@ export const m = defineMessages({
   menuEmptyHint: { en: 'The manager adds categories and items under Menu.', ar: 'يضيف المدير الفئات والأصناف من شاشة قائمة الطعام.' },
   fromPrice: { en: 'From {price}', ar: 'من {price}' },
   fromLabel: { en: 'From', ar: 'من' },
-  hasOptions: { en: 'Has sizes or options', ar: 'له أحجام أو خيارات' },
   inOrder: { en: '{n} on this order, not sent yet', ar: '{n} في هذا الطلب ولم يُرسل بعد' },
   itemAria: { en: '{name}, {price}', ar: '{name}، {price}' },
   itemAriaSoldOut: { en: '{name}, sold out', ar: '{name}، غير متوفر' },
@@ -136,7 +124,6 @@ export const m = defineMessages({
   chooseAtLeast: { en: 'Choose at least {n}', ar: 'اختر {n} على الأقل' },
   chosenOf: { en: '{n} of {max} chosen', ar: 'اختير {n} من {max}' },
   groupMissing: { en: 'Choose {group} to continue.', ar: 'اختر {group} للمتابعة.' },
-  free: { en: 'Free', ar: 'مجاناً' },
   quantity: { en: 'Quantity', ar: 'الكمية' },
   kitchenNoteHint: { en: 'Shown on the kitchen ticket.', ar: 'تظهر على تذكرة المطبخ.' },
   kitchenNotePlaceholder: { en: 'Anything the kitchen should know', ar: 'أي تعليمات يحتاجها المطبخ' },
@@ -165,7 +152,6 @@ export const m = defineMessages({
   noOrderDelivery: { en: 'Start a delivery order with its channel, then add the items.', ar: 'ابدأ طلب التوصيل بتحديد القناة ثم أضف الأصناف.' },
   chooseTable: { en: 'Choose a table', ar: 'اختيار طاولة' },
   tableLabel: { en: 'Table {label}', ar: 'الطاولة {label}' },
-  takeawayOrder: { en: 'Takeaway', ar: 'سفري' },
   ticketShort: { en: 'Ticket', ar: 'التذكرة' },
   openedTimer: { en: 'Open for', ar: 'مدة الطلب' },
   billOf: { en: 'Bill {n}', ar: 'فاتورة {n}' },
@@ -176,19 +162,14 @@ export const m = defineMessages({
   emptyOrder: { en: 'This order has no items yet', ar: 'لا توجد أصناف في هذا الطلب بعد' },
   emptyOrderHint: { en: 'Add items from the menu.', ar: 'أضف الأصناف من القائمة.' },
   lineQty: { en: 'Quantity of {name}', ar: 'كمية {name}' },
-  editLine: { en: 'Edit', ar: 'تعديل' },
   editLineOf: { en: 'Edit {name}', ar: 'تعديل {name}' },
   removeLineOf: { en: 'Remove {name}', ar: 'إزالة {name}' },
-  lineRemoved: { en: '{name} removed', ar: 'أُزيل {name}' },
   showControls: { en: '{name}, {qty}, {amount}. Tap to change.', ar: '{name}، {qty}، {amount}. المس للتعديل.' },
   voidLine: { en: 'Void', ar: 'إلغاء' },
   voidLineOf: { en: 'Void {name}', ar: 'إلغاء {name}' },
-  voidedBy: { en: 'Voided: {reason}', ar: 'أُلغي: {reason}' },
-  each: { en: '{price} each', ar: '{price} للواحد' },
   subtotal: { en: 'Subtotal', ar: 'المجموع' },
   subtotalNet: { en: 'Subtotal excl. VAT', ar: 'المجموع قبل الضريبة' },
   discountPct: { en: 'Discount {pct}%', ar: 'خصم {pct}%' },
-  vatIncluded: { en: 'VAT {rate}% included', ar: 'الضريبة {rate}% مشمولة' },
   vatAdded: { en: 'VAT {rate}%', ar: 'الضريبة {rate}%' },
   total: { en: 'Total', ar: 'الإجمالي' },
   sendToKitchen: { en: 'Send to kitchen', ar: 'إرسال للمطبخ' },
@@ -216,7 +197,6 @@ export const m = defineMessages({
   keepOrder: { en: 'Keep order', ar: 'إبقاء الطلب' },
   orderDiscarded: { en: 'Order discarded', ar: 'أُلغي الطلب' },
   orderClosedElsewhere: { en: 'Order {ticket} was closed on another screen', ar: 'أُغلق الطلب {ticket} من شاشة أخرى' },
-  recalled: { en: 'Order {ticket} is back on screen', ar: 'عاد الطلب {ticket} إلى الشاشة' },
 
   /* Checkout placeholders */
   beingConnected: { en: 'This step is being connected', ar: 'يجري ربط هذه الخطوة' },

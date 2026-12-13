@@ -72,6 +72,7 @@ const t = defineMessages({
   search: { en: 'Search by bill, invoice, GRN or PO no.', ar: 'ابحث برقم الفاتورة أو الإشعار أو الأمر' },
   refs: { en: 'GRN and PO', ar: 'الإشعار وأمر الشراء' },
   billDate: { en: 'Bill date', ar: 'تاريخ الفاتورة' },
+  netAndVat: { en: 'Net and VAT (OMR)', ar: 'الصافي والضريبة (ر.ع.)' },
   billsEmptyTitle: { en: 'No bills yet', ar: 'لا توجد فواتير بعد' },
   billsEmptyBody: { en: 'A supplier bill is raised each time goods are received.', ar: 'تُسجَّل فاتورة مورّد عند كل استلام بضاعة.' },
   openEmptyTitle: { en: 'Every bill is settled', ar: 'جميع الفواتير مسددة' },
@@ -177,7 +178,7 @@ export default function PayablesPage() {
     {
       key: 'supplier',
       header: tr(common.supplier),
-      cell: (bill) => <SupplierName supplier={suppliers.get(bill.supplierId)} link={false} className="block min-w-40" />,
+      cell: (bill) => <SupplierName supplier={suppliers.get(bill.supplierId)} link={false} className="block min-w-36" />,
       sortValue: (bill) => L(suppliers.get(bill.supplierId)),
     },
     {
@@ -196,29 +197,27 @@ export default function PayablesPage() {
       hideBelow: 'lg',
     },
     {
-      key: 'date',
-      header: tr(t.billDate),
-      cell: (bill) => <span className="tabular whitespace-nowrap">{date(bill.date)}</span>,
-      sortValue: (bill) => bill.date,
-      hideBelow: 'xl',
-    },
-    {
       key: 'net',
-      header: tr(m.netOmr),
+      header: tr(t.netAndVat),
       align: 'end',
-      cell: (bill) => <Money value={bill.net} plain />,
+      cell: (bill) => (
+        <div>
+          <Money value={bill.net} plain />
+          <p className="text-[13px] text-ink-2">
+            <Money value={bill.vat} plain />
+          </p>
+        </div>
+      ),
       sortValue: (bill) => bill.net,
-      footer: <Money value={sum((bill) => bill.net)} plain />,
-      hideBelow: 'xl',
-    },
-    {
-      key: 'vat',
-      header: tr(m.vatOmr),
-      align: 'end',
-      cell: (bill) => <Money value={bill.vat} plain />,
-      sortValue: (bill) => bill.vat,
-      footer: <Money value={sum((bill) => bill.vat)} plain />,
-      hideBelow: 'xl',
+      footer: (
+        <div>
+          <Money value={sum((bill) => bill.net)} plain />
+          <p className="text-[13px] font-normal text-ink-2">
+            <Money value={sum((bill) => bill.vat)} plain />
+          </p>
+        </div>
+      ),
+      hideBelow: 'lg',
     },
     {
       key: 'total',
@@ -249,12 +248,15 @@ export default function PayablesPage() {
     {
       key: 'due',
       header: tr(common.dueDate),
-      cell: (bill) => (
-        <div className="flex flex-col items-start gap-1">
-          <span className="tabular whitespace-nowrap">{date(bill.dueDate)}</span>
-          {billBalance(bill) > 0 ? <LateBadge days={daysBetween(bill.dueDate, today)} /> : null}
-        </div>
-      ),
+      cell: (bill) => {
+        const lateDays = billBalance(bill) > 0 ? daysBetween(bill.dueDate, today) : 0;
+        return (
+          <div>
+            <p className="tabular whitespace-nowrap">{date(bill.dueDate)}</p>
+            {lateDays > 0 ? <p className="text-xs font-medium whitespace-nowrap text-bad">{tr(m.late, { days: dayCount(lateDays) })}</p> : null}
+          </div>
+        );
+      },
       sortValue: (bill) => bill.dueDate,
     },
     {

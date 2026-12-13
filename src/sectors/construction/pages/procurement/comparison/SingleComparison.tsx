@@ -55,7 +55,6 @@ const t = defineMessages({
   lowStock: { en: 'Below minimum stock', ar: 'أصناف دون الحد الأدنى' },
   lowStockHint: { en: 'Pick one to see who can restock it', ar: 'اختر صنفاً لمعرفة من يستطيع توريده' },
   lowStockNone: { en: 'Every SKU is at or above its minimum stock.', ar: 'جميع الأصناف عند الحد الأدنى أو أعلى.' },
-  ofMin: { en: '{qty} of {min}', ar: '{qty} من {min}' },
   onOrder: { en: 'On order {qty}', ar: 'قيد التوريد {qty}' },
   awaiting: { en: 'Awaiting approval {qty}', ar: 'بانتظار الاعتماد {qty}' },
   noOrder: { en: 'Nothing on order', ar: 'لا يوجد أمر شراء' },
@@ -330,7 +329,7 @@ export function SingleComparison() {
                       <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
                         <span className="num">{row.sku.code}</span>
                         <span className={row.status === 'out' ? 'font-medium text-bad' : 'font-medium text-warn'}>
-                          <span className="num">{tr(t.ofMin, { qty: qtyText(row.sku.stockQty), min: qtyText(row.sku.minStock) })}</span>
+                          {tr(vocab.onHand)} <span className="num">{`${qtyText(row.sku.stockQty)} / ${qtyText(row.sku.minStock)}`}</span>
                         </span>
                       </span>
                       <span className="text-xs text-ink-2">

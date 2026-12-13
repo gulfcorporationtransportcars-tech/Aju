@@ -112,14 +112,14 @@ export default function SuppliersPage() {
       header: tr(t.categories),
       cell: (row) => (
         <div className="flex max-w-56 flex-wrap gap-1">
-          {row.supplier.categories.slice(0, 3).map((category) => (
+          {row.supplier.categories.slice(0, 2).map((category) => (
             <Badge key={category} size="sm">
               {tr(skuCategoryLabels[category])}
             </Badge>
           ))}
-          {row.supplier.categories.length > 3 ? (
-            <Badge size="sm" title={row.supplier.categories.slice(3).map((category) => tr(skuCategoryLabels[category])).join('، ')}>
-              <span className="num">{tr(t.moreCategories, { n: row.supplier.categories.length - 3 })}</span>
+          {row.supplier.categories.length > 2 ? (
+            <Badge size="sm" title={row.supplier.categories.slice(2).map((category) => tr(skuCategoryLabels[category])).join('، ')}>
+              <span className="num">{tr(t.moreCategories, { n: row.supplier.categories.length - 2 })}</span>
             </Badge>
           ) : null}
           {row.supplier.categories.length === 0 ? <span className="text-ink-3">—</span> : null}
@@ -158,9 +158,7 @@ export default function SuppliersPage() {
         <div>
           {row.payable > 0 ? <Money value={row.payable} plain strong /> : <span className="text-ink-3">—</span>}
           {row.overdue > 0 ? (
-            <p className="text-xs font-medium text-bad">
-              {tr(t.overdueHint, { value: money(row.overdue) })}
-            </p>
+            <p className="text-xs font-medium whitespace-nowrap text-bad">{tr(t.overdueHint, { value: money(row.overdue) })}</p>
           ) : null}
         </div>
       ),

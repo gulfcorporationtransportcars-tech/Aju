@@ -26,6 +26,7 @@ import { ledgerQuery, withQuery } from './lib/links';
 import { comparisonLabel, monthsInRange, periodLabel, periodTag, rangeLabel } from './lib/period';
 import { monthlyTrend } from './lib/pnl';
 import { buildStatement, MAX_MONTH_COLUMNS, rowChange, statementLayout, type StatementColumn, type StatementRow } from './lib/statement';
+import { commaJoin } from '@/group/shared/format';
 import { useQueryUpdate } from '@/group/shared/query';
 import { usePeriod } from './lib/usePeriod';
 import { fm } from './messages';
@@ -166,7 +167,7 @@ export default function PnlPage() {
         {statement.hasPostings ? (
           <StatementTable
             statement={statement}
-            caption={`${tr(fm.statementCaption, { period: periodText })}, ${scopeText}`}
+            caption={commaJoin(lang, tr(fm.statementCaption, { period: periodText }), scopeText)}
             hasComparison={hasComparison}
             hrefFor={hrefFor}
           />
@@ -181,7 +182,7 @@ export default function PnlPage() {
 
       <p className="mt-3 text-[13px] text-ink-2">{tr(fm.pnlBasis)}</p>
 
-      <PrintPreview open={printing} onClose={() => setPrinting(false)} title={`${tr(fm.previewTitle)}, ${periodText}`} fileName={fileName}>
+      <PrintPreview open={printing} onClose={() => setPrinting(false)} title={commaJoin(lang, tr(fm.previewTitle), periodText)} fileName={fileName}>
         <PnlStatementDoc
           statement={statement}
           selection={selection}
