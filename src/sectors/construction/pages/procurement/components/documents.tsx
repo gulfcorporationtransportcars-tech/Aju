@@ -25,6 +25,7 @@ import {
   type SupplierBill,
   type Unit,
 } from '@/sectors/construction/data';
+import { ATTENTION, freeTextLine } from '@/sectors/construction/shared/print';
 import { billBalance, poDisplayStatus } from '../lib';
 
 /* --------------------------------- helpers -------------------------------- */
@@ -100,14 +101,7 @@ function supplierLines(supplier: Supplier | undefined): ReactNode[] {
   }
   if (supplier.phone) lines.push(<Bi en={`Tel. ${supplier.phone}`} ar={`هاتف ${LRM}${supplier.phone}`} />);
   // The contact person, typed in one language, prints once on that language's side.
-  if (supplier.contactName) {
-    const arabic = /[\u0600-\u06FF]/.test(supplier.contactName);
-    lines.push(
-      <span dir={arabic ? 'rtl' : 'ltr'} className="block text-start">
-        {arabic ? `عناية: ${supplier.contactName}` : `Attn. ${supplier.contactName}`}
-      </span>,
-    );
-  }
+  if (supplier.contactName) lines.push(freeTextLine(supplier, 'contactName', ATTENTION));
   if (supplier.email) lines.push(code(supplier.email));
   return lines;
 }

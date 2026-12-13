@@ -28,6 +28,7 @@ export interface SeedProject {
   clientName_en: string;
   clientName_ar: string;
   clientContact: string;
+  clientContact_en: string;
   clientPhone: string;
   type: ProjectType;
   location_en: string;
@@ -98,6 +99,7 @@ export const VILLA: SeedProject = {
   clientName_en: 'Khalfan bin Said Al Mukhaini',
   clientName_ar: 'خلفان بن سعيد المخيني',
   clientContact: 'خلفان المخيني',
+  clientContact_en: 'Khalfan Al Mukhaini',
   clientPhone: '+968 9925 4410',
   type: 'villa',
   location_en: 'Plot 1482, Sukaikrah, Sur',
@@ -159,6 +161,7 @@ export const COMMERCIAL: SeedProject = {
   clientName_en: 'Arabian Sea Investment LLC',
   clientName_ar: 'شركة بحر العرب للاستثمار ش.م.م',
   clientContact: 'م. مازن الزدجالي',
+  clientContact_en: 'Eng. Mazin Al Zadjali',
   clientPhone: '+968 2554 0036',
   type: 'commercial',
   location_en: 'Plot 317, Commercial Street, Bilad Sur',
@@ -212,6 +215,7 @@ export const BOUNDARY: SeedProject = {
   clientName_en: 'Al Kamil Storage & Cold Stores Est.',
   clientName_ar: 'مؤسسة الكامل للتخزين والتبريد',
   clientContact: 'ناصر الهاجري',
+  clientContact_en: 'Nasser Al Hajri',
   clientPhone: '+968 9940 2715',
   type: 'infrastructure',
   location_en: 'Industrial plot 64, Al Kamil',
@@ -246,6 +250,7 @@ export const FITOUT: SeedProject = {
   clientName_en: 'Al Ayjah Medical Centre',
   clientName_ar: 'مركز العيجة الطبي',
   clientContact: 'د. منى الغيلاني',
+  clientContact_en: 'Dr. Muna Al Ghailani',
   clientPhone: '+968 9918 3307',
   type: 'fit_out',
   location_en: 'Ground floor, building 41, Al Ayjah, Sur',

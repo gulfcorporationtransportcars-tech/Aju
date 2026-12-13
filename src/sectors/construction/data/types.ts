@@ -213,6 +213,9 @@ export interface Customer extends Named, BilingualField<'address'> {
   vatin?: string;
   phone: string;
   contactName?: string;
+  /** The contact's name in each language, when it was given in both (read with `reasonText(record, 'contactName', lang)`). */
+  contactName_ar?: string;
+  contactName_en?: string;
   /** Credit accounts only; 0 for cash customers. Includes VAT. */
   creditLimit: Baisa;
   paymentTermsDays: number;
@@ -229,6 +232,9 @@ export interface CustomerInput extends Named, BilingualField<'address'> {
   vatin?: string;
   phone: string;
   contactName?: string;
+  /** The contact's name in each language, when it was given in both (read with `reasonText(record, 'contactName', lang)`). */
+  contactName_ar?: string;
+  contactName_en?: string;
   creditLimit?: Baisa;
   paymentTermsDays?: number;
 }
@@ -528,6 +534,9 @@ export interface Supplier extends Named, BilingualField<'address'> {
   phone: string;
   email?: string;
   contactName?: string;
+  /** The contact's name in each language, when it was given in both (read with `reasonText(record, 'contactName', lang)`). */
+  contactName_ar?: string;
+  contactName_en?: string;
   cr?: string;
   vatin?: string;
   /** Charges VAT on its invoices (input VAT is then recoverable). */
@@ -712,7 +721,11 @@ export interface Project
   /** `PRJ-2026-004` — also the `dimension` of every ledger posting of the project. */
   code: string;
   type: ProjectType;
+  /** As typed, or the Arabic text when it was given in both languages. */
   clientContact: string;
+  /** The contact in each language, when it was given in both (read with `reasonText(project, 'clientContact', lang)`). */
+  clientContact_ar?: string;
+  clientContact_en?: string;
   clientPhone: string;
   /** Original contract value, net of VAT. Approved variations are added by `revisedContractValue`. */
   contractValue: Baisa;
@@ -748,7 +761,11 @@ export interface ProjectInput
     BilingualField<'location'>,
     BilingualField<'wilayat'> {
   type: ProjectType;
+  /** As typed, or the Arabic text when it was given in both languages. */
   clientContact: string;
+  /** The contact in each language, when it was given in both (read with `reasonText(project, 'clientContact', lang)`). */
+  clientContact_ar?: string;
+  clientContact_en?: string;
   clientPhone: string;
   contractValue: Baisa;
   startDate: ISODate;
@@ -1063,6 +1080,9 @@ export interface Subcontractor extends Named, BilingualField<'trade'> {
   id: string;
   phone: string;
   contactName?: string;
+  /** The contact's name in each language, when it was given in both (read with `reasonText(record, 'contactName', lang)`). */
+  contactName_ar?: string;
+  contactName_en?: string;
   cr?: string;
   /** Charges VAT on its certificates (recoverable input VAT). */
   vatRegistered: boolean;

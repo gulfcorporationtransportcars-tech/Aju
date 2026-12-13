@@ -533,6 +533,12 @@ export function reasonText(record: object | null | undefined, field: string, lan
   return '';
 }
 
+/**
+ * Any free text kept as `<field>` plus optional `<field>_ar` / `<field>_en` twins (contact names, reasons), in
+ * the reader's language: `bilingualText(customer, 'contactName', lang)`.
+ */
+export const bilingualText = reasonText;
+
 const INSUFFICIENT_STOCK = 'insufficient_stock:';
 
 /** The SKU code carried by an `insufficient_stock:<SKU>` error, or `undefined` for any other code. */

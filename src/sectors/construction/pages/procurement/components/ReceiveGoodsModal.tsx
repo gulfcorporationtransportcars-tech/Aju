@@ -438,7 +438,7 @@ export function ReceiveGoodsModal({ open, onClose, orderId: presetOrderId }: Rec
                               <div>
                                 <dt className="text-ink-2">
                                   {tr(t.avgCost)}
-                                  {baseUnit ? <span className="ms-1">({tr(m.perUnit, { unit: tr(unitLabels[baseUnit]) })})</span> : null}
+                                  {baseUnit ? <span>{' '}({tr(m.perUnit, { unit: tr(unitLabels[baseUnit]) })})</span> : null}
                                 </dt>
                                 <dd>
                                   <CostChange before={row.line.avgCostBefore} after={row.line.avgCostAfter} labels={costLabels} />

@@ -113,6 +113,8 @@ export default function ProjectDetailPage() {
         onChange={(next) => setParams({ tab: next === 'overview' ? null : next, alerts: null, type: null, source: null, item: null })}
       />
       <div id={PANEL_ID} role="tabpanel">
+        {/* The panel's own heading, so the tab's section headings (h3) do not jump from the page title (h1). */}
+        <h2 className="sr-only">{tabs.find((item) => item.id === tab)?.label}</h2>
         {tab === 'overview' ? <OverviewTab project={project} summary={summary} /> : null}
         {tab === 'boq' ? <BoqTab project={project} /> : null}
         {tab === 'budget' ? <BudgetTab project={project} /> : null}

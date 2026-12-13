@@ -55,6 +55,8 @@ import {
   isMoney,
   isQty,
   moveStock,
+  freeTextFields,
+  patchFreeText,
   reasonFields,
   reasonIn,
   stockShortfall,
@@ -285,7 +287,7 @@ export function addCustomer(
     ...(clean(input.cr) ? { cr: clean(input.cr) } : {}),
     ...(clean(input.vatin) ? { vatin: clean(input.vatin) } : {}),
     phone: clean(input.phone),
-    ...(clean(input.contactName) ? { contactName: clean(input.contactName) } : {}),
+    ...freeTextFields('contactName', input.contactName, input.contactName_ar, input.contactName_en),
     creditLimit,
     paymentTermsDays,
     active: true,
@@ -342,7 +344,8 @@ export function updateCustomer(tx: Tx, customerId: string, patch: CustomerPatch)
   };
   if (!next.name_ar || !next.name_en || !next.phone) return err('invalid_input');
   if (next.priceTier !== 'retail' && next.priceTier !== 'wholesale') return err('invalid_input');
-  for (const key of ['cr', 'vatin', 'contactName'] as const) {
+  patchFreeText(next, 'contactName', patch);
+  for (const key of ['cr', 'vatin'] as const) {
     if (patch[key] === undefined) continue;
     const value = clean(patch[key]);
     if (value) next[key] = value;

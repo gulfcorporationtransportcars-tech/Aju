@@ -10,7 +10,7 @@ import { useHasRole } from '@/core/auth';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useVat } from '@/core/settings';
-import { Alert, Badge, Button, cn, Drawer, KeyValue, LinkButton, Money, StatusPipeline } from '@/core/ui';
+import { Alert, Badge, Button, cn, DocText, Drawer, KeyValue, LinkButton, Money, StatusPipeline } from '@/core/ui';
 import {
   DELIVERY_CHANNEL_LABELS,
   LINE_STATUS_LABELS,
@@ -209,7 +209,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
           <div className="flex flex-col gap-1">
             <p className="tabular">{dateTime(order.refund.at)}</p>
             <p>
-              {tr(rc.reason)}: <span dir="auto">{order.void.reason}</span>
+              {tr(rc.reason)}: <span dir="auto"><DocText text={order.void.reason} /></span>
             </p>
             <p>{tr(m.voidBy, { by: staffName(order.void.by, lang), approver: staffName(order.void.approvedBy, lang) })}</p>
             <p>
@@ -231,7 +231,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
           <div className="flex flex-col gap-1">
             <p className="tabular">{dateTime(order.void.at)}</p>
             <p>
-              {tr(rc.reason)}: <span dir="auto">{order.void.reason}</span>
+              {tr(rc.reason)}: <span dir="auto"><DocText text={order.void.reason} /></span>
             </p>
             <p>{tr(m.voidBy, { by: staffName(order.void.by, lang), approver: staffName(order.void.approvedBy, lang) })}</p>
           </div>
@@ -342,7 +342,9 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
                   {tr(m.discountApproved, { detail: discountDetail })}
                 </p>
                 <p className="mt-1 text-ink-2">
-                  <span dir="auto">{order.discount.reason}</span>
+                  <span dir="auto">
+                    <DocText text={order.discount.reason} />
+                  </span>
                   {lang === 'ar' ? '، ' : ', '}
                   {tr(m.paperApprovedBy)} {staffName(order.discount.approvedBy, lang)}
                   {lang === 'ar' ? '، ' : ', '}
@@ -362,7 +364,9 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
                   <Money value={lineAmount(line)} tone="none" />
                 </p>
                 <p className="mt-1 text-ink-2">
-                  <span dir="auto">{line.void!.reason}</span>
+                  <span dir="auto">
+                    <DocText text={line.void!.reason} />
+                  </span>
                 </p>
                 <p className="text-ink-2">
                   {tr(m.lineVoidedBy, { approver: staffName(line.void!.approvedBy, lang), by: staffName(line.void!.by, lang), time: time(line.void!.at) })}
@@ -375,8 +379,9 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
                 <ol className="flex flex-col divide-y divide-line rounded-lg border border-line text-sm">
                   {trail.map((entry) => (
                     <li key={entry.seq} className="px-3 py-2">
-                      <p className="text-ink" dir="auto">
-                        {L(entry, 'summary')}
+                      {/* Written by the data layer in the screen's language, with receipt numbers and amounts kept whole. */}
+                      <p className="text-ink" data-testid="order-audit-summary">
+                        <DocText text={L(entry, 'summary')} />
                       </p>
                       <p className="text-[13px] text-ink-2">
                         <span className="tabular">{dateTime(entry.at)}</span> {L(entry, 'actorName')}

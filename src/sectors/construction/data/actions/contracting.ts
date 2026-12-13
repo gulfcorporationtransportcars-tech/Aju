@@ -68,6 +68,8 @@ import {
   isPct,
   isQty,
   moveStock,
+  freeTextFields,
+  patchFreeText,
   reasonFields,
   reasonIn,
   stockShortfall,
@@ -154,7 +156,8 @@ export function createProject(tx: Tx, input: ProjectInput): Result<Project, Excl
     ...terms,
     id: tx.id('prj'),
     code: tx.number('PRJ', { pad: 3 }),
-    clientContact: clean(input.clientContact),
+    clientContact: '',
+    ...freeTextFields('clientContact', input.clientContact, input.clientContact_ar, input.clientContact_en),
     clientPhone: clean(input.clientPhone),
     status,
     advanceReceived: 0,
@@ -208,6 +211,8 @@ export function updateProject(tx: Tx, projectId: string, patch: ProjectPatch): R
     siteEngineerId: text(patch.siteEngineerId, current.siteEngineerId),
     qsId: text(patch.qsId, current.qsId),
   };
+  patchFreeText(next, 'clientContact', patch);
+  next.clientContact ??= '';
   if ('retentionCapPct' in patch) {
     if (patch.retentionCapPct === undefined) delete next.retentionCapPct;
     else next.retentionCapPct = patch.retentionCapPct;
@@ -1322,7 +1327,7 @@ export function addSubcontractor(tx: Tx, input: SubcontractorInput): Result<Subc
     trade_ar: clean(input.trade_ar),
     trade_en: clean(input.trade_en),
     phone: clean(input.phone),
-    ...(clean(input.contactName) ? { contactName: clean(input.contactName) } : {}),
+    ...freeTextFields('contactName', input.contactName, input.contactName_ar, input.contactName_en),
     ...(clean(input.cr) ? { cr: clean(input.cr) } : {}),
     vatRegistered: input.vatRegistered ?? false,
     active: true,
@@ -1360,7 +1365,8 @@ export function updateSubcontractor(
     vatRegistered: patch.vatRegistered ?? current.vatRegistered,
     active: patch.active ?? current.active,
   };
-  for (const key of ['contactName', 'cr'] as const) {
+  patchFreeText(next, 'contactName', patch);
+  for (const key of ['cr'] as const) {
     if (patch[key] === undefined) continue;
     const value = clean(patch[key]);
     if (value) next[key] = value;

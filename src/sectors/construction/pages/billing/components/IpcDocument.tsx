@@ -31,6 +31,7 @@ import {
   type Project,
   type VariationOrder,
 } from '@/sectors/construction/data';
+import { freeTextLine } from '@/sectors/construction/shared/print';
 import { advanceOutstandingAfter, arabicMonths, ipcContractSnapshot, ltr, retentionHeldAfter } from '../lib';
 
 /* ------------------------------ paper helpers ----------------------------- */
@@ -190,7 +191,7 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
           heading: { en: 'Employer', ar: 'صاحب العمل' },
           lines: [
             <Bi en={project.clientName_en} ar={project.clientName_ar} />,
-            ...(project.clientContact ? [<span dir="auto">{project.clientContact}</span>] : []),
+            ...(project.clientContact ? [freeTextLine(project, 'clientContact')] : []),
             ...(project.clientPhone ? [code(project.clientPhone)] : []),
           ],
         },

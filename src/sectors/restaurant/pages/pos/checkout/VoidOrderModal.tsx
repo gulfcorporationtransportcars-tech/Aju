@@ -164,7 +164,14 @@ export function VoidOrderModal({ orderId, open, onClose, onVoided }: VoidOrderMo
                 {tenders.delivery_app > 0 ? <RefundRow label={tr(m.refundApp)} value={tenders.delivery_app} /> : null}
                 <RefundRow label={tr(m.refundTotal)} value={total} strong />
               </dl>
-              <p className="text-[15px] leading-snug text-ink-2">{tr(m.refundLedger)}</p>
+              <p className="text-[15px] leading-snug text-ink-2" data-testid="refund-channels">
+                {[
+                  tr(m.refundLedger),
+                  ...(tenders.cash > 0 ? [tr(m.refundFromDrawer)] : []),
+                  ...(tenders.card > 0 ? [tr(m.refundToCard)] : []),
+                  ...(tenders.delivery_app > 0 ? [tr(m.refundToApp)] : []),
+                ].join(' ')}
+              </p>
             </section>
           ) : (
             <Alert tone="warn">{tr(m.cancelBody, { amount: money(total) })}</Alert>

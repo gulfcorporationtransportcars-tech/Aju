@@ -1,6 +1,6 @@
 /** Past shifts with their sales and variance; a row opens the shift's Z-report for reading and reprinting. */
 import { History } from 'lucide-react';
-import { formatDateTime } from '@/core/date';
+import { toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { formatAmount } from '@/core/money';
@@ -113,12 +113,13 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
                     tr(m.openedAt),
                     tr(m.closedAt),
                     tr(rc.cashier),
-                    tr(m.receipts),
+                    tr(m.receiptsIssued),
                     tr(m.grossSalesNet),
                     tr(rc.discounts),
-                    tr(m.netSalesNet),
-                    tr(m.vatCollected),
-                    tr(m.totalInclVat),
+                    tr(m.refundsExclVat),
+                    tr(m.netAfterRefunds),
+                    tr(m.vatAfterRefunds),
+                    tr(m.totalAfterRefunds),
                     tr(m.cashSales),
                     tr(m.cashRefunds),
                     tr(m.cashDrops),
@@ -134,12 +135,14 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
                     const z = row.zReport;
                     return [
                       row.number,
-                      formatDateTime(z.openedAt, 'en', 'short'),
-                      formatDateTime(z.closedAt, 'en', 'short'),
+                      // ISO dates, as in every other export of the café.
+                      `${toOmanDate(z.openedAt)} ${time(z.openedAt)}`,
+                      `${toOmanDate(z.closedAt)} ${time(z.closedAt)}`,
                       staffName(z.cashierId, lang),
-                      z.orders,
+                      z.receiptsIssued ?? z.orders,
                       formatAmount(z.grossSales, { grouping: false }),
                       formatAmount(z.discounts, { grouping: false }),
+                      formatAmount(z.refunds.net ?? 0, { grouping: false }),
                       formatAmount(z.netSales, { grouping: false }),
                       formatAmount(z.vat, { grouping: false }),
                       formatAmount(z.total, { grouping: false }),

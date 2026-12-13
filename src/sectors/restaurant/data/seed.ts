@@ -654,12 +654,16 @@ export interface RestaurantSeed {
   sequences: { prefix: string; year: number; seq: number }[];
 }
 
+/** Scripted bills of the open shift (discount, refund, split tender, app order, cancellation, even split, void …). */
+const SCRIPTED_BILLS = 9;
+
 /**
  * Build the demo environment as of `now`.
  *
  * Today runs on the same demand curve as the seeded history: the open shift
- * holds at least ~45 receipts (as soon as the day is long enough to fit them)
- * and more as the day goes on, so today's revenue tracks a normal day.
+ * holds as many receipts as a usual day has by this hour (and at least the
+ * nine scripted bills once the day is long enough to fit them), so today's
+ * revenue tracks a normal day from the first hour.
  */
 export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
   const today = toOmanDate(now);
@@ -996,7 +1000,9 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       weights.push(perMinute);
       expected += perMinute;
     }
-    const count = Math.min(230, Math.max(Math.min(45, Math.floor(windowMinutes / 2.4)), Math.round(expected)));
+    // As many receipts as a usual day has by this hour (so "vs a usual day by this hour" starts near 0%), and at
+    // least the scripted demo bills below once the shift is long enough to hold them.
+    const count = Math.min(230, Math.max(Math.min(SCRIPTED_BILLS, Math.floor(windowMinutes / 2.4)), Math.round(expected)));
     const times: number[] = [];
     for (let n = 0; n < count; n++) {
       let roll = t.rnd() * expected;

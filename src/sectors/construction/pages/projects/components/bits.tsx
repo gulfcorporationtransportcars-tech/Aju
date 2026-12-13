@@ -68,7 +68,8 @@ export function Qty({ value, unit, className }: { value: number; unit?: Unit; cl
   return (
     <span className={cn('whitespace-nowrap', className)}>
       <span className="num">{formatQty(value)}</span>
-      {unit ? <span className="ms-1 text-ink-2">{tr(unitLabels[unit])}</span> : null}
+      {/* A real space, so copied and read-aloud text says "50 bag", not "50bag". */}
+      {unit ? <span className="text-ink-2">{` ${tr(unitLabels[unit])}`}</span> : null}
     </span>
   );
 }

@@ -28,6 +28,7 @@ import {
   type SubcontractSummary,
   type Subcontractor,
 } from '@/sectors/construction/data';
+import { freeTextLine } from '@/sectors/construction/shared/print';
 
 /* ------------------------------ paper helpers ----------------------------- */
 
@@ -81,10 +82,8 @@ function subcontractorParty(subcontractor: Subcontractor | undefined) {
                 </>,
               ]
             : []),
-          <>
-            {subcontractor.contactName ? `${subcontractor.contactName} ` : ''}
-            {code(subcontractor.phone)}
-          </>,
+          ...(subcontractor.contactName ? [freeTextLine(subcontractor, 'contactName')] : []),
+          code(subcontractor.phone),
         ]
       : ['—'],
   };
@@ -329,13 +328,15 @@ export interface CertificateSheetProps {
  * balance of the order), then gross, VAT, retention held and the amount payable, with the payments made against it.
  */
 export function CertificateSheet({ certificate, summary, item }: CertificateSheetProps) {
+  if (certificate.kind === 'retention_release') return <RetentionReleaseSheet certificate={certificate} summary={summary} item={item} />;
   const { order, subcontractor, project } = summary;
   // Certificates of the order up to and including this one, in the order they were issued.
   const index = summary.certificateList.findIndex((candidate) => candidate.id === certificate.id);
   const earlier = index >= 0 ? summary.certificateList.slice(0, index) : [];
   const certifiedBefore = earlier.reduce((sum, candidate) => sum + candidate.gross, 0);
   const cumulative = certifiedBefore + certificate.gross;
-  const ratePct = certificate.gross > 0 ? Math.round((certificate.vat / certificate.gross) * 10000) / 100 : 0;
+  // The rate the VAT was worked out at, as stored on the certificate (older records: worked back from the amounts).
+  const ratePct = certificate.vatRatePct ?? (certificate.gross > 0 ? Math.round((certificate.vat / certificate.gross) * 10000) / 100 : 0);
   const balance = certificate.payable - certificate.paidAmount;
 
   const account: AccountRow[] = [
@@ -411,6 +412,81 @@ export function CertificateSheet({ certificate, summary, item }: CertificateShee
   );
 }
 
+const RELEASE_TITLE: BiText = { en: 'Retention Release Voucher', ar: 'سند الإفراج عن المحتجز' };
+
+/**
+ * The retention release of a closed work order: the retention held by its certificates and released to the
+ * subcontractor — no work is certified by it — with the payments made against it.
+ */
+function RetentionReleaseSheet({ certificate, summary, item }: CertificateSheetProps) {
+  const { order, subcontractor, project } = summary;
+  const ordinary = summary.certificateList.filter((candidate) => candidate.kind !== 'retention_release');
+  const certified = ordinary.reduce((sum, candidate) => sum + candidate.gross, 0);
+  const held = ordinary.reduce((sum, candidate) => sum + candidate.retention, 0);
+  const balance = certificate.payable - certificate.paidAmount;
+  const account: AccountRow[] = [
+    { key: 'value', label: { en: 'Work order value', ar: 'قيمة أمر العمل' }, amount: order.value },
+    { key: 'certified', label: { en: 'Work certified on the order', ar: 'الأعمال المعتمدة على أمر العمل' }, amount: certified },
+    {
+      key: 'held',
+      label: {
+        en: `Retention held by the certificates (${formatNumber(order.retentionPct, { maxDecimals: 2 })}%)`,
+        ar: `المحتجز من الشهادات (${ltr(`${formatNumber(order.retentionPct, { maxDecimals: 2 })}%`)})`,
+      },
+      amount: held,
+    },
+    { key: 'released', label: { en: 'Retention released by this voucher', ar: 'المحتجز المُفرَج عنه بهذا السند' }, amount: certificate.payable, strong: true },
+  ];
+  const extraRows: DocTotalsExtraRow[] =
+    certificate.paidAmount > 0
+      ? [
+          { label: { en: 'Paid', ar: 'المدفوع' }, value: certificate.paidAmount, negative: true },
+          { label: { en: 'Balance due (OMR)', ar: 'الرصيد المستحق (ر.ع.)' }, value: balance, emphasis: true },
+        ]
+      : [];
+  return (
+    <DocumentSheet
+      title={RELEASE_TITLE}
+      number={certificate.number}
+      status={settlementStatusLabels[certificate.status]}
+      meta={[
+        { label: { en: 'Release date', ar: 'تاريخ الإفراج' }, value: day(certificate.date) },
+        { label: { en: 'Work order', ar: 'أمر العمل' }, value: code(order.number) },
+        { label: { en: 'Project code', ar: 'رمز المشروع' }, value: code(project?.code ?? '—') },
+        { label: { en: 'Reference', ar: 'المرجع' }, value: code(certificate.reference) },
+        { label: { en: 'BOQ item', ar: 'بند جدول الكميات' }, value: boqItemValue(item) },
+        { label: { en: 'Released by', ar: 'أفرج عنه' }, value: person(certificate.certifiedBy) },
+      ]}
+      parties={[subcontractorParty(subcontractor), ...(project ? [siteParty(project)] : [])]}
+      totals={
+        <DocTotals
+          totals={totalsOf(certificate.payable, 0, 0)}
+          hideSubtotal
+          totalLabel={{ en: 'Retention released (OMR)', ar: 'المحتجز المُفرَج عنه (ر.ع.)' }}
+          extraRows={extraRows}
+        />
+      }
+      amountInWords={certificate.payable}
+      notes={{
+        en: `Scope: ${order.scope_en}. The work order is closed; the retention held on it is released to the subcontractor. No work is certified by this voucher.`,
+        ar: `نطاق العمل: ${order.scope_ar}. أُقفل أمر العمل، ويُفرَج عن المحتجز لدى الشركة لصالح مقاول الباطن. لا يعتمد هذا السند أي أعمال.`,
+      }}
+      signatures={[
+        { en: 'Quantity surveyor', ar: 'مهندس الكميات' },
+        { en: 'Division manager', ar: 'مدير القطاع' },
+        { en: 'Subcontractor', ar: 'مقاول الباطن' },
+      ]}
+    >
+      <DocTable columns={accountColumns} rows={account} rowKey={(row) => row.key} />
+      {certificate.payments.length > 0 ? (
+        <DocSection heading={{ en: 'Payments made', ar: 'الدفعات المسدَّدة' }}>
+          <DocTable columns={paymentColumns} rows={certificate.payments} rowKey={(payment) => payment.id} dense />
+        </DocSection>
+      ) : null}
+    </DocumentSheet>
+  );
+}
+
 /** Print preview of a work order, or of one of its payment certificates when `certificateId` is given. */
 export function SubcontractPreview({
   summary,
@@ -429,7 +505,12 @@ export function SubcontractPreview({
   const certificate = certificateId ? summary.certificateList.find((candidate) => candidate.id === certificateId) : undefined;
   if (certificate) {
     return (
-      <PrintPreview open onClose={onClose} title={`${tr(CERTIFICATE_TITLE)} ${certificate.number}`} fileName={certificate.number}>
+      <PrintPreview
+        open
+        onClose={onClose}
+        title={`${tr(certificate.kind === 'retention_release' ? RELEASE_TITLE : CERTIFICATE_TITLE)} ${certificate.number}`}
+        fileName={certificate.number}
+      >
         <CertificateSheet certificate={certificate} summary={summary} item={item} />
       </PrintPreview>
     );

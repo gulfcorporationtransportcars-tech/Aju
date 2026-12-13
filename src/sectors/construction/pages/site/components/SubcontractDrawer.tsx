@@ -99,6 +99,11 @@ export function SubcontractDrawer({ orderId, onClose, start }: SubcontractDrawer
           <span className="num font-medium whitespace-nowrap">{certificate.number}</span>
           <span className="tabular text-xs text-ink-2">{date(certificate.date, 'short')}</span>
           <span className="num text-xs whitespace-nowrap text-ink-2">{certificate.reference}</span>
+          {certificate.kind === 'retention_release' ? (
+            <Badge tone="info" size="sm">
+              {tr(m.retentionReleaseLabel)}
+            </Badge>
+          ) : null}
           <span className="mt-0.5">
             <SettlementBadge status={certificate.status} size="sm" />
           </span>
@@ -106,12 +111,12 @@ export function SubcontractDrawer({ orderId, onClose, start }: SubcontractDrawer
       ),
       footer: tr(m.totalRow),
     },
-    { key: 'gross', header: tr(m.grossOmr), align: 'end', cell: (certificate) => <Money value={certificate.gross} plain />, footer: <Money value={summary.certified} plain /> },
+    { key: 'gross', header: tr(m.grossOmr), align: 'end', cell: (certificate) => (certificate.kind === 'retention_release' ? <span className="text-ink-3">—</span> : <Money value={certificate.gross} plain />), footer: <Money value={summary.certified} plain /> },
     {
       key: 'retention',
       header: tr(vocab.retention),
       align: 'end',
-      cell: (certificate) => <Money value={certificate.retention} plain />,
+      cell: (certificate) => (certificate.kind === 'retention_release' ? <span className="text-ink-3">—</span> : <Money value={certificate.retention} plain />),
       footer: <Money value={summary.retentionHeld} plain />,
       hideBelow: 'sm',
     },

@@ -22,6 +22,7 @@ import {
   type DocTableColumn,
 } from '@/core/print';
 import type { Baisa, ISODate } from '@/core/types';
+import { ATTENTION, freeTextLine } from '@/sectors/construction/shared/print';
 import {
   invoiceBalance,
   invoiceStatusLabels,
@@ -125,7 +126,7 @@ function customerLines(customer: Customer | undefined, buyerName?: string): Reac
     lines.push(<Bi en={en} ar={ar} />);
   }
   if (customer.phone) lines.push(<Bi en={`Tel. ${customer.phone}`} ar={`هاتف ${LRM}${customer.phone}`} />);
-  if (customer.contactName) lines.push(attention(customer.contactName));
+  if (customer.contactName) lines.push(freeTextLine(customer, 'contactName', ATTENTION));
   return lines;
 }
 

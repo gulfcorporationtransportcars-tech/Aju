@@ -46,7 +46,9 @@ export const m = defineMessages({
   stillToPay: { en: '{amount} still to pay. Add this payment, then take the rest.', ar: 'يتبقى {amount} للدفع، فأضف هذه الدفعة ثم حصّل الباقي.' },
   billCovered: { en: 'The bill is covered. Complete the payment.', ar: 'المبلغ مغطى بالكامل. أتمّ الدفع.' },
   nothingToPay: { en: 'Nothing to pay: the discount covers the whole bill.', ar: 'لا يوجد مبلغ مستحق، فالخصم يغطي الفاتورة كاملة.' },
-  unsentWithPayment: { en: '{count} not sent yet go to the kitchen with the payment.', ar: '{count} لم تُرسل بعد، وستُرسل إلى المطبخ مع الدفع.' },
+  unsentWithPaymentOne: { en: 'One item not sent yet will go to the kitchen with the payment.', ar: 'صنف واحد لم يُرسل بعد، وسيُرسل إلى المطبخ مع الدفع.' },
+  unsentWithPaymentTwo: { en: 'Two items not sent yet will go to the kitchen with the payment.', ar: 'صنفان لم يُرسلا بعد، وسيُرسلان إلى المطبخ مع الدفع.' },
+  unsentWithPayment: { en: '{count} not sent yet will go to the kitchen with the payment.', ar: '{count} لم تُرسل بعد، وستُرسل إلى المطبخ مع الدفع.' },
   orderGone: { en: 'This order was closed on another screen.', ar: 'أُغلق هذا الطلب من شاشة أخرى.' },
   tenderWithRef: { en: '{method} ({ref})', ar: '{method} ({ref})' },
 
@@ -114,6 +116,7 @@ export const m = defineMessages({
   amountHint: { en: 'Up to the bill at menu prices ({amount}).', ar: 'حتى قيمة الفاتورة بأسعار القائمة ({amount}).' },
   bill: { en: 'Bill', ar: 'الفاتورة' },
   discountRow: { en: 'Discount', ar: 'الخصم' },
+  discountRowInclVat: { en: 'Discount incl. VAT', ar: 'الخصم شاملاً الضريبة' },
   newTotal: { en: 'New total', ar: 'الإجمالي الجديد' },
   applyDiscount: { en: 'Apply discount', ar: 'تطبيق الخصم' },
   discountApplied: { en: 'Discount applied', ar: 'طُبّق الخصم' },
@@ -156,10 +159,10 @@ export const m = defineMessages({
   refundCard: { en: 'Back to the card', ar: 'يُعاد إلى البطاقة' },
   refundApp: { en: 'Reversed with the delivery app', ar: 'يُعكس عبر تطبيق التوصيل' },
   refundTotal: { en: 'Total refunded', ar: 'إجمالي المبلغ المسترد' },
-  refundLedger: {
-    en: "The sales and VAT of this receipt are reversed in the accounts. The cash comes out of the open shift's drawer.",
-    ar: 'تُعكس مبيعات هذا الإيصال وضريبته في الحسابات، ويُصرف النقد من درج الوردية المفتوحة.',
-  },
+  refundLedger: { en: 'The sales and VAT of this receipt are reversed in the accounts.', ar: 'تُعكس مبيعات هذا الإيصال وضريبته في الحسابات.' },
+  refundFromDrawer: { en: "The cash comes out of the open shift's drawer.", ar: 'يُصرف النقد من درج الوردية المفتوحة.' },
+  refundToCard: { en: 'The card amount is refunded on the card terminal.', ar: 'يُعاد مبلغ البطاقة عبر جهاز الدفع بالبطاقة.' },
+  refundToApp: { en: 'The delivery app refunds the guest and deducts it from its next settlement.', ar: 'يُعيد تطبيق التوصيل المبلغ للضيف ويخصمه من تسويته القادمة.' },
   restockOption: { en: 'Return the items to stock', ar: 'إعادة الأصناف إلى المخزون' },
   restockHint: {
     en: 'Only for items that were not opened or served. Otherwise their cost is recorded as wastage.',

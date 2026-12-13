@@ -213,7 +213,7 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
       cell: (row) => (
         <span className="whitespace-nowrap">
           <Money value={row.price.unitCost} plain strong />
-          <span className="ms-1 text-[13px] text-ink-2">{tr(m.perUnit, { unit: tr(unitLabels[row.sku.baseUnit]) })}</span>
+          {' '}<span className="text-[13px] text-ink-2">{tr(m.perUnit, { unit: tr(unitLabels[row.sku.baseUnit]) })}</span>
         </span>
       ),
       sortValue: (row) => row.price.unitCost,

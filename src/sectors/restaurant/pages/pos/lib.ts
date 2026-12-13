@@ -14,11 +14,14 @@ export interface CountForms {
   en: { one: string; other: string };
   /** `one` and `two` are complete phrases (صنف واحد / صنفان); `few` (3–10) and `many` (11+) follow the number. */
   ar: { one: string; two: string; few: string; many: string };
+  /** Complete phrase for none ("No items" / "لا أصناف"); without it, none is written "0" with the plural. */
+  zero?: { en: string; ar: string };
 }
 
 export const ITEM_FORMS: CountForms = {
   en: { one: 'item', other: 'items' },
   ar: { one: 'صنف واحد', two: 'صنفان', few: 'أصناف', many: 'صنفاً' },
+  zero: { en: 'No items', ar: 'لا أصناف' },
 };
 
 export const GUEST_FORMS: CountForms = {
@@ -33,11 +36,13 @@ export const SEAT_FORMS: CountForms = {
 
 /** `"3 items"` / `"3 أصناف"` with the right plural in either language. */
 export function countLabel(count: number, forms: CountForms, lang: Lang): string {
+  if (count === 0 && forms.zero) return forms.zero[lang];
   if (lang === 'en') return `${count} ${count === 1 ? forms.en.one : forms.en.other}`;
   if (count === 1) return forms.ar.one;
   if (count === 2) return forms.ar.two;
   const tail = count % 100;
-  return tail >= 3 && tail <= 10 ? `${count} ${forms.ar.few}` : `${count} ${forms.ar.many}`;
+  // None takes the plural ("0 أصناف"), never the accusative singular of 11 and more.
+  return count === 0 || (tail >= 3 && tail <= 10) ? `${count} ${forms.ar.few}` : `${count} ${forms.ar.many}`;
 }
 
 /** Join phrases as a sentence list: `a and b` / `a وb`, commas before that. */

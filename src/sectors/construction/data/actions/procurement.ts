@@ -25,7 +25,7 @@ import type {
   SupplierPrice,
 } from '../types';
 import { roundQty } from '../units';
-import { applyPayment, buildPayment, clean, isDate, isMoney, isQty, moveStock, reasonFields, reasonIn, type PaymentError } from './shared';
+import { applyPayment, buildPayment, clean, freeTextFields, isDate, isMoney, isQty, moveStock, patchFreeText, reasonFields, reasonIn, type PaymentError } from './shared';
 
 const CATEGORIES = ['cement', 'steel', 'blocks', 'timber', 'aggregates', 'plumbing', 'electrical', 'paints', 'hardware'];
 
@@ -60,7 +60,7 @@ export function addSupplier(tx: Tx, input: SupplierInput): Result<Supplier, Excl
     address_en: clean(input.address_en),
     phone: clean(input.phone),
     ...(clean(input.email) ? { email: clean(input.email) } : {}),
-    ...(clean(input.contactName) ? { contactName: clean(input.contactName) } : {}),
+    ...freeTextFields('contactName', input.contactName, input.contactName_ar, input.contactName_en),
     ...(clean(input.cr) ? { cr: clean(input.cr) } : {}),
     ...(clean(input.vatin) ? { vatin: clean(input.vatin) } : {}),
     vatRegistered: input.vatRegistered ?? true,
@@ -100,7 +100,8 @@ export function updateSupplier(tx: Tx, supplierId: string, patch: SupplierPatch)
     categories: patch.categories ? [...new Set(patch.categories)] : current.categories,
     active: patch.active ?? current.active,
   };
-  for (const key of ['email', 'contactName', 'cr', 'vatin'] as const) {
+  patchFreeText(next, 'contactName', patch);
+  for (const key of ['email', 'cr', 'vatin'] as const) {
     if (patch[key] === undefined) continue;
     const value = clean(patch[key]);
     if (value) next[key] = value;

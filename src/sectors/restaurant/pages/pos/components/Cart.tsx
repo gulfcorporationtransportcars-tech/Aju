@@ -512,7 +512,11 @@ function CartTotals({ order, totals }: { order: Order; totals: OrderTotals }) {
         </div>
         {totals.discount > 0 ? (
           <div className="flex items-baseline gap-2" data-testid="pos-cart-discount">
-            <dt className="text-ink-2">{discountLabel}</dt>
+            <dt className="text-ink-2">
+              {discountLabel}
+              {/* Listed beside the subtotal, net of VAT: the discount dialog and the audit trail give it VAT included. */}
+              {totals.ratePct > 0 ? <span className="text-ink-3"> ({tr(m.discountNet)})</span> : null}
+            </dt>
             <dd>
               <Money value={-totals.discount} plain />
             </dd>

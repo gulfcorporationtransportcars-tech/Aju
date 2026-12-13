@@ -441,8 +441,10 @@ export function applyDiscount(tx: Tx, orderId: string, input: DiscountInput): Re
     'discount',
     'pos_order',
     order.number,
-    summary('Discount of {amount} on order {order}: {reason}', 'خصم بقيمة {amount} على الطلب {order}: {reason}', {
+    summary('Discount of {amount}{vatNote} on order {order}: {reason}', 'خصم بقيمة {amount}{vatNote} على الطلب {order}: {reason}', {
       amount: moneyText(totals.discountGross),
+      // The amount off the bill the guest pays; the receipt lists the discount net of VAT.
+      vatNote: totals.vat > 0 ? { en: ' incl. VAT', ar: ' شاملاً الضريبة' } : '',
       order: order.number,
       reason,
     }),

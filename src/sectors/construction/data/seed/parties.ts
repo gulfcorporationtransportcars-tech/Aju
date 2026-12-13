@@ -18,6 +18,7 @@ export interface SeedCustomer {
   paymentTermsDays: number;
   phone: string;
   contactName?: string;
+  contactName_ar?: string;
   cr?: string;
   vatin?: string;
   address_en: string;
@@ -35,6 +36,7 @@ export const SEED_CUSTOMERS: readonly SeedCustomer[] = [
     paymentTermsDays: 30,
     phone: '+968 2554 1180',
     contactName: 'Hamad Al Sinani',
+    contactName_ar: 'حمد السناني',
     cr: '1184532',
     vatin: 'OM1100045871',
     address_en: 'Industrial Area, Sur, South Al Sharqiyah',
@@ -50,6 +52,7 @@ export const SEED_CUSTOMERS: readonly SeedCustomer[] = [
     paymentTermsDays: 30,
     phone: '+968 9921 4476',
     contactName: 'Mubarak Al Jaalani',
+    contactName_ar: 'مبارك الجعلاني',
     cr: '1297440',
     vatin: 'OM1100078214',
     address_en: 'Main Road, Jalan Bani Bu Ali, South Al Sharqiyah',
@@ -65,6 +68,7 @@ export const SEED_CUSTOMERS: readonly SeedCustomer[] = [
     paymentTermsDays: 45,
     phone: '+968 2556 8032',
     contactName: 'Eng. Talal Al Mukhaini',
+    contactName_ar: 'م. طلال المخيني',
     cr: '1310962',
     vatin: 'OM1100091533',
     address_en: 'Ras Al Hadd Road, Sur, South Al Sharqiyah',
@@ -80,6 +84,7 @@ export const SEED_CUSTOMERS: readonly SeedCustomer[] = [
     paymentTermsDays: 30,
     phone: '+968 9533 2418',
     contactName: 'Ali Al Alawi',
+    contactName_ar: 'علي العلوي',
     cr: '1162205',
     address_en: 'Bilad Sur, Sur, South Al Sharqiyah',
     address_ar: 'بلاد صور، صور، جنوب الشرقية',
@@ -94,6 +99,7 @@ export const SEED_CUSTOMERS: readonly SeedCustomer[] = [
     paymentTermsDays: 60,
     phone: '+968 2557 3349',
     contactName: 'Salim Al Hashmi',
+    contactName_ar: 'سالم الهاشمي',
     cr: '1225871',
     vatin: 'OM1100063390',
     address_en: 'Qalhat, Sur, South Al Sharqiyah',
@@ -109,6 +115,7 @@ export const SEED_CUSTOMERS: readonly SeedCustomer[] = [
     paymentTermsDays: 15,
     phone: '+968 9287 6614',
     contactName: 'Rashid Al Ghunaimi',
+    contactName_ar: 'راشد الغنيمي',
     cr: '1348017',
     address_en: 'Al Ashkharah, Jalan Bani Bu Ali, South Al Sharqiyah',
     address_ar: 'الأشخرة، جعلان بني بو علي، جنوب الشرقية',
@@ -123,6 +130,7 @@ export const SEED_CUSTOMERS: readonly SeedCustomer[] = [
     paymentTermsDays: 30,
     phone: '+968 9445 7390',
     contactName: 'Khalfan Al Saadi',
+    contactName_ar: 'خلفان السعدي',
     cr: '1273658',
     address_en: 'Wadi Bani Khalid, North Al Sharqiyah',
     address_ar: 'وادي بني خالد، شمال الشرقية',
@@ -186,6 +194,7 @@ export interface SeedSupplier {
   phone: string;
   email: string;
   contactName: string;
+  contactName_ar: string;
   cr: string;
   vatin: string;
   paymentTermsDays: number;
@@ -203,6 +212,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 2444 6120',
     email: 'orders@alwaha-cement.example',
     contactName: 'Younis Al Busaidi',
+    contactName_ar: 'يونس البوسعيدي',
     cr: '1056234',
     vatin: 'OM1100012046',
     paymentTermsDays: 30,
@@ -218,6 +228,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 2675 2284',
     email: 'sales@sohar-steel.example',
     contactName: 'Majid Al Shibli',
+    contactName_ar: 'ماجد الشبلي',
     cr: '1098871',
     vatin: 'OM1100020915',
     paymentTermsDays: 45,
@@ -233,6 +244,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 2688 4471',
     email: 'trade@barka-supplies.example',
     contactName: 'Sultan Al Maawali',
+    contactName_ar: 'سلطان المعولي',
     cr: '1137502',
     vatin: 'OM1100034478',
     paymentTermsDays: 30,
@@ -248,6 +260,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 2554 7702',
     email: 'factory@surblocks.example',
     contactName: 'Juma Al Araimi',
+    contactName_ar: 'جمعة العريمي',
     cr: '1074415',
     vatin: 'OM1100015822',
     paymentTermsDays: 15,
@@ -263,6 +276,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 9934 5108',
     email: 'dispatch@ss-crushers.example',
     contactName: 'Hilal Al Rawahi',
+    contactName_ar: 'هلال الرواحي',
     cr: '1201963',
     vatin: 'OM1100057301',
     paymentTermsDays: 15,
@@ -278,6 +292,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 2471 3365',
     email: 'wholesale@muttrah-se.example',
     contactName: 'Anwar Al Lawati',
+    contactName_ar: 'أنور اللواتي',
     cr: '1012907',
     vatin: 'OM1100008153',
     paymentTermsDays: 30,
@@ -293,6 +308,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 2478 9940',
     email: 'sales@ruwi-timber.example',
     contactName: 'Faisal Al Zadjali',
+    contactName_ar: 'فيصل الزدجالي',
     cr: '1044680',
     vatin: 'OM1100010774',
     paymentTermsDays: 30,
@@ -308,6 +324,7 @@ export const SEED_SUPPLIERS: readonly SeedSupplier[] = [
     phone: '+968 2541 0276',
     email: 'orders@nizwa-paints.example',
     contactName: 'Badr Al Kindi',
+    contactName_ar: 'بدر الكندي',
     cr: '1159328',
     vatin: 'OM1100041690',
     paymentTermsDays: 15,
@@ -326,6 +343,7 @@ export interface SeedSubcontractor {
   trade_ar: string;
   phone: string;
   contactName: string;
+  contactName_ar: string;
   cr: string;
   vatRegistered: boolean;
 }
@@ -339,6 +357,7 @@ export const SEED_SUBCONTRACTORS: readonly SeedSubcontractor[] = [
     trade_ar: 'نوافذ وأبواب الألمنيوم والزجاج',
     phone: '+968 9912 6630',
     contactName: 'Nabil Al Farsi',
+    contactName_ar: 'نبيل الفارسي',
     cr: '1266019',
     vatRegistered: true,
   },
@@ -350,6 +369,7 @@ export const SEED_SUBCONTRACTORS: readonly SeedSubcontractor[] = [
     trade_ar: 'التمديدات الكهربائية (مصنعية فقط)',
     phone: '+968 9530 8172',
     contactName: 'Shabbir Ahmed',
+    contactName_ar: 'شبير أحمد',
     cr: '1318854',
     vatRegistered: false,
   },
@@ -361,6 +381,7 @@ export const SEED_SUBCONTRACTORS: readonly SeedSubcontractor[] = [
     trade_ar: 'العزل المائي ومكافحة النمل الأبيض والعزل الحراري',
     phone: '+968 2554 9218',
     contactName: 'Said Al Mukhaini',
+    contactName_ar: 'سعيد المخيني',
     cr: '1190476',
     vatRegistered: true,
   },
@@ -372,6 +393,7 @@ export const SEED_SUBCONTRACTORS: readonly SeedSubcontractor[] = [
     trade_ar: 'الأسقف والقواطع الجبسية',
     phone: '+968 9745 3081',
     contactName: 'Yasser Al Balushi',
+    contactName_ar: 'ياسر البلوشي',
     cr: '1377264',
     vatRegistered: false,
   },
@@ -383,6 +405,7 @@ export const SEED_SUBCONTRACTORS: readonly SeedSubcontractor[] = [
     trade_ar: 'سند جوانب الحفر ونزح المياه',
     phone: '+968 2459 7083',
     contactName: 'Eng. Waleed Al Habsi',
+    contactName_ar: 'م. وليد الحبسي',
     cr: '1083312',
     vatRegistered: true,
   },
@@ -394,6 +417,7 @@ export const SEED_SUBCONTRACTORS: readonly SeedSubcontractor[] = [
     trade_ar: 'الأعمال الكهروميكانيكية والصحية',
     phone: '+968 2449 5527',
     contactName: 'Eng. Khalid Al Rashdi',
+    contactName_ar: 'م. خالد الراشدي',
     cr: '1145790',
     vatRegistered: true,
   },

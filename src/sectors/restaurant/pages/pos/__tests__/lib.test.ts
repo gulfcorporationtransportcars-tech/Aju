@@ -57,6 +57,10 @@ describe('count wording', () => {
     expect(countLabel(1, ITEM_FORMS, 'ar')).toBe('صنف واحد');
     expect(countLabel(2, GUEST_FORMS, 'ar')).toBe('ضيفان');
     expect(countLabel(3, ITEM_FORMS, 'ar')).toBe('3 أصناف');
+    // None is a phrase of its own, never "0 صنفاً".
+    expect(countLabel(0, ITEM_FORMS, 'ar')).toBe('لا أصناف');
+    expect(countLabel(0, ITEM_FORMS, 'en')).toBe('No items');
+    expect(countLabel(0, GUEST_FORMS, 'ar')).toBe('0 ضيوف');
     expect(countLabel(10, SEAT_FORMS, 'ar')).toBe('10 مقاعد');
     expect(countLabel(11, ITEM_FORMS, 'ar')).toBe('11 صنفاً');
     expect(countLabel(25, GUEST_FORMS, 'ar')).toBe('25 ضيفاً');

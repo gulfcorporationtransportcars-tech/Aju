@@ -194,7 +194,11 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
           <OrderHeading order={order} tableLabel={tableLabel} />
           {!hasShift ? <NoShiftAlert /> : null}
           {failure && failure !== 'no_open_shift' ? <Alert tone="bad">{tr(errorMessage(failure))}</Alert> : null}
-          {drafts > 0 ? <Alert tone="info">{tr(m.unsentWithPayment, { count: countLabel(drafts, ITEM_FORMS, lang) })}</Alert> : null}
+          {drafts > 0 ? (
+            <Alert tone="info">
+              {drafts === 1 ? tr(m.unsentWithPaymentOne) : drafts === 2 ? tr(m.unsentWithPaymentTwo) : tr(m.unsentWithPayment, { count: countLabel(drafts, ITEM_FORMS, lang) })}
+            </Alert>
+          ) : null}
           <BillTotals totals={totals!} discount={order.discount} />
 
           <dl className="grid grid-cols-3 gap-2" data-testid="checkout-progress">

@@ -214,7 +214,8 @@ export function DiscountModal({ orderId, open, onClose }: CheckoutDialogProps) {
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-ink-2">{tr(m.discountRow)}</dt>
+                {/* Taken off the bill the guest pays (VAT included); the cart and the receipt list it net of VAT. */}
+                <dt className="text-ink-2">{tr(base.vat > 0 ? m.discountRowInclVat : m.discountRow)}</dt>
                 <dd className="text-ink">{preview ? <Money value={preview.total - base.total} plain /> : <span className="text-ink-3">—</span>}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">

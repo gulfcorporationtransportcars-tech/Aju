@@ -468,6 +468,32 @@ test('first launch: today’s voided counter sale is an original-plus-reversal p
   await expect(main(page)).not.toContainText('Wrong pipe size');
 });
 
+test('seeded rejection reasons read in the reader’s language on the requisition and the variation order', async ({ page }) => {
+  await signInAs(page, MANAGER, 'en');
+  const seeded = await page.evaluate(async () => {
+    const dev = window.__darwasDeviceStore!;
+    await dev.flush();
+    type Rejected = { id: string; number: string; rejectionReason_ar?: string; rejectionReason_en?: string };
+    const state = JSON.parse(dev.get('construction')!).state as { requisitions: Rejected[]; variations: Rejected[] };
+    return {
+      mr: state.requisitions.find((r) => r.rejectionReason_en && r.rejectionReason_ar)!,
+      vo: state.variations.find((v) => v.rejectionReason_en && v.rejectionReason_ar)!,
+    };
+  });
+  for (const [path, record] of [[`requisitions?mr=${seeded.mr.id}`, seeded.mr], [`variations?vo=${seeded.vo.id}`, seeded.vo]] as const) {
+    await open(page, path);
+    await expect(dialog(page)).toContainText(record.rejectionReason_en!);
+    await expect(dialog(page)).not.toContainText(record.rejectionReason_ar!);
+  }
+  // And in Arabic, the Arabic text only.
+  await setLang(page, 'ar');
+  for (const [path, record] of [[`requisitions?mr=${seeded.mr.id}`, seeded.mr], [`variations?vo=${seeded.vo.id}`, seeded.vo]] as const) {
+    await open(page, path);
+    await expect(dialog(page)).toContainText(record.rejectionReason_ar!);
+    await expect(dialog(page)).not.toContainText(record.rejectionReason_en!);
+  }
+});
+
 /* -------------------------------- 4. procure to pay ------------------------------ */
 
 test('procure to pay: compare prices, order, approve, receive in two parts, pay part of the bill', async ({ page }) => {

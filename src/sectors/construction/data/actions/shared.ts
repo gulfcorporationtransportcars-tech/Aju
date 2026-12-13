@@ -191,6 +191,34 @@ export function reasonFields<F extends string>(field: F, reason: ReasonInput | u
   return { [field]: ar, [`${field}_ar`]: ar, [`${field}_en`]: reasonIn(reason, 'en') };
 }
 
+/**
+ * The record fields of a free-text value (a contact name) that may be typed in one language or in both:
+ * `{ [field]: text }`, plus `<field>_ar` / `<field>_en` for each language given (the plain field then holds the
+ * Arabic text, else the English). `{}` when nothing was given.
+ */
+export function freeTextFields<F extends string>(field: F, plain: string | undefined, ar?: string, en?: string): Record<string, string> {
+  const inAr = clean(ar);
+  const inEn = clean(en);
+  if (inAr || inEn) {
+    return { [field]: inAr || inEn, ...(inAr ? { [`${field}_ar`]: inAr } : {}), ...(inEn ? { [`${field}_en`]: inEn } : {}) };
+  }
+  const text = clean(plain);
+  return text ? { [field]: text } : {};
+}
+
+/**
+ * Apply a patch to a free-text value and its language twins (`freeTextFields`) in place. Untouched when the
+ * patch gives none of `<field>`, `<field>_ar`, `<field>_en`.
+ */
+export function patchFreeText(target: object, field: string, patch: object): void {
+  const from = patch as Record<string, string | undefined>;
+  const keys = [field, `${field}_ar`, `${field}_en`];
+  if (keys.every((key) => from[key] === undefined)) return;
+  const into = target as Record<string, unknown>;
+  for (const key of keys) delete into[key];
+  Object.assign(into, freeTextFields(field, from[field], from[`${field}_ar`], from[`${field}_en`]));
+}
+
 /* -------------------------------- payments -------------------------------- */
 
 export type PaymentError = 'invalid_amount' | 'overpayment' | 'invalid_date' | 'future_date' | 'invalid_input';

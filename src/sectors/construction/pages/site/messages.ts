@@ -510,6 +510,7 @@ export const m = defineMessages({
   errBeforeCertificate: { en: 'The certificate is dated {date}. Choose that day or a later one.', ar: 'تاريخ الشهادة {date}. اختر ذلك اليوم أو يوماً بعده.' },
   paymentRecorded: { en: 'Payment recorded against {number}', ar: 'سُجّلت الدفعة على الشهادة {number}' },
   certificateNo: { en: 'Certificate', ar: 'الشهادة' },
+  retentionReleaseLabel: { en: 'Retention release', ar: 'الإفراج عن المحتجز' },
   grossOmr: { en: 'Gross (OMR)', ar: 'الإجمالي (ر.ع.)' },
   payableOmr: { en: 'Payable (OMR)', ar: 'المستحق (ر.ع.)' },
   pay: { en: 'Pay', ar: 'سداد' },

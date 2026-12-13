@@ -173,6 +173,7 @@ export const m = defineMessages({
   subtotal: { en: 'Subtotal', ar: 'المجموع' },
   subtotalNet: { en: 'Subtotal excl. VAT', ar: 'المجموع قبل الضريبة' },
   discountPct: { en: 'Discount {pct}%', ar: 'خصم \u2066{pct}%\u2069' },
+  discountNet: { en: 'excl. VAT', ar: 'قبل الضريبة' },
   vatAdded: { en: 'VAT {rate}%', ar: 'الضريبة \u2066{rate}%\u2069' },
   total: { en: 'Total', ar: 'الإجمالي' },
   sendToKitchen: { en: 'Send to kitchen', ar: 'إرسال للمطبخ' },

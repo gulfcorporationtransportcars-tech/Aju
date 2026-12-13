@@ -470,8 +470,10 @@ export default function OrdersPage() {
                         .map((method) => tr(PAYMENT_METHOD_LABELS[method]))
                         .join(' + '),
                       totals ? formatAmount(sign * totals.discount, { grouping: false }) : '',
-                      formatAmount(row.sales.net, { grouping: false }),
-                      formatAmount(row.sales.vat, { grouping: false }),
+                      // Net and VAT are those of a sale or a refund; an open, cancelled or discarded order has none yet
+                      // (its total column is the running bill), so they are left empty rather than written as 0.000.
+                      row.sales.receipts === 0 ? '' : formatAmount(row.sales.net, { grouping: false }),
+                      row.sales.receipts === 0 ? '' : formatAmount(row.sales.vat, { grouping: false }),
                       row.total === null ? '' : formatAmount(row.total, { grouping: false }),
                     ];
                   },
