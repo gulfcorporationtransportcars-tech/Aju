@@ -227,6 +227,7 @@ export const m = defineMessages({
   renewed: { en: '{document} renewed until {date}', ar: 'تم تجديد {document} حتى {date}' },
   renewedDispatchable: { en: '{holder} can be dispatched again.', ar: 'أصبح إرسال {holder} ممكناً من جديد.' },
 
+  listSeparator: { en: ', ', ar: '، ' },
   csvHolderVehicle: { en: 'Vehicle', ar: 'مركبة' },
   csvHolderDriver: { en: 'Driver', ar: 'سائق' },
 });

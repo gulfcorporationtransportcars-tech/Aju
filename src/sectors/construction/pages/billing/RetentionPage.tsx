@@ -38,7 +38,7 @@ import {
 import { Pct, ProjectCell, ProjectFilter, ReleaseStageBadge } from './components/bits';
 import { RetentionLedgerPanel } from './components/RetentionLedgerPanel';
 import { useDayCount, usePermissions, useProjectFilter } from './hooks';
-import { csvAmount, formatPct } from './lib';
+import { csvAmount } from './lib';
 import { m } from './messages';
 
 type SubRow = RetentionOverview['subcontracts'][number];

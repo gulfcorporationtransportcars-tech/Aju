@@ -142,7 +142,7 @@ export default function PurchaseOrdersPage() {
     {
       key: 'supplier',
       header: tr(common.supplier),
-      cell: (order) => <SupplierName supplier={suppliers.get(order.supplierId)} link={false} className="block min-w-40" />,
+      cell: (order) => <SupplierName supplier={suppliers.get(order.supplierId)} link={false} className="block min-w-36" />,
       sortValue: (order) => L(suppliers.get(order.supplierId)),
     },
     {
@@ -170,14 +170,6 @@ export default function PurchaseOrdersPage() {
       sortValue: (order) => poDisplayStatus(order),
     },
     {
-      key: 'lines',
-      header: tr(m.lines),
-      align: 'end',
-      cell: (order) => <span className="num">{order.lines.length}</span>,
-      sortValue: (order) => order.lines.length,
-      hideBelow: 'xl',
-    },
-    {
       key: 'value',
       header: tr(m.valueNetOmr),
       align: 'end',
@@ -192,7 +184,7 @@ export default function PurchaseOrdersPage() {
         if (order.status === 'draft' || order.status === 'pending_approval' || order.status === 'cancelled') return <span className="text-ink-3">—</span>;
         const receipt = purchaseOrderReceipt(order);
         return (
-          <div className="flex min-w-28 items-center gap-2">
+          <div className="flex min-w-24 items-center gap-2">
             <ProgressBar value={receipt.receivedPct} size="sm" tone={receipt.receivedPct >= 100 ? 'good' : 'accent'} className="flex-1" />
             <span className="num w-10 text-[13px] ltr:text-end rtl:text-start">{`${num(receipt.receivedPct)}%`}</span>
           </div>

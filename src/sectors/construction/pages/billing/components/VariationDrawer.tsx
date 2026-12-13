@@ -54,7 +54,7 @@ export function VariationDrawer({ variation, project, valueDone, permissions, on
   if (!variation || !project) return null;
 
   const other = lang === 'ar' ? variation.description_en : variation.description_ar;
-  const withIt = variation.status === 'approved' ? revisedIfApproved({ variations }, project, variation) : revisedIfApproved({ variations }, project, variation);
+  const withIt = revisedIfApproved({ variations }, project, variation);
   const withoutIt = revisedWithout({ variations }, project, variation.id);
 
   const billedColumns: Column<BilledRow>[] = [

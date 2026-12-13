@@ -64,6 +64,7 @@ const t = defineMessages({
   register: { en: 'Register of goods received', ar: 'سجل استلام البضاعة' },
   search: { en: 'Search by GRN, PO, supplier or invoice no.', ar: 'ابحث برقم الإشعار أو الأمر أو المورّد أو الفاتورة' },
   bill: { en: 'Bill', ar: 'الفاتورة' },
+  invoiceShort: { en: 'Invoice', ar: 'فاتورة' },
   registerEmptyTitle: { en: 'No goods received yet', ar: 'لم تُستلم بضاعة بعد' },
   registerEmptyBody: { en: 'The first receipt against an approved order will appear here.', ar: 'يظهر هنا أول استلام على أمر شراء معتمد.' },
   drawerIntro: { en: 'Received on {date} against {po}', ar: 'استُلمت في {date} على أمر الشراء {po}' },
@@ -142,23 +143,15 @@ export default function GrnPage() {
     {
       key: 'supplier',
       header: tr(common.supplier),
-      cell: (grn) => <SupplierName supplier={suppliers.get(grn.supplierId)} link={false} className="block min-w-40" />,
+      cell: (grn) => (
+        <div className="min-w-40">
+          <SupplierName supplier={suppliers.get(grn.supplierId)} link={false} />
+          <p className="text-[13px] text-ink-2">
+            {tr(t.invoiceShort)} <span className="num">{grn.supplierInvoiceNo}</span>
+          </p>
+        </div>
+      ),
       sortValue: (grn) => L(suppliers.get(grn.supplierId)),
-    },
-    {
-      key: 'invoice',
-      header: tr(vocab.supplierInvoiceNo),
-      cell: (grn) => <span className="num whitespace-nowrap">{grn.supplierInvoiceNo}</span>,
-      sortValue: (grn) => grn.supplierInvoiceNo,
-      hideBelow: 'lg',
-    },
-    {
-      key: 'lines',
-      header: tr(m.lines),
-      align: 'end',
-      cell: (grn) => <span className="num">{grn.lines.length}</span>,
-      sortValue: (grn) => grn.lines.length,
-      hideBelow: 'xl',
     },
     {
       key: 'net',
@@ -167,16 +160,7 @@ export default function GrnPage() {
       cell: (grn) => <Money value={grn.net} plain />,
       sortValue: (grn) => grn.net,
       footer: <Money value={data.grns.reduce((sum, grn) => sum + grn.net, 0)} plain />,
-      hideBelow: 'md',
-    },
-    {
-      key: 'vat',
-      header: tr(m.vatOmr),
-      align: 'end',
-      cell: (grn) => <Money value={grn.vat} plain />,
-      sortValue: (grn) => grn.vat,
-      footer: <Money value={data.grns.reduce((sum, grn) => sum + grn.vat, 0)} plain />,
-      hideBelow: 'xl',
+      hideBelow: 'lg',
     },
     {
       key: 'total',
@@ -185,13 +169,6 @@ export default function GrnPage() {
       cell: (grn) => <Money value={grn.total} plain strong />,
       sortValue: (grn) => grn.total,
       footer: <Money value={data.grns.reduce((sum, grn) => sum + grn.total, 0)} plain />,
-    },
-    {
-      key: 'by',
-      header: tr(m.receivedBy),
-      cell: (grn) => <span className="whitespace-nowrap">{userName(grn.receivedBy)}</span>,
-      sortValue: (grn) => userName(grn.receivedBy),
-      hideBelow: 'xl',
     },
     {
       key: 'bill',
