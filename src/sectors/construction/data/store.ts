@@ -25,7 +25,7 @@ import { persist } from 'zustand/middleware';
 import { audit, seedAuditOnce, useAudit } from '@/core/audit';
 import { getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
 import { nowISO, todayISO } from '@/core/date';
-import { postLedger, postLedgerMany, reverseLedgerByRef, seedLedgerOnce, setLedgerActorResolver, useLedger } from '@/core/ledger';
+import { postLedger, postLedgerMany, reverseLedgerByRef, seedLedgerOnce, useLedger } from '@/core/ledger';
 import { uid } from '@/core/lib/ids';
 import { persistConfig, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence, peekDocNumber } from '@/core/numbering';
@@ -145,19 +145,11 @@ function seedDemoData(): void {
 /**
  * The demo history voids a counter sale of today: its postings were just seeded, and are now reversed by
  * reference exactly as a live void reverses them — so the group ledger holds an original-plus-reversal pair
- * from the first launch. The reversal is the voiding manager's posting, not that of whoever happens to open
- * the department first, so the ledger's poster is pointed at the manager for the duration of the call.
+ * from the first launch.
  */
 function reverseSeededVoids(reversals: SeedBundle['reversals']): void {
-  for (const reversal of reversals) {
-    setLedgerActorResolver(() => reversal.by);
-    try {
-      reverseLedgerByRef(reversal.ref, reversal.memo);
-    } finally {
-      // The resolver the auth module registers (`core/auth`): postings belong to the signed-in user.
-      setLedgerActorResolver(() => getCurrentUser()?.employeeId);
-    }
-  }
+  // Recorded as seed history, posted by the voiding manager: never as a live posting of whoever opens the department.
+  for (const reversal of reversals) reverseLedgerByRef(reversal.ref, reversal.memo, { source: 'seed', postedBy: reversal.by });
 }
 seedDemoData();
 

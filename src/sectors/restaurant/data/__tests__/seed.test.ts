@@ -388,10 +388,11 @@ describe('seeded live state', () => {
     expect(barista.every((t) => t.lines.every((l) => l.station === 'barista'))).toBe(true);
   });
 
-  it('holds about 45 receipts across every mode and tender, with a split tender, a discount and a refund', () => {
+  it('holds a usual Saturday morning of receipts across every mode and tender, with a split tender, a discount and a refund', () => {
     const paid = d.orders.filter((o) => o.status === 'paid');
-    expect(paid.length).toBeGreaterThanOrEqual(40);
-    expect(paid.length).toBeLessThanOrEqual(50);
+    // About 55 by 10:30 on a Saturday, small hours included (the demand curve of the seeded history).
+    expect(paid.length).toBeGreaterThanOrEqual(45);
+    expect(paid.length).toBeLessThanOrEqual(65);
     expect(new Set(paid.map((o) => o.mode))).toEqual(new Set(['dine_in', 'takeaway', 'drive_up', 'delivery']));
     expect(new Set(paid.flatMap((o) => o.payments.map((p) => p.method)))).toEqual(new Set(['cash', 'card', 'delivery_app']));
     expect(paid.every((o) => toOmanDate(o.paidAt!) === today)).toBe(true);
@@ -597,24 +598,37 @@ describe('seed robustness', () => {
   }, 120_000);
 
   it('starts the day on a usual day\'s pace, so "vs a usual day by this hour" reads near 0% in the morning', () => {
+    // The seeded morning used to pack 45 receipts into the first hours of the shift (+100% at 08:46).
+    const deltas: number[] = [];
     for (const [hour, minute] of [
       [8, 46],
+      [9, 6],
       [9, 26],
+      [9, 46],
+      [10, 26],
       [11, 0],
       [15, 30],
     ] as const) {
-      const now = at(hour, minute);
-      const d = seedAt(now).data;
+      const d = seedAt(at(hour, minute)).data;
       const peak = peakHours(d, 8, undefined, DAY);
       const weekday = omanWeekday(DAY);
-      const weeks = Math.max(1, peak.weeks);
-      const local = (hour * 60 + minute) / 60;
+      const local = hour + minute / 60;
       let usual = 0;
-      for (let h = 0; h < 24; h++) usual += ((peak.revenue[weekday]![h] ?? 0) / weeks) * Math.max(0, Math.min(1, local - h));
-      const today = revenueOf(d, { from: DAY, to: DAY }).net;
-      // The seeded morning used to pack 45 receipts into the first hours (+100% at 08:46).
-      expect(Math.abs(today - usual) / usual, `${hour}:${minute}`).toBeLessThan(0.45);
+      let usualOrders = 0;
+      for (let h = 0; h < 24; h++) {
+        const share = Math.max(0, Math.min(1, local - h));
+        usual += ((peak.revenue[weekday]![h] ?? 0) / Math.max(1, peak.weeks)) * share;
+        usualOrders += (peak.averageOrders[weekday]![h] ?? 0) * share;
+      }
+      const today = revenueOf(d, { from: DAY, to: DAY });
+      // As many receipts as a usual day by this hour (the refund of the day takes one back out) …
+      expect(Math.abs(today.orders - usualOrders), `${hour}:${minute} receipts`).toBeLessThanOrEqual(4);
+      // … and takings within the spread of a few dozen baskets.
+      const delta = (today.net - usual) / usual;
+      expect(Math.abs(delta), `${hour}:${minute} net`).toBeLessThan(0.4);
+      deltas.push(delta);
     }
+    expect(Math.abs(deltas.reduce((a, b) => a + b, 0) / deltas.length)).toBeLessThan(0.2);
   }, 120_000);
 
   it('builds a coherent, lively demo at any time of day', () => {

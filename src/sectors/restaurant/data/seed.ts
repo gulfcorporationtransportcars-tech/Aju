@@ -1018,8 +1018,11 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       expected += perMinute;
     }
     // As many receipts as a usual day has by this hour (so "vs a usual day by this hour" starts near 0%), and at
-    // least the scripted demo bills below once the shift is long enough to hold them.
-    const count = Math.min(230, Math.max(Math.min(SCRIPTED_BILLS, Math.floor(windowMinutes / 2.4)), Math.round(expected)));
+    // least the scripted demo bills below once the shift is long enough to hold them. A usual day also sold in
+    // the small hours, before this shift opened: that volume is part of today's count too.
+    let before = 0;
+    for (let at = midnight; at < windowFrom; at += MINUTE) before += expectedOrders(today, omanHour(at)) / 60;
+    const count = Math.min(230, Math.max(Math.min(SCRIPTED_BILLS, Math.floor(windowMinutes / 2.4)), Math.round(expected + before)));
     const times: number[] = [];
     for (let n = 0; n < count; n++) {
       let roll = t.rnd() * expected;
@@ -1030,14 +1033,14 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
     times.sort((a, b) => a - b);
     // The scripted bills, most telling first, spread evenly over the receipts there is room for.
     const scripted: Partial<Party>[] = [
-      { mode: 'dine_in', special: 'discount', party: 4, tender: 'card' },
+      { mode: 'dine_in', special: 'discount', party: 2, tender: 'card' },
       { mode: 'takeaway', special: 'refund', party: 2, tender: 'cash' },
-      { mode: 'dine_in', party: 4, tender: 'split' },
+      { mode: 'dine_in', party: 2, tender: 'split' },
       // A delivery-app order settled by the app, so every order mode and tender is on the day's receipts.
       { mode: 'delivery', channel: 'talabat', party: 2 },
       { mode: 'drive_up', special: 'cancel', party: 1 },
       { mode: 'dine_in', special: 'even_split', party: 3 },
-      { mode: 'dine_in', special: 'void_line', party: 3 },
+      { mode: 'dine_in', special: 'void_line', party: 2 },
       // The scripted takeaway was refunded and the drive-up cancelled: one plain receipt of each.
       { mode: 'takeaway', party: 1, tender: 'card' },
       { mode: 'drive_up', party: 2, tender: 'cash' },
@@ -1052,8 +1055,10 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       const mode = forced?.mode ?? drawMode(t, hour);
       const party = forced?.party ?? drawPartySize(t, mode);
       let basket = drawBasket(t, hour, mode, party);
-      // The scripted bills need a few lines and a total worth splitting.
-      for (let tries = 0; forced && tries < 12 && (basket.length < 2 || basket.reduce((n, l) => n + l.qty, 0) < 3); tries++) {
+      // The bills split three ways or with a line voided need a few lines; the other scripted bills are ordinary
+      // baskets, so a morning of few receipts is not inflated by them.
+      const needsLines = forced?.special === 'even_split' || forced?.special === 'void_line';
+      for (let tries = 0; needsLines && tries < 12 && (basket.length < 2 || basket.reduce((n, l) => n + l.qty, 0) < 3); tries++) {
         basket = drawBasket(t, hour, mode, Math.max(3, party));
       }
       plan({

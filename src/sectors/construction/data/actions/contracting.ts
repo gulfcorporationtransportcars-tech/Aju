@@ -543,7 +543,7 @@ export function createRequisition(
     neededBy: input.neededBy,
     lines,
     status: 'submitted',
-    ...(clean(input.note) ? { note: clean(input.note) } : {}),
+    ...freeTextFields('note', input.note, input.note_ar, input.note_en),
     issues: [],
     issuedCost: 0,
   };

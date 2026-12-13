@@ -15,7 +15,6 @@ import type { Baisa, ISODate } from '@/core/types';
 import {
   boqBudgetVsActual,
   projectStatusLabels,
-  reasonText,
   requisitionStatusLabels,
   unitLabels,
   useConstruction,
@@ -26,6 +25,7 @@ import {
   type RequisitionIssue,
   type RequisitionLine,
 } from '@/sectors/construction/data';
+import { columnText } from '@/sectors/construction/shared/print';
 import { groupBoqBySection } from '../lib';
 
 /* ------------------------------ paper helpers ----------------------------- */
@@ -238,8 +238,14 @@ function requisitionMeta(requisition: Requisition, { project, item }: DocParties
 /** The requisition as raised: what the site asked for, what has been issued and what is still to come. */
 export function RequisitionSheet({ requisition, project, item }: { requisition: Requisition } & DocParties) {
   const notes: BiText[] = [];
-  if (requisition.note) notes.push({ en: `Note: ${requisition.note}`, ar: `ملاحظة: ${requisition.note}` });
-  if (requisition.rejectionReason) notes.push({ en: `Reason for rejection: ${reasonText(requisition, 'rejectionReason', 'en')}`, ar: `سبب الرفض: ${reasonText(requisition, 'rejectionReason', 'ar')}` });
+  // Each language column gets the text in its own language; a one-language text prints once, in its column.
+  const add = (field: string, label: BiText) => {
+    const en = columnText(requisition, field, 'en');
+    const ar = columnText(requisition, field, 'ar');
+    if (en || ar) notes.push({ en: en ? `${label.en}: ${en}` : '', ar: ar ? `${label.ar}: ${ar}` : '' });
+  };
+  add('note', { en: 'Note', ar: 'ملاحظة' });
+  add('rejectionReason', { en: 'Reason for rejection', ar: 'سبب الرفض' });
   return (
     <DocumentSheet
       title={REQUISITION_TITLE}
@@ -247,7 +253,11 @@ export function RequisitionSheet({ requisition, project, item }: { requisition: 
       status={requisitionStatusLabels[requisition.status]}
       meta={requisitionMeta(requisition, { project, item })}
       parties={[siteParty({ project }), warehouseParty]}
-      notes={notes.length > 0 ? { en: notes.map((note) => note.en).join('\n'), ar: notes.map((note) => note.ar).join('\n') } : undefined}
+      notes={
+        notes.length > 0
+          ? { en: notes.map((note) => note.en).filter(Boolean).join('\n'), ar: notes.map((note) => note.ar).filter(Boolean).join('\n') }
+          : undefined
+      }
       signatures={[
         { en: 'Site engineer', ar: 'مهندس الموقع' },
         { en: 'Division manager', ar: 'مدير القطاع' },

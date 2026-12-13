@@ -568,12 +568,12 @@ export default function CounterPage() {
                     onChange={chooseCustomer}
                     placeholder={tr(t.walkInPlaceholder)}
                     clearable
-                    inputSize="lg"
+                    inputSize="touch"
                   />
                 </Field>
                 {customerId ? null : (
                   <Field label={tr(t.buyerName)}>
-                    <Input inputSize="lg" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} maxLength={80} name="buyerName" />
+                    <Input inputSize="touch" value={buyerName} onChange={(event) => setBuyerName(event.target.value)} maxLength={80} name="buyerName" />
                   </Field>
                 )}
                 <p className="flex items-center gap-2 text-[13px] text-ink-2">
@@ -636,7 +636,7 @@ export default function CounterPage() {
                       </>
                     ) : (
                       <Field label={tr(t.reference)}>
-                        <Input ltr inputSize="lg" value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} name="reference" />
+                        <Input ltr inputSize="touch" value={reference} onChange={(event) => setReference(event.target.value)} maxLength={40} name="reference" />
                       </Field>
                     )}
                   </fieldset>

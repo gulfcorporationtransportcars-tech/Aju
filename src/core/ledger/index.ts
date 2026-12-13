@@ -215,14 +215,23 @@ export function postLedgerMany(inputs: readonly LedgerInput[]): LedgerEntry[] {
 }
 
 /** Reverse a posted entry by appending its negative mirror. */
-export function reverseLedgerEntry(id: string, memo?: { en: string; ar: string }): LedgerEntry | null {
+/** How a reversal is recorded: a seeded void passes `source: 'seed'`, its date and who voided it. */
+export interface ReversalOptions {
+  source?: LedgerEntry['source'];
+  postedBy?: string;
+  date?: string;
+}
+
+export function reverseLedgerEntry(id: string, memo?: { en: string; ar: string }, opts: ReversalOptions = {}): LedgerEntry | null {
   catchUp();
   const state = useLedger.getState();
   const original = state.entries.find((e) => e.id === id);
   if (!original || state.entries.some((e) => e.reversalOf === id)) return null;
   const [entry] = appendInputs([
     {
-      date: todayISO(),
+      date: opts.date ?? todayISO(),
+      ...(opts.source !== undefined ? { source: opts.source } : {}),
+      ...(opts.postedBy !== undefined ? { postedBy: opts.postedBy } : {}),
       sector: original.sector,
       category: original.category,
       amount: -original.amount,
@@ -242,11 +251,11 @@ export function reverseLedgerEntry(id: string, memo?: { en: string; ar: string }
 }
 
 /** Reverse every live entry posted for a document reference (e.g. a voided receipt). */
-export function reverseLedgerByRef(ref: string, memo?: { en: string; ar: string }): number {
+export function reverseLedgerByRef(ref: string, memo?: { en: string; ar: string }, opts: ReversalOptions = {}): number {
   catchUp();
   const { entries } = useLedger.getState();
   const targets = entries.filter((e) => e.ref === ref && !e.reversalOf && !entries.some((r) => r.reversalOf === e.id));
-  targets.forEach((e) => reverseLedgerEntry(e.id, memo));
+  targets.forEach((e) => reverseLedgerEntry(e.id, memo, opts));
   return targets.length;
 }
 

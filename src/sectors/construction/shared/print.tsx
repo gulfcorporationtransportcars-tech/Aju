@@ -29,3 +29,18 @@ export function freeTextLine(record: object, field: string, prefix?: { en: strin
 }
 
 export const ATTENTION = { en: 'Attn.', ar: 'عناية:' } as const;
+
+/**
+ * The text of a free-text value for one language column of a printed document: the twin of that language, else
+ * the text as typed when it is written in that language's script, else '' — a one-language value prints once,
+ * in its own column.
+ */
+export function columnText(record: object, field: string, lang: 'ar' | 'en'): string {
+  const values = record as Record<string, unknown>;
+  const twin = values[`${field}_${lang}`];
+  if (typeof twin === 'string' && twin.trim()) return twin;
+  const otherTwin = values[`${field}_${lang === 'ar' ? 'en' : 'ar'}`];
+  if (typeof otherTwin === 'string' && otherTwin.trim()) return '';
+  const plain = typeof values[field] === 'string' ? (values[field] as string) : '';
+  return ARABIC.test(plain) === (lang === 'ar') ? plain : '';
+}

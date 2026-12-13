@@ -494,6 +494,99 @@ test('seeded rejection reasons read in the reader’s language on the requisitio
   }
 });
 
+test('the requisition print puts each language’s reason in its own column; contacts and notes read in the reader’s language', async ({ page }) => {
+  await signInAs(page, MANAGER, 'en');
+  const seeded = await page.evaluate(async () => {
+    const dev = window.__darwasDeviceStore!;
+    await dev.flush();
+    type Twin = { id: string; rejectionReason_ar?: string; rejectionReason_en?: string; note_ar?: string; note_en?: string };
+    type Party = { id: string; clientContact_ar?: string; clientContact_en?: string; contactName_ar?: string; contactName_en?: string };
+    const state = JSON.parse(dev.get('construction')!).state as {
+      requisitions: Twin[];
+      equipmentAllocations: (Twin & { status: string })[];
+      projects: Party[];
+      customers: Party[];
+    };
+    return {
+      mr: state.requisitions.find((r) => r.rejectionReason_en && r.rejectionReason_ar)!,
+      allocation: state.equipmentAllocations.find((a) => a.status === 'requested' && a.note_en)!,
+      project: state.projects.find((p) => p.clientContact_en && p.clientContact_ar)!,
+      customer: state.customers.find((c) => c.contactName_en && c.contactName_ar)!,
+    };
+  });
+
+  // Requisition print: English reason in the English column, Arabic in the Arabic one.
+  await open(page, `requisitions?mr=${seeded.mr.id}`);
+  await dialog(page).getByRole('button', { name: 'Print requisition' }).click();
+  const sheet = page.locator('.print-host');
+  await expect(sheet.locator('.doc-notes p[lang="en"]')).toContainText(seeded.mr.rejectionReason_en!);
+  await expect(sheet.locator('.doc-notes p[lang="en"]')).not.toContainText(seeded.mr.rejectionReason_ar!);
+  await expect(sheet.locator('.doc-notes p[lang="ar"]')).toContainText(seeded.mr.rejectionReason_ar!);
+  await closeOverlays(page);
+
+  // Project overview, customer card and equipment board: the English text on English screens.
+  await open(page, `projects/${seeded.project.id}`);
+  await expect(main(page)).toContainText(seeded.project.clientContact_en!);
+  await expect(main(page)).not.toContainText(seeded.project.clientContact_ar!);
+  await open(page, `customers?customer=${seeded.customer.id}`);
+  await expect(main(page).or(dialog(page)).first()).toContainText(seeded.customer.contactName_en!);
+  await open(page, 'equipment');
+  await expect(main(page)).toContainText(seeded.allocation.note_en!);
+  await expect(main(page)).not.toContainText(seeded.allocation.note_ar!);
+
+  // And the Arabic text on Arabic screens.
+  await setLang(page, 'ar');
+  await open(page, `projects/${seeded.project.id}`);
+  await expect(main(page)).toContainText(seeded.project.clientContact_ar!);
+  await expect(main(page)).not.toContainText(seeded.project.clientContact_en!);
+  await open(page, 'equipment');
+  await expect(main(page)).toContainText(seeded.allocation.note_ar!);
+});
+
+test('job-cost tab headings step down from the page title; requisition quantities carry a real space before the unit', async ({ page }) => {
+  await signInAs(page, MANAGER, 'en');
+  const projectId = await page.evaluate(async () => {
+    const dev = window.__darwasDeviceStore!;
+    await dev.flush();
+    return (JSON.parse(dev.get('construction')!).state as { projects: { id: string; status: string }[] }).projects.find((p) => p.status === 'active')!.id;
+  });
+  await open(page, `projects/${projectId}?tab=costs`);
+  await expect(page.getByRole('tab', { name: 'Job cost ledger' })).toHaveAttribute('aria-selected', 'true');
+  await expect(main(page).getByRole('heading', { level: 2 }).first()).toBeAttached();
+  const levels = await main(page)
+    .locator('h1, h2, h3, h4')
+    .evaluateAll((nodes) => nodes.map((node) => Number(node.tagName.slice(1))));
+  for (let index = 1; index < levels.length; index += 1) expect(levels[index]! - levels[index - 1]!, `heading levels ${levels.join(',')}`).toBeLessThanOrEqual(1);
+
+  await open(page, 'requisitions');
+  await main(page).getByRole('row').nth(1).click();
+  const text = await dialog(page).innerText();
+  expect(text, 'quantity and unit').not.toMatch(/\d(bag|ton|bar|m³|pcs|length|bundle|tin|roll|sheet)\b/);
+  expect(text).toMatch(/\d (bag|ton|bar|m³|pcs|length|bundle|tin|roll|sheet|pallet|box|piece|drum)/);
+});
+
+test('a retention release is labelled as one and prints as a release voucher, not a certificate of 0.000 work', async ({ page }) => {
+  await signInAs(page, QS, 'en');
+  const release = await page.evaluate(async () => {
+    const dev = window.__darwasDeviceStore!;
+    await dev.flush();
+    type Spc = { id: string; number: string; orderId: string; kind?: string };
+    const state = JSON.parse(dev.get('construction')!).state as { subcontractPayments: Spc[] };
+    return state.subcontractPayments.find((p) => p.kind === 'retention_release')!;
+  });
+  await open(page, `subcontracts?order=${release.orderId}`);
+  // The certificates table (the payments table lists the same number again, below it).
+  const row = dialog(page).getByRole('row').filter({ hasText: release.number }).first();
+  await expect(row).toContainText('Retention release');
+  await row.getByRole('button', { name: `Print certificate ${release.number}` }).click();
+  const sheet = page.locator('.print-host');
+  await expect(sheet).toContainText('Retention Release Voucher');
+  await expect(sheet).toContainText('سند الإفراج عن المحتجز');
+  await expect(sheet).toContainText('Retention released by this voucher');
+  await expect(sheet).not.toContainText('Work certified by this certificate');
+  await expect(sheet).not.toContainText('Subcontract Payment Certificate');
+});
+
 /* -------------------------------- 4. procure to pay ------------------------------ */
 
 test('procure to pay: compare prices, order, approve, receive in two parts, pay part of the bill', async ({ page }) => {

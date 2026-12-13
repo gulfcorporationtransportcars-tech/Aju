@@ -9,7 +9,10 @@
  * kitchen display are designed for. The till and the kitchen display are two windows of the SAME context (one
  * device, one store), each signed in as its own person, as in the café.
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium, expect, test, type Locator, type Page } from '@playwright/test';
 import { OWNER, setLang, signIn, signInWithPin, STAFF, enterPin, expectInWorkspace } from './helpers';
 
 const SLUG = 'restaurants-cafe';
@@ -556,8 +559,12 @@ test.describe('journeys', () => {
       await page.getByTestId('open-shift-submit').click();
     }
     await expect(page.getByTestId('live-shift')).toBeVisible();
-    // Blind: the expected cash is not on the screen while the shift is open.
+    // Blind: the expected cash is not on the screen while the shift is open — nor any figure it could be worked
+    // out from (cash, card or app takings, sales totals, refund amounts): the cashier sees counts only.
     await expect(page.getByText('Expected cash')).toHaveCount(0);
+    await expect(page.getByTestId('shift-running')).toContainText('Counted at close');
+    await expect(page.getByTestId('shift-running')).not.toContainText(AMOUNT);
+    await expect(page.getByText('Sales by tender')).toHaveCount(0);
 
     await page.getByTestId('movement-drop').click();
     await page.locator('input[name="movement-amount"]').fill('10');
@@ -567,6 +574,13 @@ test.describe('journeys', () => {
     await expect(slip).toContainText('10.000');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('live-shift')).toContainText('10.000');
+    // A drop larger than the drawer can hold is recorded, not refused: a refusal would bracket the expected cash.
+    await page.getByTestId('movement-drop').click();
+    await page.locator('input[name="movement-amount"]').fill('5000');
+    await page.locator('input[name="movement-reason"]').fill('Probe');
+    await page.getByTestId('movement-submit').click();
+    await expect(page.getByRole('dialog').filter({ hasText: /drop slip/i })).toContainText('5,000.000');
+    await page.keyboard.press('Escape');
 
     await page.getByTestId('close-shift').click();
     await expect(page.getByRole('dialog')).not.toContainText('Expected cash');
@@ -581,6 +595,10 @@ test.describe('journeys', () => {
     await expect(z).toContainText('Cash drops');
     await expect(z).toContainText('Card');
     await expect(page.getByTestId('z-variance')).toContainText(/Over|Short|Balanced/);
+    // The forced close names the manager who approved it; the sales are shown before and after refunds.
+    await expect(z).toContainText('Approved by Aisha');
+    await expect(z).toContainText('Net sales excl. VAT, after refunds');
+    await expect(z).toContainText('Net collected');
     await page.getByTestId('z-print').click();
     const paper = page.locator('article[data-paper="receipt80"]').first();
     await expect(paper).toBeVisible();
@@ -647,6 +665,91 @@ test.describe('journeys', () => {
     await expect(page.locator('table').first()).toContainText('This device');
     await go(page, '');
     await expect(page.locator('#workspace-main')).toContainText('Qurum Branch');
+
+    // Its receipts carry its own letterhead: its name and municipal licence, not the head office's.
+    await go(page, 'shift');
+    await page.getByTestId('open-float-quick-50000').click();
+    await page.getByTestId('open-shift-submit').click();
+    await expect(page.getByTestId('live-shift')).toBeVisible();
+    await openPos(page);
+    await mode(page, 'takeaway');
+    await addItem(page, 'itm_karak', 'Karak');
+    await openCheckout(page);
+    await page.getByTestId('checkout-quick-1').click();
+    await completePayment(page);
+    await page.getByTestId('checkout-print-receipt').click();
+    const receipt = page.locator('article[data-paper="receipt80"]').first();
+    await expect(receipt).toContainText('Qurum Branch');
+    await expect(receipt).toContainText('L4410022');
+    await expect(receipt).not.toContainText('Head Office');
+  });
+});
+
+test.describe('robustness', () => {
+  test('turning the tablet keeps the keyed tender and the payment-complete view, and the receipt prints itself', async ({ page }) => {
+    await page.setViewportSize(TABLET);
+    await setLang(page, 'en');
+    await signInWithPin(page, CASHIER.pin ?? '1111');
+    await openPos(page);
+    await mode(page, 'takeaway');
+    await addItem(page, 'itm_karak', 'Karak');
+    const checkout = await openCheckout(page);
+    await page.getByTestId('checkout-quick-3').click();
+    await expect(checkout).toContainText('4.700');
+    // Portrait, then landscape again: the till changes layout, the dialog and what was keyed stay.
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(checkout).toContainText('4.700');
+    await page.setViewportSize(TABLET);
+    const done = await completePayment(page);
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await expect(done).toBeVisible();
+    await expect(done).toContainText('4.700');
+    await expect(page.getByText('This order was closed on another screen.')).toHaveCount(0);
+    // Printing lays the page out at 80mm: the receipt, not the till, is what prints.
+    await page.getByTestId('checkout-print-receipt').click();
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('[data-print-target] article[data-paper="receipt80"]')).toBeVisible();
+    await expect(page.getByTestId('checkout-done')).toBeAttached();
+    await page.emulateMedia({ media: 'screen' });
+  });
+
+  test('a reload on a browser profile that keeps its data never replaces the day with a new demo seed', async ({ baseURL }) => {
+    test.setTimeout(90_000);
+    const dir = mkdtempSync(join(tmpdir(), 'cafe-profile-'));
+    const context = await chromium.launchPersistentContext(dir, { baseURL, viewport: TABLET });
+    try {
+      const page = context.pages()[0] ?? (await context.newPage());
+      await setLang(page, 'en');
+      // The cashier lands on the till without another page load.
+      await signInWithPin(page, CASHIER.pin ?? '1111');
+      await expect(page.getByTestId('pos')).toBeVisible();
+      await mode(page, 'takeaway');
+      await addItem(page, 'itm_karak', 'Karak');
+      await openCheckout(page);
+      await page.getByTestId('checkout-quick-1').click();
+      const done = await completePayment(page);
+      const receiptNo = (await done.getByTestId('checkout-receipt-no').innerText()).match(/RC-\d{4}-\d+/)?.[0] ?? '';
+      expect(receiptNo).not.toBe('');
+      await page.waitForTimeout(1500);
+      for (let load = 0; load < 2; load++) {
+        await page.goto(`${BASE}/orders?order=${receiptNo}`);
+        await expect(page.getByTestId('user-menu')).toBeVisible();
+        // Either the day comes back with the receipt, or — when the device database did not open in time — the
+        // café says its data could not be read and records nothing. Never a fresh demo day without the receipt.
+        const unavailable = page.getByTestId('restaurant-data-unavailable');
+        const found = page.getByTestId('order-reprint');
+        await expect(unavailable.or(found)).toBeVisible();
+        if (await unavailable.isVisible()) {
+          // Nothing can be sold against the unread data: the till itself shows the notice.
+          await go(page, 'pos');
+          await expect(page.getByTestId('restaurant-data-unavailable')).toBeVisible();
+          await expect(page.getByTestId('pos')).toHaveCount(0);
+        }
+      }
+    } finally {
+      await context.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

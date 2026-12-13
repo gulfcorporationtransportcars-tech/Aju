@@ -36,6 +36,7 @@ import {
   cancelRequisition,
   closeRequisition,
   errorMessage,
+  bilingualText,
   reasonText,
   rejectRequisition,
   requisitionEstimate,
@@ -392,7 +393,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
               ...(requisition.decidedBy && requisition.status !== 'rejected'
                 ? [{ label: tr(m.approvedBy), value: userName(requisition.decidedBy) }]
                 : []),
-              ...(requisition.note ? [{ label: tr(common.notes), value: <span className="font-normal">{requisition.note}</span> }] : []),
+              ...(requisition.note ? [{ label: tr(common.notes), value: <span className="font-normal" dir="auto">{bilingualText(requisition, 'note', lang)}</span> }] : []),
             ]}
           />
 

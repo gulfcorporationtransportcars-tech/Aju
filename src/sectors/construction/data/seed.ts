@@ -831,7 +831,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     cancel?: number;
     /** Issues: day and (optionally) the quantity per line in base units; omitted = everything outstanding. */
     issue?: readonly { d: number; q?: readonly number[] }[];
-    note?: string;
+    note?: { ar: string; en: string };
   }
   const mr = (spec: MrSpec): void => {
     const ref: { req?: Requisition } = {};
@@ -842,7 +842,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
           ...(spec.item ? { boqItemId: boq(spec.project, spec.item) } : {}),
           neededBy: addDays(tx.today, 2),
           lines: spec.lines.map(([code, qty, unit]) => ({ skuId: sku(code), qty, ...(unit ? { unit } : {}) })),
-          ...(spec.note ? { note: spec.note } : {}),
+          ...(spec.note ? { note_ar: spec.note.ar, note_en: spec.note.en } : {}),
         }),
       );
     });
@@ -878,18 +878,18 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   mr({ d: -13, project: 'villa', item: 'E.3', lines: [['PLB-PVC-4', 20], ['PLB-PVC-2', 30], ['PLB-PPR-25', 60], ['PLB-ELB-4', 40], ['PLB-GV-1', 8]], approve: -13, issue: [{ d: -12 }] });
   mr({ d: -11, project: 'villa', item: 'D.2', lines: [['AGG-SND-P', 12], ['CEM-OPC-50', 3, 'ton']], approve: -11, issue: [{ d: -10 }] });
   mr({ d: -9, project: 'villa', lines: [['HDW-WB-85', 6], ['HDW-SHV', 10]], reject: { d: -9, reason: { en: 'Use the wheelbarrows and shovels returned from the Al Kamil site', ar: 'استخدموا العربات اليدوية والمجارف المرتجعة من موقع الكامل' } } });
-  mr({ d: -8, project: 'villa', item: 'F.2', lines: [['BLK-H8', 1200], ['CEM-OPC-50', 40], ['STL-RB-10', 30], ['AGG-SND-W', 6]], approve: -8, issue: [{ d: -7, q: [800, 40, 30, 6] }], note: 'قواعد السور الخارجي والمداميك الأولى' });
+  mr({ d: -8, project: 'villa', item: 'F.2', lines: [['BLK-H8', 1200], ['CEM-OPC-50', 40], ['STL-RB-10', 30], ['AGG-SND-W', 6]], approve: -8, issue: [{ d: -7, q: [800, 40, 30, 6] }], note: { ar: 'قواعد السور الخارجي والمداميك الأولى', en: 'Boundary wall footings and the first block courses' } });
   mr({ d: -6, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60], ['CEM-WHT-25', 10], ['AGG-SND-W', 8]], approve: -6, issue: [{ d: -5 }] });
-  mr({ d: -5, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60]], cancel: -4, note: 'مكرر لطلب البلاط المرفوع في اليوم السابق' });
+  mr({ d: -5, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60]], cancel: -4, note: { ar: 'مكرر لطلب البلاط المرفوع في اليوم السابق', en: 'Duplicate of the tile request raised the day before' } });
   mr({ d: -4, project: 'villa', item: 'D.1', lines: [['CEM-OPC-50', 3, 'ton'], ['AGG-SND-P', 12]], approve: -4, issue: [{ d: -3 }] });
   mr({ d: -2, project: 'villa', item: 'D.2', lines: [['CEM-OPC-50', 50], ['AGG-SND-P', 10], ['HDW-NL-3', 10]], approve: -1 });
   mr({ d: -1, project: 'villa', item: 'E.3', lines: [['PLB-TNK-500', 2], ['PLB-PPR-25', 40], ['PLB-GV-1', 6]] });
-  mr({ d: 0, project: 'villa', item: 'D.4', lines: [['PNT-PRM-18', 6], ['PNT-EMU-18', 10], ['PNT-PTY-25', 30]], note: 'بدء الدهانات الداخلية الأسبوع القادم' });
+  mr({ d: 0, project: 'villa', item: 'D.4', lines: [['PNT-PRM-18', 6], ['PNT-EMU-18', 10], ['PNT-PTY-25', 30]], note: { ar: 'بدء الدهانات الداخلية الأسبوع القادم', en: 'Interior painting starts next week' } });
 
   // Commercial building.
   mr({ d: -16, project: 'commercial', item: 'B.1', lines: [['STL-RB-16', 5, 'ton'], ['STL-RB-12', 4, 'ton'], ['STL-RB-10', 2, 'ton'], ['STL-BW-25', 6], ['TMB-PLY-18', 60], ['TMB-WW-2X4', 120]], approve: -16, issue: [{ d: -15 }] });
   mr({ d: -9, project: 'commercial', item: 'B.2', lines: [['STL-RB-20', 3, 'ton'], ['STL-RB-16', 4, 'ton'], ['TMB-PLY-18', 40], ['HDW-NL-3', 2, 'carton'], ['ELC-CND-20', 8, 'bundle'], ['ELC-BOX-3X3', 4, 'box']], approve: -9, issue: [{ d: -8 }] });
-  mr({ d: -4, project: 'commercial', item: 'B.2', lines: [['STL-RB-12', 5, 'ton'], ['STL-RB-08', 2, 'ton']], approve: -4, issue: [{ d: -3, q: [187.5, 422] }], note: 'باقي حديد 12 ملم عند وصول شحنة الحديد القادمة' });
+  mr({ d: -4, project: 'commercial', item: 'B.2', lines: [['STL-RB-12', 5, 'ton'], ['STL-RB-08', 2, 'ton']], approve: -4, issue: [{ d: -3, q: [187.5, 422] }], note: { ar: 'باقي حديد 12 ملم عند وصول شحنة الحديد القادمة', en: 'Rest of the 12 mm steel when the next steel shipment arrives' } });
   mr({ d: -1, project: 'commercial', item: 'A.2', lines: [['CEM-SRC-50', 200], ['BLK-H8', 2000]] });
 
   /* -------------------------- direct project expenses --------------------- */

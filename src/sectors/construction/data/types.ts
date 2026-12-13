@@ -916,6 +916,9 @@ export interface Requisition {
   lines: RequisitionLine[];
   status: RequisitionStatus;
   note?: string;
+  /** The note in each language, when it was given in both (read with `bilingualText(requisition, 'note', lang)`). */
+  note_ar?: string;
+  note_en?: string;
   /** Manager who approved or rejected it. */
   decidedBy?: string;
   decidedAt?: ISODateTime;
@@ -933,6 +936,9 @@ export interface RequisitionInput {
   neededBy: ISODate;
   lines: RequisitionLineInput[];
   note?: string;
+  /** The note in each language (seeded requisitions); a typed note goes in `note`. */
+  note_ar?: string;
+  note_en?: string;
 }
 
 /* -------------------------------------------------------------------------- */

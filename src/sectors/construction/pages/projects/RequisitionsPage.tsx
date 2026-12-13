@@ -134,7 +134,7 @@ export default function RequisitionsPage() {
           matchesSearch(
             `${requisition.number} ${project?.code ?? ''} ${project?.name_ar ?? ''} ${project?.name_en ?? ''} ${item?.code ?? ''} ${requisition.lines
               .map((line) => `${line.skuCode} ${line.name_ar} ${line.name_en}`)
-              .join(' ')} ${requisition.note ?? ''}`,
+              .join(' ')} ${requisition.note ?? ''} ${requisition.note_en ?? ''}`,
             query,
           ),
         ),
