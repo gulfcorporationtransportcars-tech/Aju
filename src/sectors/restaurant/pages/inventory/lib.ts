@@ -13,7 +13,6 @@ import type { Baisa, ISODate, ISODateTime } from '@/core/types';
 import {
   FOOD_COST_TARGET_PCT,
   datesOf,
-  ingredientCost,
   ingredientUsage,
   lastDays,
   lineUsage,
@@ -584,17 +583,26 @@ export interface ReorderSuggestion {
   packs: number;
   /** `packs` × the purchase pack, in base units. */
   orderQty: number;
-  /** At the current average cost. */
+  /** `packs` × the pack price rounded to the baisa — exactly what the invoice it starts is prefilled with. */
   estimatedCost: Baisa;
 }
 
-/** How much of a low ingredient to order: whole purchase packs that bring the shelf back to twice its reorder point. */
-export function reorderSuggestion(row: InventoryRow): ReorderSuggestion {
+/** Price of one purchase pack at a cost rate (milli-baisa per base unit), to the baisa; `null` without a rate. */
+export function packCostAt(packQty: number, rateMilli: MilliBaisa): Baisa | null {
+  return rateMilli > 0 ? Math.round((packQty * rateMilli) / 1000) : null;
+}
+
+/**
+ * How much of a low ingredient to order: whole purchase packs that bring the shelf back to twice its reorder
+ * point. Priced per pack at `rateMilli` (the restock form passes the price it was last bought at, falling back
+ * to the average cost), so the estimate and the prefilled invoice agree to the baisa.
+ */
+export function reorderSuggestion(row: InventoryRow, rateMilli: MilliBaisa = row.costMilli): ReorderSuggestion {
   const parQty = row.minQty * 2;
   const needed = Math.max(0, parQty - row.stockQty + row.shortQty);
   const packs = Math.max(1, Math.ceil(needed / Math.max(row.packQty, 0.001) - 1e-9));
   const orderQty = round(packs * row.packQty);
-  return { row, parQty, packs, orderQty, estimatedCost: ingredientCost(orderQty, row.costMilli) };
+  return { row, parQty, packs, orderQty, estimatedCost: packs * (packCostAt(row.packQty, rateMilli) ?? 0) };
 }
 
 /** One line of the restock form, with the pack helper: `packs` × `packSize` (base units) at `packCost` each. */

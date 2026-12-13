@@ -43,13 +43,16 @@ export interface RecipeEditorProps {
   itemId: string | null;
   /** Portion size to open on (`?size=`). */
   sizeId: string | null;
+  /** May change the dish's recipe (`RESTAURANT_ROLES.recipes`). */
   canEdit: boolean;
+  /** May change add-on recipes, which are part of the modifier groups (`RESTAURANT_ROLES.menu`). Defaults to `canEdit`. */
+  canEditAddons?: boolean;
   onClose: () => void;
   /** Called when the cook switches to another size, so the address follows. */
   onSizeChange: (sizeId: string | null) => void;
 }
 
-export function RecipeEditor({ itemId, sizeId, canEdit, onClose, onSizeChange }: RecipeEditorProps) {
+export function RecipeEditor({ itemId, sizeId, canEdit, canEditAddons = canEdit, onClose, onSizeChange }: RecipeEditorProps) {
   const { tr, L } = useI18n();
   const item = useRestaurant((s) => (itemId ? s.items.find((i) => i.id === itemId) : undefined));
   const [dirty, setDirty] = useState(false);
@@ -113,7 +116,7 @@ export function RecipeEditor({ itemId, sizeId, canEdit, onClose, onSizeChange }:
               onCancel={requestClose}
               footerSlot={footerSlot}
             />
-            <AddonSection item={item} canEdit={canEdit} />
+            <AddonSection item={item} canEdit={canEditAddons} explainReadOnly={canEdit && !canEditAddons} />
           </div>
         )}
       </Drawer>
@@ -366,7 +369,7 @@ const NO_LINES: readonly RecipeLine[] = [];
 
 /* ---------------------------------- add-ons -------------------------------- */
 
-function AddonSection({ item, canEdit }: { item: MenuItem; canEdit: boolean }) {
+function AddonSection({ item, canEdit, explainReadOnly }: { item: MenuItem; canEdit: boolean; explainReadOnly: boolean }) {
   const { tr, L, money } = useI18n();
   const data = useRestaurant();
   const vat = useVat();
@@ -386,6 +389,7 @@ function AddonSection({ item, canEdit }: { item: MenuItem; canEdit: boolean }) {
 
   return (
     <Section title={tr(m.addonsHeading)} subtitle={tr(m.addonsBody)}>
+      {explainReadOnly && groups.length > 0 ? <p className="mb-2 text-[13px] text-ink-2">{tr(m.readOnlyAddons)}</p> : null}
       {groups.length === 0 ? (
         <p className="rounded-lg border border-dashed border-line-strong px-4 py-4 text-center text-sm text-ink-2">{tr(m.noAddons)}</p>
       ) : (

@@ -629,10 +629,11 @@ describe('roles cannot be bypassed', () => {
         updateCategory('cat_food', { active: false }),
         addModifierGroup({ name_ar: 'م', name_en: 'G', min: 0, max: 1, options: [{ name_ar: 'خ', name_en: 'O', price: 0 }] }),
         updateModifierGroup('mod_spice', { min: 0 }),
-        setRecipe('karak', null, []),
+        // The chef keeps the dish recipes and receives deliveries (checked below).
+        ...(role === 'chef' ? [] : [setRecipe('karak', null, [])]),
         addIngredient({ name_ar: 'ملح', name_en: 'Salt', unit: 'g', category: 'dry_goods', packQty: 1000 }),
         updateIngredient('ing_milk', { minQty: 0 }),
-        receiveRestock({ supplier: 'Mills', supplierInvoiceNo: 'M-2', date: todayISO(), lines: [{ ingredientId: 'ing_flour', qty: 1000, packCost: 400 }] }),
+        ...(role === 'chef' ? [] : [receiveRestock({ supplier: 'Mills', supplierInvoiceNo: 'M-2', date: todayISO(), lines: [{ ingredientId: 'ing_flour', qty: 1000, packCost: 400 }] })]),
         payRestockInvoice(invoice.id, { amount: 100, method: 'cash' }),
         adjustIngredientStock('ing_milk', { countedQty: 0 }),
         addComplianceDoc({ type: 'health_card', title_ar: 'بطاقة', title_en: 'Card', number: 'H1', issueDate: '2026-01-01', expiryDate: '2027-01-01' }),
@@ -646,6 +647,11 @@ describe('roles cannot be bypassed', () => {
       ];
       expect(refused.map((r) => (r.ok ? 'ok' : r.error))).toEqual(refused.map(() => 'forbidden'));
     }
+    // The kitchen records deliveries on account and keeps its recipes; paying at the door stays with the manager.
+    signIn('chef');
+    expect(errorOf(receiveRestock({ supplier: 'Mills', supplierInvoiceNo: 'M-3', date: todayISO(), lines: [{ ingredientId: 'ing_flour', qty: 1000, packCost: 400 }], paid: 'cash' }))).toBe('forbidden');
+    must(receiveRestock({ supplier: 'Mills', supplierInvoiceNo: 'M-3', date: todayISO(), lines: [{ ingredientId: 'ing_flour', qty: 1000, packCost: 400 }] }));
+    must(setRecipe('karak', null, []));
     // The floor may not log wastage or 86 a dish; the kitchen may.
     signIn('waiter');
     expect(errorOf(logWastage({ ingredientId: 'ing_milk', qty: 10, reason: 'spoiled' }))).toBe('forbidden');
@@ -866,8 +872,6 @@ describe('status machines reject illegal moves', () => {
     const shift = shiftOpen(10_000);
     expect(errorOf(openShift({ openingFloat: 0 }))).toBe('shift_already_open');
     for (const openingFloat of [-1, 0.5, Number.NaN]) expect(errorOf(openShift({ openingFloat }))).toBe('shift_already_open');
-    expect(errorOf(addCashMovement(shift.id, { kind: 'drop', amount: 10_001, reason: 'Safe' }))).toBe('insufficient_drawer_cash');
-    expect(errorOf(addCashMovement(shift.id, { kind: 'pay_out', amount: 10_001, reason: 'Ice' }))).toBe('insufficient_drawer_cash');
     expect(errorOf(closeShift(shift.id, { countedCash: -1 }))).toBe('invalid_amount');
     expect(errorOf(closeShift(shift.id, { countedCash: 10.5 }))).toBe('invalid_amount');
     const closed = must(closeShift(shift.id, { countedCash: 9000 }));
@@ -1172,7 +1176,7 @@ describe('audit trail', () => {
       openOrder({ mode: 'delivery', channel: 'akeed' }),
       addLine(order.id, { itemId: 'biryani' }),
       addLine(order.id, { itemId: 'latte', modifierOptionIds: ['opt_mild'] }),
-      addCashMovement(data().shifts[0]!.id, { kind: 'drop', amount: 60_000, reason: 'x' }),
+      addCashMovement(data().shifts[0]!.id, { kind: 'drop', amount: 60_000, reason: '  ' }),
       closeShift(data().shifts[0]!.id, { countedCash: 50_000 }),
       receiveRestock({ supplier: '', supplierInvoiceNo: '1', date: todayISO(), lines: [] }),
       logWastage({ ingredientId: 'ing_milk', qty: 1, reason: 'spoiled' }),
@@ -1436,10 +1440,14 @@ describe('a long day of random trading', () => {
     const closed = must(closeShift(shift.id, { countedCash: expected - 125, force: true }));
     expect(closed).toMatchObject({ expectedCash: expected, variance: -125 });
     const z = zReport(data(), shift.id)!;
-    expect(z.orders).toBe(receipts.length);
-    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total);
-    expect(z.total - z.refunds.total).toBe(sales + outputVat);
-    expect(z.grossSales - z.discounts).toBe(z.netSales);
+    // The Z-report counts sales as the day's figures and the ledger do: refunds taken back out.
+    expect(z.receiptsIssued).toBe(receipts.length);
+    expect(z.orders).toBe(receipts.length - z.refunds.count);
+    expect(z.orders).toBe(revenueOf(d, todayPeriod()).orders);
+    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total + z.refunds.total);
+    expect(z.total).toBe(sales + outputVat);
+    expect([z.netSales, z.vat]).toEqual([sales, outputVat]);
+    expect(z.grossSales - z.discounts - z.refunds.net!).toBe(z.netSales);
     expect(z.netSales + z.vat).toBe(z.total);
     expect(nonIntegerMoney(z)).toEqual([]);
     expect(verifyAuditChain()).toMatchObject({ valid: true });
@@ -1523,7 +1531,14 @@ describe('across midnight and month end', () => {
 
     // Each shift reports what happened in it.
     expect(zReport(data(), shiftA.id)).toMatchObject({ orders: 1, total: 2200, refunds: { count: 0, total: 0 }, openOrdersAtClose: 1 });
-    expect(shiftRunningTotals(data(), shiftB.id)).toMatchObject({ orders: 1, total: 2000, tenders: { cash: 0, card: 2000, delivery_app: 0 }, refunds: { count: 1, cash: 2200, total: 2200 } });
+    // Shift B sold 2.000 and refunded yesterday's 2.200: like the day's figures, it shows −0.200 after refunds.
+    expect(shiftRunningTotals(data(), shiftB.id)).toMatchObject({
+      orders: 0,
+      receiptsIssued: 1,
+      total: -200,
+      tenders: { cash: 0, card: 2000, delivery_app: 0 },
+      refunds: { count: 1, cash: 2200, total: 2200 },
+    });
     at(FEB1, 23, 30);
     must(voidOrder(walkIn.id, { reason: '' }));
     expect(must(closeShift(shiftB.id, { countedCash: 17_800 }))).toMatchObject({ expectedCash: 17_800, variance: 0 });

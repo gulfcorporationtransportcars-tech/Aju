@@ -312,8 +312,11 @@ describe('seeded live state', () => {
     expect(totals.tenders.cash).toBeGreaterThan(0);
     expect(totals.tenders.card).toBeGreaterThan(0);
     expect(totals.tenders.delivery_app).toBeGreaterThan(0);
-    expect(totals.tenders.cash + totals.tenders.card + totals.tenders.delivery_app).toBe(totals.total);
+    expect(totals.tenders.cash + totals.tenders.card + totals.tenders.delivery_app).toBe(totals.total + totals.refunds.total);
     expect(totals.refunds.count).toBe(1);
+    // The shift card on the dashboard and the "net sales today" tile count the same way.
+    const day = dailyRevenue(d, 1, undefined, today)[0]!;
+    expect([totals.orders, totals.netSales, totals.vat]).toEqual([day.orders, day.net, day.vat]);
     expect(totals.voidedOrders.count).toBe(1);
     expect(totals.voidedLines.count).toBeGreaterThanOrEqual(2);
     expect(totals.discountCount).toBe(1);
@@ -329,9 +332,9 @@ describe('seeded live state', () => {
     expect(z.countedCash - z.expectedCash).toBe(z.variance);
     expect(z.expectedCash).toBe(z.openingFloat + z.cashSales - z.cashRefunds - z.cashDrops - z.payOuts + z.payIns);
     expect(z.cashDrops).toBe(shift.movements.filter((m) => m.kind === 'drop').reduce((sum, m) => sum + m.amount, 0));
-    expect(z.grossSales - z.discounts).toBe(z.netSales);
+    expect(z.grossSales - z.discounts - (z.refunds.net ?? 0)).toBe(z.netSales);
     expect(z.netSales + z.vat).toBe(z.total);
-    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total);
+    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total + z.refunds.total);
     const day = dailyRevenue(d, 2, undefined, today)[0]!;
     expect(day.date).toBe(yesterday);
     expect([z.orders, z.netSales, z.vat]).toEqual([day.orders, day.net, day.vat]);

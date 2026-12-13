@@ -58,9 +58,9 @@ export function CashMovementModal({ shift, kind: initialKind, onClose, onRecorde
   const amountValid = amount !== null && amount > 0;
   const reasonValid = reason.trim() !== '';
   const amountError =
-    touched.amount && !amountValid ? tr(m.amountRequired) : refusal === 'invalid_amount' || refusal === 'insufficient_drawer_cash' ? tr(errorMessage(refusal)) : null;
+    touched.amount && !amountValid ? tr(m.amountRequired) : refusal === 'invalid_amount' ? tr(errorMessage(refusal)) : null;
   const reasonError = (touched.reason && !reasonValid) || refusal === 'reason_required' ? tr(m.reasonRequired) : null;
-  const otherRefusal = refusal && refusal !== 'invalid_amount' && refusal !== 'insufficient_drawer_cash' && refusal !== 'reason_required' ? refusal : null;
+  const otherRefusal = refusal && refusal !== 'invalid_amount' && refusal !== 'reason_required' ? refusal : null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

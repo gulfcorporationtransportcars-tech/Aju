@@ -23,7 +23,7 @@ import { compactLedger, postLedger, postLedgerMany, reverseLedgerByRef } from '@
 import { uid } from '@/core/lib/ids';
 import { ensureDocSequence, nextDocNumber } from '@/core/numbering';
 import { getVatConfig } from '@/core/settings';
-import type { Baisa, Result } from '@/core/types';
+import { err, type Baisa, type Result } from '@/core/types';
 import type {
   AddLineError,
   AvailabilityError,
@@ -69,7 +69,7 @@ import * as kds from './rules/kds';
 import * as menu from './rules/menu';
 import * as pos from './rules/pos';
 import * as shifts from './rules/shift';
-import { refreshFromOtherWindows, useRestaurant } from './state';
+import { refreshFromOtherWindows, restaurantDataUnavailable, useRestaurant } from './state';
 import { Tx, type Actor, type Rule, type TxEnv } from './tx';
 import type {
   AddLineInput,
@@ -118,7 +118,7 @@ import type {
   WastageInput,
 } from './types';
 
-export { useRestaurant, useRestaurantQuery, getRestaurant, seedRestaurantData, persistedRestaurantState } from './state';
+export { useRestaurant, useRestaurantQuery, getRestaurant, seedRestaurantData, persistedRestaurantState, restaurantDataUnavailable } from './state';
 export { RESTAURANT_ROLES, can as canDo, stationPermission, type RestaurantPermission } from './permissions';
 export {
   ORDER_RETENTION_DAYS,
@@ -159,6 +159,8 @@ const liveEnv: TxEnv = {
 
 /** Run a rule against the live store and, when it succeeds, commit its state, ledger postings and audit entries. */
 function run<T, E extends string>(rule: Rule<T, E>): Result<T, E> {
+  // The saved data was not read on this load: record nothing rather than trade on an empty store.
+  if (restaurantDataUnavailable()) return err('data_unavailable' as E);
   // Another window (the kitchen display, a second till) may have saved a change this one has not heard of yet.
   refreshFromOtherWindows();
   const tx = new Tx(useRestaurant.getState(), liveEnv);
@@ -408,6 +410,7 @@ function compactReceiptPostings(): void {
  * Returns the number of order documents archived.
  */
 export function archiveOldOrders(): number {
+  if (restaurantDataUnavailable()) return 0;
   const result = run((tx) => ({ ok: true as const, value: shifts.archiveOldOrders(tx) }));
   compactReceiptPostings();
   return result.ok ? result.value : 0;

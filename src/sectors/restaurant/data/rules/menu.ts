@@ -318,7 +318,7 @@ export function updateModifierGroup(tx: Tx, id: string, patch: Partial<ModifierG
  * recipe used by every size without its own. An empty list removes the recipe.
  */
 export function setRecipe(tx: Tx, itemId: string, sizeId: string | null, lines: readonly RecipeLine[]): Result<Recipe | null, RecipeError> {
-  if (!tx.can('menu')) return err('forbidden');
+  if (!tx.can('recipes')) return err('forbidden');
   const item = tx.data.items.find((i) => i.id === itemId);
   if (!item) return err('item_not_found');
   if (sizeId !== null && !item.sizes?.some((s) => s.id === sizeId)) return err('size_not_found');

@@ -43,6 +43,7 @@ import {
   priceForFoodCost,
   rateText,
   recipesUsing,
+  packCostAt,
   reorderSuggestion,
   restockLineCost,
   restockLineProblems,
@@ -415,7 +416,13 @@ describe('restock helpers', () => {
       expect(item.stockQty + suggestion.orderQty).toBeGreaterThanOrEqual(suggestion.parQty - 1e-6);
       expect(item.stockQty + suggestion.orderQty - item.packQty).toBeLessThan(suggestion.parQty);
       expect(suggestion.estimatedCost).toBeGreaterThan(0);
+      // Priced per pack to the baisa, as the invoice it starts is prefilled: the two totals agree.
+      expect(suggestion.estimatedCost).toBe(suggestion.packs * packCostAt(item.packQty, item.costMilli)!);
     }
+    // 8 packs of 0.85 kg at 1.118 a kg: 0.950 a pack, 7.600 — not 6.8 kg × 1.118 = 7.602.
+    const mango = { ...low[0]!, packQty: 850, costMilli: 1118, minQty: 5000, stockQty: 3200, shortQty: 0 };
+    expect(reorderSuggestion(mango)).toMatchObject({ packs: 8, estimatedCost: 7600 });
+    expect(reorderSuggestion(mango, 1200).estimatedCost).toBe(8 * 1020);
   });
 
   it('works out a form line from packs, pack size and pack cost', () => {

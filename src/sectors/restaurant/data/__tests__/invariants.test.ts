@@ -88,8 +88,9 @@ function expectInvariants(): void {
   expect(ledgerTotal(LEDGER.FOOD_COST)).toBe(cogs);
   const shift = d.shifts[0]!;
   const totals = shiftRunningTotals(d, shift.id)!;
-  expect(totals.tenders.cash + totals.tenders.card + totals.tenders.delivery_app).toBe(totals.total);
-  expect(totals.total - totals.refunds.total).toBe(net + vat);
+  expect(totals.tenders.cash + totals.tenders.card + totals.tenders.delivery_app).toBe(totals.total + totals.refunds.total);
+  // The shift's sales are the day's sales and the ledger's: refunds taken back out.
+  expect([totals.netSales, totals.vat, totals.total, totals.orders]).toEqual([net, vat, net + vat, sales.length]);
   expect(nonIntegerMoney(persistedRestaurantState(d))).toEqual([]);
 }
 
@@ -195,7 +196,7 @@ describe('a random day at the till', () => {
     expect(closed.ok && closed.value.expectedCash).toBe(expected);
     const z = zReport(data(), shift.id)!;
     expect(z.variance).toBe(250);
-    expect(z.grossSales - z.discounts).toBe(z.netSales);
+    expect(z.grossSales - z.discounts - z.refunds.net!).toBe(z.netSales);
     expect(z.netSales + z.vat).toBe(z.total);
     expect(Object.values(z.byMode).reduce((sum, m) => sum + m.total, 0)).toBe(z.total);
     expect(verifyAuditChain().valid).toBe(true);

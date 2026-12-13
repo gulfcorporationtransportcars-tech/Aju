@@ -75,16 +75,17 @@ describe('addCashMovement', () => {
     expect(shiftRunningTotals(data(), shift.id)).toMatchObject({ cashDrops: 20_000, payOuts: 6500, payIns: 10_000 });
   });
 
-  it('never takes more out than the drawer holds', () => {
+  it('records any drop or pay-out, so a refusal never reveals the drawer, and the count shows the shortfall', () => {
+    signIn('cashier');
     const shift = shiftOpen(10_000);
-    expect(errorOf(addCashMovement(shift.id, { kind: 'drop', amount: 10_001, reason: 'Safe' }))).toBe('insufficient_drawer_cash');
-    expect(errorOf(addCashMovement(shift.id, { kind: 'pay_out', amount: 10_001, reason: 'Supplier' }))).toBe('insufficient_drawer_cash');
+    // More than the drawer should hold is recorded all the same: no refusal brackets the expected cash.
+    must(addCashMovement(shift.id, { kind: 'drop', amount: 10_001, reason: 'Safe' }));
+    must(addCashMovement(shift.id, { kind: 'pay_out', amount: 500_000, reason: 'Supplier' }));
     must(payOrder(takeaway([BIRYANI]).id, [{ method: 'cash', amount: 5000 }])); // 2.200 in, 2.800 change
-    expect(addCashMovement(shift.id, { kind: 'drop', amount: 12_200, reason: 'Safe' }).ok).toBe(true);
-    expect(errorOf(addCashMovement(shift.id, { kind: 'drop', amount: 1, reason: 'Safe' }))).toBe('insufficient_drawer_cash');
-    // Card takings are not in the drawer.
-    must(payOrder(takeaway([BIRYANI]).id, [{ method: 'card', amount: 2200 }]));
-    expect(errorOf(addCashMovement(shift.id, { kind: 'pay_out', amount: 100, reason: 'Tip' }))).toBe('insufficient_drawer_cash');
+    must(addCashMovement(shift.id, { kind: 'drop', amount: 1, reason: 'Safe' }));
+    // 10.000 + 2.200 − 10.001 − 500.000 − 0.001 = −497.802 expected; the drawer counts 1.000.
+    const closed = must(closeShift(shift.id, { countedCash: 1000 }));
+    expect(closed).toMatchObject({ expectedCash: -497_802, variance: 498_802 });
   });
 
   it('validates its input', () => {
@@ -155,7 +156,8 @@ describe('closeShift — blind count', () => {
     expect(z).toMatchObject({
       shiftNumber: shift.number,
       cashierId: 'RC-3002',
-      orders: 6, // receipts issued, the refunded one included
+      receiptsIssued: 6, // the refunded one included
+      orders: 5, // the refunded receipt taken back out, as the day's figures do
       openingFloat: 50_000,
       cashSales: 9980,
       cashRefunds: 2000,
@@ -166,22 +168,22 @@ describe('closeShift — blind count', () => {
       countedCash: 31_300,
       variance: -180,
       tenders: { cash: 9980, card: 7400, delivery_app: 0 },
-      refunds: { count: 1, total: 2000, cash: 2000, card: 0, delivery_app: 0 },
+      refunds: { count: 1, total: 2000, cash: 2000, card: 0, delivery_app: 0, vat: 95, net: 1905 },
       voidedOrders: { count: 1, amount: 600 },
       voidedLines: { count: 1, amount: 300 },
       discountCount: 1,
       openOrdersAtClose: 0,
     });
-    // Gross − discounts = net; net + VAT = receipts total = what the tenders collected.
-    expect(z.grossSales - z.discounts).toBe(z.netSales);
+    // Gross − discounts − refunds = net; net + VAT = receipts total after refunds = collected − refunded.
+    expect(z.grossSales - z.discounts - z.refunds.net!).toBe(z.netSales);
     expect(z.netSales + z.vat).toBe(z.total);
-    expect(z.total).toBe(4000 + 3700 + 4200 + 1980 + 2000 + 1500);
-    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total);
+    expect(z.total).toBe(4000 + 3700 + 4200 + 1980 + 2000 + 1500 - 2000);
+    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total + z.refunds.total);
     expect(z.discounts).toBe(209); // 0.220 off the menu price: 2.095 net before, 1.886 net after
-    expect(z.byMode.takeaway.orders).toBe(4);
+    expect(z.byMode.takeaway.orders).toBe(3); // 4 issued, 1 refunded
     expect(z.byMode.dine_in).toMatchObject({ orders: 2, total: 5700 });
     expect(z.guests).toBe(4 + 2 + 2);
-    expect(z.averageTicket).toBe(Math.round(z.netSales / 6));
+    expect(z.averageTicket).toBe(Math.round(z.netSales / 5));
     expect(nonIntegerMoney(z)).toEqual([]);
 
     expect(lastAudit()).toMatchObject({ action: 'shift', entityId: shift.number });
@@ -189,7 +191,7 @@ describe('closeShift — blind count', () => {
     expect(currentShift(data())).toBeUndefined();
     expect(closedShifts(data()).map((s) => s.id)).toEqual([shift.id]);
     // The running totals of a closed shift are the frozen ones.
-    expect(shiftRunningTotals(data(), shift.id)).toMatchObject({ orders: 6, total: z.total });
+    expect(shiftRunningTotals(data(), shift.id)).toMatchObject({ orders: 5, receiptsIssued: 6, total: z.total });
     expect(errorOf(closeShift(shift.id, { countedCash: 0 }))).toBe('shift_not_open');
     expect(errorOf(addCashMovement(shift.id, { kind: 'pay_in', amount: 100, reason: 'x' }))).toBe('shift_not_open');
   });
@@ -203,7 +205,8 @@ describe('closeShift — blind count', () => {
     const second = shiftOpen(20_000);
     must(voidOrder(paid.id, { reason: 'Came back the next day' }));
     const closed = must(closeShift(second.id, { countedCash: 17_800 }));
-    expect(closed.zReport).toMatchObject({ orders: 0, total: 0, cashRefunds: 2200, expectedCash: 17_800, variance: 0 });
+    // The refund is taken out of the shift that pays it, as the ledger dates it on the refund day.
+    expect(closed.zReport).toMatchObject({ receiptsIssued: 0, orders: -1, total: -2200, cashRefunds: 2200, expectedCash: 17_800, variance: 0 });
     // The first shift's report is a frozen snapshot.
     expect(zReport(data(), first.id)).toMatchObject({ orders: 1, cashRefunds: 0, expectedCash: 22_200 });
   });
@@ -218,7 +221,9 @@ describe('closeShift — blind count', () => {
     expect(errorOf(closeShift(shift.id, { countedCash: 50_000, force: true, managerPin: '9876' }))).toBe('invalid_pin');
     expect(shiftById(shift.id).status).toBe('open');
     const closed = must(closeShift(shift.id, { countedCash: 50_000, force: true, managerPin: MANAGER_PIN }));
-    expect(closed.zReport).toMatchObject({ openOrdersAtClose: 1, variance: 0 });
+    // The Z-report names the manager who approved closing with the order still open.
+    expect(closed.zReport).toMatchObject({ openOrdersAtClose: 1, variance: 0, forceApprovedBy: 'RC-3001' });
+    expect(lastAudit().summary_ar).toContain('الفرق مطابق');
   });
 
   it('validates the count and the role', () => {

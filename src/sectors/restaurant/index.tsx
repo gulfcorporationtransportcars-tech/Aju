@@ -21,12 +21,13 @@ import type { Role } from '@/core/auth';
 import { defineMessages } from '@/core/i18n';
 import { WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '@/core/layout';
 // Importing the data layer seeds the store, the ledger and the audit trail on a device's first run.
-import '@/sectors/restaurant/data';
+import { restaurantDataUnavailable } from '@/sectors/restaurant/data';
 import { routes as inventoryRoutes, useInventoryBadge } from './pages/inventory/routes';
 import { routes as kdsRoutes, useKdsBadge } from './pages/kds/routes';
 import { routes as manageRoutes, useComplianceBadge } from './pages/manage/routes';
 import { routes as posRoutes } from './pages/pos/routes';
 import { routes as shiftRoutes } from './pages/shift/routes';
+import { DataUnavailable } from './shared';
 
 const m = defineMessages({
   service: { en: 'Service', ar: 'الخدمة' },
@@ -47,7 +48,15 @@ const m = defineMessages({
   branches: { en: 'Branches', ar: 'الفروع' },
 });
 
-const routes: WorkspaceRoute[] = [...posRoutes, ...kdsRoutes, ...shiftRoutes, ...inventoryRoutes, ...manageRoutes];
+const moduleRoutes: WorkspaceRoute[] = [...posRoutes, ...kdsRoutes, ...shiftRoutes, ...inventoryRoutes, ...manageRoutes];
+
+/**
+ * When the café's saved data could not be read on this load, every screen (the till included, shown with the
+ * shell's normal top bar) says so and offers a reload: nothing is sold against an empty store.
+ */
+const routes: WorkspaceRoute[] = restaurantDataUnavailable()
+  ? moduleRoutes.map((route) => ({ ...route, element: <DataUnavailable />, fullscreen: false }))
+  : moduleRoutes;
 
 /** The roles of the route a navigation item leads to, so the sidebar never offers a page the guard refuses. */
 function rolesOf(path: string): readonly Role[] | undefined {

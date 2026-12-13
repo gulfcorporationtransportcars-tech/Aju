@@ -35,7 +35,9 @@ export default function RecipesPage() {
   useDocumentTitle(tr(m.recipesTitle));
   const vat = useVat();
   const data = useRestaurant();
-  const canEdit = useHasRole(RESTAURANT_ROLES.menu);
+  // The chef keeps the dish recipes; add-on recipes live on the modifier groups, which are the manager's.
+  const canEdit = useHasRole(RESTAURANT_ROLES.recipes);
+  const canEditAddons = useHasRole(RESTAURANT_ROLES.menu);
   const canExport = useHasRole(RESTAURANT_ROLES.reports);
   const [params, patchQuery] = useQueryParams();
   const [category, setCategory] = useState('all');
@@ -156,7 +158,8 @@ export default function RecipesPage() {
         </>
       ),
       sortValue: (row) => row.margin,
-      hideBelow: 'sm',
+      // The margin is also in the recipe editor; beside the sidebar at 1024 px the table has no room for it.
+      hideBelowWidth: 768,
     },
   ];
 
@@ -299,6 +302,7 @@ export default function RecipesPage() {
         itemId={itemId}
         sizeId={sizeId}
         canEdit={canEdit}
+        canEditAddons={canEditAddons}
         onClose={() => patchParams({ item: null, size: null })}
         onSizeChange={(next) => patchParams({ size: next })}
       />

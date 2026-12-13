@@ -456,7 +456,17 @@ export default function PosPage() {
     </>
   );
 
-  if (wide) {
+  // The dialogs (checkout with its keyed tenders, payment complete with its receipt, the item sheet …) are
+  // rendered at the same place whatever the layout, so turning a tablet or laying the page out at 80mm to print
+  // the receipt never unmounts them: only the layout beside them changes.
+  return (
+    <>
+      {wide ? wideLayout() : stackLayout()}
+      {overlays}
+    </>
+  );
+
+  function wideLayout() {
     return (
       <div className="flex h-full min-h-0 flex-col" data-testid="pos" data-layout="wide">
         <h1 className="sr-only">{tr(m.pageTitle)}</h1>
@@ -483,48 +493,48 @@ export default function PosPage() {
           )}
           {cart('w-[21rem] shrink-0 border-s border-line xl:w-[23rem] 2xl:w-[26rem]')}
         </div>
-        {overlays}
       </div>
     );
   }
 
-  const units = order ? lineCounts(order) : null;
-  return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="pos" data-layout="stack">
-      <h1 className="sr-only">{tr(m.pageTitle)}</h1>
-      <Tabs<Step>
-        variant="underline"
-        size="touch"
-        label={tr(m.steps)}
-        value={step}
-        onChange={setStep}
-        tabs={[
-          { id: 'order', label: tr(m.stepOrder), testId: 'pos-step-order' },
-          { id: 'menu', label: tr(m.stepMenu), testId: 'pos-step-menu' },
-          { id: 'cart', label: tr(m.stepCart), badge: units && units.units > 0 ? units.units : undefined, testId: 'pos-step-cart' },
-        ]}
-        className="shrink-0 bg-surface px-2"
-      />
-      {step === 'order' ? (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex flex-col gap-2 px-3 pt-2.5">
-            <ModeSwitch mode={mode} onChange={changeMode} icons={!phone} />
-            <div className="flex items-stretch gap-2">
-              <ShiftChip className="flex-1" />
-              <OpenOrdersButton count={open.length} onClick={() => setDrawerOpen(true)} compact={phone} />
+  function stackLayout() {
+    const units = order ? lineCounts(order) : null;
+    return (
+      <div className="flex h-full min-h-0 flex-col" data-testid="pos" data-layout="stack">
+        <h1 className="sr-only">{tr(m.pageTitle)}</h1>
+        <Tabs<Step>
+          variant="underline"
+          size="touch"
+          label={tr(m.steps)}
+          value={step}
+          onChange={setStep}
+          tabs={[
+            { id: 'order', label: tr(m.stepOrder), testId: 'pos-step-order' },
+            { id: 'menu', label: tr(m.stepMenu), testId: 'pos-step-menu' },
+            { id: 'cart', label: tr(m.stepCart), badge: units && units.units > 0 ? units.units : undefined, testId: 'pos-step-cart' },
+          ]}
+          className="shrink-0 bg-surface px-2"
+        />
+        {step === 'order' ? (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex flex-col gap-2 px-3 pt-2.5">
+              <ModeSwitch mode={mode} onChange={changeMode} icons={!phone} />
+              <div className="flex items-stretch gap-2">
+                <ShiftChip className="flex-1" />
+                <OpenOrdersButton count={open.length} onClick={() => setDrawerOpen(true)} compact={phone} />
+              </div>
             </div>
+            {context('stack', 'flex-1')}
           </div>
-          {context('stack', 'flex-1')}
-        </div>
-      ) : step === 'menu' ? (
-        <MenuPanel order={order} onPick={pickItem} className="flex-1" />
-      ) : (
-        cart('flex-1')
-      )}
-      {order && units && step !== 'cart' ? <CartBar order={order} tableLabel={orderTable?.table.label} units={units.units} unsent={units.draft} onOpen={() => setStep('cart')} /> : null}
-      {overlays}
-    </div>
-  );
+        ) : step === 'menu' ? (
+          <MenuPanel order={order} onPick={pickItem} className="flex-1" />
+        ) : (
+          cart('flex-1')
+        )}
+        {order && units && step !== 'cart' ? <CartBar order={order} tableLabel={orderTable?.table.label} units={units.units} unsent={units.draft} onOpen={() => setStep('cart')} /> : null}
+      </div>
+    );
+  }
 }
 
 /* ---------------------------- collapsed context ---------------------------- */

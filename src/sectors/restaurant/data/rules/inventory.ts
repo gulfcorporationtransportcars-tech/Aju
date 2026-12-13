@@ -133,7 +133,9 @@ export function updateIngredient(tx: Tx, id: string, patch: IngredientPatch): Re
  * The purchase itself reaches the P&L later, as cost of goods or wastage.
  */
 export function receiveRestock(tx: Tx, input: RestockInput): Result<RestockInvoice, RestockError> {
-  if (!tx.can('inventory')) return err('forbidden');
+  if (!tx.can('receiving')) return err('forbidden');
+  // The kitchen records what arrived; paying the supplier at the door is the manager's.
+  if (input.paid && !tx.can('inventory')) return err('forbidden');
   const supplier = bilingual(input.supplier);
   if (!supplier.en) return err('supplier_required');
   const supplierInvoiceNo = clean(input.supplierInvoiceNo, 40);
@@ -439,7 +441,11 @@ export function adjustIngredientStock(tx: Tx, ingredientId: string, input: Stock
       name: nameOf(ingredient),
       before: qtyText(before, ingredient),
       after: qtyText(counted, ingredient),
-      value: moneyText(diff < 0 ? -value : value),
+      // A loss or a gain in words, never a minus sign glued to an Arabic sentence.
+      value:
+        diff < 0
+          ? { en: `loss of ${moneyText(value).en}`, ar: `نقص بقيمة ${moneyText(value).ar}` }
+          : { en: `gain of ${moneyText(value).en}`, ar: `زيادة بقيمة ${moneyText(value).ar}` },
     }),
     // `branch` lets a screen that lists the counts of an ingredient keep to its own branch (the catalogue is shared).
     { before, after: counted, value: diff < 0 ? -value : value, branch: next.branchId, ...(note ? { note } : {}) },

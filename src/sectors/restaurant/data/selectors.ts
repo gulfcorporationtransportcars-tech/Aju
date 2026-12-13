@@ -929,10 +929,41 @@ export function ingredientUsage(data: RestaurantData, period: Period, branchId: 
   return rows.sort((a, b) => b.cost - a.cost || a.ingredientId.localeCompare(b.ingredientId));
 }
 
+/** Food made for a refunded receipt and not returned to stock: written off to the ledger's wastage line. */
+export interface RefundWriteOff {
+  orderId: string;
+  orderNumber: string;
+  receiptNo: string | null;
+  /** When the receipt was refunded (the ledger posting's date). */
+  at: ISODateTime;
+  /** Recipe cost of what was sold on the receipt. */
+  cost: Baisa;
+}
+
+/**
+ * Refunds of a period whose food was written off (not restocked), newest first. Together with the wastage
+ * register these are the ledger's `WASTAGE` postings, so screens that show both agree with the P&L.
+ */
+export function refundWriteOffs(data: RestaurantData, period: Period, branchId: string = data.activeBranchId): RefundWriteOff[] {
+  const rows: RefundWriteOff[] = [];
+  for (const order of data.orders) {
+    if (order.branchId !== branchId || !order.refund || order.refund.restocked || !order.cogs) continue;
+    const date = toOmanDate(order.refund.at);
+    if (date < period.from || date > period.to) continue;
+    rows.push({ orderId: order.id, orderNumber: order.number, receiptNo: order.receiptNo ?? null, at: order.refund.at, cost: order.cogs });
+  }
+  return rows.sort((a, b) => b.at.localeCompare(a.at));
+}
+
 export interface WastageSummary {
-  /** Total cost written off. */
+  /** Total cost written off: the register's entries plus the food of refunded receipts (the ledger's wastage line). */
   total: Baisa;
+  /** Cost of the register's entries alone. */
+  registered: Baisa;
+  /** Entries in the wastage register. */
   count: number;
+  /** Refunded receipts whose food was written off rather than returned to stock. */
+  refunds: { count: number; cost: Baisa };
   /** One row per reason (all seven, in `WASTAGE_REASONS` order). */
   byReason: { reason: WastageReason; count: number; cost: Baisa }[];
   /** Ingredients written off, the costliest first. */
@@ -962,9 +993,13 @@ export function wastageSummary(data: RestaurantData, period: Period, branchId: s
       } else byIngredient.set(component.ingredientId, { qty: component.qty, cost: component.cost });
     }
   }
+  const refunds = refundWriteOffs(data, period, branchId);
+  const refundCost = refunds.reduce((sum, row) => sum + row.cost, 0);
   return {
-    total,
+    total: total + refundCost,
+    registered: total,
     count,
+    refunds: { count: refunds.length, cost: refundCost },
     byReason: Array.from(byReason.values()),
     byIngredient: Array.from(byIngredient, ([ingredientId, { qty, cost }]) => {
       const ingredient = findIngredient(data, ingredientId);
@@ -1033,6 +1068,7 @@ export function shiftRunningTotals(data: RestaurantData, shiftId: string): Shift
       countedCash: _k,
       variance: _v,
       openOrdersAtClose: _a,
+      forceApprovedBy: _p,
       ...totals
     } = shift.zReport;
     return totals;

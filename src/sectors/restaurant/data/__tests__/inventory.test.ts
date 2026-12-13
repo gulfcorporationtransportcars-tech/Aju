@@ -121,8 +121,12 @@ describe('receiveRestock', () => {
     expect(stockOf('ing_milk').stockQty).toBe(10_000);
     must(receiveRestock(base));
     expect(errorOf(receiveRestock(base))).toBe('duplicate_invoice');
+    // The kitchen receives deliveries, on account only; the floor does not.
     signIn('chef');
-    expect(errorOf(receiveRestock({ ...base, supplierInvoiceNo: 'D-2' }))).toBe('forbidden');
+    expect(errorOf(receiveRestock({ ...base, supplierInvoiceNo: 'D-2', paid: 'cash' }))).toBe('forbidden');
+    must(receiveRestock({ ...base, supplierInvoiceNo: 'D-2' }));
+    signIn('cashier');
+    expect(errorOf(receiveRestock({ ...base, supplierInvoiceNo: 'D-3' }))).toBe('forbidden');
   });
 });
 

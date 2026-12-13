@@ -296,8 +296,11 @@ describe('the demo environment, loaded fresh at 14:40 today', () => {
     const receipts = d.orders.filter((o) => o.shiftId === shift.id);
     const running = app.m.shiftRunningTotals(d, shift.id)!;
     expect(running).not.toHaveProperty('expectedCash');
-    expect(running.orders).toBe(receipts.length);
-    expect(running.total).toBe(sum(receipts, (o) => o.totals!.total));
+    // Receipts refunded in the shift are taken back out, as the day's figures take them out.
+    const refundedHere = d.orders.filter((o) => o.refund?.shiftId === shift.id);
+    expect(running.receiptsIssued).toBe(receipts.length);
+    expect(running.orders).toBe(receipts.length - refundedHere.length);
+    expect(running.total).toBe(sum(receipts, (o) => o.totals!.total) - sum(refundedHere, (o) => o.totals!.total));
     expect(running.tenders).toEqual({
       cash: sum(receipts, (o) => sum(o.payments.filter((p) => p.method === 'cash'), (p) => p.amount)),
       card: sum(receipts, (o) => sum(o.payments.filter((p) => p.method === 'card'), (p) => p.amount)),
@@ -318,9 +321,9 @@ describe('the demo environment, loaded fresh at 14:40 today', () => {
     expect(z.variance).not.toBe(0);
     expect(Math.abs(z.variance)).toBeLessThan(1000);
     expect(closed[0]).toMatchObject({ expectedCash: z.expectedCash, countedCash: z.countedCash, variance: z.variance });
-    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total);
+    expect(z.tenders.cash + z.tenders.card + z.tenders.delivery_app).toBe(z.total + z.refunds.total);
     expect(z.netSales + z.vat).toBe(z.total);
-    expect(z.grossSales - z.discounts).toBe(z.netSales);
+    expect(z.grossSales - z.discounts - z.refunds.net!).toBe(z.netSales);
     expect(sum(Object.values(z.byMode), (mode) => mode.total)).toBe(z.total);
     expect(sum(Object.values(z.byMode), (mode) => mode.orders)).toBe(z.orders);
     expect(z.cashDrops).toBe(sum(closed[0]!.movements.filter((mv) => mv.kind === 'drop'), (mv) => mv.amount));
@@ -561,14 +564,35 @@ describe('the demo environment, loaded fresh at 14:40 today', () => {
     expect(again.numbering.useNumbering.getState().counters).toEqual(before.counters);
     expect(again.m.revenueOf(reloaded, { from: addDays(today, -56), to: today })).toEqual(before.revenue);
     expect(window.localStorage.getItem(KEY)).toBe(stored);
-    // Even if the restaurant's own data were wiped, its ledger and audit history would not be posted twice.
+    // A load on which the café's own data reads back empty (the device database did not open in time) on a
+    // device the café has run on: nothing is seeded over it, nothing is posted twice, every action refuses.
     window.localStorage.removeItem(KEY);
-    const reseeded = await load();
-    expect(reseeded.m.getRestaurant().orders.length).toBe(d.orders.length);
-    expect(reseeded.ledger.useLedger.getState().entries).toHaveLength(before.ledger);
-    expect(reseeded.audit.useAudit.getState().entries).toHaveLength(before.audit);
-    app = reseeded;
-    d = reseeded.m.getRestaurant();
+    const unread = await load();
+    expect(unread.m.restaurantDataUnavailable()).toBe(true);
+    expect(unread.m.getRestaurant().branches).toHaveLength(0);
+    expect(unread.m.getRestaurant().orders).toHaveLength(0);
+    expect(unread.ledger.useLedger.getState().entries).toHaveLength(before.ledger);
+    expect(unread.audit.useAudit.getState().entries).toHaveLength(before.audit);
+    expect(unread.numbering.useNumbering.getState().counters).toEqual(before.counters);
+    expect(unread.auth.login('restaurant', 'RC-3001', 'Cafe@2026').ok).toBe(true);
+    expect(unread.m.openOrder({ mode: 'takeaway' })).toEqual({ ok: false, error: 'data_unavailable' });
+    expect(unread.m.openShift({ openingFloat: 0 })).toEqual({ ok: false, error: 'data_unavailable' });
+    expect(unread.m.archiveOldOrders()).toBe(0);
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+    unread.auth.logout();
+    // The next load that reads the data back trades on it as before.
+    window.localStorage.setItem(KEY, stored);
+    const restored = await load();
+    expect(restored.m.restaurantDataUnavailable()).toBe(false);
+    expect(restored.m.getRestaurant().orders.length).toBe(d.orders.length);
+    // A cleared numbering store (it lives in localStorage, the documents in the device database) is raised back
+    // to the stored documents on load, so no seeded number is issued again.
+    window.localStorage.removeItem(`${STORAGE_PREFIX}numbering`);
+    const renumbered = await load();
+    const counters = renumbered.numbering.useNumbering.getState().counters;
+    for (const prefix of ['ORD', 'RC', 'SHF', 'RST', 'WST']) expect(counters[`${prefix}-${year}`]).toBe(before.counters[`${prefix}-${year}`]);
+    app = renumbered;
+    d = renumbered.m.getRestaurant();
   });
 
   it('continues every document sequence after the seeded documents', () => {

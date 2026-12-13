@@ -302,7 +302,7 @@ export const rc = defineMessages({
   peakHours: { en: 'Peak hours', ar: 'ساعات الذروة' },
   foodCost: { en: 'Food cost', ar: 'تكلفة الطعام' },
   foodCostTarget: { en: 'Food cost target', ar: 'هدف تكلفة الطعام' },
-  cogs: { en: 'Cost of goods sold', ar: 'تكلفة المواد المباعة' },
+  cogs: { en: 'Food cost (COGS)', ar: 'تكلفة الأطعمة والمشروبات المباعة' },
   margin: { en: 'Margin', ar: 'هامش الربح' },
   recipe: { en: 'Recipe', ar: 'الوصفة' },
   ingredient: { en: 'Ingredient', ar: 'المادة الخام' },
@@ -334,6 +334,10 @@ export const rc = defineMessages({
 /** What went wrong and how to put it right, for every error code a restaurant action can return. */
 export const RESTAURANT_ERRORS: Record<RestaurantError, Msg> = {
   forbidden: { en: 'Your role does not allow this action.', ar: 'صلاحياتك لا تسمح بهذا الإجراء.' },
+  data_unavailable: {
+    en: 'The café data saved on this device could not be read. Nothing was recorded: reload the page.',
+    ar: 'تعذّرت قراءة بيانات المقهى المحفوظة على هذا الجهاز. لم يُسجَّل شيء: أعد تحميل الصفحة.',
+  },
   reason_required: { en: 'Type a reason before continuing.', ar: 'اكتب السبب قبل المتابعة.' },
   approval_required: { en: 'This needs a manager. Ask a manager to enter their PIN.', ar: 'يتطلب هذا الإجراء اعتماد المدير. اطلب من المدير إدخال رمزه.' },
   invalid_pin: { en: 'That PIN is not a manager PIN. Try again.', ar: 'الرمز المدخل ليس رمز مدير. حاول مرة أخرى.' },

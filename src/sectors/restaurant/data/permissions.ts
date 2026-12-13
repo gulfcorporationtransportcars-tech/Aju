@@ -23,10 +23,14 @@ export const RESTAURANT_ROLES = {
   wastage: ['restaurant_manager', 'chef', 'barista'],
   /** Mark a menu item sold out (86) or back on. */
   availability: ['restaurant_manager', 'cashier', 'chef', 'barista'],
-  /** Edit the menu, modifiers and recipes. */
+  /** Edit the menu, its prices and modifier groups (with their add-on recipes). */
   menu: ['restaurant_manager'],
-  /** Ingredients, restock invoices, supplier payments and stock counts. */
+  /** Edit a dish's recipe (bill of materials): the kitchen keeps the recipes it cooks by. */
+  recipes: ['restaurant_manager', 'chef'],
+  /** Ingredients, supplier payments and stock counts. */
   inventory: ['restaurant_manager'],
+  /** Record a supplier delivery (restock invoice): the kitchen receives the goods; paying the supplier is `inventory`. */
+  receiving: ['restaurant_manager', 'chef'],
   /** Licences, contracts and health cards. */
   compliance: ['restaurant_manager'],
   /** Branches, floor plans, delivery channels and overhead expenses. */

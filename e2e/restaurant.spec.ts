@@ -195,6 +195,10 @@ test.describe('roles', () => {
       await go(page, path);
       await expect(page.getByText('Your role does not have access to this page')).toBeVisible();
     }
+    // The kitchen receives deliveries: the chef records a restock invoice; paying the supplier stays with the manager.
+    await go(page, 'restock');
+    await expect(page.getByTestId('new-restock')).toBeVisible();
+    await expect(page.getByText('Paying suppliers is for the branch manager.')).toBeVisible();
     // The workspace root (the manager's dashboard) sends the chef back to the kitchen display.
     await page.goto(BASE);
     await expect(page).toHaveURL(new RegExp(`${BASE}/kds`));

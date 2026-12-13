@@ -4,7 +4,8 @@
  * Nothing here reads a store — every function takes what it needs, so it is tested on plain data.
  */
 import { addDays, addMonths, daysBetween, monthKey } from '@/core/date';
-import { ratioPct, splitGross, vatOnNet } from '@/core/money';
+import { formatAxisOMR, type AxisAwareFormat } from '@/core/charts';
+import { formatAmount, ratioPct, splitGross, vatOnNet } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import {
   ARCHIVE_RETENTION_DAYS,
@@ -830,3 +831,11 @@ export function zoneFrames(tables: readonly DiningTable[]): ZoneFrame[] {
   }
   return frames;
 }
+
+/* ------------------------------ chart formats ------------------------------ */
+
+/**
+ * Bar-end labels are amounts, so they carry all three decimals (163.330, never 163.33); the axis ticks keep
+ * the compact axis style. The chart calls the plain function for value labels and `forAxis` for its ticks.
+ */
+export const barValueOMR: AxisAwareFormat = Object.assign((baisa: number) => formatAmount(baisa), { forAxis: formatAxisOMR.forAxis });

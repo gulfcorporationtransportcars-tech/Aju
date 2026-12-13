@@ -6,7 +6,7 @@
  * Takes everything as props — no context, no store — so it can go into `PrintPreview`, `PaperFit` or `printNow`.
  */
 import type { ReactNode } from 'react';
-import { getBranch } from '@/core/company';
+import { BRANCHES } from '@/core/company';
 import { formatDateTime } from '@/core/date';
 import { translate } from '@/core/i18n';
 import { Bi, ThermalReceipt, type BiText, type ThermalMeta } from '@/core/print';
@@ -47,10 +47,14 @@ const typed = (text: string): ReactNode => (
   </span>
 );
 
-/** The premises are printed by the kit from the company profile; a café branch it does not list is named in the facts. */
-function branchFact(branch: BranchConfig | undefined): ThermalMeta[] {
-  if (!branch || getBranch(branch.id)) return [];
-  return [{ label: paper.branch, value: person({ en: branch.name_en, ar: branch.name_ar }) }];
+/**
+ * The premises — name, address and municipal licence — are printed by the kit's letterhead, for a branch opened
+ * on the Branches screen too (the data layer registers it with `registerBranchLookup`). The company profile has
+ * one telephone number; a café branch with its own number prints it among the facts.
+ */
+export function branchFacts(branch: BranchConfig | undefined): ThermalMeta[] {
+  if (!branch?.phone || BRANCHES.some((known) => known.id === branch.id)) return [];
+  return [{ label: paper.branchPhone, value: code(branch.phone) }];
 }
 
 /** Label of a tender line: method, the guest's part of an even split, the card or app reference. */
@@ -88,7 +92,7 @@ export function OrderPaper({ order, kind, vat, branch, tableLabel, printedAt, re
   const discountBy = order.discount ? staffOnPaper(order.discount.approvedBy) : undefined;
 
   const meta: ThermalMeta[] = [
-    ...branchFact(branch),
+    ...branchFacts(branch),
     ...(cashier ? [{ label: paper.cashier, value: person(cashier) }] : []),
     ...(!receipt && waiter ? [{ label: paper.waiter, value: person(waiter) }] : []),
     { label: paper.orderType, value: bi(ORDER_MODE_LABELS[order.mode]) },

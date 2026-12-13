@@ -5,8 +5,12 @@
  */
 import type { ModifierError, TenderError } from './pricing';
 
-/** The signed-in user's role may not perform the action (or nobody is signed in). */
-export type AccessError = 'forbidden';
+/**
+ * `forbidden`: the signed-in user's role may not perform the action (or nobody is signed in).
+ * `data_unavailable`: the café's saved data could not be read on this load (`restaurantDataUnavailable()`), so
+ * nothing may be recorded until the page is reloaded.
+ */
+export type AccessError = 'forbidden' | 'data_unavailable';
 
 /**
  * Manager approval was needed and not given: no reason was typed, the signed-in user is not a manager and
@@ -83,8 +87,7 @@ export type CashMovementError =
   | 'shift_not_open'
   | 'invalid_kind'
   | 'invalid_amount'
-  | 'reason_required'
-  | 'insufficient_drawer_cash';
+  | 'reason_required';
 /** `closeShift` */
 export type CloseShiftError =
   | AccessError

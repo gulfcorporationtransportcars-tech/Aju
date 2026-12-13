@@ -30,7 +30,7 @@ import {
   type PeakHours,
   type WastageSummary,
 } from '@/sectors/restaurant/data';
-import { foodCostTone, hourLabel, hourWindow, type Adjustments, type CategoryFoodCost, type DailyRow } from '../lib';
+import { barValueOMR, foodCostTone, hourLabel, hourWindow, type Adjustments, type CategoryFoodCost, type DailyRow } from '../lib';
 import { COUNTS, an } from '../messages';
 import { countText } from './shared';
 
@@ -132,7 +132,7 @@ export function TopDishesCard({ by, items, categories, periodNet, className }: T
         series={series}
         orientation="horizontal"
         showValues
-        valueFormat={byQty ? undefined : formatAxisOMR}
+        valueFormat={byQty ? undefined : barValueOMR}
         tooltipFormat={byQty ? (value) => num(value) : money}
         ariaLabel={tr(byQty ? an.topQtyAria : an.topRevenueAria)}
       />
@@ -357,7 +357,12 @@ export function AdjustmentsPanel({ adjustments, className }: { adjustments: Adju
 export function WastageCard({ summary, periodNet, className }: { summary: WastageSummary; periodNet: Baisa; className?: string }) {
   const { tr, money, num, pct } = useI18n();
   const { path } = useWorkspace();
-  const reasons = summary.byReason.filter((row) => row.cost > 0);
+  // The register's reasons plus the food of refunded receipts: together the ledger's wastage line.
+  const segments = [
+    ...summary.byReason.filter((row) => row.cost > 0).map((row) => ({ id: row.reason, label: tr(WASTAGE_REASON_LABELS[row.reason]), value: row.cost })),
+    ...(summary.refunds.cost > 0 ? [{ id: 'refunds', label: tr(an.refundedFood), value: summary.refunds.cost }] : []),
+  ];
+  const any = summary.count > 0 || summary.refunds.count > 0;
   return (
     <ChartCard
       title={tr(an.wastageTitle)}
@@ -368,15 +373,18 @@ export function WastageCard({ summary, periodNet, className }: { summary: Wastag
         </LinkButton>
       }
       table={
-        summary.count > 0
+        any
           ? {
               headers: [tr(an.reason), tr(an.entries), tr(an.cost)],
-              rows: summary.byReason.map((row) => [tr(WASTAGE_REASON_LABELS[row.reason]), num(row.count), money(row.cost)]),
+              rows: [
+                ...summary.byReason.map((row) => [tr(WASTAGE_REASON_LABELS[row.reason]), num(row.count), money(row.cost)]),
+                ...(summary.refunds.count > 0 ? [[tr(an.refundedFood), num(summary.refunds.count), money(summary.refunds.cost)]] : []),
+              ],
             }
           : undefined
       }
       footer={
-        summary.count > 0 ? (
+        any ? (
           <span className="flex flex-wrap gap-x-3">
             <span>{tr(an.wastageHint, { amount: money(summary.total) })}</span>
             {periodNet > 0 ? <span>{tr(an.wastageOfSales, { pct: ltr(pct(ratioPct(summary.total, periodNet))) })}</span> : null}
@@ -385,10 +393,10 @@ export function WastageCard({ summary, periodNet, className }: { summary: Wastag
       }
       className={className}
     >
-      {summary.count === 0 ? (
+      {!any ? (
         <EmptyState title={tr(an.wastageEmpty)} className="py-6" />
       ) : (
-        <ShareBar segments={reasons.map((row) => ({ id: row.reason, label: tr(WASTAGE_REASON_LABELS[row.reason]), value: row.cost }))} valueFormat={money} ariaLabel={tr(an.wastageAria)} height={24} />
+        <ShareBar segments={segments} valueFormat={money} ariaLabel={tr(an.wastageAria)} height={24} />
       )}
     </ChartCard>
   );

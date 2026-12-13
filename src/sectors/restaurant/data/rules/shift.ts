@@ -1,9 +1,9 @@
 /** Shift & cash-drawer rules, and the housekeeping that keeps the persisted store small. */
 import { addDays, toOmanDate } from '@/core/date';
-import { err, ok, type Result } from '@/core/types';
+import { err, ok, type Msg, type Result } from '@/core/types';
 import type { CashMovementError, CloseShiftError, OpenShiftError } from '../errors';
 import { foldOrdersIntoArchive } from '../sales';
-import { buildZReport, expectedCash } from '../shiftcalc';
+import { buildZReport } from '../shiftcalc';
 import type { Tx } from '../tx';
 import { CASH_MOVEMENT_KINDS, type CashMovementInput, type CloseShiftInput, type Order, type Shift } from '../types';
 import { clean, isMoney, isPositiveMoney, moneyText, summary } from './shared';
@@ -56,7 +56,11 @@ const MOVEMENT_TEXT = {
   pay_out: { en: 'Pay-out', ar: 'صرف نقدي من الدرج' },
 } as const;
 
-/** Record a cash drop to the safe, a pay-in or a pay-out. Drops and pay-outs cannot exceed the cash in the drawer. */
+/**
+ * Record a cash drop to the safe, a pay-in or a pay-out. Any amount is recorded: comparing it with the cash the
+ * drawer should hold would reveal that figure before the blind count; a drop beyond the drawer shows as a
+ * shortfall when the drawer is counted.
+ */
 export function addCashMovement(tx: Tx, shiftId: string, input: CashMovementInput): Result<Shift, CashMovementError> {
   if (!tx.can('shift')) return err('forbidden');
   const shift = tx.shift(shiftId);
@@ -66,7 +70,8 @@ export function addCashMovement(tx: Tx, shiftId: string, input: CashMovementInpu
   if (!isPositiveMoney(input.amount)) return err('invalid_amount');
   const reason = clean(input.reason);
   if (!reason) return err('reason_required');
-  if (input.kind !== 'pay_in' && input.amount > expectedCash(tx.data, shift)) return err('insufficient_drawer_cash');
+  // The count is blind: a drop or pay-out is never weighed against the expected cash (a refusal would tell the
+  // cashier how much the drawer should hold). Whatever was taken out shows in the variance at the count.
 
   const next: Shift = {
     ...shift,
@@ -101,10 +106,12 @@ export function closeShift(tx: Tx, shiftId: string, input: CloseShiftInput): Res
   if (shift.status !== 'open') return err('shift_not_open');
   if (!isMoney(input.countedCash)) return err('invalid_amount');
   const openOrders = tx.data.orders.filter((o) => o.status === 'open' && o.branchId === shift.branchId).length;
+  let forceApprovedBy: string | undefined;
   if (openOrders > 0) {
     if (!input.force) return err('open_orders');
     const approval = tx.approve(input.managerPin);
     if (!approval.ok) return approval;
+    forceApprovedBy = approval.value.id;
   }
 
   const closedAt = tx.now;
@@ -113,6 +120,7 @@ export function closeShift(tx: Tx, shiftId: string, input: CloseShiftInput): Res
     closedAt,
     closedBy: tx.userId,
     openOrdersAtClose: openOrders,
+    ...(forceApprovedBy ? { forceApprovedBy } : {}),
   });
   const note = clean(input.note);
   const closed: Shift = {
@@ -138,13 +146,20 @@ export function closeShift(tx: Tx, shiftId: string, input: CloseShiftInput): Res
         shift: shift.number,
         counted: moneyText(zReport.countedCash),
         expected: moneyText(zReport.expectedCash),
-        variance: moneyText(zReport.variance),
+        variance: varianceText(zReport.variance),
       },
     ),
-    { counted: zReport.countedCash, expected: zReport.expectedCash, variance: zReport.variance, receipts: zReport.orders },
+    { counted: zReport.countedCash, expected: zReport.expectedCash, variance: zReport.variance, receipts: zReport.receiptsIssued ?? zReport.orders },
   );
   archiveOldOrders(tx);
   return ok(closed);
+}
+
+/** A drawer variance in words, never a minus sign glued to an Arabic sentence: "short OMR 0.350", "balanced". */
+function varianceText(variance: number): Msg {
+  if (variance === 0) return { en: 'balanced', ar: 'مطابق' };
+  const amount = moneyText(Math.abs(variance));
+  return variance < 0 ? { en: `short ${amount.en}`, ar: `عجز ${amount.ar}` } : { en: `over ${amount.en}`, ar: `زيادة ${amount.ar}` };
 }
 
 /** Instant an order was closed (paid, refunded or cancelled). */

@@ -396,27 +396,46 @@ const REFUND_BY: Record<PaymentMethod, Msg> = { cash: m.refundsCash, card: m.ref
 export function zReportSections(z: ZReport): ReportSection[] {
   const tendersTotal = z.tenders.cash + z.tenders.card + z.tenders.delivery_app;
   const refundLines = PAYMENT_METHODS.filter((method) => z.refunds[method] > 0).map((method) => money(REFUND_BY[method], -z.refunds[method]));
-  return [
-    {
-      id: 'sales',
-      heading: m.zSales,
-      lines: [
+  // Reports closed before refunds were taken out of the sales carry no refund net / VAT: they print as they were.
+  const legacy = z.refunds.net === undefined;
+  const refundNet = z.refunds.net ?? 0;
+  const refundVat = z.refunds.vat ?? 0;
+  const salesLines: ReportLine[] = legacy
+    ? [
         money(m.grossSalesNet, z.grossSales),
         money(rc.discounts, -z.discounts, z.discountCount > 0 ? { count: z.discountCount } : {}),
         money(m.netSalesNet, z.netSales),
         money(m.vatCollected, z.vat),
         money(m.totalInclVat, z.total, { emphasis: true }),
         { label: m.receiptsIssued, value: z.orders, kind: 'count' },
-        { label: rc.guests, value: z.guests, kind: 'count' },
-        money(rc.averageTicket, z.averageTicket),
-      ],
+      ]
+    : [
+        money(m.grossSalesNet, z.grossSales),
+        money(rc.discounts, -z.discounts, z.discountCount > 0 ? { count: z.discountCount } : {}),
+        money(m.netBeforeRefunds, z.grossSales - z.discounts),
+        money(m.refundsExclVat, -refundNet, { count: z.refunds.count }),
+        money(m.netAfterRefunds, z.netSales, { emphasis: true }),
+        money(m.vatOnSales, z.vat + refundVat),
+        money(m.vatRefunded, -refundVat),
+        money(m.vatAfterRefunds, z.vat),
+        money(m.totalAfterRefunds, z.total, { emphasis: true }),
+        { label: m.receiptsIssued, value: z.receiptsIssued ?? z.orders, kind: 'count' },
+      ];
+  return [
+    {
+      id: 'sales',
+      heading: m.zSales,
+      lines: [...salesLines, { label: rc.guests, value: z.guests, kind: 'count' }, money(rc.averageTicket, z.averageTicket)],
     },
     {
       id: 'tenders',
       heading: m.zTenders,
       lines: [
         ...PAYMENT_METHODS.map((method) => money(PAYMENT_METHOD_LABELS[method], z.tenders[method])),
-        money(m.totalCollected, tendersTotal, { emphasis: true }),
+        money(m.totalCollected, tendersTotal, { emphasis: z.refunds.total === 0 }),
+        ...(z.refunds.total > 0
+          ? [money(m.refundedOut, -z.refunds.total, { count: z.refunds.count }), money(m.netCollected, tendersTotal - z.refunds.total, { emphasis: true })]
+          : []),
       ],
     },
     {

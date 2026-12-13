@@ -144,7 +144,7 @@ export default function MenuPage() {
       key: 'name',
       header: tr(menu.colItem),
       cell: (item) => (
-        <div className="flex min-w-40 flex-col">
+        <div className="flex min-w-32 flex-col @min-[40rem]:min-w-40">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-medium">{L(item)}</span>
             {!onMenu(item) ? (
@@ -155,6 +155,10 @@ export default function MenuPage() {
           </span>
           <span className="self-start text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
             {otherName(item)}
+          </span>
+          {/* In a narrow table (a phone) the price column folds in here, so availability and actions stay in view. */}
+          <span className="mt-0.5 text-[13px] @min-[40rem]:hidden">
+            <PriceCell price={fromPrice(item)} vatable={item.vatable} vat={vatMode} prefix={item.sizes && item.sizes.length > 1 ? tr(menu.fromPrice) : undefined} />
           </span>
         </div>
       ),
@@ -177,6 +181,7 @@ export default function MenuPage() {
       align: 'end',
       cell: (item) => <PriceCell price={fromPrice(item)} vatable={item.vatable} vat={vatMode} prefix={item.sizes && item.sizes.length > 1 ? tr(menu.fromPrice) : undefined} />,
       sortValue: (item) => fromPrice(item),
+      hideBelowWidth: 640,
     },
     {
       key: 'sizes',
@@ -195,7 +200,7 @@ export default function MenuPage() {
           <span className="text-[13px] text-ink-3">{tr(menu.oneSize)}</span>
         ),
       sortValue: (item) => item.sizes?.length ?? 0,
-      hideBelow: 'xl',
+      hideBelowWidth: 1024,
     },
     {
       key: 'modifiers',
@@ -211,7 +216,7 @@ export default function MenuPage() {
         );
       },
       sortValue: (item) => item.modifierGroupIds.length,
-      hideBelow: 'xl',
+      hideBelowWidth: 1024,
     },
     {
       key: 'kitchen',

@@ -137,15 +137,25 @@ describe('RecipesPage', () => {
     expect(findRecipe(data().recipes, 'itm_water', null)!.lines).toEqual(stored);
   });
 
-  it('shows the chef the recipe without anything to change', () => {
+  it('lets the chef keep the dish recipes, but leaves add-on recipes to the manager', () => {
     signIn('chef');
-    render(<RecipesPage />, { wrapper: frame('recipes?item=itm_mixed_grill') });
+    render(<RecipesPage />, { wrapper: frame('recipes?item=itm_water') });
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.getByText(/Only the branch manager can change them/)).toBeInTheDocument();
-    expect(dialog.getAllByText('Chicken breast fillet').length).toBeGreaterThan(0);
-    expect(screen.queryByTestId('recipe-save')).not.toBeInTheDocument();
-    expect(dialog.queryAllByRole('textbox')).toHaveLength(0);
-    expect(dialog.queryByRole('button', { name: 'Add ingredient' })).not.toBeInTheDocument();
+    expect(dialog.queryByText(/Only the branch manager can change them/)).not.toBeInTheDocument();
+    const qty = dialog.getByLabelText('Quantity of line 1');
+    fireEvent.change(qty, { target: { value: '3' } });
+    fireEvent.blur(qty);
+    fireEvent.click(screen.getByTestId('recipe-save'));
+    expect(findRecipe(data().recipes, 'itm_water', null)?.lines).toEqual([{ ingredientId: 'ing_water', qty: 3 }]);
+  });
+
+  it('shows the chef add-on recipes without an edit button', () => {
+    signIn('chef');
+    const withAddons = data().items.find((item) => item.modifierGroupIds.length > 0)!;
+    render(<RecipesPage />, { wrapper: frame(`recipes?item=${withAddons.id}`) });
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText(/the branch manager changes them/)).toBeInTheDocument();
+    expect(dialog.queryAllByTestId(/^addon-edit-/)).toHaveLength(0);
   });
 
   it('explains a link to a dish that is not on the menu', () => {
@@ -276,21 +286,22 @@ describe('WastagePage', () => {
     // Every listed entry wrote chicken off, on its own or inside a dish.
     const chicken = data().wastage.filter((entry) => entry.components.some((component) => component.ingredientId === 'ing_chicken'));
     for (const row of rows) {
-      const number = within(row).getByText(/^WST-/).textContent;
+      const number = within(row).getAllByText(/^WST-/)[0]!.textContent;
       expect(chicken.some((entry) => entry.number === number)).toBe(true);
     }
   });
 });
 
 describe('RestockPage', () => {
-  it('is read-only for the chef', () => {
+  it('lets the chef record a delivery but not pay the supplier', () => {
     signIn('chef');
     render(<RestockPage />, { wrapper: frame('restock?new=1') });
-    expect(screen.getByText(/Deliveries and supplier payments are recorded by the branch manager/)).toBeInTheDocument();
-    expect(screen.queryByTestId('new-restock')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('reorder-start')).not.toBeInTheDocument();
-    // The link that opens the form does nothing for a role that cannot receive stock.
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText(/Paying suppliers is for the branch manager/)).toBeInTheDocument();
+    expect(screen.getByTestId('new-restock')).toBeInTheDocument();
+    const dialog = within(screen.getByRole('dialog'));
+    // No "paid by" choice: the invoice is recorded on account.
+    expect(dialog.getByTestId('restock-pay-later')).toBeInTheDocument();
+    expect(dialog.queryByRole('combobox', { name: 'Payment' })).not.toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Supplier restock invoices' })).toBeInTheDocument();
   });
 

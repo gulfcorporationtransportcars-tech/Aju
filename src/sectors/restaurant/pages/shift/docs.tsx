@@ -6,10 +6,9 @@
  * The documents take everything as props (no context, no store), so they can go into `PrintPreview` or `printNow`.
  */
 import type { ReactNode } from 'react';
-import { getBranch } from '@/core/company';
 import { formatDateTime, formatNumber, formatTime } from '@/core/date';
 import { formatAmount } from '@/core/money';
-import { Bi, ThermalReport, type BiText, type ThermalMeta, type ThermalReportSection } from '@/core/print';
+import { Bi, ThermalReport, type BiText, type ThermalReportSection } from '@/core/print';
 import type { Baisa, ISODateTime } from '@/core/types';
 import {
   CASH_MOVEMENT_LABELS,
@@ -21,7 +20,7 @@ import {
   type Shift,
   type ZReport,
 } from '@/sectors/restaurant/data';
-import type { BiName } from '@/sectors/restaurant/shared';
+import { branchFacts, staffBi, type BiName } from '@/sectors/restaurant/shared';
 import { movementSigned, varianceState, zReportSections, type VarianceState } from './lib';
 import { m } from './messages';
 
@@ -41,11 +40,8 @@ const typed = (text: string): ReactNode => (
 );
 const SIGNATURE_LINE = <span className="doc-num">________________</span>;
 
-/** The premises are printed by the kit from the company profile; a branch it does not know is named in the facts. */
-function branchFact(branch: BranchConfig | undefined): ThermalMeta[] {
-  if (!branch || getBranch(branch.id)) return [];
-  return [{ label: m.paperBranch, value: person({ en: branch.name_en, ar: branch.name_ar }) }];
-}
+/** The premises (name, address, licence) are printed by the kit's letterhead; a café branch's own phone is a fact row. */
+const branchFact = branchFacts;
 
 /* -------------------------------------------------------------------------- */
 /*  Z-report                                                                  */
@@ -98,6 +94,7 @@ export function ZReportDoc({ z, movements, note, cashier, closedBy, branch }: ZR
     sections.push({
       rows: [
         ...(z.openOrdersAtClose > 0 ? [{ label: m.paperOpenOrders, value: code(z.openOrdersAtClose) }] : []),
+        ...(z.openOrdersAtClose > 0 && z.forceApprovedBy ? [{ label: m.paperApprovedBy, value: person(staffBi(z.forceApprovedBy)) }] : []),
         ...(note ? [{ label: m.noteLabel, value: typed(note) }] : []),
       ],
     });

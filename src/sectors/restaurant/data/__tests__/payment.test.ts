@@ -407,6 +407,6 @@ describe('voidOrder — refunds', () => {
     expect(errorOf(voidOrder(paid.id, { reason: 'Refund', managerPin: MANAGER_PIN }))).toBe('insufficient_drawer_cash');
     must(addCashMovement(shift.id, { kind: 'pay_in', amount: 4000, reason: 'Change from the safe' }));
     expect(voidOrder(paid.id, { reason: 'Refund', managerPin: MANAGER_PIN }).ok).toBe(true);
-    expect(shiftRunningTotals(data(), shift.id)!.refunds).toEqual({ count: 1, total: 4400, cash: 4400, card: 0, delivery_app: 0 });
+    expect(shiftRunningTotals(data(), shift.id)!.refunds).toEqual({ count: 1, total: 4400, net: 4190, vat: 210, cash: 4400, card: 0, delivery_app: 0 });
   });
 });

@@ -114,6 +114,7 @@ export default function ShiftPage() {
             onMovement={setMovementKind}
             onPrintSlip={(movement) => printSlip(shift, movement)}
             onClose={() => setClosing(true)}
+            blind={!isManager}
           />
         ) : (
           <OpenShiftPanel lastShift={history[0]} onViewZReport={showZReport} />

@@ -104,7 +104,7 @@ export default function CompliancePage() {
       cell: (alert) => {
         const holder = holderOf(alert.doc, lang);
         return (
-          <div className="flex min-w-44 flex-col">
+          <div className="flex min-w-32 flex-col @min-[40rem]:min-w-44">
             <span className="font-medium">{L(alert.doc, 'title')}</span>
             <span className="text-[13px] text-ink-2">
               {holder?.role ? holder.role : tr(COMPLIANCE_TYPE_LABELS[alert.doc.type])}
@@ -158,6 +158,8 @@ export default function CompliancePage() {
       header: tr(comp.colStatus),
       cell: (alert) => <ExpiryBadge date={alert.doc.expiryDate} />,
       sortValue: (alert) => alert.daysLeft,
+      // On a phone the days-left column (worded, coloured) carries the state.
+      hideBelowWidth: 640,
     },
     {
       key: 'actions',
@@ -165,7 +167,7 @@ export default function CompliancePage() {
       align: 'end',
       cell: (alert) => (
         <span className="inline-flex items-center gap-1">
-          <Button size="sm" icon={RefreshCw} onClick={() => setRenewingId(alert.doc.id)} data-testid={`compliance-renew-${alert.doc.number}`} aria-label={tr(comp.renewName, { title: L(alert.doc, 'title') })}>
+          <Button size="sm" icon={RefreshCw} className="@max-[40rem]:hidden" onClick={() => setRenewingId(alert.doc.id)} data-testid={`compliance-renew-${alert.doc.number}`} aria-label={tr(comp.renewName, { title: L(alert.doc, 'title') })}>
             {tr(comp.renew)}
           </Button>
           <DropdownMenu
@@ -173,6 +175,7 @@ export default function CompliancePage() {
             align="end"
             trigger={<IconButton icon={MoreHorizontal} label={tr(comp.docActions, { title: L(alert.doc, 'title') })} />}
             items={[
+              { id: 'renew', label: tr(comp.renew), icon: RefreshCw, onSelect: () => setRenewingId(alert.doc.id) },
               { id: 'details', label: tr(comp.details), icon: IdCard, onSelect: () => openDoc(alert) },
               { id: 'edit', label: tr(comp.editDetails), icon: Pencil, onSelect: () => setForm({ kind: 'edit', doc: alert.doc }) },
             ]}

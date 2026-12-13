@@ -298,7 +298,9 @@ export default function OrdersPage() {
           <Money value={row.total} plain className={cn(row.status === 'cancelled' && 'text-ink-3 line-through', (row.status === 'paid' || row.status === 'refunded') && 'font-medium')} />
         ),
       sortValue: (row) => row.total,
-      footer: <Money value={visibleSales.total} plain />,
+      // Filtered by tender, the total is a tender total: with the day's total it would give a cashier the drawer's
+      // expected cash before the blind count. A manager sees it.
+      footer: canExport || tender === 'all' ? <Money value={visibleSales.total} plain /> : <span className="text-ink-3">—</span>,
     },
   ];
 

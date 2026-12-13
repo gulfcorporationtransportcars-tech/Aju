@@ -284,7 +284,7 @@ export default function AnalyticsPage() {
             label={tr(an.wastage)}
             icon={Trash2}
             value={hasSales ? pct(ratioPct(sales.wastage.total, totals.net)) : '—'}
-            hint={sales.wastage.count > 0 ? tr(an.wastageHint, { amount: money(sales.wastage.total) }) : tr(an.wastageNone)}
+            hint={sales.wastage.total > 0 ? tr(an.wastageHint, { amount: money(sales.wastage.total) }) : tr(an.wastageNone)}
           />
         </div>
 

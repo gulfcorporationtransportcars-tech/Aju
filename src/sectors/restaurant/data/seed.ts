@@ -1300,6 +1300,7 @@ function closedShiftOf(
   const zReport: ZReport = {
     shiftId: ident.id,
     orders: ledger.orders,
+    receiptsIssued: ledger.orders,
     guests: Math.round(byMode.dine_in.orders * 2.9 + byMode.takeaway.orders * 1.5 + byMode.drive_up.orders * 1.6 + byMode.delivery.orders),
     grossSales: netSales + discounts,
     discounts,
@@ -1309,7 +1310,7 @@ function closedShiftOf(
     total,
     tenders: { cash, card, delivery_app: app },
     byMode,
-    refunds: { count: 0, total: 0, cash: 0, card: 0, delivery_app: 0 },
+    refunds: { count: 0, total: 0, net: 0, vat: 0, cash: 0, card: 0, delivery_app: 0 },
     voidedOrders: { count: 1, amount: omr(1.5) },
     voidedLines: { count: 2, amount: omr(2.7) },
     cashDrops,

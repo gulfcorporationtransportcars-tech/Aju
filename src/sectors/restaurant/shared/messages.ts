@@ -8,6 +8,7 @@ export const paper = defineMessages({
     ar: 'فاتورة مبدئية وليست فاتورة ضريبية، وتصدر الفاتورة الضريبية عند الدفع.',
   },
   branch: { en: 'Branch', ar: 'الفرع' },
+  branchPhone: { en: 'Branch tel', ar: 'هاتف الفرع' },
   // Paper labels stay short: the 80mm fact rows give a label one line.
   cashier: { en: 'Cashier', ar: 'الكاشير' },
   waiter: { en: 'Waiter', ar: 'النادل' },

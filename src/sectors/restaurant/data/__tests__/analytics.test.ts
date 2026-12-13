@@ -228,7 +228,7 @@ describe('archiveOldOrders', () => {
       peak: peakHours(data(), 1),
     }).toEqual(before);
     // The closed shift keeps its frozen Z-report.
-    expect(zReport(data(), shift.id)).toMatchObject({ orders: 3, refunds: { count: 1 } });
+    expect(zReport(data(), shift.id)).toMatchObject({ receiptsIssued: 3, orders: 2, refunds: { count: 1 } });
     expect(archiveOldOrders()).toBe(0);
   });
 

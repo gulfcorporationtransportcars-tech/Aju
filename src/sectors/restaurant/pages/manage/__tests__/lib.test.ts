@@ -44,6 +44,7 @@ import {
   validBranchId,
   zoneFrames,
   type BranchDraft,
+  barValueOMR,
 } from '../lib';
 
 const TODAY = '2026-12-13';
@@ -108,6 +109,12 @@ describe('today against a usual day', () => {
 });
 
 describe('analytics series', () => {
+  it('labels bar ends with three decimals and keeps the axis compact', () => {
+    expect(barValueOMR(163_330)).toBe('163.330');
+    expect(barValueOMR(133_720)).toBe('133.720');
+    expect(barValueOMR.forAxis(250_000, 50_000)(150_000)).toBe('150');
+  });
+
   it('leaves food cost and average ticket empty on a day without net sales', () => {
     const rows = dailyRows([
       { date: '2026-12-12', orders: 10, net: 50_000, vat: 2_500, total: 52_500, cogs: 15_000 },

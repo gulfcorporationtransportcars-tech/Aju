@@ -48,6 +48,7 @@ import {
   draftKey,
   knownSuppliers,
   lastPurchase,
+  packCostAt,
   rateText,
   restockLineCost,
   restockLineProblems,
@@ -71,12 +72,14 @@ interface FormLine extends RestockDraftLine {
 export interface RestockFormModalProps {
   /** Lines to start with (from the reorder list): ingredient and number of packs. */
   initialLines?: readonly { ingredientId: string; packs: number }[];
+  /** The user may also pay the supplier on receipt (`RESTAURANT_ROLES.inventory`); the chef only records the goods. */
+  canPay?: boolean;
   onClose: () => void;
   /** Open the invoice that was just recorded. */
   onView: (invoice: RestockInvoice) => void;
 }
 
-export function RestockFormModal({ initialLines, onClose, onView }: RestockFormModalProps) {
+export function RestockFormModal({ initialLines, canPay = true, onClose, onView }: RestockFormModalProps) {
   const { tr, L, lang, date: formatDay } = useI18n();
   const toast = useToast();
   const formId = useId();
@@ -97,7 +100,7 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
       ingredientId: row.id,
       packs,
       packSize: row.packQty,
-      packCost: rate > 0 ? Math.round((row.packQty * rate) / 1000) : null,
+      packCost: packCostAt(row.packQty, rate),
       expiryDate: '',
       packDisplay: displayUnitFor(row.packQty, row.unit),
     };
@@ -151,7 +154,7 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
       date,
       lines: complete.map((line) => ({ ingredientId: line.ingredientId, qty: line.qty, packCost: line.cost, ...(line.expiryDate ? { expiryDate: line.expiryDate } : {}) })),
       vatable,
-      ...(paid ? { paid } : {}),
+      ...(paid && canPay ? { paid } : {}),
     });
     if (!result.ok) {
       setError(result.error);
@@ -424,17 +427,23 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
         <div className="grid gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-4">
             {vat.vatEnabled ? <Checkbox checked={vatable} onChange={setVatable} label={tr(m.formVatable, { rate: rateText(vat.ratePct) })} /> : null}
-            <Field label={tr(m.formPayment)}>
-              <Select
-                value={paid}
-                onChange={(value) => setPaid(value as RestockPaymentMethod | '')}
-                options={[
-                  { value: '', label: tr(m.formPayLater) },
-                  ...RESTOCK_PAYMENT_METHODS.map((method) => ({ value: method, label: tr(m.formPaidBy, { method: tr(RESTOCK_PAYMENT_METHOD_LABELS[method]) }) })),
-                ]}
-                name="restock-paid"
-              />
-            </Field>
+            {canPay ? (
+              <Field label={tr(m.formPayment)}>
+                <Select
+                  value={paid}
+                  onChange={(value) => setPaid(value as RestockPaymentMethod | '')}
+                  options={[
+                    { value: '', label: tr(m.formPayLater) },
+                    ...RESTOCK_PAYMENT_METHODS.map((method) => ({ value: method, label: tr(m.formPaidBy, { method: tr(RESTOCK_PAYMENT_METHOD_LABELS[method]) }) })),
+                  ]}
+                  name="restock-paid"
+                />
+              </Field>
+            ) : (
+              <p className="text-sm text-ink-2" data-testid="restock-pay-later">
+                {tr(m.formPayByManager)}
+              </p>
+            )}
           </div>
           <KeyValue
             columns={1}

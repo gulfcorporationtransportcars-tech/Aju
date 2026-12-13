@@ -2,4 +2,5 @@
 export { ManagerApproval, useApprovalLock, type ManagerApprovalProps } from './approval';
 export { MODE_ICON, STATION_ICON, TENDER_ICON } from './looks';
 export { countText, staffBi, staffName, type BiName, type CountForms } from './people';
-export { OrderPaper, paperName, staffOnPaper, type OrderPaperProps, type PaperKind } from './receipt';
+export { OrderPaper, branchFacts, paperName, staffOnPaper, type OrderPaperProps, type PaperKind } from './receipt';
+export { DataUnavailable } from './DataUnavailable';

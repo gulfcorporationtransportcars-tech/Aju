@@ -160,8 +160,11 @@ describe('menu', () => {
     expect(errorOf(setRecipe('latte', 'huge', []))).toBe('size_not_found');
     expect(errorOf(setRecipe('cake', null, [{ ingredientId: 'nope', qty: 1 }]))).toBe('ingredient_not_found');
     expect(errorOf(setRecipe('cake', null, [{ ingredientId: 'ing_milk', qty: -1 }]))).toBe('invalid_qty');
-    signIn('chef');
+    // The chef keeps the recipes; the floor does not.
+    signIn('cashier');
     expect(errorOf(setRecipe('cake', null, []))).toBe('forbidden');
+    signIn('chef');
+    must(setRecipe('cake', null, []));
   });
 });
 

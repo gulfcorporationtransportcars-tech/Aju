@@ -116,7 +116,11 @@ function ZReportBody({ shift, z }: { shift: Shift; z: ZReport }) {
         ]}
       />
 
-      {z.openOrdersAtClose > 0 ? <Alert tone="warn">{tr(m.openOrdersAtClose, { n: z.openOrdersAtClose })}</Alert> : null}
+      {z.openOrdersAtClose > 0 ? (
+        <Alert tone="warn" title={z.forceApprovedBy ? tr(m.forceApprovedBy, { name: staffName(z.forceApprovedBy, lang) }) : undefined}>
+          {tr(m.openOrdersAtClose, { n: z.openOrdersAtClose })}
+        </Alert>
+      ) : null}
       {shift.note ? (
         <Alert tone="neutral" title={tr(m.noteLabel)}>
           <span dir="auto">{shift.note}</span>

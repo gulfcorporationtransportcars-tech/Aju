@@ -3,7 +3,7 @@
  * payment status), the "New restock invoice" form that puts stock and lots on the shelves, payments to
  * suppliers, the invoice detail with its printable goods receipt, and the low-stock shortlist to reorder.
  *
- * The chef reads everything here; deliveries and payments are recorded by the manager (`RESTAURANT_ROLES.inventory`).
+ * The chef records deliveries (`RESTAURANT_ROLES.receiving`); supplier payments are the manager's (`RESTAURANT_ROLES.inventory`).
  * Deep links: `?invoice=<RST number>` opens an invoice; `?new=1` opens the form.
  */
 import { useMemo, useState } from 'react';
@@ -46,6 +46,7 @@ export default function RestockPage() {
   const { path } = useWorkspace();
   const data = useRestaurant();
   const canManage = useHasRole(RESTAURANT_ROLES.inventory);
+  const canReceive = useHasRole(RESTAURANT_ROLES.receiving);
   const [params, patchQuery] = useQueryParams();
   const [status, setStatus] = useState<RestockPaymentStatus | 'all'>('all');
   const [formLines, setFormLines] = useState<{ ingredientId: string; packs: number }[] | null>(null);
@@ -62,7 +63,11 @@ export default function RestockPage() {
   const today = todayISO();
   const invoices = useMemo(() => data.restocks.filter((invoice) => invoice.branchId === branchId), [data.restocks, branchId]);
   const payables = useMemo(() => supplierPayables(data), [data]);
-  const suggestions = useMemo(() => lowStockIngredients(data).map(reorderSuggestion), [data]);
+  // Priced as the invoice form prefills each line (last purchase price, else the average cost), so they agree.
+  const suggestions = useMemo(
+    () => lowStockIngredients(data).map((row) => reorderSuggestion(row, lastPurchase(data.restocks, row.id, branchId)?.costMilli ?? row.costMilli)),
+    [data, branchId],
+  );
   const branch = useMemo(() => findBranch(data), [data]);
 
   const monthStart = startOfMonth(today);
@@ -76,7 +81,7 @@ export default function RestockPage() {
   const selected = invoiceParam ? invoices.find((invoice) => invoice.number === invoiceParam) : undefined;
   const paying = payingId ? invoices.find((invoice) => invoice.id === payingId) : undefined;
   const printing = printingId ? invoices.find((invoice) => invoice.id === printingId) : undefined;
-  const formOpen = canManage && (formLines !== null || newParam !== null);
+  const formOpen = canReceive && (formLines !== null || newParam !== null);
   const closeForm = () => {
     setFormLines(null);
     if (newParam !== null) patchParams({ new: null });
@@ -91,7 +96,11 @@ export default function RestockPage() {
       cell: (invoice) => (
         <div className="flex flex-col items-start">
           <span className="num font-medium">{invoice.number}</span>
-          <span className="num text-[13px] text-ink-2 sm:hidden">{date(invoice.date, 'short')}</span>
+          {/* In a narrow table the supplier and date columns fold in here. */}
+          <span dir="auto" className="text-[13px] @min-[40rem]:hidden">
+            {supplierOf(invoice)}
+          </span>
+          <span className="num text-[13px] text-ink-2 @min-[40rem]:hidden">{date(invoice.date, 'short')}</span>
         </div>
       ),
       sortValue: (invoice) => invoice.number,
@@ -102,27 +111,29 @@ export default function RestockPage() {
       cell: (invoice) => (
         <div className="flex min-w-32 flex-col items-start sm:min-w-40">
           <span dir="auto">{supplierOf(invoice)}</span>
-          <span className="num text-[13px] text-ink-2 lg:hidden">{invoice.supplierInvoiceNo}</span>
+          <span className="num text-[13px] text-ink-2 @5xl:hidden">{invoice.supplierInvoiceNo}</span>
         </div>
       ),
       sortValue: supplierOf,
+      hideBelowWidth: 640,
     },
     {
       key: 'supplierInvoice',
       header: tr(m.colSupplierInvoice),
       cell: (invoice) => <span className="num">{invoice.supplierInvoiceNo}</span>,
       sortValue: (invoice) => invoice.supplierInvoiceNo,
-      hideBelow: 'lg',
+      // Shown under the supplier's name when the table is narrower than this.
+      hideBelowWidth: 1024,
     },
     {
       key: 'date',
       header: tr(m.colDate),
       cell: (invoice) => <span className="num">{date(invoice.date, 'short')}</span>,
       sortValue: (invoice) => `${invoice.date}${invoice.createdAt}`,
-      hideBelow: 'sm',
+      hideBelowWidth: 640,
     },
     { key: 'net', header: tr(m.colNet), align: 'end', cell: (invoice) => <Money value={invoice.net} plain />, sortValue: (invoice) => invoice.net, footer: (shown) => <Money value={sumOf(shown, 'net')} plain />, hideBelow: 'md' },
-    { key: 'vat', header: tr(m.colVat), align: 'end', cell: (invoice) => <Money value={invoice.vat} plain />, sortValue: (invoice) => invoice.vat, footer: (shown) => <Money value={sumOf(shown, 'vat')} plain />, hideBelow: 'md' },
+    { key: 'vat', header: tr(m.colVat), align: 'end', cell: (invoice) => <Money value={invoice.vat} plain />, sortValue: (invoice) => invoice.vat, footer: (shown) => <Money value={sumOf(shown, 'vat')} plain />, hideBelowWidth: 896 },
     {
       key: 'total',
       header: tr(m.colTotal),
@@ -196,7 +207,7 @@ export default function RestockPage() {
           <span className="text-ink-3">—</span>
         );
       },
-      hideBelow: 'lg',
+      hideBelowWidth: 896,
     },
   ];
 
@@ -206,7 +217,7 @@ export default function RestockPage() {
         title={tr(m.restockTitle)}
         subtitle={tr(m.restockSubtitle)}
         actions={
-          canManage ? (
+          canReceive ? (
             <Button variant="primary" icon={Plus} onClick={() => setFormLines([])} data-testid="new-restock">
               {tr(m.newRestock)}
             </Button>
@@ -216,7 +227,7 @@ export default function RestockPage() {
 
       {!canManage ? (
         <Alert tone="info" className="mb-4">
-          {tr(m.readOnlyRestock)}
+          {tr(canReceive ? m.receiveOnlyRestock : m.readOnlyRestock)}
         </Alert>
       ) : null}
 
@@ -251,7 +262,7 @@ export default function RestockPage() {
         title={tr(m.reorderHeading)}
         subtitle={tr(m.reorderSubtitle)}
         actions={
-          canManage && suggestions.length > 0 ? (
+          canReceive && suggestions.length > 0 ? (
             <Button
               size="sm"
               icon={PackagePlus}
@@ -331,9 +342,9 @@ export default function RestockPage() {
               <EmptyState
                 icon={FileInput}
                 title={tr(m.noInvoicesTitle)}
-                description={tr(canManage ? m.noInvoicesBody : m.noInvoicesBodyRead)}
+                description={tr(canReceive ? m.noInvoicesBody : m.noInvoicesBodyRead)}
                 action={
-                  canManage ? (
+                  canReceive ? (
                     <Button variant="primary" icon={Plus} onClick={() => setFormLines([])}>
                       {tr(m.newRestock)}
                     </Button>
@@ -389,6 +400,7 @@ export default function RestockPage() {
       {formOpen ? (
         <RestockFormModal
           initialLines={formLines ?? []}
+          canPay={canManage}
           onClose={closeForm}
           onView={(invoice) => {
             setFormLines(null);

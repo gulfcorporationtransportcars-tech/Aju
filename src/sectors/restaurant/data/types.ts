@@ -465,26 +465,38 @@ export interface ModeTotals {
  * Sales of a shift. Safe to show while the shift is open: it holds no cash
  * expectation (the count is blind).
  */
+/**
+ * Sales of a shift, counted the way the daily figures and the group ledger count them: a receipt refunded
+ * during the shift is taken back out of the receipts, the net sales, the VAT, the totals by order type and the
+ * cost of goods (whatever shift issued it). `receiptsIssued`, `grossSales`, `discounts` and the tenders are as
+ * issued and collected; the refunds are listed apart.
+ */
 export interface ShiftTotals {
   shiftId: string;
-  /** Receipts issued in the shift (including any that were refunded later). */
+  /** Receipts issued in the shift, less the receipts refunded during it (the dashboard's receipt count). */
   orders: number;
+  /** Receipts issued in the shift (including any refunded later). Absent on Z-reports stored before it existed. */
+  receiptsIssued?: number;
   guests: number;
-  /** Sales before discounts, excluding VAT. */
+  /** Sales before discounts, excluding VAT, of the receipts issued. */
   grossSales: Baisa;
   discounts: Baisa;
   /** Number of receipts carrying a discount. */
   discountCount: number;
-  /** Gross sales − discounts, excluding VAT. */
+  /** Gross sales − discounts − refunds (net of VAT), excluding VAT: the net sales the ledger shows. */
   netSales: Baisa;
+  /** Output VAT of the receipts issued less the VAT of the receipts refunded. */
   vat: Baisa;
-  /** Receipt totals including VAT. */
+  /** `netSales + vat`: receipt totals including VAT, after refunds. */
   total: Baisa;
   /** Collected per tender (cash net of change). */
   tenders: TenderTotals;
   byMode: Record<OrderMode, ModeTotals>;
-  /** Refunds paid out during the shift, per tender. */
-  refunds: TenderTotals & { count: number; total: Baisa };
+  /**
+   * Refunds paid out during the shift, per tender, with their net sales and VAT (`net` and `vat` are absent on
+   * Z-reports stored before they existed).
+   */
+  refunds: TenderTotals & { count: number; total: Baisa; net?: Baisa; vat?: Baisa };
   /** Open orders cancelled during the shift (never paid). */
   voidedOrders: { count: number; amount: Baisa };
   /** Lines voided after they were fired to the kitchen. */
@@ -516,6 +528,8 @@ export interface ZReport extends ShiftTotals {
   variance: Baisa;
   /** Orders that were still open when the shift was force-closed. */
   openOrdersAtClose: number;
+  /** Employee id of the manager who approved closing while orders were still open. */
+  forceApprovedBy?: string;
 }
 
 export interface Shift {

@@ -6,10 +6,10 @@
  * ingredient filter; `?entry=<WST number>` opens an entry.
  */
 import { useMemo, useState } from 'react';
-import { CookingPot, FilterX, Package, Percent, SearchX, Trash2 } from 'lucide-react';
+import { CookingPot, FilterX, Package, Percent, ReceiptText, SearchX, Trash2 } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { BarChart, ChartCard, ShareBar, chartTable, formatAxisOMR } from '@/core/charts';
-import { daysBetween, todayISO } from '@/core/date';
+import { daysBetween, todayISO, toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -22,8 +22,10 @@ import {
   RESTAURANT_ROLES,
   WASTAGE_REASONS,
   WASTAGE_REASON_LABELS,
+  refundWriteOffs,
   revenueOf,
   useRestaurant,
+  type RefundWriteOff,
   type WastageEntry,
   type WastageReason,
 } from '@/sectors/restaurant/data';
@@ -61,13 +63,33 @@ export default function WastagePage() {
   const period = useMemo(() => presetPeriod(preset, today, { from, to }), [preset, today, from, to]);
   const rows = useMemo(() => wastageRows(data, { period, reason, ingredientId }), [data, period, reason, ingredientId]);
   const todayRows = useMemo(() => wastageRows(data, { period: { from: today, to: today }, reason: 'all', ingredientId: null }), [data, today]);
-  const byDay = useMemo(() => wastageByDay(rows, period), [rows, period]);
+  // Food made for refunded receipts and not restocked is written off too (the ledger's wastage line). It has no
+  // reason or ingredient, so the reason and ingredient filters leave it out.
+  const refundsApply = reason === 'all' && ingredientId === null;
+  const periodRefunds = useMemo(() => refundWriteOffs(data, period), [data, period]);
+  const refunds = useMemo<RefundWriteOff[]>(() => (refundsApply ? periodRefunds : []), [refundsApply, periodRefunds]);
+  const todayRefunds = useMemo(() => refundWriteOffs(data, { from: today, to: today }), [data, today]);
+  const byDay = useMemo(() => {
+    const days = wastageByDay(rows, period);
+    for (const refund of refunds) {
+      const day = days.find((candidate) => candidate.date === toOmanDate(refund.at));
+      if (day) day.cost += refund.cost;
+    }
+    return days;
+  }, [rows, period, refunds]);
   const byReason = useMemo(() => wastageByReason(rows), [rows]);
   const sales = useMemo(() => revenueOf(data, period), [data, period]);
   const ingredients = useMemo(() => [...data.ingredients].sort((a, b) => L(a).localeCompare(L(b), lang)), [data.ingredients, L, lang]);
 
-  const total = rows.reduce((sum, row) => sum + row.cost, 0);
-  const todayTotal = todayRows.reduce((sum, row) => sum + row.cost, 0);
+  const refundCost = refunds.reduce((sum, refund) => sum + refund.cost, 0);
+  const total = rows.reduce((sum, row) => sum + row.cost, 0) + refundCost;
+  const todayTotal = todayRows.reduce((sum, row) => sum + row.cost, 0) + todayRefunds.reduce((sum, refund) => sum + refund.cost, 0);
+  /** "3 entries" or "3 entries and 1 refunded receipt". */
+  const entriesText = (entries: number, refundCount: number) => {
+    if (refundCount === 0) return countText(entries, COUNTS.entries, lang);
+    if (entries === 0) return countText(refundCount, COUNTS.refunds, lang);
+    return tr(m.withRefunds, { entries: countText(entries, COUNTS.entries, lang), refunds: countText(refundCount, COUNTS.refunds, lang) });
+  };
   const days = daysBetween(period.from, period.to) + 1;
   const topReason = byReason[0];
   const filtersActive = preset !== '14' || reason !== 'all' || ingredientId !== null;
@@ -100,7 +122,7 @@ export default function WastagePage() {
   const dayData = byDay.map((day) => ({ key: day.date, label: dayLabel(day.date), values: { cost: day.cost } }));
 
   const columns: Column<WastageRow>[] = [
-    { key: 'number', header: tr(m.colNumber), cell: (row) => <span className="num font-medium">{row.entry.number}</span>, sortValue: (row) => row.entry.number, hideBelow: 'sm' },
+    { key: 'number', header: tr(m.colNumber), cell: (row) => <span className="num font-medium">{row.entry.number}</span>, sortValue: (row) => row.entry.number, hideBelowWidth: 896 },
     {
       key: 'when',
       header: tr(m.colWhen),
@@ -108,6 +130,8 @@ export default function WastagePage() {
         <div className="flex flex-col items-start">
           <span className="num">{date(row.entry.at, 'short')}</span>
           <span className="num text-[13px] text-ink-2">{time(row.entry.at)}</span>
+          {/* The number column folds in here when the table is narrow. */}
+          <span className="num text-[13px] text-ink-2 @4xl:hidden">{row.entry.number}</span>
         </div>
       ),
       sortValue: (row) => row.entry.at,
@@ -144,10 +168,10 @@ export default function WastagePage() {
         ) : (
           <span className="text-ink-3">—</span>
         ),
-      hideBelow: 'xl',
+      hideBelowWidth: 1024,
     },
-    // The name is in the entry's detail; the column only fits beside the sidebar on a wide screen.
-    { key: 'by', header: tr(m.colLoggedBy), cell: (row) => staffName(row.entry.by, lang), sortValue: (row) => staffName(row.entry.by, lang), hideBelow: 'xl' },
+    // The name is in the entry's detail; the column only fits when the table itself is wide.
+    { key: 'by', header: tr(m.colLoggedBy), cell: (row) => staffName(row.entry.by, lang), sortValue: (row) => staffName(row.entry.by, lang), hideBelowWidth: 1024 },
     {
       key: 'cost',
       header: tr(m.costOmr),
@@ -180,11 +204,11 @@ export default function WastagePage() {
       />
 
       <section className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="wastage-tiles">
-        <StatTile label={tr(m.tileToday)} value={<Money value={todayTotal} />} icon={Trash2} hint={countText(todayRows.length, COUNTS.entries, lang)} />
+        <StatTile label={tr(m.tileToday)} value={<Money value={todayTotal} />} icon={Trash2} hint={entriesText(todayRows.length, todayRefunds.length)} />
         <StatTile
           label={tr(m.tilePeriod)}
           value={<Money value={total} />}
-          hint={tr(m.tilePeriodHint, { entries: countText(rows.length, COUNTS.entries, lang), avg: money(Math.round(total / Math.max(1, days))) })}
+          hint={tr(m.tilePeriodHint, { entries: entriesText(rows.length, refunds.length), avg: money(Math.round(total / Math.max(1, days))) })}
         />
         <StatTile
           label={tr(m.tilePct)}
@@ -204,9 +228,11 @@ export default function WastagePage() {
         className="mb-4"
         padding="none"
         title={tr(m.todayHeading)}
-        subtitle={todayRows.length > 0 ? tr(m.todaySummary, { entries: countText(todayRows.length, COUNTS.entries, lang), cost: money(todayTotal) }) : undefined}
+        subtitle={
+          todayRows.length + todayRefunds.length > 0 ? tr(m.todaySummary, { entries: entriesText(todayRows.length, todayRefunds.length), cost: money(todayTotal) }) : undefined
+        }
       >
-        {todayRows.length === 0 ? (
+        {todayRows.length + todayRefunds.length === 0 ? (
           <EmptyState
             icon={Trash2}
             title={tr(m.todayEmptyTitle)}
@@ -247,6 +273,9 @@ export default function WastagePage() {
                 </li>
               );
             })}
+            {todayRefunds.map((refund) => (
+              <RefundItem key={refund.orderId} refund={refund} />
+            ))}
           </ul>
         )}
       </Panel>
@@ -316,14 +345,20 @@ export default function WastagePage() {
           subtitle={tr(m.tilePeriod)}
           table={{
             headers: [tr(m.reasonHeader), tr(m.entriesHeader), tr(m.cost), tr(m.shareHeader)],
-            rows: byReason.map((row) => [tr(WASTAGE_REASON_LABELS[row.reason]), row.count, money(row.cost), pct(ratioPct(row.cost, total), 0)]),
+            rows: [
+              ...byReason.map((row) => [tr(WASTAGE_REASON_LABELS[row.reason]), row.count, money(row.cost), pct(ratioPct(row.cost, total), 0)]),
+              ...(refunds.length > 0 ? [[tr(m.refundedFood), refunds.length, money(refundCost), pct(ratioPct(refundCost, total), 0)]] : []),
+            ],
           }}
         >
-          {byReason.length === 0 ? (
+          {byReason.length === 0 && refunds.length === 0 ? (
             <p className="py-8 text-center text-sm text-ink-2">{tr(m.chartReasonEmpty)}</p>
           ) : (
             <ShareBar
-              segments={byReason.map((row) => ({ id: row.reason, label: tr(WASTAGE_REASON_LABELS[row.reason]), value: row.cost }))}
+              segments={[
+                ...byReason.map((row) => ({ id: row.reason, label: tr(WASTAGE_REASON_LABELS[row.reason]), value: row.cost })),
+                ...(refundCost > 0 ? [{ id: 'refunds', label: tr(m.refundedFood), value: refundCost }] : []),
+              ]}
               valueFormat={money}
               height={12}
               ariaLabel={tr(m.chartReasonAria)}
@@ -392,6 +427,20 @@ export default function WastagePage() {
         />
       </Panel>
 
+      {periodRefunds.length > 0 ? (
+        <Panel className="mt-4" padding="none" title={tr(m.refundsHeading)} subtitle={tr(m.refundsSubtitle)}>
+          {refundsApply ? (
+            <ul className="divide-y divide-line" data-testid="wastage-refunds">
+              {periodRefunds.map((refund) => (
+                <RefundItem key={refund.orderId} refund={refund} withDate />
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 py-3 text-sm text-ink-2">{tr(m.refundsFiltered)}</p>
+          )}
+        </Panel>
+      ) : null}
+
       <Drawer
         open={!!entryParam}
         onClose={() => patchParams({ entry: null })}
@@ -437,5 +486,26 @@ export default function WastagePage() {
 
       {logParam && canLog ? <LogWastageModal initialIngredientId={logParam === '1' ? null : logParam} onClose={() => patchParams({ log: null })} /> : null}
     </>
+  );
+}
+
+/** A refunded receipt whose food was written off: in the wastage figures, but not an entry of the register. */
+function RefundItem({ refund, withDate = false }: { refund: RefundWriteOff; withDate?: boolean }) {
+  const { tr, date, time } = useI18n();
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3" data-testid="wastage-refund">
+      <span className="min-w-0">
+        <span className="flex items-center gap-2 text-sm font-medium text-ink">
+          <ReceiptText className="size-4 shrink-0 text-ink-2" aria-hidden="true" />
+          <span>{tr(m.refundRow)}</span>
+          <span className="num">{refund.receiptNo ?? refund.orderNumber}</span>
+        </span>
+        <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
+          {withDate ? <span className="num">{date(refund.at, 'short')}</span> : null}
+          <span className="num">{time(refund.at)}</span>
+        </span>
+      </span>
+      <Money value={refund.cost} strong />
+    </li>
   );
 }

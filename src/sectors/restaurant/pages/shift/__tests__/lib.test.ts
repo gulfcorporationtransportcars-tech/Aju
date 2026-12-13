@@ -310,8 +310,10 @@ describe('Z-report lines', () => {
   it('adds the tenders up to what was collected and shows deductions as negatives', () => {
     const sections = zReportSections(z);
     const tenders = sections.find((s) => s.id === 'tenders')!;
-    expect(tenders.lines.at(-1)!.value).toBe(z.total);
+    // Collected, less what was refunded: the net collected closes the tenders.
+    expect(tenders.lines.map((l) => l.value).slice(-3)).toEqual([z.total, -6_800, z.total - 6_800]);
     const sales = sections.find((s) => s.id === 'sales')!;
+    // A report stored before refunds were taken out of the sales prints as it was.
     expect(sales.lines.map((l) => l.value).slice(0, 5)).toEqual([200_194, -753, 199_441, 9_969, 209_410]);
     const voids = sections.find((s) => s.id === 'voids')!;
     expect(voids.lines.map((l) => [l.count, l.value])).toEqual([
@@ -321,6 +323,36 @@ describe('Z-report lines', () => {
       [undefined, -6_800],
     ]);
     expect(sections.find((s) => s.id === 'modes')!.lines.map((l) => l.count)).toEqual([13, 17, 5, 9]);
+  });
+
+  it('takes refunds out of the sales and the VAT, so the Z-report ties to the day and the ledger', () => {
+    // 45 receipts issued, one of 6.800 (6.476 + 0.324 VAT) refunded in the shift.
+    const after: ZReport = {
+      ...z,
+      receiptsIssued: 45,
+      orders: 44,
+      netSales: 199_441 - 6_476,
+      vat: 9_969 - 324,
+      total: 209_410 - 6_800,
+      refunds: { ...z.refunds, net: 6_476, vat: 324 },
+    };
+    const sales = zReportSections(after).find((s) => s.id === 'sales')!;
+    expect(sales.lines.map((l) => [l.label.en, l.value])).toEqual([
+      ['Gross sales excl. VAT', 200_194],
+      ['Discounts', -753],
+      ['Net sales before refunds', 199_441],
+      ['Refunds excl. VAT', -6_476],
+      ['Net sales excl. VAT, after refunds', 192_965],
+      ['VAT on receipts issued', 9_969],
+      ['VAT refunded', -324],
+      ['Output VAT after refunds', 9_645],
+      ['Total incl. VAT, after refunds', 202_610],
+      ['Receipts issued', 45],
+      ['Guests', z.guests],
+      ['Average ticket', z.averageTicket],
+    ]);
+    const tenders = zReportSections(after).find((s) => s.id === 'tenders')!;
+    expect(tenders.lines.at(-1)!.value).toBe(after.total);
   });
 
   it('signs and totals drawer movements', () => {

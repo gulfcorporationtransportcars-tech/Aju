@@ -1,6 +1,11 @@
 /**
  * The open shift: who opened the drawer and when, the running sales the data layer allows before close
  * (receipts, sales, tenders, order types, voids and refunds — never the expected cash) and the cash movements.
+ *
+ * The count is blind for the cashier: with the cash takings, the sales totals, the card and app takings or the
+ * refund amounts in front of them (and the day's total on the orders register) the expected cash is simple
+ * arithmetic. A cashier sees the receipts, guests and refunds as counts, the receipts by order type and the
+ * voids; a manager sees every figure.
  */
 import { EyeOff, Lock, Printer, ReceiptText } from 'lucide-react';
 import { useCurrentUser } from '@/core/auth';
@@ -33,13 +38,15 @@ export interface LiveShiftProps {
   onMovement: (kind: CashMovementKind) => void;
   onPrintSlip: (movement: CashMovement) => void;
   onClose: () => void;
+  /** Hide every figure the expected cash could be worked out from (the cashier's view). */
+  blind?: boolean;
 }
 
 const MOVEMENT_BUTTON = { drop: m.drop, pay_out: m.payOut, pay_in: m.payIn } as const;
 /** Cash out first (drop, pay-out), then cash in. */
 const MOVEMENT_ORDER: readonly CashMovementKind[] = ['drop', 'pay_out', 'pay_in'];
 
-export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovement, onPrintSlip, onClose }: LiveShiftProps) {
+export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovement, onPrintSlip, onClose, blind = false }: LiveShiftProps) {
   const { tr, lang, num, money, dateTime, time, duration } = useI18n();
   const user = useCurrentUser();
   // The duration of the shift ("5h 12m"): a tick a minute is enough.
@@ -47,6 +54,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
   const cashier = staffName(shift.cashierId, lang);
   const movements = movementTotals(shift.movements);
   const tendersTotal = totals.tenders.cash + totals.tenders.card + totals.tenders.delivery_app;
+  const receiptsIssued = totals.receiptsIssued ?? totals.orders;
   const nothingVoided = totals.voidedLines.count + totals.voidedOrders.count + totals.refunds.count === 0;
 
   const movementColumns: Column<CashMovement>[] = [
@@ -115,41 +123,79 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
 
       {user && user.employeeId !== shift.cashierId ? <Alert tone="info">{tr(m.notYourShift, { name: cashier })}</Alert> : null}
 
-      <section aria-label={tr(m.runningFigures)} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatTile label={tr(m.receipts)} value={num(totals.orders)} hint={tr(m.receiptsHint, { guests: num(totals.guests) })} icon={ReceiptText} />
-        <StatTile label={tr(rc.grossSales)} value={<Money value={totals.grossSales} tone="none" />} hint={tr(m.grossSalesHint)} />
-        <StatTile
-          label={tr(rc.netSales)}
-          value={<Money value={totals.netSales} tone="none" />}
-          hint={totals.discounts > 0 ? tr(m.netSalesHint, { discounts: money(totals.discounts) }) : tr(m.netSalesNoDiscount)}
-        />
-        <StatTile label={tr(m.totalInclVat)} value={<Money value={totals.total} tone="none" />} hint={tr(m.totalCollectedHint, { vat: money(totals.vat) })} />
+      <section aria-label={tr(m.runningFigures)} className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="shift-running">
+        {blind ? (
+          <>
+            <StatTile label={tr(m.receiptsIssued)} value={num(receiptsIssued)} hint={tr(m.blindReceiptsHint)} icon={ReceiptText} />
+            <StatTile label={tr(rc.guests)} value={num(totals.guests)} hint={tr(m.blindGuestsHint)} />
+            <StatTile label={tr(rc.refunds)} value={num(totals.refunds.count)} hint={tr(m.blindRefundsHint)} />
+            <StatTile label={tr(m.blindCashTile)} value={tr(m.blindCashValue)} hint={tr(m.blindCashHint)} icon={EyeOff} />
+          </>
+        ) : (
+          <>
+            <StatTile
+              label={tr(m.receipts)}
+              value={num(totals.orders)}
+              hint={
+                totals.refunds.count > 0
+                  ? tr(m.receiptsRefundedHint, { issued: num(receiptsIssued), refunded: num(totals.refunds.count) })
+                  : tr(m.receiptsHint, { guests: num(totals.guests) })
+              }
+              icon={ReceiptText}
+            />
+            <StatTile label={tr(rc.grossSales)} value={<Money value={totals.grossSales} tone="none" />} hint={tr(m.grossSalesHint)} />
+            <StatTile
+              label={tr(rc.netSales)}
+              value={<Money value={totals.netSales} tone="none" />}
+              hint={
+                totals.refunds.count > 0
+                  ? tr(m.netSalesRefundHint, { discounts: money(totals.discounts), refunds: money(totals.refunds.net ?? 0) })
+                  : totals.discounts > 0
+                    ? tr(m.netSalesHint, { discounts: money(totals.discounts) })
+                    : tr(m.netSalesNoDiscount)
+              }
+            />
+            <StatTile label={tr(m.totalInclVat)} value={<Money value={totals.total} tone="none" />} hint={tr(m.totalCollectedHint, { vat: money(totals.vat) })} />
+          </>
+        )}
       </section>
 
       <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
-        <Panel title={tr(m.salesByTender)} subtitle={tr(m.salesByTenderSub)}>
-          <KeyValue
-            columns={1}
-            dense
-            items={[
-              ...PAYMENT_METHODS.map((method) => {
-                const Icon = TENDER_ICON[method];
-                return {
-                  label: (
-                    <>
-                      <Icon className={INLINE_ICON} aria-hidden="true" />
-                      {tr(PAYMENT_METHOD_LABELS[method])}
-                    </>
-                  ),
-                  value: <Money value={totals.tenders[method]} tone="none" />,
-                };
-              }),
-              { label: <span className="font-semibold text-ink">{tr(m.totalCollected)}</span>, value: <Money value={tendersTotal} tone="none" strong /> },
-            ]}
-          />
-        </Panel>
+        {/* Not for the cashier: the card and app takings and the day's total on the orders register give the cash away. */}
+        {blind ? null : (
+          <Panel title={tr(m.salesByTender)} subtitle={tr(m.salesByTenderSub)}>
+            <KeyValue
+              columns={1}
+              dense
+              items={[
+                ...PAYMENT_METHODS.map((method) => {
+                  const Icon = TENDER_ICON[method];
+                  return {
+                    label: (
+                      <>
+                        <Icon className={INLINE_ICON} aria-hidden="true" />
+                        {tr(PAYMENT_METHOD_LABELS[method])}
+                      </>
+                    ),
+                    value: <Money value={totals.tenders[method]} tone="none" />,
+                  };
+                }),
+                { label: <span className="font-semibold text-ink">{tr(m.totalCollected)}</span>, value: <Money value={tendersTotal} tone="none" strong /> },
+                ...(totals.refunds.total > 0
+                  ? [
+                      { label: tr(m.refundedOut), value: <Money value={-totals.refunds.total} tone="none" /> },
+                      {
+                        label: <span className="font-semibold text-ink">{tr(m.netCollected)}</span>,
+                        value: <Money value={tendersTotal - totals.refunds.total} tone="none" strong />,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </Panel>
+        )}
 
-        <Panel title={tr(m.ordersByMode)} subtitle={tr(m.averageTicketLine, { amount: money(totals.averageTicket) })}>
+        <Panel title={tr(m.ordersByMode)} subtitle={blind ? undefined : tr(m.averageTicketLine, { amount: money(totals.averageTicket) })}>
           <KeyValue
             columns={1}
             dense
@@ -159,10 +205,11 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
                 label: (
                   <>
                     <Icon className={INLINE_ICON} aria-hidden="true" />
-                    {tr(ORDER_MODE_LABELS[mode])} <span className="num text-ink-3">{`(${totals.byMode[mode].orders})`}</span>
+                    {tr(ORDER_MODE_LABELS[mode])}
+                    {blind ? null : <span className="num text-ink-3">{` (${totals.byMode[mode].orders})`}</span>}
                   </>
                 ),
-                value: <Money value={totals.byMode[mode].total} tone="none" />,
+                value: blind ? <span className="num">{num(totals.byMode[mode].orders)}</span> : <Money value={totals.byMode[mode].total} tone="none" />,
               };
             })}
           />
@@ -195,7 +242,8 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
                     {tr(rc.refunds)} <span className="num text-ink-3">{`(${totals.refunds.count})`}</span>
                   </>
                 ),
-                value: <Money value={totals.refunds.total} tone="none" />,
+                // A refund may be paid in cash: its amount would give the cash away.
+                value: blind ? <span className="num">{num(totals.refunds.count)}</span> : <Money value={totals.refunds.total} tone="none" />,
               },
               {
                 label: tr(rc.discounts),

@@ -113,7 +113,8 @@ export default function InventoryPage() {
       header: tr(m.colCategory),
       cell: (row) => <span className="text-ink-2">{tr(INGREDIENT_CATEGORY_LABELS[row.category])}</span>,
       sortValue: (row) => INGREDIENT_CATEGORIES.indexOf(row.category),
-      hideBelow: 'lg',
+      // By the table's own width, so the register fits beside the sidebar at 1024 px.
+      hideBelowWidth: 896,
     },
     {
       key: 'onHand',
@@ -148,7 +149,7 @@ export default function InventoryPage() {
       align: 'end',
       cell: (row) => <UnitCost costMilli={row.costMilli} unit={row.unit} />,
       sortValue: (row) => unitRate(row.costMilli, row.unit).baisa,
-      hideBelow: 'lg',
+      hideBelowWidth: 1024,
     },
     {
       key: 'value',
@@ -184,7 +185,7 @@ export default function InventoryPage() {
       align: 'end',
       cell: (row) => num(row.batches.length),
       sortValue: (row) => row.batches.length,
-      hideBelow: 'xl',
+      hideBelowWidth: 1152,
     },
   ];
 
