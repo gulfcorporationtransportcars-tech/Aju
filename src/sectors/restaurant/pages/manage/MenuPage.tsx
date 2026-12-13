@@ -4,7 +4,7 @@
  * with their options and paid add-on prices.
  *
  * The editor reads `data.items` — the POS selector hides items taken off the menu, and they must stay editable.
- * Deep links: `?tab=modifiers`, `?category=<id>`, `?item=<id>` (opens the item for editing).
+ * Deep links: `?tab=categories|modifiers`, `?category=<id>` (filters the items), `?item=<id>` (opens the item for editing).
  */
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -28,6 +28,7 @@ import {
   LinkButton,
   PageHeader,
   Panel,
+  Select,
   Switch,
   Tabs,
   cn,
@@ -35,6 +36,7 @@ import {
   type Column,
 } from '@/core/ui';
 import {
+  REVENUE_CLASS_LABELS,
   STATION_LABELS,
   errorMessage,
   fromPrice,
@@ -54,7 +56,7 @@ import { countText } from './components/shared';
 import { moved } from './lib';
 import { COUNTS, m, menu } from './messages';
 
-type MenuTab = 'items' | 'modifiers';
+type MenuTab = 'items' | 'categories' | 'modifiers';
 
 export default function MenuPage() {
   const { tr, L, lang, pct, amount } = useI18n();
@@ -69,7 +71,8 @@ export default function MenuPage() {
   const groups = useRestaurant((state) => state.modifierGroups);
   const [params, patch] = useQueryParams();
 
-  const tab: MenuTab = params.get('tab') === 'modifiers' ? 'modifiers' : 'items';
+  const tabParam = params.get('tab');
+  const tab: MenuTab = tabParam === 'modifiers' || tabParam === 'categories' ? tabParam : 'items';
   const sortedCategories = useMemo(() => [...categories].sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id)), [categories]);
   const categoryId = sortedCategories.some((category) => category.id === params.get('category')) ? params.get('category') : null;
 
@@ -165,7 +168,7 @@ export default function MenuPage() {
             header: tr(menu.colCategory),
             cell: (item: MenuItem) => <span className="text-ink-2">{categoryName(item.categoryId)}</span>,
             sortValue: (item: MenuItem) => order.get(item.categoryId) ?? 0,
-            hideBelow: 'lg' as const,
+            hideBelow: 'md' as const,
           },
         ]),
     {
@@ -211,19 +214,16 @@ export default function MenuPage() {
       hideBelow: 'xl',
     },
     {
-      key: 'station',
+      key: 'kitchen',
       header: tr(menu.colStation),
-      cell: (item) => <StationBadge station={item.station} size="sm" />,
-      sortValue: (item) => item.station,
+      cell: (item) => (
+        <span className="flex flex-col text-[13px]">
+          <span>{tr(STATION_LABELS[item.station])}</span>
+          <span className="text-ink-2">{tr(menu.prepTarget, { time: tr(menu.minutesShort, { n: item.prepMinutes }) })}</span>
+        </span>
+      ),
+      sortValue: (item) => `${item.station}-${String(item.prepMinutes).padStart(3, '0')}`,
       hideBelow: 'lg',
-    },
-    {
-      key: 'prep',
-      header: tr(menu.colPrep),
-      align: 'end',
-      cell: (item) => <span className="whitespace-nowrap">{tr(menu.minutesShort, { n: item.prepMinutes })}</span>,
-      sortValue: (item) => item.prepMinutes,
-      hideBelow: 'md',
     },
     {
       key: 'available',
@@ -324,8 +324,66 @@ export default function MenuPage() {
     },
   ];
 
+  const categoryColumns: Column<MenuCategory>[] = [
+    {
+      key: 'order',
+      header: tr(menu.colOrder),
+      cell: (_category, index) => <span className="num text-ink-2">{index + 1}</span>,
+      className: 'w-12',
+    },
+    {
+      key: 'name',
+      header: tr(menu.colCategory),
+      cell: (category) => (
+        <div className="flex min-w-32 flex-col">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium">{L(category)}</span>
+            {!category.active ? (
+              <Badge size="sm" icon={EyeOff}>
+                {tr(menu.hidden)}
+              </Badge>
+            ) : null}
+          </span>
+          <span className="text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+            {otherName(category)}
+          </span>
+        </div>
+      ),
+    },
+    { key: 'station', header: tr(menu.categoryStation), cell: (category) => <StationBadge station={category.station} /> },
+    { key: 'revenue', header: tr(menu.revenueClass), cell: (category) => <span className="text-ink-2">{tr(REVENUE_CLASS_LABELS[category.revenueClass])}</span>, hideBelow: 'md' },
+    {
+      key: 'items',
+      header: tr(menu.tabItems),
+      align: 'end',
+      cell: (category) => (
+        <button type="button" className="num rounded-sm font-medium text-accent-ink underline-offset-2 hover:underline" onClick={() => patch({ tab: '', category: category.id })}>
+          {countOf(category.id)}
+        </button>
+      ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      align: 'end',
+      cell: (category, index) => (
+        <span className="inline-flex items-center">
+          <IconButton icon={ArrowUp} label={tr(m.moveUp, { name: L(category) })} disabled={index === 0} onClick={() => moveCategory(index, -1)} />
+          <IconButton icon={ArrowDown} label={tr(m.moveDown, { name: L(category) })} disabled={index === sortedCategories.length - 1} onClick={() => moveCategory(index, 1)} />
+          <IconButton icon={Pencil} label={tr(menu.editCategory, { name: L(category) })} onClick={() => setCategoryForm({ category })} />
+        </span>
+      ),
+    },
+  ];
+
   const rate = ltr(pct(vat.ratePct, Number.isInteger(vat.ratePct) ? 0 : 1));
   const vatNote = !vat.vatEnabled || vat.ratePct <= 0 ? tr(menu.vatOff) : tr(vat.menuPricesIncludeVat ? menu.vatIncluded : menu.vatExcluded, { rate });
+  const filtersOn = soldOutOnly || showRetired || categoryId !== null;
+  const clearFilters = () => {
+    setSoldOutOnly(false);
+    setShowRetired(false);
+    patch({ category: '' });
+  };
 
   return (
     <>
@@ -334,14 +392,13 @@ export default function MenuPage() {
         subtitle={tr(menu.subtitle)}
         actions={
           tab === 'items' ? (
-            <>
-              <Button icon={ListPlus} onClick={() => setCategoryForm({ category: null })} data-testid="menu-add-category">
-                {tr(menu.addCategory)}
-              </Button>
-              <Button variant="primary" icon={Plus} onClick={() => setItemForm({ kind: 'add', categoryId })} disabled={categories.length === 0} data-testid="menu-add-item">
-                {tr(menu.addItem)}
-              </Button>
-            </>
+            <Button variant="primary" icon={Plus} onClick={() => setItemForm({ kind: 'add', categoryId })} disabled={categories.length === 0} data-testid="menu-add-item">
+              {tr(menu.addItem)}
+            </Button>
+          ) : tab === 'categories' ? (
+            <Button variant="primary" icon={ListPlus} onClick={() => setCategoryForm({ category: null })} data-testid="menu-add-category">
+              {tr(menu.addCategory)}
+            </Button>
           ) : (
             <Button variant="primary" icon={Plus} onClick={() => setGroupForm({ group: null })} data-testid="menu-add-group">
               {tr(menu.addGroup)}
@@ -351,90 +408,27 @@ export default function MenuPage() {
       />
 
       <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <Tabs<MenuTab>
-            label={tr(menu.tabs)}
-            value={tab}
-            onChange={(next) => patch({ tab: next === 'items' ? '' : next })}
-            panelId="menu-panel"
-            tabs={[
-              { id: 'items', label: tr(menu.tabItems), icon: UtensilsCrossed, badge: items.filter(onMenu).length, testId: 'menu-tab-items' },
-              { id: 'modifiers', label: tr(menu.tabModifiers), icon: SlidersHorizontal, badge: groups.length, testId: 'menu-tab-modifiers' },
-            ]}
-          />
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1 text-[13px] text-ink-2" data-testid="menu-vat-note">
-            <span>{vatNote}</span>
-            <LinkButton to={path('branches#tax')} size="sm" variant="ghost">
-              {tr(menu.vatChange)}
-            </LinkButton>
-          </p>
-        </div>
+        <Tabs<MenuTab>
+          label={tr(menu.tabs)}
+          value={tab}
+          onChange={(next) => patch({ tab: next === 'items' ? '' : next })}
+          panelId="menu-panel"
+          tabs={[
+            { id: 'items', label: tr(menu.tabItems), icon: UtensilsCrossed, badge: items.filter(onMenu).length, testId: 'menu-tab-items' },
+            { id: 'categories', label: tr(menu.categories), icon: BookOpenText, badge: categories.length, testId: 'menu-tab-categories' },
+            { id: 'modifiers', label: tr(menu.tabModifiers), icon: SlidersHorizontal, badge: groups.length, testId: 'menu-tab-modifiers' },
+          ]}
+        />
 
-        <div id="menu-panel" role="tabpanel">
+        <div id="menu-panel" role="tabpanel" className="flex flex-col gap-3">
           {tab === 'items' ? (
-            <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
-              <Panel title={tr(menu.categories)} subtitle={tr(menu.categoriesHint)} padding="none">
-                {sortedCategories.length === 0 ? (
-                  <EmptyState
-                    icon={BookOpenText}
-                    title={tr(menu.noCategories)}
-                    description={tr(menu.noCategoriesBody)}
-                    className="py-8"
-                    action={
-                      <Button variant="primary" icon={ListPlus} onClick={() => setCategoryForm({ category: null })}>
-                        {tr(menu.addCategory)}
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <ul className="divide-y divide-line" data-testid="menu-categories">
-                    <li className={cn('flex items-center px-2 py-1.5', !categoryId && 'bg-accent-soft')}>
-                      <button
-                        type="button"
-                        aria-pressed={!categoryId}
-                        onClick={() => patch({ category: '' })}
-                        className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-md px-2 text-start text-sm font-medium text-ink"
-                      >
-                        <span>{tr(menu.allCategories)}</span>
-                        <span className="num pe-[6.5rem] text-[13px] font-normal text-ink-2">{items.filter(onMenu).length}</span>
-                      </button>
-                    </li>
-                    {sortedCategories.map((category, index) => (
-                      <li key={category.id} className={cn('flex items-center gap-0.5 px-2 py-1.5', categoryId === category.id && 'bg-accent-soft')} data-testid={`menu-category-${category.id}`}>
-                        <button
-                          type="button"
-                          aria-pressed={categoryId === category.id}
-                          onClick={() => patch({ category: category.id })}
-                          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md px-2 text-start"
-                        >
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-medium text-ink">{L(category)}</span>
-                            <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
-                              <span>{tr(STATION_LABELS[category.station])}</span>
-                              {!category.active ? (
-                                <Badge size="sm" icon={EyeOff}>
-                                  {tr(menu.hidden)}
-                                </Badge>
-                              ) : null}
-                            </span>
-                          </span>
-                          <span className="num text-[13px] text-ink-2">{countOf(category.id)}</span>
-                        </button>
-                        <IconButton icon={ArrowUp} size="sm" label={tr(m.moveUp, { name: L(category) })} disabled={index === 0} onClick={() => moveCategory(index, -1)} />
-                        <IconButton
-                          icon={ArrowDown}
-                          size="sm"
-                          label={tr(m.moveDown, { name: L(category) })}
-                          disabled={index === sortedCategories.length - 1}
-                          onClick={() => moveCategory(index, 1)}
-                        />
-                        <IconButton icon={Pencil} size="sm" label={tr(menu.editCategory, { name: L(category) })} onClick={() => setCategoryForm({ category })} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Panel>
-
+            <>
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2" data-testid="menu-vat-note">
+                <span>{vatNote}</span>
+                <LinkButton to={path('branches#tax')} size="sm" variant="ghost">
+                  {tr(menu.vatChange)}
+                </LinkButton>
+              </p>
               <Panel padding="none">
                 <DataTable
                   bare
@@ -445,10 +439,22 @@ export default function MenuPage() {
                   onRowClick={(item) => setItemForm({ kind: 'edit', item })}
                   search={{ placeholder: tr(menu.searchItems), text: (item) => `${item.name_ar} ${item.name_en} ${item.description_ar} ${item.description_en}` }}
                   toolbar={
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
-                      <Checkbox checked={soldOutOnly} onChange={setSoldOutOnly} label={tr(menu.soldOutOnly)} />
-                      {retiredCount > 0 || showRetired ? <Checkbox checked={showRetired} onChange={setShowRetired} label={tr(menu.showRetired)} /> : null}
-                    </div>
+                    <>
+                      <Select
+                        aria-label={tr(menu.colCategory)}
+                        className="w-full sm:w-56"
+                        value={categoryId ?? 'all'}
+                        onChange={(value) => patch({ category: value === 'all' ? '' : value })}
+                        options={[
+                          { value: 'all', label: `${tr(menu.allCategories)} (${items.filter(onMenu).length})` },
+                          ...sortedCategories.map((category) => ({ value: category.id, label: `${L(category)} (${countOf(category.id)})` })),
+                        ]}
+                      />
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
+                        <Checkbox checked={soldOutOnly} onChange={setSoldOutOnly} label={tr(menu.soldOutOnly)} />
+                        {retiredCount > 0 || showRetired ? <Checkbox checked={showRetired} onChange={setShowRetired} label={tr(menu.showRetired)} /> : null}
+                      </div>
+                    </>
                   }
                   rowClassName={(item) => (onMenu(item) ? undefined : 'opacity-70')}
                   pageSize={20}
@@ -469,36 +475,56 @@ export default function MenuPage() {
                   }}
                   empty={
                     soldOutOnly || showRetired ? (
-                      <EmptyState
-                        title={tr(m.noMatchTitle)}
-                        description={tr(m.noMatchBody)}
-                        action={
-                          <Button
-                            onClick={() => {
-                              setSoldOutOnly(false);
-                              setShowRetired(false);
-                            }}
-                          >
-                            {tr(m.clearFilters)}
-                          </Button>
-                        }
-                      />
+                      <EmptyState title={tr(m.noMatchTitle)} description={tr(m.noMatchBody)} action={filtersOn ? <Button onClick={clearFilters}>{tr(m.clearFilters)}</Button> : undefined} />
                     ) : (
                       <EmptyState
                         icon={UtensilsCrossed}
-                        title={tr(menu.noItems)}
-                        description={tr(menu.noItemsBody)}
+                        title={tr(categories.length === 0 ? menu.noCategories : menu.noItems)}
+                        description={tr(categories.length === 0 ? menu.noCategoriesBody : menu.noItemsBody)}
                         action={
-                          <Button variant="primary" icon={Plus} onClick={() => setItemForm({ kind: 'add', categoryId })} disabled={categories.length === 0}>
-                            {tr(menu.addItem)}
-                          </Button>
+                          categories.length === 0 ? (
+                            <Button variant="primary" icon={ListPlus} onClick={() => setCategoryForm({ category: null })}>
+                              {tr(menu.addCategory)}
+                            </Button>
+                          ) : (
+                            <Button variant="primary" icon={Plus} onClick={() => setItemForm({ kind: 'add', categoryId })}>
+                              {tr(menu.addItem)}
+                            </Button>
+                          )
                         }
                       />
                     )
                   }
                 />
               </Panel>
-            </div>
+            </>
+          ) : tab === 'categories' ? (
+            <>
+              <p className="text-[13px] text-ink-2">{tr(menu.categoriesHint)}</p>
+              <Panel padding="none">
+                <DataTable
+                  bare
+                  caption={tr(menu.categories)}
+                  columns={categoryColumns}
+                  rows={sortedCategories}
+                  rowKey={(category) => category.id}
+                  onRowClick={(category) => setCategoryForm({ category })}
+                  pageSize={0}
+                  empty={
+                    <EmptyState
+                      icon={BookOpenText}
+                      title={tr(menu.noCategories)}
+                      description={tr(menu.noCategoriesBody)}
+                      action={
+                        <Button variant="primary" icon={ListPlus} onClick={() => setCategoryForm({ category: null })}>
+                          {tr(menu.addCategory)}
+                        </Button>
+                      }
+                    />
+                  }
+                />
+              </Panel>
+            </>
           ) : (
             <Panel padding="none">
               <DataTable

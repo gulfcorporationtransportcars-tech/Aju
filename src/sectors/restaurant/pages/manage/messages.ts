@@ -344,7 +344,7 @@ export const menu = defineMessages({
 
   /* categories */
   categories: { en: 'Categories', ar: 'الفئات' },
-  categoriesHint: { en: 'In the order the point of sale shows them', ar: 'بالترتيب الذي تعرضه نقطة البيع' },
+  categoriesHint: { en: 'Categories appear on the point of sale in this order. Move one up or down to change it.', ar: 'تظهر الفئات في نقطة البيع بهذا الترتيب. انقل الفئة إلى أعلى أو أسفل لتغييره.' },
   allCategories: { en: 'All categories', ar: 'كل الفئات' },
   hidden: { en: 'Hidden', ar: 'مخفية' },
   editCategory: { en: 'Edit {name}', ar: 'تعديل {name}' },
@@ -373,6 +373,8 @@ export const menu = defineMessages({
   colModifiers: { en: 'Modifiers', ar: 'الإضافات' },
   colStation: { en: 'Station', ar: 'المحطة' },
   colPrep: { en: 'Prep target', ar: 'هدف التحضير' },
+  prepTarget: { en: 'Ready in {time}', ar: 'يجهز خلال {time}' },
+  colOrder: { en: 'Order', ar: 'الترتيب' },
   colAvailability: { en: 'On the POS', ar: 'في نقطة البيع' },
   fromPrice: { en: 'from', ar: 'من' },
   oneSize: { en: 'One size', ar: 'حجم واحد' },

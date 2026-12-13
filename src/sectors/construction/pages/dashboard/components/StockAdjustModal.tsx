@@ -126,13 +126,12 @@ export function StockAdjustModal({ open, onClose, skuId, canSeeCost }: StockAdju
           <>
             <div className="rounded-lg border border-line bg-canvas px-3.5 py-3">
               <p className="text-sm font-medium text-ink">{L(sku)}</p>
-              <p className="mt-0.5 text-[13px] text-ink-2">
+              <p className="mt-0.5 flex flex-wrap gap-x-4 text-[13px] text-ink-2">
                 <span className="num">{sku.code}</span>
                 {sku.bin ? (
-                  <>
-                    {' '}
-                    <span dir="auto">{sku.bin}</span>
-                  </>
+                  <span>
+                    {tr(vocab.bin)} <span dir="auto">{sku.bin}</span>
+                  </span>
                 ) : null}
               </p>
               {sku.active ? null : <p className="mt-1 text-[13px] text-warn">{tr(m.inactiveSkuNote)}</p>}

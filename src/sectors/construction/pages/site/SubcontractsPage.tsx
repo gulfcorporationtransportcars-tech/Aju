@@ -145,7 +145,7 @@ export default function SubcontractsPage() {
         header: tr(vocab.subcontractor),
         cell: ({ subcontractor }) =>
           subcontractor ? (
-            <span className="flex max-w-44 min-w-32 flex-col">
+            <span className="flex max-w-40 min-w-32 flex-col">
               <span className="font-medium">{L(subcontractor)}</span>
               <span className="truncate text-xs text-ink-2" title={L(subcontractor, 'trade')}>
                 {L(subcontractor, 'trade')}
@@ -160,7 +160,7 @@ export default function SubcontractsPage() {
         key: 'scope',
         header: tr(m.scopeAndItem),
         cell: ({ order }) => (
-          <span className="flex max-w-52 min-w-40 flex-col gap-0.5">
+          <span className="flex max-w-48 min-w-40 flex-col gap-0.5">
             <span className="line-clamp-2 text-[13px]" title={L(order, 'scope')}>
               {L(order, 'scope')}
             </span>
@@ -247,7 +247,7 @@ export default function SubcontractsPage() {
           <span className="flex flex-col items-start gap-1.5">
             <SubcontractStatusBadge status={summary.order.status} size="sm" />
             {permissions.canManageSubcontracts && summary.order.status !== 'closed' && summary.uncertified > 0 ? (
-              <Button size="sm" icon={BadgeCheck} onClick={() => openOrder(summary.order.id, 'certify')}>
+              <Button size="sm" onClick={() => openOrder(summary.order.id, 'certify')}>
                 {tr(m.certify)}
               </Button>
             ) : null}
