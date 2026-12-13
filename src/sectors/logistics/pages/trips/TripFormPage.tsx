@@ -3,26 +3,28 @@
  * not yet delivered. Sections rather than steps: client, shipper and
  * consignee, route, cargo, schedule, charges, an optional immediate
  * assignment, notes. Saving a new shipment issues the waybill number and
- * opens the trip.
+ * opens the trip. An unsaved new shipment is kept as a draft for the person
+ * in this window, so a reload brings it back.
  */
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Route } from 'lucide-react';
-import { todayISO } from '@/core/date';
+import { ArrowLeftRight, FileClock, Route } from 'lucide-react';
+import { useCurrentUser } from '@/core/auth';
+import { todayISO, toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import { computeTotals } from '@/core/money';
 import { useVat } from '@/core/settings';
-import type { Baisa, ISODate } from '@/core/types';
+import type { Baisa, ISODateTime } from '@/core/types';
 import {
   Alert,
   Badge,
   BilingualInput,
   Button,
   Combobox,
-  DateInput,
+  DateTimeInput,
   EmptyState,
   Field,
   IconButton,
@@ -71,8 +73,9 @@ import {
 import { AmountRows } from './components/AmountRows';
 import { AssignmentFields, checkAssignment, EMPTY_ASSIGNMENT, type AssignmentValue } from './components/AssignmentFields';
 import { RouteLabel } from './components/TripBits';
+import { clearDraft, readDraft, tripDraftKey, writeDraft } from './draft';
 import { useTripPermissions } from './hooks';
-import { formatQuantity, fromLocalParts, placeName, roundUpMinutes, toLocalParts } from './lib';
+import { formatQuantity, placeName, roundUpMinutes, wholeCode } from './lib';
 import { m } from './messages';
 
 const FORM_ID = 'trip-form';
@@ -106,10 +109,9 @@ interface FormState {
   volumeCbm: number | null;
   packages: number | null;
   packageUnit: PackageUnit;
-  pickupDate: ISODate | '';
-  pickupTime: string;
-  promisedDate: ISODate | '';
-  promisedTime: string;
+  /** Instants entered in Oman time; `''` while a part of the date and time is missing. */
+  pickupAt: ISODateTime | '';
+  promisedAt: ISODateTime | '';
   promisedEdited: boolean;
   freight: Baisa | null;
   gateFees: Baisa | null;
@@ -145,14 +147,12 @@ const partyInput = (party: PartyState) => ({
 const blank = (value: BilingualValue) => value.ar.trim() === '' && value.en.trim() === '';
 
 /** Pickup time + driving time + handling, rounded up to a quarter of an hour. */
-function suggestedDelivery(pickupDate: ISODate | '', pickupTime: string, hours: number | null): { date: ISODate | ''; time: string } | null {
-  const pickup = fromLocalParts(pickupDate, pickupTime);
-  if (!pickup || hours === null || !(hours > 0)) return null;
-  return toLocalParts(roundUpMinutes(Date.parse(pickup) + (hours + HANDLING_HOURS) * HOUR_MS, 15));
+function suggestedDelivery(pickupAt: ISODateTime | '', hours: number | null): ISODateTime | null {
+  if (!pickupAt || hours === null || !(hours > 0)) return null;
+  return new Date(roundUpMinutes(Date.parse(pickupAt) + (hours + HANDLING_HOURS) * HOUR_MS, 15)).toISOString();
 }
 
 function newState(): FormState {
-  const pickup = toLocalParts(roundUpMinutes(Date.now() + HOUR_MS, 60));
   return {
     clientId: null,
     contractId: '',
@@ -171,10 +171,8 @@ function newState(): FormState {
     volumeCbm: null,
     packages: null,
     packageUnit: 'pallets',
-    pickupDate: pickup.date,
-    pickupTime: pickup.time,
-    promisedDate: '',
-    promisedTime: '',
+    pickupAt: new Date(roundUpMinutes(Date.now() + HOUR_MS, 60)).toISOString(),
+    promisedAt: '',
     promisedEdited: false,
     freight: null,
     gateFees: null,
@@ -186,10 +184,20 @@ function newState(): FormState {
   };
 }
 
+/** A restored draft must have the form's shape (an older or damaged one is ignored). */
+function isFormState(value: unknown): value is FormState {
+  if (!value || typeof value !== 'object') return false;
+  const draft = value as Partial<Record<keyof FormState, unknown>>;
+  const filled = newState();
+  return (
+    (Object.keys(filled) as (keyof FormState)[]).every((key) => key in draft && (draft[key] === null || typeof draft[key] === typeof filled[key] || filled[key] === null)) &&
+    typeof draft.pickupAt === 'string' &&
+    typeof draft.promisedAt === 'string'
+  );
+}
+
 function stateOfTrip(trip: Trip): FormState {
   const route = routeBetween(trip.originId, trip.destinationId);
-  const pickup = toLocalParts(trip.pickupAt);
-  const promised = toLocalParts(trip.promisedDeliveryAt);
   return {
     clientId: trip.clientId,
     contractId: trip.contractId ?? '',
@@ -208,10 +216,8 @@ function stateOfTrip(trip: Trip): FormState {
     volumeCbm: trip.cargo.volumeCbm || null,
     packages: trip.cargo.packages || null,
     packageUnit: trip.cargo.packageUnit,
-    pickupDate: pickup.date,
-    pickupTime: pickup.time,
-    promisedDate: promised.date,
-    promisedTime: promised.time,
+    pickupAt: trip.pickupAt,
+    promisedAt: trip.promisedDeliveryAt,
     promisedEdited: true,
     freight: trip.freightCharge,
     gateFees: trip.costs.gateFees,
