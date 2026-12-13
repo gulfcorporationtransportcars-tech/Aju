@@ -7,7 +7,7 @@ import { useMemo, useRef } from 'react';
 import { Ban, BellRing, CheckCheck, ChefHat, Coffee, ExternalLink, Flame, Percent, Printer, Send, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 import { useAuditEntries } from '@/core/audit';
 import { useHasRole } from '@/core/auth';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useVat } from '@/core/settings';
 import { Alert, Badge, Button, cn, Drawer, KeyValue, LinkButton, Money, StatusPipeline } from '@/core/ui';
@@ -157,7 +157,8 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
     [audits, order.number, order.receiptNo],
   );
   const voidedLines = order.lines.filter((line) => line.void);
-  const discountDetail = order.discount ? (order.discount.kind === 'percent' ? pct(order.discount.value, Number.isInteger(order.discount.value) ? 0 : 1) : money(order.discount.value)) : '';
+  // `ltr` keeps "10%" whole and left to right inside an Arabic label.
+  const discountDetail = order.discount ? (order.discount.kind === 'percent' ? ltr(pct(order.discount.value, Number.isInteger(order.discount.value) ? 0 : 1)) : money(order.discount.value)) : '';
   const stamp = (at: string) => <span className="tabular">{dateTime(at)}</span>;
 
   return (

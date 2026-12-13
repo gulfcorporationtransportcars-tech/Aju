@@ -25,7 +25,8 @@ export interface ShiftHistoryProps {
 export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistoryProps) {
   const { tr, lang, date, time, num } = useI18n();
   const rows = shifts.filter((shift): shift is ClosedShift => shift.status === 'closed' && !!shift.zReport);
-  const sum = (pick: (z: ZReport) => number) => rows.reduce((total, shift) => total + pick(shift.zReport), 0);
+  /** Totals follow the search box: the table hands each footer the rows it still lists. */
+  const sum = (list: readonly ClosedShift[], pick: (z: ZReport) => number) => list.reduce((total, shift) => total + pick(shift.zReport), 0);
 
   const columns: Column<ClosedShift>[] = [
     {
@@ -53,7 +54,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       cell: (row) => num(row.zReport.orders),
       sortValue: (row) => row.zReport.orders,
       hideBelow: 'xl',
-      footer: num(sum((z) => z.orders)),
+      footer: (list) => num(sum(list, (z) => z.orders)),
     },
     {
       key: 'net',
@@ -61,7 +62,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       align: 'end',
       cell: (row) => <Money value={row.zReport.netSales} plain tone="none" />,
       sortValue: (row) => row.zReport.netSales,
-      footer: <Money value={sum((z) => z.netSales)} plain tone="none" />,
+      footer: (list) => <Money value={sum(list, (z) => z.netSales)} plain tone="none" />,
     },
     {
       key: 'total',
@@ -70,7 +71,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       cell: (row) => <Money value={row.zReport.total} plain tone="none" />,
       sortValue: (row) => row.zReport.total,
       hideBelow: 'xl',
-      footer: <Money value={sum((z) => z.total)} plain tone="none" />,
+      footer: (list) => <Money value={sum(list, (z) => z.total)} plain tone="none" />,
     },
     {
       key: 'counted',
@@ -85,7 +86,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       header: tr(rc.variance),
       cell: (row) => <VarianceBadge variance={row.zReport.variance} />,
       sortValue: (row) => row.zReport.variance,
-      footer: <VarianceBadge variance={sum((z) => z.variance)} />,
+      footer: (list) => <VarianceBadge variance={sum(list, (z) => z.variance)} />,
     },
   ];
 
