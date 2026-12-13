@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { formatNumber, todayISO } from '@/core/date';
+import { formatAmount } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import type { Tone } from '@/core/ui';
 import {
@@ -96,6 +97,9 @@ export const ltr = (text: string): string => `⁦${text}⁩`;
 
 /** A percentage with at most two decimals — `55.7%`, `10%` — safe inside text of either direction. */
 export const formatPct = (value: number): string => ltr(`${formatNumber(value, { maxDecimals: 2 })}%`);
+
+/** An amount for a CSV cell: rials with three decimals, no thousands separators. */
+export const csvAmount = (value: Baisa): string => formatAmount(value, { grouping: false });
 
 /** `+` for an addition, `−` for an omission, nothing for zero. */
 export const signOf = (value: Baisa): '+' | '−' | '' => (value > 0 ? '+' : value < 0 ? '−' : '');

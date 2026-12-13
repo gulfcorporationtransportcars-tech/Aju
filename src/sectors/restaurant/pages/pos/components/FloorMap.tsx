@@ -17,8 +17,8 @@ import { CountPill, Elapsed, TABLE_LOOK } from './bits';
 const MIN_PLANE = { width: 540, height: 380 };
 /** Room around the plane, in pixels: zone names above the first row of tables, chairs and count pills at the edges. */
 const INSET = { top: 42, side: 18, bottom: 18 };
-/** The plane fills the width; it is never taller than this shape (a tall, narrow panel would stretch the tables). */
-const PLANE_ASPECT = '5 / 4';
+/** Greatest height of the plane as a share of its width. */
+const PLANE_SHAPE = 0.8;
 /** How far a zone's frame reaches beyond the tables it holds, in pixels (its name is written in the top band). */
 const ZONE_PAD = { top: 36, side: 14, bottom: 14 };
 
@@ -53,18 +53,26 @@ export interface FloorMapProps {
 
 export function FloorMap({ tables, activeTableId, now, label, onPick }: FloorMapProps) {
   const { tr, dir } = useI18n();
-  const [planeRef, plane] = useElementSize<HTMLDivElement>();
+  const [canvasRef, canvas] = useElementSize<HTMLDivElement>();
   const zones = useMemo(() => zoneBoxes(tables.map((state) => state.table)), [tables]);
+  // The plane the 0–100 grid is drawn on: as wide as the canvas allows, and never taller than PLANE_SHAPE of its
+  // width (a tall, narrow panel would stretch the tables).
+  const planeWidth = Math.max(MIN_PLANE.width, canvas.width - 2 * INSET.side);
+  const planeHeight = Math.max(MIN_PLANE.height, Math.min(canvas.height - INSET.top - INSET.bottom, planeWidth * PLANE_SHAPE));
+  const plane = { width: planeWidth, height: planeHeight };
 
   return (
     <div className="scrollbar-thin h-full min-h-0 overflow-auto overscroll-contain">
-      <div dir="ltr" role="group" aria-label={label} className="relative h-full w-full" style={{ minWidth: MIN_PLANE.width + 2 * INSET.side, minHeight: MIN_PLANE.height + INSET.top + INSET.bottom }}>
-        {/* The plane the 0–100 grid is drawn on; the inset leaves room for zone names and chairs at the edges. */}
-        <div
-          ref={planeRef}
-          className="absolute"
-          style={{ left: INSET.side, right: INSET.side, top: INSET.top, aspectRatio: PLANE_ASPECT, maxHeight: `calc(100% - ${INSET.top + INSET.bottom}px)` }}
-        >
+      <div
+        ref={canvasRef}
+        dir="ltr"
+        role="group"
+        aria-label={label}
+        className="relative h-full w-full"
+        style={{ minWidth: MIN_PLANE.width + 2 * INSET.side, minHeight: MIN_PLANE.height + INSET.top + INSET.bottom }}
+      >
+        {/* The inset around the plane leaves room for zone names and for chairs and markers at the edges. */}
+        <div className="absolute" style={{ left: INSET.side, top: INSET.top, width: plane.width, height: plane.height, visibility: canvas.width > 0 ? 'visible' : 'hidden' }}>
           {zones.map((zone) => (
             <div
               key={zone.zone}

@@ -28,7 +28,7 @@ export const m = defineMessages({
   },
   newIpc: { en: 'New certificate', ar: 'مستخلص جديد' },
   kpiCertified: { en: 'Certified to date', ar: 'المعتمد حتى تاريخه' },
-  kpiCertifiedHint: { en: 'Gross value of work in {n} certified', ar: 'إجمالي قيمة الأعمال، عدد المستخلصات المعتمدة: {n}' },
+  kpiCertifiedHint: { en: 'Certified certificates: {n}', ar: 'عدد المستخلصات المعتمدة: {n}' },
   kpiReceived: { en: 'Received from clients', ar: 'المحصَّل من الملّاك' },
   kpiReceivedHint: { en: 'Of {total} receivable', ar: 'من أصل {total} مستحق' },
   kpiOutstanding: { en: 'Outstanding', ar: 'المستحق غير المحصَّل' },

@@ -227,7 +227,18 @@ export function IpcPaymentDialog({
 
 /* ----------------------------- advance payment ---------------------------- */
 
-export function AdvanceDialog({ open, onClose, project }: { open: boolean; onClose: () => void; project: Project }) {
+export function AdvanceDialog({
+  open,
+  onClose,
+  project,
+  canRecord,
+}: {
+  open: boolean;
+  onClose: () => void;
+  project: Project;
+  /** The signed-in role may record a receipt (and the project is not closed); otherwise the dialog only lists them. */
+  canRecord: boolean;
+}) {
   const { tr, L, date, money } = useI18n();
   const userName = useUserName();
   const entitlement = percentOfContract(project);
@@ -264,7 +275,7 @@ export function AdvanceDialog({ open, onClose, project }: { open: boolean; onClo
         { label: tr(m.advanceReceived), value: <Money value={project.advanceReceived} /> },
         { label: tr(m.advanceStillDue), value: <Money value={remaining} strong /> },
       ]}
-      openAmount={remaining}
+      openAmount={canRecord ? remaining : 0}
       fillLabel={tr(m.advanceAll)}
       afterLabel={tr(m.advanceStillDue)}
       submitLabel={tr(m.recordAdvance)}
