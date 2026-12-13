@@ -415,9 +415,9 @@ export function AllocationHistory({ rows, boqItems, onOpenMachine }: AllocationH
             {allocation.to ? (
               <span className="tabular whitespace-nowrap text-ink-2">{date(allocation.to, 'short')}</span>
             ) : allocation.status === 'active' ? (
-              <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.stillOnSite)}</span>
+              <span className="text-xs text-ink-2">{tr(m.stillOnSite)}</span>
             ) : allocation.plannedTo ? (
-              <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.plannedUntilDate, { date: date(allocation.plannedTo, 'short') })}</span>
+              <span className="max-w-32 text-xs text-ink-2">{tr(m.plannedUntilDate, { date: date(allocation.plannedTo, 'short') })}</span>
             ) : null}
           </span>
         ),
@@ -452,7 +452,7 @@ export function AllocationHistory({ rows, boqItems, onOpenMachine }: AllocationH
         key: 'status',
         header: tr(common.status),
         cell: ({ allocation }) => (
-          <span className="flex max-w-56 flex-col items-start gap-1">
+          <span className="flex max-w-48 flex-col items-start gap-1">
             <AllocationStatusBadge status={allocation.status} size="sm" />
             {allocation.rejectionReason ? (
               <span className="text-xs text-ink-2" dir="auto">

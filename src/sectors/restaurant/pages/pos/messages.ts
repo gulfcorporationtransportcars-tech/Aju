@@ -198,21 +198,9 @@ export const m = defineMessages({
   discardConfirm: { en: 'Discard order', ar: 'إلغاء الطلب' },
   keepOrder: { en: 'Keep order', ar: 'إبقاء الطلب' },
   orderDiscarded: { en: 'Order discarded', ar: 'أُلغي الطلب' },
+  linkedNotOpen: { en: 'Order {number} is not open at this till', ar: 'الطلب {number} غير مفتوح في نقطة البيع هذه' },
   orderClosedElsewhere: { en: 'Order {ticket} was closed on another screen', ar: 'أُغلق الطلب {ticket} من شاشة أخرى' },
 
-  /* Checkout placeholders */
-  beingConnected: { en: 'This step is being connected', ar: 'يجري ربط هذه الخطوة' },
-  beingConnectedBody: {
-    en: 'The order stays open and nothing was changed. This step opens here as soon as the checkout is connected to the till.',
-    ar: 'يبقى الطلب مفتوحاً ولم يتغير شيء. ستفتح هذه الخطوة هنا فور ربط التحصيل بنقطة البيع.',
-  },
-  checkoutTitle: { en: 'Take payment', ar: 'تحصيل المبلغ' },
-  discountTitle: { en: 'Discount', ar: 'الخصم' },
-  voidLineTitle: { en: 'Void item', ar: 'إلغاء الصنف' },
-  voidOrderTitle: { en: 'Void order', ar: 'إلغاء الطلب' },
-  splitBillTitle: { en: 'Split bill', ar: 'تقسيم الفاتورة' },
-  mergeTablesTitle: { en: 'Merge or move table', ar: 'دمج الطاولات أو نقل الطلب' },
-  billPreviewTitle: { en: 'Print bill', ar: 'طباعة الفاتورة' },
-  orderRef: { en: 'Order', ar: 'الطلب' },
-  lineRef: { en: 'Item', ar: 'الصنف' },
+  /* Discount shown in the cart */
+  discountReason: { en: '{reason}, approved by {name}', ar: '{reason}، باعتماد {name}' },
 });

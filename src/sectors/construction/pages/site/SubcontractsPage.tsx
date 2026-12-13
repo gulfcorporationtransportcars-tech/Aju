@@ -279,6 +279,13 @@ export default function SubcontractsPage() {
             </span>
             {/* On a phone the contact column gives way: the phone number rides along with the name. */}
             <span className="num self-start text-xs text-ink-2 sm:hidden">{subcontractor.phone}</span>
+            {subcontractor.active ? null : (
+              <span className="mt-1">
+                <Badge tone="neutral" icon={INACTIVE_ICON} size="sm">
+                  {tr(m.inactive)}
+                </Badge>
+              </span>
+            )}
           </span>
         ),
         sortValue: ({ subcontractor }) => L(subcontractor),
@@ -316,15 +323,11 @@ export default function SubcontractsPage() {
             ) : (
               <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.notVatRegistered)}</span>
             )}
-            {subcontractor.active ? null : (
-              <Badge tone="neutral" icon={INACTIVE_ICON} size="sm">
-                {tr(m.inactive)}
-              </Badge>
-            )}
           </span>
         ),
         sortValue: ({ subcontractor }) => Number(subcontractor.vatRegistered),
-        hideBelow: 'sm',
+        // Secondary details: they give way first when the table is narrow (sidebar open on a laptop).
+        hideBelowWidth: 1024,
       },
       {
         key: 'orders',

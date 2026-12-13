@@ -84,7 +84,7 @@ export function TenderEntry({
             inputMode="decimal"
             autoComplete="off"
             value={text}
-            placeholder={amountText(due > 0 ? due : 0)}
+            placeholder={amountText(0)}
             disabled={disabled || fixedAmount}
             readOnly={fixedAmount}
             onChange={(event) => onText(event.target.value)}

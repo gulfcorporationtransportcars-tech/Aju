@@ -82,12 +82,16 @@ export interface TenderPreview {
 
 /**
  * Preview of a checkout: what the added tenders settle, and what the tender being keyed would add. Uses the store's
- * own `applyTenders`, so the paid / remaining / change figures are exactly what `payOrder` will record.
+ * own `applyTenders`, so the paid / remaining / change figures are exactly what `payOrder` will record. A card or
+ * app tender above what remains is refused here, whatever cash was taken before it.
  */
 export function previewTenders(total: Baisa, added: readonly PaymentInput[], pending: PaymentInput | null): TenderPreview {
   const baseResult = applyTenders(total, added);
   const base: TenderSummary = baseResult.ok ? baseResult.value : { payments: [], paid: 0, balance: Math.max(0, total), change: 0 };
   if (!pending) return { base, next: null, error: baseResult.ok ? null : baseResult.error };
+  // A card or the app is charged at most what is still shown as remaining. (The store would accept more and hand
+  // the difference back from the cash already taken; at the till that is never what was meant.)
+  if (pending.method !== 'cash' && pending.amount > base.balance) return { base, next: null, error: 'tender_exceeds_balance' };
   const nextResult = applyTenders(total, [...added, pending]);
   if (!nextResult.ok) return { base, next: null, error: nextResult.error };
   return { base, next: nextResult.value, error: null };

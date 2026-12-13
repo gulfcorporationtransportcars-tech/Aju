@@ -10,13 +10,16 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Map as MapIcon, PanelLeftOpen } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { useMediaQuery } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { useVat } from '@/core/settings';
 import { cn, IconButton, Money, Tabs, useToast } from '@/core/ui';
 import {
   addLine,
   errorMessage,
+  findOrderByNumberOrReceipt,
+  getRestaurant,
   openOrder,
   openOrders,
   orderNeedsVoidApproval,
@@ -202,6 +205,19 @@ export default function PosPage() {
     const target = open.find((o) => o.id === orderId);
     if (target) show(target);
   };
+
+  // `pos?order=<number>` (from the orders register) brings that open order to the till.
+  const [params, patchParams] = useQueryParams();
+  const linked = params.get('order');
+  useEffect(() => {
+    if (!linked) return;
+    const data = getRestaurant();
+    const target = findOrderByNumberOrReceipt(data, linked);
+    if (target && target.status === 'open' && target.branchId === data.activeBranchId) show(target);
+    else toast.warn(tr(m.linkedNotOpen, { number: ltr(linked) }), { id: 'pos-linked-order' });
+    patchParams({ order: '' });
+    // Only a new link in the address bar decides this.
+  }, [linked]);
 
   const pickTable = (state: TableState) => {
     if (state.orderId) {
@@ -429,7 +445,7 @@ export default function PosPage() {
         onConfirm={discard}
         onCancel={() => setDiscardOpen(false)}
       />
-      <PosDialogs dialog={dialogs.dialog} open={dialogs.open} closeDialog={dialogs.closeDialog} />
+      <PosDialogs dialog={dialogs.dialog} open={dialogs.open} closeDialog={dialogs.closeDialog} onShowOrder={recall} />
     </>
   );
 

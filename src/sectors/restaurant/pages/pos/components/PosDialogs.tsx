@@ -41,10 +41,15 @@ export function usePosDialogs(): PosDialogsApi {
   return useMemo(() => ({ dialog, open, openDialog, closeDialog }), [dialog, open, openDialog, closeDialog]);
 }
 
-export function PosDialogs({ dialog, open, closeDialog }: Pick<PosDialogsApi, 'dialog' | 'open' | 'closeDialog'>) {
+export interface PosDialogsProps extends Pick<PosDialogsApi, 'dialog' | 'open' | 'closeDialog'> {
+  /** Bring another open order into the cart (the next bill of a table after a payment). */
+  onShowOrder?: (orderId: string) => void;
+}
+
+export function PosDialogs({ dialog, open, closeDialog, onShowOrder }: PosDialogsProps) {
   if (!dialog) return null;
   const { opening, orderId, lineId } = dialog;
-  const shared = { orderId, open, onClose: closeDialog };
+  const shared = { orderId, open, onClose: closeDialog, ...(onShowOrder ? { onShowOrder } : {}) };
   switch (dialog.kind) {
     case 'pay':
       return <CheckoutModal key={opening} {...shared} />;

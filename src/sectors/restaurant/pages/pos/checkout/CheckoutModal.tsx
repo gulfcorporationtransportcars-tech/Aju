@@ -115,7 +115,7 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
   else if (reading.kind === 'invalid') message = { tone: 'bad', text: tr(common.invalidAmount) };
   else if (preview.error) message = { tone: 'bad', text: tr(errorMessage(preview.error)) };
   else if (preview.next && preview.next.balance > 0) message = { tone: 'info', text: tr(m.stillToPay, { amount: money(preview.next.balance) }) };
-  else if (preview.next) message = { tone: 'good', text: tr(m.billCovered) };
+  else if (preview.next) message = { tone: 'good', text: preview.next.change > 0 ? tr(m.changeIs, { amount: money(preview.next.change) }) : tr(m.billCovered) };
   else if (method === 'cash') message = { tone: 'info', text: tr(m.keyCash) };
 
   const changeMethod = (next: PaymentMethod) => {
@@ -201,6 +201,7 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
             <Figure label={tr(m.changeDue)} value={shown.change} tone={shown.change > 0 ? 'accent' : 'plain'} testId="checkout-change-live" />
           </dl>
 
+          {added.length === 0 && total > 0 ? <p className="text-[15px] leading-snug text-ink-2">{tr(m.splitTenderHint)}</p> : null}
           {added.length > 0 ? (
             <section aria-label={tr(m.payments)}>
               <h3 className="mb-1.5 text-[15px] font-semibold text-ink">{tr(m.payments)}</h3>
@@ -258,7 +259,6 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
           <Button size="touch" icon={Plus} block disabled={!canAdd} onClick={addPayment} data-testid="checkout-add-payment">
             {tr(m.addPayment)}
           </Button>
-          {added.length === 0 && total > 0 ? <p className="text-[15px] leading-snug text-ink-2">{tr(m.splitTenderHint)}</p> : null}
         </div>
       </div>
     </Modal>

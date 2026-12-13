@@ -139,6 +139,8 @@ export function GoodsReceiptDocument({ invoice, branch, ingredients }: GoodsRece
       totals={
         <DocTotals
           totals={totalsOf(invoice)}
+          // Nothing is discounted on a delivery: with input VAT the taxable row already shows the net.
+          hideSubtotal={invoice.vat > 0}
           extraRows={
             paid > 0
               ? [

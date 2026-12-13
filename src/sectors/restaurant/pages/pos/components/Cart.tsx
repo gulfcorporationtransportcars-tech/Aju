@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import {
+  BadgePercent,
   Ban,
   ChevronDown,
   Clock3,
@@ -399,7 +400,7 @@ function DraftLine({ line, selected, onSelect, onQty, onEdit, onRemove }: DraftL
   const row = useRef<HTMLLIElement>(null);
   // The line just added or tapped brings its controls into view.
   useEffect(() => {
-    if (selected && typeof row.current?.scrollIntoView === 'function') row.current.scrollIntoView({ block: 'nearest' });
+    if (selected && row.current) revealInList(row.current);
   }, [selected]);
   return (
     <li ref={row} data-testid="pos-line-draft" data-line-id={line.id} className={cn('scroll-mt-9 border-s-4 border-b border-b-line border-s-accent', selected && 'bg-accent-soft/40')}>
@@ -429,6 +430,22 @@ function DraftLine({ line, selected, onSelect, onQty, onEdit, onRemove }: DraftL
       ) : null}
     </li>
   );
+}
+
+/**
+ * Scroll the nearest scrolling box just enough to show the whole row, below the sticky section heading. Only that
+ * box moves — never the page (`scrollIntoView` would also push the top bar away).
+ */
+function revealInList(row: HTMLElement, headingGap = 36): void {
+  for (let box = row.parentElement; box; box = box.parentElement) {
+    const { overflowY } = window.getComputedStyle(box);
+    if ((overflowY !== 'auto' && overflowY !== 'scroll') || box.scrollHeight <= box.clientHeight) continue;
+    const area = box.getBoundingClientRect();
+    const rect = row.getBoundingClientRect();
+    if (rect.top < area.top + headingGap) box.scrollTop -= area.top + headingGap - rect.top;
+    else if (rect.bottom > area.bottom) box.scrollTop += Math.min(rect.bottom - area.bottom, rect.top - area.top - headingGap);
+    return;
+  }
 }
 
 /** A line at the kitchen or beyond: its kitchen status, and Void (needs a manager). */
@@ -475,13 +492,14 @@ function VoidedLine({ line }: { line: OrderLine }) {
 /* --------------------------------- totals --------------------------------- */
 
 function CartTotals({ order, totals }: { order: Order; totals: OrderTotals }) {
-  const { tr, num } = useI18n();
+  const { tr, num, L } = useI18n();
+  const approver = order.discount ? findUser(order.discount.approvedBy) : undefined;
   const vat = useVat();
   const rate = num(totals.ratePct, Number.isInteger(totals.ratePct) ? 0 : 2);
   const inclusive = vat.menuPricesIncludeVat && totals.ratePct > 0;
   const discountLabel =
     order.discount?.kind === 'percent' ? tr(m.discountPct, { pct: num(order.discount.value, Number.isInteger(order.discount.value) ? 0 : 2) }) : tr(rc.discount);
-  return (
+  const list = (
     <dl className="border-t border-line px-3 pt-1.5 text-[15px] leading-6" data-testid="pos-cart-totals">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
         <div className="flex items-baseline gap-2">
@@ -516,5 +534,16 @@ function CartTotals({ order, totals }: { order: Order; totals: OrderTotals }) {
         </dd>
       </div>
     </dl>
+  );
+  if (!order.discount) return list;
+  // Who approved the discount, and why, stays on the bill for everyone who opens it.
+  return (
+    <>
+      {list}
+      <p className="flex min-w-0 items-center gap-1.5 px-3 text-[15px] leading-snug text-ink-2" data-testid="pos-cart-discount-by">
+        <BadgePercent className="size-4 shrink-0 text-accent-ink" aria-hidden="true" />
+        <span className="min-w-0 truncate">{approver ? tr(m.discountReason, { reason: order.discount.reason, name: L(approver) }) : order.discount.reason}</span>
+      </p>
+    </>
   );
 }
