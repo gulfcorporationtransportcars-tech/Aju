@@ -94,6 +94,7 @@ export default function RecipesPage() {
       align: 'end',
       cell: (row) => (row.hasRecipe ? <Money value={row.cost} plain /> : <span className="text-ink-3">—</span>),
       sortValue: (row) => (row.hasRecipe ? row.cost : null),
+      hideBelow: 'sm',
     },
     {
       key: 'foodCost',
@@ -101,7 +102,13 @@ export default function RecipesPage() {
       align: 'end',
       cell: (row) =>
         row.hasRecipe ? (
-          <span className={cn('num font-medium', row.overTarget && 'text-bad')}>{pct(row.foodCostPct, 1)}</span>
+          <>
+            <span className={cn('num block font-medium', row.overTarget && 'text-bad')}>{pct(row.foodCostPct, 1)}</span>
+            {/* On a phone the recipe cost column is folded in here. */}
+            <span className="block text-[13px] text-ink-2 sm:hidden">
+              <Money value={row.cost} plain />
+            </span>
+          </>
         ) : (
           <span className="text-ink-3">—</span>
         ),

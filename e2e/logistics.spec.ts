@@ -500,19 +500,16 @@ test.describe('compliance', () => {
     // The badge counts what cannot wait: expired documents and those within seven days.
     expect(badgeBefore).toBe(expiredBefore + (await critical()));
 
-    // Mulkiya, insurance, gate passes and driving licences are all in the one register.
+    // Mulkiya, insurance, port gate passes and driving licences are all in the one register.
     const typeFilter = main(page).getByLabel('Document type');
-    for (const type of ['Mulkiya (vehicle registration)', 'Insurance', 'Driving licence']) {
+    for (const type of ['Mulkiya (vehicle registration)', 'Insurance', 'Sohar Port gate pass', 'Driving licence']) {
       await typeFilter.selectOption({ label: type });
+      await expect(page).toHaveURL(/[?&]type=/);
       await expect(tableRows(main(page)).first()).toContainText(type);
+      for (const row of await tableRows(main(page)).all()) await expect(row).toContainText(type);
     }
-    let gatePasses = 0;
-    for (const type of ['Sohar Port gate pass', 'Duqm Port gate pass', 'Salalah Port gate pass', 'Industrial area gate pass']) {
-      await typeFilter.selectOption({ label: type });
-      gatePasses += await tableRows(main(page)).filter({ hasText: type }).count();
-    }
-    expect(gatePasses).toBeGreaterThan(0);
     await typeFilter.selectOption({ label: 'All documents' });
+    await expect(page).not.toHaveURL(/[?&]type=/);
 
     // What cannot be dispatched is called out.
     await expect(page.getByTestId('blocked-holders')).toBeVisible();
@@ -570,7 +567,8 @@ test.describe('billing and collection', () => {
     const invoiceUrl = page.url();
     await expect(main(page)).toContainText(clientName);
     await expect(main(page).getByText('Unpaid', { exact: true }).first()).toBeVisible();
-    await expect(tableRows(main(page).locator('table').first())).toHaveCount(waybillCount);
+    // One invoice line per waybill.
+    await expect(main(page).locator('table').first().locator('tbody tr')).toHaveCount(waybillCount);
     expect(await amountOf(amountRow(main(page), 'Subtotal'))).toBe(net);
     expect(await amountOf(amountRow(main(page), 'VAT 5%'))).toBe(vat);
     expect(await amountOf(amountRow(main(page), 'Balance due'))).toBe(total);
@@ -615,7 +613,8 @@ test.describe('billing and collection', () => {
     await main(page).getByRole('searchbox').fill(clientName);
     await tableRows(main(page)).filter({ hasText: clientName }).first().click();
     await expect(page).toHaveURL(/receivables\?client=/);
-    const statement = main(page).locator('section, div').filter({ has: page.getByRole('heading', { name: 'Statement of account' }) }).last();
+    const statement = page.getByTestId('client-statement');
+    await expect(statement.getByRole('heading', { name: 'Statement of account' })).toBeVisible();
     await expect(statement).toContainText(invoiceNo);
     await expect(statement).toContainText(receiptNo);
     const openInvoice = tableRows(statement).filter({ hasText: invoiceNo }).first();
@@ -669,7 +668,8 @@ test.describe('trip profitability', () => {
     const cells = await row.locator('td').allInnerTexts();
     const reportMargin = baisa(cells.find((cell) => /%/.test(cell))!);
 
-    await row.getByRole('link', { name: waybill }).click();
+    // A row opens its trip.
+    await row.click();
     await expect(heading(page)).toHaveText(waybill);
     const costs = page.getByTestId('costs-panel');
     const figure = (label: string | RegExp) => amountOf(amountRow(costs, label));

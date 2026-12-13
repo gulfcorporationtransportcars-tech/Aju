@@ -84,6 +84,8 @@ export function IngredientFormModal({ ingredient, onClose, onAdded }: Ingredient
   const [form, setForm] = useState<FormState>(() => initialState(ingredient));
   const [touched, setTouched] = useState<ReadonlySet<keyof FormState>>(new Set());
   const [error, setError] = useState<IngredientError | null>(null);
+  /** The pack cost field holds text that is not an amount: refuse to save it as "no cost". */
+  const [packCostUnreadable, setPackCostUnreadable] = useState(false);
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -94,7 +96,7 @@ export function IngredientFormModal({ ingredient, onClose, onAdded }: Ingredient
   const nameMissing = form.name.ar.trim() === '' || form.name.en.trim() === '';
   const packMissing = form.packQty === null || !(form.packQty > 0);
   const shelfMissing = form.perishable && (form.shelfLife === null || !(form.shelfLife > 0));
-  const invalid = nameMissing || packMissing || shelfMissing;
+  const invalid = nameMissing || packMissing || shelfMissing || (!editing && packCostUnreadable);
   const nameError =
     error === 'duplicate_ingredient' || error === 'name_required' ? tr(errorMessage(error)) : touched.has('name') && nameMissing ? tr(m.nameBoth) : undefined;
 
@@ -202,8 +204,8 @@ export function IngredientFormModal({ ingredient, onClose, onAdded }: Ingredient
         {editing ? (
           <Switch checked={form.active} onChange={(value) => set('active', value)} label={tr(m.fieldActive)} />
         ) : (
-          <Field label={tr(m.fieldPackCost)} hint={tr(m.fieldPackCostHint)} className="sm:max-w-xs">
-            <MoneyInput value={form.packCost} onChange={(value) => set('packCost', value)} />
+          <Field label={tr(m.fieldPackCost)} hint={tr(m.fieldPackCostHint)} error={packCostUnreadable ? tr(m.packCostUnreadable) : undefined} className="sm:max-w-xs">
+            <MoneyInput value={form.packCost} onChange={(value) => set('packCost', value)} onUnreadableChange={setPackCostUnreadable} />
           </Field>
         )}
       </form>

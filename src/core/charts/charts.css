@@ -33,16 +33,17 @@
   /* de-emphasis / "Other" — also the answer to a 9th series */
   --chart-neutral: #8a838f;
 
-  /* label printed inside a fill */
-  --chart-on-1: #ffffff;
-  --chart-on-2: #ffffff;
-  --chart-on-3: #ffffff;
+  /* label printed inside a fill: whichever of white and near-black reaches 4.5:1 on that fill
+     (light: white 4.52 on green, 5.61 on violet; near-black 4.77–9.59 on the others) */
+  --chart-on-1: #0b0b0b;
+  --chart-on-2: #0b0b0b;
+  --chart-on-3: #0b0b0b;
   --chart-on-4: #0b0b0b;
-  --chart-on-5: #ffffff;
+  --chart-on-5: #0b0b0b;
   --chart-on-6: #ffffff;
   --chart-on-7: #ffffff;
-  --chart-on-8: #ffffff;
-  --chart-on-neutral: #ffffff;
+  --chart-on-8: #0b0b0b;
+  --chart-on-neutral: #0b0b0b;
 
   /* status marks — reserved meaning, always shipped with icon + label */
   --chart-good: var(--good);
@@ -94,7 +95,16 @@
   --chart-8: #eb6263;
   --chart-neutral: #73685f;
 
-  --chart-on-4: #ffffff;
+  /* dark: near-black reaches 5.3–7.1:1 on every series fill; white only on the neutral grey (5.42:1) */
+  --chart-on-1: #0b0b0b;
+  --chart-on-2: #0b0b0b;
+  --chart-on-3: #0b0b0b;
+  --chart-on-4: #0b0b0b;
+  --chart-on-5: #0b0b0b;
+  --chart-on-6: #0b0b0b;
+  --chart-on-7: #0b0b0b;
+  --chart-on-8: #0b0b0b;
+  --chart-on-neutral: #ffffff;
 
   --chart-on-good: #0b0b0b;
   --chart-on-warn: #0b0b0b;

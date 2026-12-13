@@ -724,3 +724,20 @@ describe('texture is an opt-in backup channel that follows the series', () => {
     expect(sequential.container.querySelector('g.chart-texture')).toBeNull();
   });
 });
+
+describe('chart table cells write figures like <Money>', () => {
+  it('an amount or a percentage is left to right; other text keeps its own direction', async () => {
+    const { FigureCell } = await import('../ChartCard');
+    const { container } = render(
+      <>
+        <FigureCell text={'1,234.500 ر.ع.‏'} />
+        <FigureCell text="OMR 12.000" />
+        <FigureCell text="-3.5%" />
+        <FigureCell text="متأخر 3 أيام" />
+      </>,
+    );
+    const spans = Array.from(container.querySelectorAll('span'));
+    expect(spans.map((span) => span.classList.contains('num'))).toEqual([true, true, true, false]);
+    expect(spans[3]).toHaveAttribute('dir', 'auto');
+  });
+});

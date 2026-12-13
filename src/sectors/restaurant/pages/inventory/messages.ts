@@ -359,6 +359,7 @@ export const m = defineMessages({
   ingredientSaved: { en: 'Ingredient saved', ar: 'تم حفظ المادة الخام' },
   nameBoth: { en: 'Enter the name in Arabic and in English.', ar: 'أدخل الاسم بالعربية وبالإنجليزية.' },
   packQtyRequired: { en: 'Enter how much one pack holds.', ar: 'أدخل كمية العبوة الواحدة.' },
+  packCostUnreadable: { en: 'Enter the cost as an amount in rials, such as 4.500, or leave it empty.', ar: 'أدخل التكلفة مبلغاً بالريال مثل 4.500، أو اتركها فارغة.' },
   shelfLifeRequired: { en: 'Enter the shelf life in days.', ar: 'أدخل مدة الصلاحية بالأيام.' },
 
   // stock count

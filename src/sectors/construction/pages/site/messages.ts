@@ -323,6 +323,7 @@ export const m = defineMessages({
   allocatedHint: { en: 'It accrues {amount} a day until it is released.', ar: 'تُحتسب عليها {amount} في اليوم حتى إخلائها.' },
   requestSent: { en: 'Request {number} sent', ar: 'أُرسل الطلب {number}' },
   requestSentHint: { en: 'The division manager approves it on the allocation board.', ar: 'يعتمده مدير القطاع من لوحة التخصيص.' },
+  requestSentHintManager: { en: 'It waits on the allocation board: approve it there to reserve the machine.', ar: 'ينتظر في لوحة التخصيص: اعتمده هناك لحجز الآلة.' },
   noLiveProjectsEquipment: { en: 'Machines are allocated to projects that are being built.', ar: 'تُخصَّص المعدات للمشاريع قيد التنفيذ.' },
   allocateIntro: { en: 'Put an available machine on a site. It accrues its daily rate until it is released.', ar: 'خصّص معدة متاحة لأحد المواقع. يُحتسب أجرها اليومي حتى إخلائها.' },
   requestIntro: { en: 'Ask for a machine on your site. The division manager approves the request.', ar: 'اطلب معدة لموقعك. يعتمد مدير القطاع الطلب.' },

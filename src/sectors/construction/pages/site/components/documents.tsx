@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { findUser } from '@/core/auth';
 import { formatDate, formatNumber } from '@/core/date';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { formatAmount, type DocumentTotals } from '@/core/money';
 import { Bi, DocSection, DocTable, DocTotals, DocumentSheet, PrintPreview, type BiText, type DocTableColumn, type DocTotalsExtraRow } from '@/core/print';
@@ -231,11 +231,14 @@ export interface WorkOrderSheetProps {
 export function WorkOrderSheet({ summary, item, vatRatePct }: WorkOrderSheetProps) {
   const { order, subcontractor, project } = summary;
   const retention = formatNumber(order.retentionPct, { maxDecimals: 2 });
+  // Percentages inside the Arabic text are isolated so the sign stays after the figure.
+  const retentionAr = ltr(`${retention}%`);
+  const vatRate = formatNumber(vatRatePct, { maxDecimals: 2 });
   const vatNote: BiText =
     subcontractor?.vatRegistered && vatRatePct > 0
       ? {
-          en: ` VAT at ${formatNumber(vatRatePct, { maxDecimals: 2 })}% is added to each payment certificate against the subcontractor's tax invoice.`,
-          ar: ` تُضاف ضريبة القيمة المضافة بنسبة ${formatNumber(vatRatePct, { maxDecimals: 2 })}% على كل شهادة دفع مقابل الفاتورة الضريبية للمقاول.`,
+          en: ` VAT at ${vatRate}% is added to each payment certificate against the subcontractor's tax invoice.`,
+          ar: ` تُضاف ضريبة القيمة المضافة بنسبة ${ltr(`${vatRate}%`)} على كل شهادة دفع مقابل الفاتورة الضريبية للمقاول.`,
         }
       : { en: '', ar: '' };
   return (
@@ -255,7 +258,7 @@ export function WorkOrderSheet({ summary, item, vatRatePct }: WorkOrderSheetProp
       amountInWords={order.value}
       notes={{
         en: `The order value is in Omani Rials and excludes VAT. Payment is made against payment certificates for work done; ${retention}% of each certificate is retained and released when the work order is completed and closed.${vatNote.en} The subcontractor follows the site safety rules and the instructions of the site engineer.`,
-        ar: `قيمة الأمر بالريال العُماني ولا تشمل ضريبة القيمة المضافة. يتم الدفع بموجب شهادات دفع عن الأعمال المنجزة، ويُحتجز ${retention}% من كل شهادة ويُفرج عنه عند إنجاز أمر العمل وإقفاله.${vatNote.ar} يلتزم المقاول بتعليمات السلامة في الموقع وتوجيهات مهندس الموقع.`,
+        ar: `قيمة الأمر بالريال العُماني ولا تشمل ضريبة القيمة المضافة. يتم الدفع بموجب شهادات دفع عن الأعمال المنجزة، ويُحتجز ${retentionAr} من كل شهادة ويُفرج عنه عند إنجاز أمر العمل وإقفاله.${vatNote.ar} يلتزم المقاول بتعليمات السلامة في الموقع وتوجيهات مهندس الموقع.`,
       }}
       signatures={[
         { en: 'Quantity surveyor', ar: 'مهندس الكميات' },
@@ -344,7 +347,7 @@ export function CertificateSheet({ certificate, summary, item }: CertificateShee
     {
       label: {
         en: `Less retention ${formatNumber(order.retentionPct, { maxDecimals: 2 })}%`,
-        ar: `يخصم: المحتجز ${formatNumber(order.retentionPct, { maxDecimals: 2 })}%`,
+        ar: `يخصم: المحتجز ${ltr(`${formatNumber(order.retentionPct, { maxDecimals: 2 })}%`)}`,
       },
       value: certificate.retention,
       negative: true,
@@ -375,7 +378,13 @@ export function CertificateSheet({ certificate, summary, item }: CertificateShee
       totals={
         <DocTotals
           totals={totalsOf(certificate.gross, certificate.vat, ratePct)}
-          totalLabel={{ en: 'Certified (OMR)', ar: 'المعتمد (ر.ع.)' }}
+          // Without VAT the subtotal would only repeat the gross certified.
+          hideSubtotal={certificate.vat === 0}
+          totalLabel={
+            certificate.vat > 0
+              ? { en: 'Total with VAT (OMR)', ar: 'الإجمالي شاملاً الضريبة (ر.ع.)' }
+              : { en: 'Work certified (OMR)', ar: 'الأعمال المعتمدة (ر.ع.)' }
+          }
           extraRows={extraRows}
         />
       }

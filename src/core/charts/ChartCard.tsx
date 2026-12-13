@@ -105,9 +105,7 @@ export function ChartCard({ title, subtitle, actions, children, legend, table, c
                           </th>
                         ) : (
                           <td key={index} className="px-3 py-1.5 text-end text-ink">
-                            <span dir="auto" className="tabular whitespace-nowrap">
-                              {typeof cell === 'number' ? formatValue(cell) : cell}
-                            </span>
+                            <FigureCell text={typeof cell === 'number' ? formatValue(cell) : cell} />
                           </td>
                         ),
                       )}
@@ -123,5 +121,22 @@ export function ChartCard({ title, subtitle, actions, children, legend, table, c
       </ChartCardContext.Provider>
       {footer ? <div className="mt-3 border-t border-line pt-3 text-xs text-ink-2">{footer}</div> : null}
     </section>
+  );
+}
+
+/** A number, a percentage or an amount in rials ("1,234.500 ر.ع.", "OMR 12.000", "-3.5%"). */
+const FIGURE = /^(?:OMR\s*)?[-−+]?[\d.,\s%]+(?:\s*ر\.ع\.)?$/;
+
+/**
+ * A value cell of a chart's table. Figures read left to right in both languages, exactly as `<Money>`
+ * writes them (currency label after the amount in Arabic too); other text keeps its own direction.
+ */
+export function FigureCell({ text }: { text: ReactNode }) {
+  const plain = typeof text === 'string' ? text.replace(/[\u200e\u200f\u061c]/g, '').trim() : null;
+  if (plain !== null && FIGURE.test(plain)) return <span className="num tabular whitespace-nowrap">{text}</span>;
+  return (
+    <span dir="auto" className="tabular whitespace-nowrap">
+      {text}
+    </span>
   );
 }

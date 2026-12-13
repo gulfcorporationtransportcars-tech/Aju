@@ -91,22 +91,6 @@ const markerKey = (): string => `${useRestaurant.persist.getOptions().name ?? 'r
 const windowId = `${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 6).toString(36)}`;
 let commits = 0;
 
-function readMarker(): string | null {
-  try {
-    const stored = markerStorage()?.getItem(markerKey());
-    if (stored && typeof stored === 'object' && 'state' in stored && typeof stored.state === 'string') return stored.state;
-  } catch {
-    /* storage unavailable: no marker */
-  }
-  return null;
-}
-
-let seenMarker: string | null = readMarker();
-// Whatever loads the stored state (a change another window announced, a reload on demand) brings its marker along.
-useRestaurant.persist.onFinishHydration(() => {
-  seenMarker = readMarker();
-});
-
 /**
  * Before an action: take, synchronously, whatever another window of the
  * device has written to the café store, the ledger, the audit trail or any
@@ -125,10 +109,8 @@ export function markCommitted(): void {
   try {
     markerStorage()?.setItem(markerKey(), { state: marker, version: 0 });
   } catch {
-    return;
+    /* a full storage refuses the stamp: the core's own revisions still tell the other windows */
   }
-  // Only count the stamp as seen when it really reached the storage (a full storage refuses it).
-  if (readMarker() === marker) seenMarker = marker;
 }
 
 /**

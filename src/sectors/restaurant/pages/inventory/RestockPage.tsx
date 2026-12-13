@@ -167,7 +167,7 @@ export default function RestockPage() {
       cell: ({ row, packs, orderQty }) => (
         <div className="flex flex-col">
           <span>
-            <span className="num font-medium">{num(packs)}</span> × {L(row, 'pack')}
+            <span className="num font-medium">{num(packs)}</span> × <span className="whitespace-nowrap">{L(row, 'pack')}</span>
           </span>
           <span className="text-[13px] text-ink-2">{qtyString(orderQty, row.unit, lang)}</span>
         </div>

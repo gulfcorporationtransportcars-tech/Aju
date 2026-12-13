@@ -113,7 +113,11 @@ export function AllocateDialog({ onClose, defaultEquipmentId, defaultProjectId, 
       direct
         ? tr(m.allocated, { code: machine.code, project: project.code })
         : tr(m.requestSent, { number: result.value.number }),
-      { description: direct ? tr(m.allocatedHint, { amount: money(rate) }) : tr(m.requestSentHint) },
+      {
+        description: direct
+          ? tr(m.allocatedHint, { amount: money(rate) })
+          : tr(permissions.canManageEquipment ? m.requestSentHintManager : m.requestSentHint),
+      },
     );
     onClose();
     onDone?.(result.value);

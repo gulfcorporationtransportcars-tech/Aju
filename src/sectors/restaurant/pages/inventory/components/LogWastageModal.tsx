@@ -7,7 +7,7 @@ import { useId, useMemo, useState, type FormEvent } from 'react';
 import { CircleCheck, CookingPot, Package, Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import { Alert, Button, cn, Combobox, Field, Modal, Money, QtyStepper, SegmentedControl, Textarea, useToast } from '@/core/ui';
+import { Alert, Button, cn, Combobox, Field, Modal, Money, QtyStepper, SegmentedControl, Textarea, useToast, useTouchUi } from '@/core/ui';
 import {
   INGREDIENT_CATEGORY_LABELS,
   WASTAGE_REASONS,
@@ -62,6 +62,8 @@ export interface LogWastageModalProps {
 
 export function LogWastageModal({ initialIngredientId, onClose }: LogWastageModalProps) {
   const { tr, L, lang, money } = useI18n();
+  // Logged on the kitchen tablet: the kit's labels, badges and dialog controls grow to the touch floor while it is open.
+  useTouchUi();
   const toast = useToast();
   const formId = useId();
   const reasonLabelId = useId();

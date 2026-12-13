@@ -38,8 +38,10 @@ import {
   knownSuppliers,
   lastPurchase,
   portionsFromStock,
+  pctText,
   presetPeriod,
   priceForFoodCost,
+  rateText,
   recipesUsing,
   reorderSuggestion,
   restockLineCost,
@@ -126,6 +128,15 @@ describe('units', () => {
 
   it('labels a chart day the same way in both languages', () => {
     expect(dayLabel('2026-12-03')).toBe('03/12');
+  });
+
+  it('writes rates and percentages whole and left to right for Arabic sentences', () => {
+    // A VAT rate reads as the settings screen writes it: 5%, 7.5%.
+    expect(rateText(5)).toBe('\u20665%\u2069');
+    expect(rateText(7.5)).toBe('\u20667.5%\u2069');
+    expect(rateText(35)).toBe('\u206635%\u2069');
+    expect(pctText(57.64, 1)).toBe('\u206657.6%\u2069');
+    expect(pctText(12, 0)).toBe('\u206612%\u2069');
   });
 });
 

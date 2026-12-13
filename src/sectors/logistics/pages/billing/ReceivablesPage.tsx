@@ -398,7 +398,7 @@ export default function ReceivablesPage() {
         />
       </Panel>
 
-      <div ref={statementRef} className="mt-4 scroll-mt-4">
+      <div ref={statementRef} className="mt-4 scroll-mt-4" data-testid="client-statement">
         <Panel
           title={tr(t.statementTitle)}
           subtitle={client ? `${L(client)} (${client.code})` : tr(t.statementPick)}

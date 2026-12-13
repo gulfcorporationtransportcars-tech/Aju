@@ -228,6 +228,19 @@ describe.each(MODES)('chart palette — %s', (mode, vars, surface) => {
   });
 });
 
+describe('labels printed inside a fill are readable', () => {
+  it.each([
+    ['light', light],
+    ['dark', dark],
+  ] as const)('reach 4.5:1 on every series and neutral fill in %s mode', (_, vars) => {
+    for (const slot of ['1', '2', '3', '4', '5', '6', '7', '8', 'neutral']) {
+      const fill = token(vars, `--chart-${slot}`);
+      const on = token(vars, `--chart-on-${slot}`);
+      expect(contrast(on, fill), `--chart-on-${slot} on ${fill}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
 describe('texture stays opt-in', () => {
   it('is hidden by default and only switched on by print, forced colours or the data attribute', () => {
     const base = chartsCss.replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');

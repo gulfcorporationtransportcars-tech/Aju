@@ -197,9 +197,8 @@ export function ShareBar({ segments, valueFormat = formatValue, ariaLabel, heigh
             <span dir="auto" className="min-w-0 flex-1 truncate text-ink-2 [text-align:match-parent]">
               {p.label}
             </span>
-            <span dir="auto" className="tabular whitespace-nowrap font-medium text-ink">
-              {valueFormat(p.value)}
-            </span>
+            {/* `num`: an amount reads left to right in both languages, exactly as <Money> writes it */}
+            <span className="num tabular whitespace-nowrap font-medium text-ink">{valueFormat(p.value)}</span>
             {printed.size < visible.length ? (
               <span dir="ltr" className="tabular w-9 shrink-0 text-end text-ink-3">
                 {printed.has(p.id) ? '' : p.percentText}
