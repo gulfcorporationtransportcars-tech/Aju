@@ -236,6 +236,13 @@ export const m = defineMessages({
   },
   certifyRevenue: { en: 'Contract revenue posted', ar: 'إيراد العقد المرحَّل' },
   certifyVat: { en: 'Output VAT posted', ar: 'ضريبة المخرجات المرحَّلة' },
+  certifyVatAt: { en: 'Output VAT posted ({pct})', ar: 'ضريبة المخرجات المرحَّلة ({pct})' },
+  certifyNoVat: { en: 'Output VAT (not charged)', ar: 'ضريبة المخرجات (لا تُحتسب)' },
+  certifyVatChanged: {
+    en: 'Certification is the tax point: VAT is charged at the rate in force today, {new}, not at {old} as submitted. Gross, advance recovery and retention stay as submitted.',
+    ar: 'الاعتماد هو تاريخ استحقاق الضريبة: تُحتسب بالنسبة السارية اليوم {new} وليس بنسبة {old} كما قُدّم المستخلص. ويبقى الإجمالي واسترداد الدفعة المقدمة والمحتجز كما قُدّمت.',
+  },
+  noVatRate: { en: 'no VAT', ar: 'بدون ضريبة' },
   certifyDate: { en: 'Certification date', ar: 'تاريخ الاعتماد' },
   certifyBeforePeriod: {
     en: 'The certification date cannot be before the period end ({date}).',
