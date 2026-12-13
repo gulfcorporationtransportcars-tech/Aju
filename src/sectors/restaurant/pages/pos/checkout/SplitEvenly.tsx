@@ -3,7 +3,8 @@
  * guests carry the extra baisa), and take each guest's share by cash — with that guest's own change — or card.
  * The payments are recorded together, in one `payOrder`, once every guest has paid.
  */
-import { useId } from 'react';
+import { useEffect, useId, useRef } from 'react';
+import { scrollToInPage } from '@/core/lib/scroll';
 import { CircleCheck, CircleDashed, HandCoins, RotateCcw, Undo2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -245,6 +246,11 @@ function ShareStatus({ tender }: { tender: ShareTender | null }) {
 function ShareEntry({ index, share, entry, onEntry, onRecord }: { index: number; share: Baisa; entry: ShareEntryState; onEntry: (entry: ShareEntryState) => void; onRecord: () => void }) {
   const { tr, money } = useI18n();
   const reading = entry.method === 'card' ? null : readAmount(entry.text);
+  const section = useRef<HTMLElement>(null);
+  // Stacked on a phone, the entry sits under the list: bring it up when a guest is chosen.
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 767px)').matches) scrollToInPage(section.current, 8);
+  }, [index]);
 
   let message: TenderMessage | null = entry.method === 'card' ? { tone: 'info', text: tr(m.shareDue, { n: index + 1, amount: money(share) }) } : null;
   if (reading) {
@@ -256,7 +262,7 @@ function ShareEntry({ index, share, entry, onEntry, onRecord }: { index: number;
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-label={tr(m.guestN, { n: index + 1 })} data-testid="split-share-entry">
+    <section ref={section} className="flex flex-col gap-3" aria-label={tr(m.guestN, { n: index + 1 })} data-testid="split-share-entry">
       <TenderEntry
         methods={['cash', 'card']}
         method={entry.method}
