@@ -240,29 +240,38 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
   ];
 
   /* ---------------------------------- idle ---------------------------------- */
+  const idleAction = (equipment: Equipment, className?: string) =>
+    equipment.status === 'maintenance' ? (
+      permissions.canManageEquipment ? (
+        <Button size="sm" icon={Undo2} className={className} onClick={() => actions.toggleMaintenance(equipment)}>
+          {tr(m.returnToService)}
+        </Button>
+      ) : null
+    ) : permissions.canManageEquipment || permissions.canRequestEquipment ? (
+      <Button size="sm" className={className} onClick={() => actions.allocate(equipment.id)}>
+        {permissions.canManageEquipment ? tr(m.allocate) : tr(m.request)}
+      </Button>
+    ) : null;
   const idleColumns: Column<Equipment>[] = [
-    { key: 'machine', header: tr(m.machine), cell: (equipment) => <MachineName equipment={equipment} onOpen={actions.openMachine} />, sortValue: (equipment) => equipment.code },
-    { key: 'rate', header: tr(vocab.dailyRate), align: 'end', cell: (equipment) => <Money value={equipment.dailyRate} plain />, sortValue: (equipment) => equipment.dailyRate, hideBelow: 'sm' },
-    { key: 'status', header: tr(common.status), cell: (equipment) => <EquipmentStatusBadge equipment={equipment} size="sm" />, sortValue: (equipment) => equipment.status },
+    {
+      key: 'machine',
+      header: tr(m.machine),
+      cell: (equipment) => (
+        <span className="flex flex-col items-start gap-1.5">
+          <MachineName equipment={equipment} onOpen={actions.openMachine} />
+          {/* On a phone the status rides along and the action column gives way to a button here. */}
+          <span className="sm:hidden">
+            <EquipmentStatusBadge equipment={equipment} size="sm" />
+          </span>
+          {idleAction(equipment, 'sm:hidden')}
+        </span>
+      ),
+      sortValue: (equipment) => equipment.code,
+    },
+    { key: 'rate', header: tr(vocab.dailyRate), align: 'end', cell: (equipment) => <Money value={equipment.dailyRate} plain />, sortValue: (equipment) => equipment.dailyRate },
+    { key: 'status', header: tr(common.status), cell: (equipment) => <EquipmentStatusBadge equipment={equipment} size="sm" />, sortValue: (equipment) => equipment.status, hideBelow: 'sm' },
     ...(permissions.canManageEquipment || permissions.canRequestEquipment
-      ? ([
-          {
-            key: 'action',
-            header: tr(common.actions),
-            cell: (equipment) =>
-              equipment.status === 'maintenance' ? (
-                permissions.canManageEquipment ? (
-                  <Button size="sm" icon={Undo2} onClick={() => actions.toggleMaintenance(equipment)}>
-                    {tr(m.returnToService)}
-                  </Button>
-                ) : null
-              ) : (
-                <Button size="sm" onClick={() => actions.allocate(equipment.id)}>
-                  {permissions.canManageEquipment ? tr(m.allocate) : tr(m.request)}
-                </Button>
-              ),
-          },
-        ] satisfies Column<Equipment>[])
+      ? ([{ key: 'action', header: tr(common.actions), cell: (equipment) => idleAction(equipment), hideBelow: 'sm' }] satisfies Column<Equipment>[])
       : []),
   ];
 

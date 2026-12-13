@@ -131,7 +131,7 @@ export default function CatalogPage() {
         key: 'code',
         header: tr(m.colCodeBarcode),
         cell: (sku) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span className="num font-medium whitespace-nowrap">{sku.code}</span>
             <span className="num text-xs text-ink-2">{sku.barcode}</span>
           </span>
@@ -145,7 +145,7 @@ export default function CatalogPage() {
         key: 'name',
         header: tr(m.colSku),
         cell: (sku) => (
-          <span className="flex max-w-72 min-w-44 flex-col gap-0.5">
+          <span className="flex max-w-72 min-w-44 flex-col items-start gap-0.5">
             <span className="font-medium text-ink">{L(sku)}</span>
             <span className="text-[13px] text-ink-2">
               <bdi lang={otherLang}>{otherLang === 'ar' ? sku.name_ar : sku.name_en}</bdi>
@@ -167,7 +167,7 @@ export default function CatalogPage() {
         key: 'category',
         header: tr(m.colCategoryBin),
         cell: (sku) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span className="whitespace-nowrap">{tr(skuCategoryLabels[sku.category])}</span>
             {sku.bin ? (
               <span className="text-xs text-ink-2" dir="auto">
@@ -183,7 +183,7 @@ export default function CatalogPage() {
         key: 'units',
         header: tr(m.colUnits),
         cell: (sku) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span>{tr(unitLabels[sku.baseUnit])}</span>
             {sku.units.map((unit) => (
               <span key={unit.unit} className="text-xs whitespace-nowrap text-ink-2">

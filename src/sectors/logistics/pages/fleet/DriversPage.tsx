@@ -2,7 +2,7 @@
  * Drivers registry: every driver with his licence, permits, status, current
  * trip and delivery record of the last 30 days.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Ban, CalendarCheck, CalendarOff, CircleCheck, FolderOpen, IdCard, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, ShieldAlert, Truck, UserPlus, Users } from 'lucide-react';
 import { todayISO } from '@/core/date';
@@ -45,7 +45,18 @@ export default function DriversPage() {
 
   const rows = useDriverRows();
   const today = todayISO();
-  const [active, setActive] = useState<Active>(null);
+  // `drivers?driver=<id>` (from the compliance register or the dashboard) opens that driver's file.
+  const [active, setActive] = useState<Active>(() => {
+    const linked = params.get('driver');
+    return linked && rows.some((row) => row.driver.id === linked) ? { kind: 'view', driverId: linked } : null;
+  });
+  const linkedDriver = params.get('driver');
+  useEffect(() => {
+    if (linkedDriver === null) return;
+    // A link followed while the page is already open; the parameter is then dropped so a reload does not reopen the file.
+    if (rows.some((row) => row.driver.id === linkedDriver)) setActive({ kind: 'view', driverId: linkedDriver });
+    patchQuery({ driver: '' });
+  }, [linkedDriver, rows, patchQuery]);
   const activeRow = active && active.kind !== 'add' ? rows.find((row) => row.driver.id === active.driverId) : undefined;
 
   /* --------------------------------- filters --------------------------------- */

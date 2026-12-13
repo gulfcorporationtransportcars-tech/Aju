@@ -28,7 +28,7 @@ export function LowStockAlerts({ rows, permissions, className }: { rows: readonl
         key: 'sku',
         header: tr(vocab.sku),
         cell: ({ sku }) => (
-          <span className="flex max-w-64 min-w-40 flex-col">
+          <span className="flex max-w-64 min-w-40 flex-col items-start">
             <ScreenLink to={`catalog/${sku.id}`} roles={undefined}>
               {L(sku)}
             </ScreenLink>

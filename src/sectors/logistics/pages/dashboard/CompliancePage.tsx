@@ -242,7 +242,7 @@ export default function CompliancePage() {
     return list;
   }, [tr, L, date, canManageFleet]);
 
-  const openHolder = (row: ComplianceRow) => navigate(path(row.ownerKind === 'vehicle' ? `fleet/${row.ownerId}?tab=documents` : 'drivers'));
+  const openHolder = (row: ComplianceRow) => navigate(path(row.ownerKind === 'vehicle' ? `fleet/${row.ownerId}?tab=documents` : `drivers?driver=${row.ownerId}`));
 
   return (
     <>

@@ -63,7 +63,7 @@ export function MovementLedger({ sku, movements, projects, canSeeCost, className
         key: 'date',
         header: tr(common.date),
         cell: (movement) => (
-          <span className="flex flex-col">
+          <span className="flex flex-col items-start">
             <span className="tabular whitespace-nowrap">{date(movement.date, 'medium')}</span>
             <span className="num text-xs text-ink-2">{time(movement.at)}</span>
           </span>
@@ -94,7 +94,7 @@ export function MovementLedger({ sku, movements, projects, canSeeCost, className
           const link = movementLink(movement);
           const project = movement.projectId ? projectById.get(movement.projectId) : undefined;
           return (
-            <span className="flex flex-col">
+            <span className="flex flex-col items-start">
               {link ? (
                 <ScreenLink to={link.to} roles={link.roles} numeric className="whitespace-nowrap">
                   {movement.ref}

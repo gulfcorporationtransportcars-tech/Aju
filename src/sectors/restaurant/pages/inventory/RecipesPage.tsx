@@ -103,7 +103,16 @@ export default function RecipesPage() {
       cell: (row) =>
         row.hasRecipe ? (
           <>
-            <span className={cn('num block font-medium', row.overTarget && 'text-bad')}>{pct(row.foodCostPct, 1)}</span>
+            <span className={cn('flex items-center gap-1 font-medium ltr:justify-end rtl:justify-start', row.overTarget && 'text-bad')}>
+              {/* Below the status column's breakpoint the flag travels with the figure: icon + text, never colour alone. */}
+              {row.overTarget ? (
+                <span className="inline-flex md:hidden">
+                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">{tr(m.aboveTarget)}</span>
+                </span>
+              ) : null}
+              <span className="num">{pct(row.foodCostPct, 1)}</span>
+            </span>
             {/* On a phone the recipe cost column is folded in here. */}
             <span className="block text-[13px] text-ink-2 sm:hidden">
               <Money value={row.cost} plain />

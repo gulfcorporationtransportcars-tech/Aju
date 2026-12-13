@@ -12,6 +12,7 @@ export const m = defineMessages({
   total: { en: 'Total', ar: 'الإجمالي' },
 
   /* Checkout */
+  checkoutTitle: { en: 'Take payment', ar: 'تحصيل المبلغ' },
   checkoutOf: { en: 'Take payment, ticket {ticket}', ar: 'تحصيل مبلغ التذكرة {ticket}' },
   amountDue: { en: 'Amount due', ar: 'المبلغ المستحق' },
   paid: { en: 'Paid', ar: 'المدفوع' },

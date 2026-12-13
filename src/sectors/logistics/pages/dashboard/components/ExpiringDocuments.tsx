@@ -77,7 +77,7 @@ export function ExpiringDocuments({ items, counts, limit = 7, className }: Expir
                   <HolderIcon className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden="true" />
                   <div className="min-w-0">
                     <Link
-                      to={path(vehicle ? `fleet/${item.ownerId}?tab=documents` : 'drivers')}
+                      to={path(vehicle ? `fleet/${item.ownerId}?tab=documents` : `drivers?driver=${item.ownerId}`)}
                       className="rounded-sm text-sm font-medium text-ink outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
                     >
                       {vehicle ? (

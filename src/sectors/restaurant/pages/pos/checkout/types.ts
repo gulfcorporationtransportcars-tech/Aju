@@ -11,6 +11,11 @@ export interface CheckoutDialogProps {
   orderId: string;
   open: boolean;
   onClose: () => void;
+  /**
+   * Bring another open order into the cart: the next bill of the table after a payment, or a bill made by a
+   * split. Optional — without it the dialog only closes.
+   */
+  onShowOrder?: (orderId: string) => void;
 }
 
 export interface VoidLineDialogProps extends CheckoutDialogProps {

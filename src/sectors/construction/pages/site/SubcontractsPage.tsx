@@ -123,9 +123,11 @@ export default function SubcontractsPage() {
       {
         key: 'number',
         header: tr(m.workOrderNo),
-        cell: ({ order, project }) => (
+        cell: ({ order, project, subcontractor }) => (
           <span className="flex flex-col items-start gap-0.5">
             <span className="num font-medium whitespace-nowrap text-accent-ink">{order.number}</span>
+            {/* On a phone the subcontractor column gives way: the name rides along with the number. */}
+            {subcontractor ? <span className="max-w-40 text-[13px] font-medium sm:hidden">{L(subcontractor)}</span> : null}
             <span className="tabular text-xs text-ink-2">{date(order.date, 'short')}</span>
             {project ? (
               <Link to={path(`projects/${project.id}`)} className="num text-xs whitespace-nowrap text-ink-2 hover:text-accent-ink hover:underline" title={L(project)}>
@@ -155,6 +157,7 @@ export default function SubcontractsPage() {
             '—'
           ),
         sortValue: ({ subcontractor }) => (subcontractor ? L(subcontractor) : null),
+        hideBelow: 'sm',
       },
       {
         key: 'scope',
@@ -273,6 +276,8 @@ export default function SubcontractsPage() {
               {/* Isolated, so the other script's punctuation stays at its own end ("Decor Est."). */}
               <bdi lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? subcontractor.name_en : subcontractor.name_ar}</bdi>
             </span>
+            {/* On a phone the contact column gives way: the phone number rides along with the name. */}
+            <span className="num self-start text-xs text-ink-2 sm:hidden">{subcontractor.phone}</span>
           </span>
         ),
         sortValue: ({ subcontractor }) => L(subcontractor),
@@ -294,6 +299,7 @@ export default function SubcontractsPage() {
             <span className="num self-start text-xs text-ink-2">{subcontractor.phone}</span>
           </span>
         ),
+        hideBelow: 'sm',
       },
       {
         key: 'registration',
