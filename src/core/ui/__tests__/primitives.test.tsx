@@ -592,7 +592,7 @@ describe('StatTile and ProgressBar', () => {
     expect(screen.getByText('1,284')).toHaveClass('num');
     expect(screen.getByText('+12.4%').parentElement).toHaveClass('text-good');
     expect(screen.getByText('+8.1%').parentElement).toHaveClass('text-bad');
-    expect(screen.getByText('−2.0%').parentElement).toHaveClass('text-good');
+    expect(screen.getByText('-2.0%').parentElement).toHaveClass('text-good');
     expect(screen.getByText('vs yesterday')).toBeInTheDocument();
   });
 

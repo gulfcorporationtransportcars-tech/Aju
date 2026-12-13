@@ -182,7 +182,12 @@ back into view (`useAuditArchives`, `loadAuditArchive`).
   call `syncAcrossTabs(store)`. Another window's change arrives within milliseconds; before every user action
   (pointer, key, submit) the device store also takes over any newer value another window has just written
   (`refreshFromOtherWindows()`), so two windows never act on stale state. A data layer with a single commit
-  point may call it at the start of each transaction too.
+  point may call it at the start of each transaction too. To do this the device store keeps tiny bookkeeping
+  keys in `localStorage`: `darwas:v1:rev:<store>` (revision), `darwas:v1:live:<store>` (a hand-over copy for a few
+  seconds after a write) and `darwas:v1:tick:*`.
+- Two windows acting on the same store at the same instant: one action is taken back whole (never kept in
+  part) and that window is told through `subscribeWriteConflicts`; the workspace shell shows the person a notice
+  to repeat it.
 - Testing in a browser: `localStorage.clear()` does not reset a device; use a fresh browser context or "Reset demo
   data". On the dev server `window.__darwasDeviceStore` reads the stores (`.get('ledger')`, `.keys()`, `.sizes()`,
   `await .flush()`).

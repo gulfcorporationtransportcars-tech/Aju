@@ -116,7 +116,8 @@ function Delta({ pct, goodWhen = 'up', label, unit = 'percent' }: StatTileDelta)
   const direction = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
   const good = direction === 'flat' ? null : direction === goodWhen;
   const Icon = direction === 'up' ? ArrowUp : direction === 'down' ? ArrowDown : Minus;
-  const sign = direction === 'up' ? '+' : direction === 'down' ? '−' : '';
+  // The same minus as every amount (`formatAmount`), so a change reads like the figures beside it.
+  const sign = direction === 'up' ? '+' : direction === 'down' ? '-' : '';
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
       <span className={cn('inline-flex items-center gap-0.5 font-medium', good === null ? 'text-ink-2' : good ? 'text-good' : 'text-bad')}>

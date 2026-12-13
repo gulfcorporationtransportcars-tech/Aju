@@ -138,6 +138,9 @@ The application is complete as a single-device system, but several things belong
 - **Data stays on one device.** There is no backup and no sharing between devices. A real deployment needs a
   backend database with backups; the store actions in each department's `data/` folder are the natural place to
   call it (see section 5 of `docs/ARCHITECTURE.md`).
+- **Two windows on one device** share data, but if two people act on the same records at the very same
+  instant (within the fraction of a second one action takes), one of the two actions is undone whole and that
+  person is told to repeat it. Nothing is ever saved in part. A server would settle such collisions instead.
 - **The audit trail is tamper-evident, not tamper-proof.** Its hash chain shows any edit, but an attacker with
   device access could rewrite the whole chain. Anchor it on a server for real assurance.
 - **Tax documents.** Have the invoice and receipt layouts and the VAT treatment confirmed by your tax adviser against
