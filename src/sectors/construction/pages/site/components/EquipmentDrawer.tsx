@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Ban, Pencil, RotateCcw, Truck, Undo2, Wrench } from 'lucide-react';
+import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -41,6 +42,7 @@ export function EquipmentDrawer({ equipmentId, onClose, onEdit, onAllocate, onRe
   const dayCount = useDayCount();
   const permissions = usePermissions();
   const data = useConstruction();
+  const today = todayISO();
 
   const machine = data.equipment.find((candidate) => candidate.id === equipmentId || candidate.code === equipmentId);
   const stays = useMemo(
@@ -175,7 +177,7 @@ export function EquipmentDrawer({ equipmentId, onClose, onEdit, onAllocate, onRe
       <div className="flex flex-col gap-5">
         {current ? (
           <Alert tone="accent" title={tr(m.onSiteAt, { project: `${current.project?.code ?? ''} ${current.project ? L(current.project) : ''}` })}>
-            {current.allocation.from > (current.allocation.to ?? '') && current.days === 0
+            {current.allocation.from > today
               ? tr(m.reservedFromDate, { date: date(current.allocation.from) })
               : tr(m.onSiteSummary, { date: date(current.allocation.from), days: dayCount(current.days) })}{' '}
             <Money value={current.costToDate} strong />
