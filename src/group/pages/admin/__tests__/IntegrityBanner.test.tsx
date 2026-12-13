@@ -47,7 +47,8 @@ describe('audit integrity banner', () => {
     const entries = useAudit.getState().entries.map((entry) => (entry.seq === 2 ? { ...entry, summary_en: 'Trip 2 (edited)' } : entry));
     useAudit.setState({ entries });
 
-    await waitFor(() => expect(screen.getByTestId('integrity-banner')).toHaveAttribute('data-state', 'broken'));
+    // The banner re-verifies by itself once the trail has been quiet for a moment.
+    await waitFor(() => expect(screen.getByTestId('integrity-banner')).toHaveAttribute('data-state', 'broken'), { timeout: 4000 });
     expect(screen.getByRole('alert')).toHaveTextContent('Chain broken at entry no. 2');
 
     await userEvent.click(screen.getByTestId('verify-chain'));

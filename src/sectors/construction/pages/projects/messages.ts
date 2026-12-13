@@ -26,6 +26,7 @@ export const m = defineMessages({
   certifiedToDate: { en: 'Certified to date', ar: 'المعتمد حتى تاريخه' },
   receivedToDate: { en: 'Received to date', ar: 'المحصَّل حتى تاريخه' },
   receivedHint: { en: 'Received {amount}', ar: 'المحصَّل {amount}' },
+  costAndProgress: { en: 'Cost and progress', ar: 'التكلفة والإنجاز' },
   budgetAlerts: { en: 'Budget alerts', ar: 'تنبيهات الموازنة' },
   budgetAlertsNone: { en: 'Every project is within budget', ar: 'جميع المشاريع ضمن الموازنة' },
   budgetAlertsHint: { en: 'Across {n} projects', ar: 'في {n} من المشاريع' },

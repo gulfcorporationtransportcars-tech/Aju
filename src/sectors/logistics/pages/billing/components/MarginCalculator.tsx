@@ -83,6 +83,8 @@ const t = defineMessages({
   chargePerTonne: { en: 'Charge per tonne', ar: 'الأجور لكل طن' },
   costMix: { en: 'Where the cost goes', ar: 'توزيع التكلفة' },
   costMixAria: { en: 'Share of each cost in the total trip cost', ar: 'حصة كل بند من إجمالي تكلفة الرحلة' },
+  liveSummary: { en: 'Total cost {cost}, margin {margin}, {pct} of the freight charge.', ar: 'إجمالي التكلفة {cost}، هامش الربح {margin}، أي {pct} من أجور الشحن.' },
+  liveSummaryNoCharge: { en: 'Total cost and break-even charge {cost}.', ar: 'إجمالي التكلفة وأجور نقطة التعادل {cost}' },
 });
 
 const THIN_MARGIN_PCT = 15;
@@ -306,8 +308,12 @@ export function MarginCalculator() {
           </fieldset>
         </div>
 
-        <div className="min-w-0 rounded-lg border border-line bg-canvas p-4 lg:sticky lg:top-4 lg:col-span-2" aria-live="polite">
+        <div className="min-w-0 rounded-lg border border-line bg-canvas p-4 lg:sticky lg:top-4 lg:col-span-2" data-testid="calculator-result">
           <h3 className="text-sm font-semibold text-ink">{tr(t.resultTitle)}</h3>
+          {/* One short sentence for screen readers instead of re-reading the whole card on every keystroke. */}
+          <p className="sr-only" aria-live="polite">
+            {estimate ? tr(hasCharge ? t.liveSummary : t.liveSummaryNoCharge, { cost: money(estimate.totalCost), margin: money(estimate.margin), pct: estimate.marginPct === null ? '' : pct(estimate.marginPct) }) : tr(t.needRoute)}
+          </p>
           {!estimate ? (
             <p className="mt-3 text-sm text-ink-2">{tr(t.needRoute)}</p>
           ) : (

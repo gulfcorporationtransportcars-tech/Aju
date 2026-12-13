@@ -17,7 +17,6 @@ export const m = defineMessages({
   allUsers: { en: 'All users', ar: 'جميع المستخدمين' },
   activeOf: { en: '{active} active', ar: '{active} نشط' },
   activeInactive: { en: '{active} active, {inactive} inactive', ar: '{active} نشط، {inactive} غير نشط' },
-  showDepartment: { en: 'Show {department} only', ar: 'عرض {department} فقط' },
 
   /* ---------------------------------- table --------------------------------- */
   tableCaption: { en: 'Users of the group', ar: 'مستخدمو المجموعة' },
@@ -124,7 +123,6 @@ export const m = defineMessages({
   userAddedDetail: { en: '{name} can now sign in to {department}.', ar: 'يستطيع {name} الآن تسجيل الدخول إلى {department}.' },
   userUpdated: { en: 'User updated', ar: 'تم تحديث بيانات المستخدم' },
   noChanges: { en: 'Nothing has been changed yet.', ar: 'لم يتغيّر شيء بعد.' },
-  fixErrors: { en: 'Check the highlighted fields.', ar: 'راجع الحقول المحدّدة.' },
 
   /* ------------------------------ credentials card -------------------------- */
   handoverTitle: { en: 'Sign-in details to hand over', ar: 'بيانات الدخول للتسليم' },

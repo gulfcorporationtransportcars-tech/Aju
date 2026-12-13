@@ -338,7 +338,7 @@ export default function AuditPage() {
               clearable
             />
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-              <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-ink-2 sm:flex-none">
+              <label className="flex min-w-0 flex-1 basis-44 items-center gap-2 text-[13px] text-ink-2 sm:flex-none sm:basis-auto">
                 <span className="shrink-0">{tr(common.from)}</span>
                 <DateInput
                   className="min-w-0 flex-1 sm:w-40 sm:flex-none"
@@ -349,7 +349,7 @@ export default function AuditPage() {
                   onChange={(from) => setParam({ from })}
                 />
               </label>
-              <label className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-ink-2 sm:flex-none">
+              <label className="flex min-w-0 flex-1 basis-44 items-center gap-2 text-[13px] text-ink-2 sm:flex-none sm:basis-auto">
                 <span className="shrink-0">{tr(common.to)}</span>
                 <DateInput
                   className="min-w-0 flex-1 sm:w-40 sm:flex-none"

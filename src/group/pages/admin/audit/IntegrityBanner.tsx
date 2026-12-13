@@ -17,6 +17,8 @@ import { m } from './messages';
 
 /** Long enough for a manual check to be seen running. */
 const MANUAL_CHECK_MS = 450;
+/** How long the trail must stay unchanged before it is verified again by itself. */
+const RECHECK_QUIET_MS = 1200;
 
 interface Check {
   result: ChainVerification;
@@ -44,12 +46,22 @@ export function IntegrityBanner() {
   /** Only the latest verification may report: an older one can finish after a newer one started. */
   const run = useRef(0);
 
-  // Verify on arrival and whenever the trail grows, is archived, or is replaced by another window.
+  // Verify on arrival, then again once the trail has been quiet for a moment after it grew, was archived or was
+  // replaced by another window: a till posting receipts in the next window must not re-hash the history each time.
+  const verified = useRef(false);
   useEffect(() => {
     const id = ++run.current;
-    void verifyEverything().then((result) => {
-      if (run.current === id) setCheck({ result, at: nowISO() });
-    });
+    const wait = window.setTimeout(
+      () => {
+        void verifyEverything().then((result) => {
+          if (run.current !== id) return;
+          verified.current = true;
+          setCheck({ result, at: nowISO() });
+        });
+      },
+      verified.current ? RECHECK_QUIET_MS : 0,
+    );
+    return () => window.clearTimeout(wait);
   }, [entries, anchorHash, archives]);
 
   useEffect(

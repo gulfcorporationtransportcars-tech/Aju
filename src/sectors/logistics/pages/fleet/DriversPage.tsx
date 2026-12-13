@@ -391,7 +391,11 @@ export default function DriversPage() {
           onClose={() => setActive(null)}
           onEdit={() => setActive({ kind: 'edit', driverId: activeRow.driver.id })}
           onRenew={(type) => setActive({ kind: 'renew', driverId: activeRow.driver.id, type })}
-          onToggleLeave={() => toggleLeave(activeRow.driver)}
+          onToggleLeave={() => {
+            // The confirmation toast lands where the drawer's buttons are, so the drawer steps aside.
+            toggleLeave(activeRow.driver);
+            setActive(null);
+          }}
         />
       ) : null}
     </>

@@ -75,7 +75,6 @@ export const m = defineMessages({
   saveTax: { en: 'Save tax settings', ar: 'حفظ إعدادات الضريبة' },
   discard: { en: 'Discard changes', ar: 'تجاهل التغييرات' },
   unsaved: { en: 'Unsaved changes', ar: 'تغييرات غير محفوظة' },
-  saved: { en: 'Saved', ar: 'محفوظة' },
   taxSaved: { en: 'Tax settings saved', ar: 'تم حفظ إعدادات الضريبة' },
   taxSavedDetail: { en: 'The change is recorded in the audit log.', ar: 'سُجّل التغيير في سجل التدقيق.' },
   confirmTaxTitle: { en: 'Save these tax settings?', ar: 'حفظ إعدادات الضريبة هذه؟' },
@@ -115,8 +114,6 @@ export const m = defineMessages({
   subunit: { en: 'Subunit', ar: 'الوحدة الفرعية' },
   subunitValue: { en: '1 rial = 1,000 baisa', ar: 'الريال = 1,000 بيسة' },
   examples: { en: 'Examples', ar: 'أمثلة' },
-  exampleWritten: { en: 'As written', ar: 'كما تُكتب' },
-  exampleInWords: { en: 'In words', ar: 'كتابةً' },
 
   /* -------------------------------- fiscal year ----------------------------- */
   fiscalTitle: { en: 'Fiscal year', ar: 'السنة المالية' },
@@ -133,7 +130,6 @@ export const m = defineMessages({
   closesToday: { en: 'Closes today', ar: 'تُقفل اليوم' },
   oneDay: { en: '1 day', ar: 'يوم واحد' },
   daysCount: { en: '{n} days', ar: '{n} يوماً' },
-  fyProgress: { en: 'Fiscal year elapsed', ar: 'المنقضي من السنة المالية' },
   dayOf: { en: 'Day {day} of {total}', ar: 'اليوم {day} من {total}' },
 
   /* --------------------------- language & appearance ------------------------ */
@@ -165,7 +161,6 @@ export const m = defineMessages({
   },
   storageCaption: { en: 'Storage used by each data store', ar: 'المساحة التي يستخدمها كل مخزن بيانات' },
   store: { en: 'Data store', ar: 'مخزن البيانات' },
-  storageKey: { en: 'Storage key', ar: 'مفتاح التخزين' },
   size: { en: 'Size', ar: 'الحجم' },
   share: { en: 'Share', ar: 'النسبة' },
   refreshUsage: { en: 'Refresh', ar: 'تحديث' },

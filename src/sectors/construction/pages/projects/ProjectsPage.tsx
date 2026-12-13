@@ -42,7 +42,7 @@ import {
   type ProjectStatus,
   type ProjectSummary,
 } from '@/sectors/construction/data';
-import { BudgetAlertBadge, HandoverBadge, ProjectStatusBadge } from './components/bits';
+import { BudgetAlertBadge, CostProgressBars, HandoverBadge, ProjectStatusBadge } from './components/bits';
 import { ProjectFormModal } from './components/ProjectFormModal';
 import { useCounted, usePermissions, useUrlState } from './hooks';
 import { LIST_SEP, PROJECT_STATUSES, formatPct, ltr, signOf } from './lib';
@@ -155,24 +155,28 @@ export default function ProjectsPage() {
         key: 'project',
         header: tr(vocab.project),
         cell: ({ project }) => (
-          <span className="flex max-w-72 min-w-44 flex-col">
+          <span className="flex max-w-56 min-w-40 flex-col">
             <Link to={path(`projects/${project.id}`)} className="font-medium text-accent-ink hover:underline">
               {L(project)}
             </Link>
             <span className="text-[13px] text-ink-2">
-              <span className="num">{project.code}</span>{' '}
-              <span className="ms-1">{L(project, 'clientName')}</span>
+              <span className="num">{project.code}</span> {tr(projectTypeLabels[project.type])}
             </span>
           </span>
         ),
         sortValue: ({ project }) => L(project),
       },
-      { key: 'type', header: tr(common.type), cell: ({ project }) => tr(projectTypeLabels[project.type]), sortValue: ({ project }) => project.type, hideBelow: 'lg' },
       {
-        key: 'site',
-        header: tr(m.site),
-        cell: ({ project }) => <span className="block max-w-56 min-w-32 text-[13px] text-ink-2">{L(project, 'location')}</span>,
-        hideBelow: 'xl',
+        key: 'client',
+        header: tr(vocab.client),
+        cell: ({ project }) => (
+          <span className="flex max-w-44 min-w-32 flex-col">
+            <span>{L(project, 'clientName')}</span>
+            <span className="text-[13px] text-ink-2">{L(project, 'location')}</span>
+          </span>
+        ),
+        sortValue: ({ project }) => L(project, 'clientName'),
+        hideBelow: 'md',
       },
       {
         key: 'contract',
@@ -203,41 +207,38 @@ export default function ProjectsPage() {
       { key: 'status', header: tr(common.status), cell: ({ project }) => <ProjectStatusBadge status={project.status} size="sm" />, sortValue: ({ project }) => STATUS_ORDER[project.status] },
       {
         key: 'progress',
-        header: tr(vocab.progress),
+        header: tr(m.costAndProgress),
         cell: (summary) => (
-          <span className="flex min-w-28 flex-col gap-1">
-            <span className="num self-start text-[13px] font-medium">{formatPct(summary.progressPct)}</span>
-            <ProgressBar size="sm" value={summary.progressPct} />
+          <span className="flex min-w-40 flex-col items-start gap-1.5">
+            <CostProgressBars
+              className="w-full"
+              usedPct={summary.costUsedPct}
+              progressPct={summary.progressPct}
+              alert={summary.alertCount > 0 ? (summary.actual.total > summary.budget.total ? 'over_budget' : 'ahead_of_progress') : null}
+              hasBudget={summary.budget.total > 0}
+            />
+            {summary.alertCount > 0 ? <BudgetAlertBadge kind={worst.get(summary.project.id) ?? 'ahead_of_progress'} size="sm" /> : null}
           </span>
         ),
         sortValue: (summary) => summary.progressPct,
       },
       {
-        key: 'cost',
-        header: tr(m.costUsed),
-        cell: (summary) => (
-          <span className="flex min-w-32 flex-col items-start gap-1">
-            <span className="num self-start text-[13px] font-medium">{summary.budget.total > 0 ? formatPct(summary.costUsedPct) : '—'}</span>
-            {summary.alertCount > 0 ? <BudgetAlertBadge kind={worst.get(summary.project.id) ?? 'ahead_of_progress'} size="sm" /> : null}
-          </span>
-        ),
-        sortValue: (summary) => summary.costUsedPct,
-      },
-      {
         key: 'certified',
         header: tr(m.certifiedToDate),
         align: 'end',
-        cell: (summary) => <Money value={summary.certifiedToDate} plain />,
+        cell: (summary) => (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={summary.certifiedToDate} plain />
+            <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.receivedHint, { amount: ltr(formatAmount(summary.receivedToDate)) })}</span>
+          </span>
+        ),
         sortValue: (summary) => summary.certifiedToDate,
-        footer: <Money value={totals.certified} plain />,
-      },
-      {
-        key: 'received',
-        header: tr(m.receivedToDate),
-        align: 'end',
-        cell: (summary) => <Money value={summary.receivedToDate} plain />,
-        sortValue: (summary) => summary.receivedToDate,
-        footer: <Money value={totals.received} plain />,
+        footer: (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={totals.certified} plain />
+            <span className="text-xs font-normal whitespace-nowrap text-ink-2">{tr(m.receivedHint, { amount: ltr(formatAmount(totals.received)) })}</span>
+          </span>
+        ),
       },
     ],
     [tr, L, date, path, totals, worst],

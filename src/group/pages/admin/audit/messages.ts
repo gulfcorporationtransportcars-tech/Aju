@@ -98,7 +98,6 @@ export const m = defineMessages({
   record: { en: 'Record', ar: 'السجل' },
   summary: { en: 'Summary', ar: 'الوصف' },
   seq: { en: 'Seq. no.', ar: 'التسلسل' },
-  openEntry: { en: 'Open entry no. {seq}', ar: 'فتح القيد رقم {seq}' },
 
   /* ------------------------------- entry drawer ----------------------------- */
   entryTitle: { en: 'Audit entry no. {seq}', ar: 'قيد التدقيق رقم {seq}' },
@@ -124,8 +123,6 @@ export const m = defineMessages({
     ar: 'تُعرض القيم كما سُجّلت تماماً. المبالغ محفوظة بالبيسة (1,000 بيسة = ريال عُماني واحد)، والمبلغ بالريال بجانبها للتوضيح.',
   },
   noMetadata: { en: 'No extra details were recorded with this entry.', ar: 'لم تُسجّل تفاصيل إضافية مع هذا القيد.' },
-  metaKey: { en: 'Field', ar: 'الحقل' },
-  metaValue: { en: 'Recorded value', ar: 'القيمة المسجّلة' },
   chain: { en: 'Position in the chain', ar: 'الموقع في السلسلة' },
   chainPosition: { en: 'Entry {position} of {entries} in the retained chain', ar: 'القيد {position} من أصل {entries} في السلسلة المحفوظة' },
   hash: { en: 'Hash of this entry (SHA‑256)', ar: 'تجزئة هذا القيد (SHA‑256)' },
@@ -156,9 +153,6 @@ export const m = defineMessages({
   mostActiveSubtitle: { en: 'Entries recorded in the last 14 days', ar: 'القيود المسجّلة خلال آخر 14 يوماً' },
   mostActiveEmpty: { en: 'No signed-in user recorded an entry in the last 14 days.', ar: 'لم يسجّل أي مستخدم قيداً خلال آخر 14 يوماً.' },
   filterToUser: { en: 'Show entries of {name}', ar: 'عرض قيود {name}' },
-  windowTotal: { en: 'Entries in 14 days', ar: 'القيود خلال 14 يوماً' },
-  windowFailed: { en: 'Failed sign-ins in 14 days', ar: 'محاولات الدخول الفاشلة خلال 14 يوماً' },
-  windowUsers: { en: 'Users with activity', ar: 'مستخدمون لهم نشاط' },
 
   /* ----------------------------------- CSV ---------------------------------- */
   csvTimeUtc: { en: 'Time (UTC)', ar: 'الوقت (UTC)' },

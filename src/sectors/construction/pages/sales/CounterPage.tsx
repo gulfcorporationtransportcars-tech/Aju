@@ -30,6 +30,7 @@ import {
   Badge,
   Button,
   Combobox,
+  ConfirmDialog,
   DataTable,
   EmptyState,
   Field,
@@ -96,6 +97,8 @@ const t = defineMessages({
   emptyCart: { en: 'The cart is empty', ar: 'السلة فارغة' },
   emptyCartBody: { en: 'Scan a barcode or tap an item to start the sale.', ar: 'امسح باركوداً أو اختر صنفاً لبدء البيع.' },
   clearCart: { en: 'Clear cart', ar: 'تفريغ السلة' },
+  clearCartTitle: { en: 'Clear the cart?', ar: 'تفريغ السلة؟' },
+  clearCartBody: { en: 'Every line, the customer and the payment details are removed. Nothing has been sold yet.', ar: 'تُحذف جميع البنود وبيانات العميل والسداد. لم يُسجَّل أي بيع بعد.' },
   customerOptional: { en: 'Customer (optional)', ar: 'العميل (اختياري)' },
   walkInPlaceholder: { en: 'Walk-in customer', ar: 'عميل نقدي' },
   buyerName: { en: 'Name on the invoice (optional)', ar: 'الاسم في الفاتورة (اختياري)' },
@@ -150,6 +153,7 @@ export default function CounterPage() {
   const [error, setError] = useState<string | null>(null);
   const [lastSaleId, setLastSaleId] = useState<string | null>(null);
   const [print, setPrint] = useState<{ invoiceId: string; paper: 'a4' | 'receipt80' } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const scanRef = useRef<HTMLInputElement>(null);
 
   const skuById = useMemo(() => indexById(data.skus), [data.skus]);
@@ -180,6 +184,9 @@ export default function CounterPage() {
       ),
     [data.skus, category, query],
   );
+
+  /** Back to the scanner field once an overlay has given focus back (the next customer is already waiting). */
+  const focusScan = () => window.setTimeout(() => scanRef.current?.focus({ preventScroll: true }), 0);
 
   /** Put one more of a SKU in the cart: a second scan of the same code increments its line. */
   const addSku = (sku: Sku, unit: Unit = sku.baseUnit) => {
@@ -475,7 +482,7 @@ export default function CounterPage() {
             title={tr(t.cart)}
             actions={
               lines.length > 0 ? (
-                <Button size="sm" variant="ghost" icon={Trash2} onClick={resetSale}>
+                <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setConfirmClear(true)} data-testid="clear-cart">
                   {tr(t.clearCart)}
                 </Button>
               ) : undefined
@@ -609,10 +616,27 @@ export default function CounterPage() {
         </div>
       ) : null}
 
+      <ConfirmDialog
+        open={confirmClear}
+        tone="danger"
+        title={tr(t.clearCartTitle)}
+        message={tr(t.clearCartBody)}
+        confirmLabel={tr(t.clearCart)}
+        onConfirm={() => {
+          resetSale();
+          setConfirmClear(false);
+          focusScan();
+        }}
+        onCancel={() => setConfirmClear(false)}
+      />
+
       {printInvoice && print ? (
         <PrintPreview
           open
-          onClose={() => setPrint(null)}
+          onClose={() => {
+            setPrint(null);
+            focusScan();
+          }}
           paper={print.paper}
           title={tr(print.paper === 'a4' ? m.invoiceNo : m.receiptNo, { number: printInvoice.number })}
           fileName={print.paper === 'a4' ? printInvoice.number : `${printInvoice.number}-receipt`}
