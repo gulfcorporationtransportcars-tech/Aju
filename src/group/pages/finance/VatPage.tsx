@@ -186,9 +186,13 @@ export default function VatPage() {
       key: 'output',
       header: tr(fm.outputVat),
       align: 'end',
-      cell: (row) => <AmountLink value={row.figures.outputVat} to={ledgerHref(sectorRange, 'revenue', row.sector)} />,
+      cell: (row) => (
+        <span data-testid={`vat-${row.sector}-output`}>
+          <AmountLink value={row.figures.outputVat} to={ledgerHref(sectorRange, 'revenue', row.sector)} />
+        </span>
+      ),
       sortValue: (row) => row.figures.outputVat,
-      footer: <Money value={groupFigures.outputVat} plain />,
+      footer: <span data-testid="vat-group-output"><Money value={groupFigures.outputVat} plain /></span>,
     },
     {
       key: 'purchases',
@@ -202,9 +206,13 @@ export default function VatPage() {
       key: 'input',
       header: tr(fm.inputVat),
       align: 'end',
-      cell: (row) => <AmountLink value={row.figures.inputVat} to={ledgerHref(sectorRange, 'cost', row.sector)} />,
+      cell: (row) => (
+        <span data-testid={`vat-${row.sector}-input`}>
+          <AmountLink value={row.figures.inputVat} to={ledgerHref(sectorRange, 'cost', row.sector)} />
+        </span>
+      ),
       sortValue: (row) => row.figures.inputVat,
-      footer: <Money value={groupFigures.inputVat} plain />,
+      footer: <span data-testid="vat-group-input"><Money value={groupFigures.inputVat} plain /></span>,
     },
     {
       key: 'net',
@@ -317,13 +325,13 @@ export default function VatPage() {
           items={[
             {
               label: tr(fm.vatStatus),
-              value: vatEnabled ? <Badge tone="good">{tr(fm.vatEnabled)}</Badge> : <Badge tone="warn">{tr(fm.vatDisabled)}</Badge>,
+              value: <span data-testid="vat-status">{vatEnabled ? <Badge tone="good">{tr(fm.vatEnabled)}</Badge> : <Badge tone="warn">{tr(fm.vatDisabled)}</Badge>}</span>,
             },
             {
               label: tr(fm.vatRate),
               value: (
                 <>
-                  <span className="num">{rateText}</span>
+                  <span className="num" data-testid="vat-rate">{rateText}</span>
                   <span className="block text-[13px] font-normal text-ink-2">{tr(vatEnabled ? fm.vatRateHintOn : fm.vatRateHintOff)}</span>
                 </>
               ),

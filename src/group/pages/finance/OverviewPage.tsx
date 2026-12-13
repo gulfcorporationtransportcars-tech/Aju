@@ -188,54 +188,54 @@ export default function OverviewPage() {
       header: tr(fm.revenue),
       align: 'end',
       className: NARROW,
-      cell: (row) => <Money value={row.pnl.revenue} plain />,
+      cell: (row) => <span data-testid={`sector-${row.sector}-revenue`}><Money value={row.pnl.revenue} plain /></span>,
       sortValue: (row) => row.pnl.revenue,
-      footer: <Money value={group.revenue} plain />,
+      footer: <span data-testid="group-revenue"><Money value={group.revenue} plain /></span>,
     },
     {
       key: 'directCost',
       header: tr(fm.directCosts),
       align: 'end',
       className: NARROW,
-      cell: (row) => <Money value={row.pnl.directCost} plain />,
+      cell: (row) => <span data-testid={`sector-${row.sector}-directCost`}><Money value={row.pnl.directCost} plain /></span>,
       sortValue: (row) => row.pnl.directCost,
-      footer: <Money value={group.directCost} plain />,
+      footer: <span data-testid="group-directCost"><Money value={group.directCost} plain /></span>,
     },
     {
       key: 'grossProfit',
       header: tr(fm.grossProfit),
       align: 'end',
       className: NARROW,
-      cell: (row) => <Money value={row.pnl.grossProfit} plain />,
+      cell: (row) => <span data-testid={`sector-${row.sector}-grossProfit`}><Money value={row.pnl.grossProfit} plain /></span>,
       sortValue: (row) => row.pnl.grossProfit,
-      footer: <Money value={group.grossProfit} plain />,
+      footer: <span data-testid="group-grossProfit"><Money value={group.grossProfit} plain /></span>,
     },
     {
       key: 'overhead',
       header: tr(fm.overheads),
       align: 'end',
       className: NARROW,
-      cell: (row) => <Money value={row.pnl.overhead} plain />,
+      cell: (row) => <span data-testid={`sector-${row.sector}-overhead`}><Money value={row.pnl.overhead} plain /></span>,
       sortValue: (row) => row.pnl.overhead,
-      footer: <Money value={group.overhead} plain />,
+      footer: <span data-testid="group-overhead"><Money value={group.overhead} plain /></span>,
     },
     {
       key: 'expenses',
       header: tr(fm.totalExpenses),
       align: 'end',
       className: NARROW,
-      cell: (row) => <Money value={row.pnl.expenses} plain />,
+      cell: (row) => <span data-testid={`sector-${row.sector}-expenses`}><Money value={row.pnl.expenses} plain /></span>,
       sortValue: (row) => row.pnl.expenses,
-      footer: <Money value={group.expenses} plain />,
+      footer: <span data-testid="group-expenses"><Money value={group.expenses} plain /></span>,
     },
     {
       key: 'netProfit',
       header: tr(fm.netProfit),
       align: 'end',
       className: NARROW,
-      cell: (row) => <Money value={row.pnl.netProfit} plain strong />,
+      cell: (row) => <span data-testid={`sector-${row.sector}-netProfit`}><Money value={row.pnl.netProfit} plain strong /></span>,
       sortValue: (row) => row.pnl.netProfit,
-      footer: <Money value={group.netProfit} plain />,
+      footer: <span data-testid="group-netProfit"><Money value={group.netProfit} plain /></span>,
     },
     {
       key: 'netMargin',
@@ -293,7 +293,7 @@ export default function OverviewPage() {
           label={tr(fm.revenue)}
           icon={TrendingUp}
           to={withQuery(path('ledger'), ledgerQuery({ kind: 'revenue', range }))}
-          value={<Money value={group.revenue} />}
+          value={<span data-testid="kpi-revenue"><Money value={group.revenue} /></span>}
           delta={delta(group.revenue, before.revenue)}
           hint={hasComparison ? undefined : noComparison}
           footer={
@@ -309,7 +309,7 @@ export default function OverviewPage() {
           label={tr(fm.expenses)}
           icon={Wallet}
           to={withQuery(path('ledger'), ledgerQuery({ kind: 'cost', range }))}
-          value={<Money value={group.expenses} />}
+          value={<span data-testid="kpi-expenses"><Money value={group.expenses} /></span>}
           delta={delta(group.expenses, before.expenses, 'down')}
           hint={hasComparison ? undefined : noComparison}
           footer={
@@ -326,7 +326,7 @@ export default function OverviewPage() {
           icon={HandCoins}
           to={withQuery(path('pnl'), query)}
           tone={group.netProfit < 0 ? 'bad' : 'accent'}
-          value={<Money value={group.netProfit} />}
+          value={<span data-testid="kpi-net-profit"><Money value={group.netProfit} /></span>}
           delta={delta(group.netProfit, before.netProfit)}
           hint={hasComparison ? undefined : noComparison}
           footer={
@@ -342,7 +342,7 @@ export default function OverviewPage() {
           label={tr(fm.netMargin)}
           icon={Percent}
           to={withQuery(path('pnl'), query)}
-          value={group.revenue ? pct(group.netMarginPct) : '—'}
+          value={<span data-testid="kpi-net-margin">{group.revenue ? pct(group.netMarginPct) : '—'}</span>}
           hint={
             marginChange === null ? (
               noComparison

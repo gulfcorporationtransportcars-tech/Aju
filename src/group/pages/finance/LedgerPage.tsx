@@ -366,7 +366,7 @@ export default function LedgerPage() {
           initialSort={{ key: 'date', dir: 'desc' }}
           onRowClick={(entry) => setSelectedId(entry.id)}
           toolbar={
-            <p className="text-sm text-ink-2" aria-live="polite">
+            <p className="text-sm text-ink-2" aria-live="polite" data-testid="ledger-count">
               {tr(fm.matchingPostings, { n: num(totals.count), total: num(entries.length) })}
             </p>
           }
@@ -425,11 +425,12 @@ export default function LedgerPage() {
           aria-label={tr(fm.totalsFor)}
           className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-b-[calc(var(--radius-lg)-1px)] border-t border-line-strong bg-canvas px-4 py-3 sm:grid-cols-3 xl:grid-cols-5"
         >
-          <Total label={tr(fm.entriesCount)} value={<span className="num">{num(totals.count)}</span>} />
-          <Total label={tr(fm.revenue)} value={<Money value={totals.revenue} />} />
-          <Total label={tr(fm.costs)} value={<Money value={totals.costs} />} />
-          <Total label={tr(fm.net)} value={<Money value={totals.net} strong />} />
+          <Total id="count" label={tr(fm.entriesCount)} value={<span className="num">{num(totals.count)}</span>} />
+          <Total id="revenue" label={tr(fm.revenue)} value={<Money value={totals.revenue} />} />
+          <Total id="costs" label={tr(fm.costs)} value={<Money value={totals.costs} />} />
+          <Total id="net" label={tr(fm.net)} value={<Money value={totals.net} strong />} />
           <Total
+            id="vat"
             label={tr(fm.vatOutputInput)}
             value={
               <>
@@ -455,9 +456,9 @@ export default function LedgerPage() {
   );
 }
 
-function Total({ label, value }: { label: string; value: ReactNode }) {
+function Total({ id, label, value }: { id: string; label: string; value: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0" data-testid={`ledger-total-${id}`}>
       <dt className="text-xs text-ink-2">{label}</dt>
       <dd className="mt-0.5 text-sm font-semibold text-ink">{value}</dd>
     </div>

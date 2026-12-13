@@ -136,16 +136,16 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
                   {tr(row.label)}
                 </th>
                 {layout.columns.map((column, index) => (
-                  <td key={column.id} className={cn(CELL, NUMERIC, border, surface)}>
+                  <td key={column.id} data-col={column.id} className={cn(CELL, NUMERIC, border, surface)}>
                     {figure(row, row.values[index] ?? null, column, false)}
                   </td>
                 ))}
-                <td className={cn('border-s', CELL, NUMERIC, border, surface, row.id === 'net' && 'text-[15px]')}>
+                <td data-col="total" className={cn('border-s', CELL, NUMERIC, border, surface, row.id === 'net' && 'text-[15px]')}>
                   {figure(row, row.total, layout.total, true)}
                 </td>
                 {compared && layout.previous ? (
                   <>
-                    <td className={cn('border-s', CELL, NUMERIC, border, surface)}>
+                    <td data-col="previous" className={cn('border-s', CELL, NUMERIC, border, surface)}>
                       {hasComparison ? figure(row, row.previous, layout.previous, false) : dash}
                     </td>
                     <td className={cn(CELL, NUMERIC, border, surface)}>

@@ -97,7 +97,7 @@ function FloorPanel({ layout, order, tables, branchName, floorView, onFloorView,
   }
 
   const viewToggle = (
-    <SegmentedControl
+    <SegmentedControl<FloorView>
       size="touch"
       label={tr(m.floorView)}
       value={floorView}

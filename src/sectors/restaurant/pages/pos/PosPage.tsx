@@ -454,7 +454,7 @@ export default function PosPage() {
   const units = order ? lineCounts(order) : null;
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="pos" data-layout="stack">
-      <Tabs
+      <Tabs<Step>
         variant="underline"
         size="touch"
         label={tr(m.steps)}
