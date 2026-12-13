@@ -16,9 +16,9 @@ import { CountPill, Elapsed, TABLE_LOOK } from './bits';
 /** Smallest plane on which every table of a usual floor plan is a 48px target; smaller screens scroll. */
 const MIN_PLANE = { width: 540, height: 380 };
 /** Room around the plane, in pixels: zone names above the first row of tables, chairs and count pills at the edges. */
-const INSET = { top: 34, side: 18, bottom: 18 };
+const INSET = { top: 42, side: 18, bottom: 18 };
 /** How far a zone's frame reaches beyond the tables it holds, in pixels (its name is written in the top band). */
-const ZONE_PAD = { top: 28, side: 14, bottom: 14 };
+const ZONE_PAD = { top: 36, side: 14, bottom: 14 };
 
 function useElementSize<T extends HTMLElement>(): [React.RefObject<T | null>, { width: number; height: number }] {
   const ref = useRef<T>(null);

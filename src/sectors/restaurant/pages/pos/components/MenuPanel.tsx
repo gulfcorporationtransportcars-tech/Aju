@@ -174,8 +174,8 @@ function ItemTile({ item, groups, inOrder, marking, onPick }: ItemTileProps) {
     >
       <span className={cn('line-clamp-2 text-base leading-snug font-semibold', blocked ? 'text-ink-2' : 'text-ink')}>{L(item)}</span>
       {other && other !== L(item) ? (
-        <span lang={otherLang} dir={otherLang === 'ar' ? 'rtl' : 'ltr'} className="mt-0.5 truncate text-start text-[15px] text-ink-2">
-          {other}
+        <span className="mt-0.5 block w-full truncate text-[15px] text-ink-2">
+          <bdi lang={otherLang}>{other}</bdi>
         </span>
       ) : null}
       <span className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-2">

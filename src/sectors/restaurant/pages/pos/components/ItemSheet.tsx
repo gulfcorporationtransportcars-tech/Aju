@@ -113,8 +113,8 @@ function SheetForm({ open, onClose, item, groups, line, onSubmit }: SheetFormPro
       title={<span className="text-lg">{L(item)}</span>}
       description={
         other && other !== L(item) ? (
-          <span lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'} className="block text-start text-[15px]">
-            {other}
+          <span className="block text-[15px]">
+            <bdi lang={lang === 'ar' ? 'en' : 'ar'}>{other}</bdi>
           </span>
         ) : undefined
       }

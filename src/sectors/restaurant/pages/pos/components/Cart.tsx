@@ -299,10 +299,7 @@ function CartHeader({ order, tableLabel, onEditDetails, onCancelOrder }: { order
   const ModeIcon = MODE_ICON[order.mode];
   const waiter = findUser(order.waiterId);
   return (
-    <header className="flex items-start gap-2 border-b border-line py-2 ps-3 pe-1.5" data-testid="pos-cart-header">
-      <span className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-ink">
-        <ModeIcon className="size-5" aria-hidden="true" />
-      </span>
+    <header className="flex items-start gap-1.5 border-b border-line py-2 ps-3 pe-1.5" data-testid="pos-cart-header">
       <div className="min-w-0 flex-1 leading-snug">
         <p className="flex items-baseline gap-2">
           <span className={cn('min-w-0 truncate text-lg font-semibold text-ink', identity.primaryLtr && 'num')}>{identity.primary}</span>
@@ -311,7 +308,8 @@ function CartHeader({ order, tableLabel, onEditDetails, onCancelOrder }: { order
             <span className="num">#{order.ticketNo}</span>
           </span>
         </p>
-        <p className="flex min-w-0 items-baseline gap-1.5 text-[15px] text-ink-2">
+        <p className="flex min-w-0 items-center gap-1.5 text-[15px] text-ink-2">
+          <ModeIcon className="size-4 shrink-0 text-accent-ink" aria-hidden="true" />
           <span className="shrink-0">{tr(ORDER_MODE_LABELS[order.mode])}</span>
           {identity.secondary ? <span className={cn('min-w-0 truncate text-ink', identity.secondaryLtr && 'num')}>{identity.secondary}</span> : null}
         </p>
@@ -323,7 +321,7 @@ function CartHeader({ order, tableLabel, onEditDetails, onCancelOrder }: { order
           {waiter ? <span className="min-w-0 truncate">{L(waiter)}</span> : null}
         </p>
       </div>
-      <div className="flex shrink-0 flex-col">
+      <div className="flex shrink-0">
         <IconButton icon={UserRoundPen} label={tr(m.editDetails)} size="lg" onClick={onEditDetails} className="size-12" data-testid="pos-edit-details" />
         <IconButton icon={Trash2} label={tr(m.cancelOrder)} size="lg" onClick={onCancelOrder} className="size-12 text-bad not-disabled:hover:text-bad" data-testid="pos-cancel-order" />
       </div>
@@ -335,7 +333,7 @@ function CartHeader({ order, tableLabel, onEditDetails, onCancelOrder }: { order
 
 function SectionHeading({ icon: Icon, tone, label, count }: { icon: LucideIcon; tone: 'accent' | 'neutral'; label: string; count?: string }) {
   return (
-    <h3 className={cn('flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-semibold', tone === 'accent' ? 'bg-accent-soft text-accent-ink' : 'bg-sunken text-ink-2')}>
+    <h3 className={cn('sticky top-0 z-10 flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-semibold', tone === 'accent' ? 'bg-accent-soft text-accent-ink' : 'bg-sunken text-ink-2')}>
       <Icon className={cn('size-4 shrink-0', tone === 'neutral' && 'rtl-flip')} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count ? <span className="shrink-0 font-medium">{count}</span> : null}
@@ -467,36 +465,40 @@ function CartTotals({ order, totals }: { order: Order; totals: OrderTotals }) {
   const inclusive = vat.menuPricesIncludeVat && totals.ratePct > 0;
   const discountLabel =
     order.discount?.kind === 'percent' ? tr(m.discountPct, { pct: num(order.discount.value, Number.isInteger(order.discount.value) ? 0 : 2) }) : tr(rc.discount);
-  // Amounts are written left-to-right, so they sit flush right in both languages and line up on their decimals.
-  const value = 'ltr:text-end rtl:text-start';
   return (
-    <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-t border-line px-3 pt-2 text-[15px] leading-6" data-testid="pos-cart-totals">
-      <dt className="text-ink-2">{tr(inclusive ? m.subtotalNet : m.subtotal)}</dt>
-      <dd className={cn(value, 'text-ink')}>
-        <Money value={totals.subtotal} plain />
-      </dd>
-      {totals.discount > 0 ? (
-        <>
-          <dt className="text-ink-2">{discountLabel}</dt>
-          <dd className={value}>
-            <Money value={-totals.discount} plain />
+    <dl className="border-t border-line px-3 pt-1.5 text-[15px] leading-6" data-testid="pos-cart-totals">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <div className="flex items-baseline gap-2">
+          <dt className="text-ink-2">{tr(inclusive ? m.subtotalNet : m.subtotal)}</dt>
+          <dd className="text-ink">
+            <Money value={totals.subtotal} plain />
           </dd>
-        </>
-      ) : null}
-      {totals.ratePct > 0 ? (
-        <>
-          <dt className="text-ink-2">{tr(m.vatAdded, { rate })}</dt>
-          <dd className={cn(value, 'text-ink')}>
-            <Money value={totals.vat} plain />
-          </dd>
-        </>
-      ) : null}
-      <dt className="pt-0.5 text-lg font-semibold text-ink">
-        {tr(m.total)} <span className="text-[15px] font-normal text-ink-2">{tr(common.omr)}</span>
-      </dt>
-      <dd className={cn(value, 'pt-0.5 text-2xl font-bold text-ink')} data-testid="pos-cart-total">
-        <Money value={totals.total} plain />
-      </dd>
+        </div>
+        {totals.discount > 0 ? (
+          <div className="flex items-baseline gap-2" data-testid="pos-cart-discount">
+            <dt className="text-ink-2">{discountLabel}</dt>
+            <dd>
+              <Money value={-totals.discount} plain />
+            </dd>
+          </div>
+        ) : null}
+        {totals.ratePct > 0 ? (
+          <div className="flex items-baseline gap-2">
+            <dt className="text-ink-2">{tr(m.vatAdded, { rate })}</dt>
+            <dd className="text-ink">
+              <Money value={totals.vat} plain />
+            </dd>
+          </div>
+        ) : null}
+      </div>
+      <div className="flex items-baseline justify-between gap-4">
+        <dt className="text-lg font-semibold text-ink">
+          {tr(m.total)} <span className="text-[15px] font-normal text-ink-2">{tr(common.omr)}</span>
+        </dt>
+        <dd className="text-2xl leading-8 font-bold text-ink" data-testid="pos-cart-total">
+          <Money value={totals.total} plain />
+        </dd>
+      </div>
     </dl>
   );
 }

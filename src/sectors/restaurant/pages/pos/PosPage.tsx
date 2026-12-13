@@ -166,8 +166,8 @@ export default function PosPage() {
     } else {
       const unsent = lineCounts(order).draft;
       const title = tr(m.heldTitle, { ticket: `#${order.ticketNo}` });
-      if (unsent > 0) toast.warn(title, { description: tr(m.heldUnsent, { count: countLabel(unsent, ITEM_FORMS, lang) }) });
-      else if (announce) toast.info(title);
+      if (unsent > 0) toast.warn(title, { id: 'pos-hold', description: tr(m.heldUnsent, { count: countLabel(unsent, ITEM_FORMS, lang) }) });
+      else if (announce) toast.info(title, { id: 'pos-hold' });
     }
     setActiveOrderId(null);
     setSelectedLineId(null);
