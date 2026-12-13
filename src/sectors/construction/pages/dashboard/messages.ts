@@ -101,7 +101,7 @@ export const m = defineMessages({
   salesChartEmpty: { en: 'No sales were invoiced in the last 14 days.', ar: 'لم تصدر فواتير مبيعات خلال آخر 14 يوماً.' },
 
   stockCatTitle: { en: 'Stock value by category', ar: 'قيمة المخزون حسب الفئة' },
-  stockCatSubtitle: { en: 'At moving-average cost, total {amount}.', ar: 'بمتوسط التكلفة المتحرك، الإجمالي {amount}.' },
+  stockCatSubtitle: { en: 'At moving-average cost, total {amount}.', ar: 'بمتوسط التكلفة المتحرك، الإجمالي {amount}' },
   stockCatAria: { en: 'Share of the warehouse stock value held by each category', ar: 'حصة كل فئة من قيمة مخزون المستودع' },
   otherCategories: { en: 'Other categories', ar: 'فئات أخرى' },
   colSkuCount: { en: 'SKUs', ar: 'عدد الأصناف' },
@@ -261,7 +261,7 @@ export const m = defineMessages({
   errCostForOpening: { en: 'Enter what a unit of the opening stock cost.', ar: 'أدخل تكلفة الوحدة من الرصيد الافتتاحي.' },
   pricesHeading: { en: 'Prices per {unit}, net of VAT', ar: 'الأسعار لكل {unit} قبل الضريبة' },
   wholesaleAboveRetail: { en: 'The wholesale price is above the retail price.', ar: 'سعر الجملة أعلى من سعر التجزئة.' },
-  belowCost: { en: 'A price is below the average cost of {cost}.', ar: 'أحد السعرين أقل من متوسط التكلفة البالغ {cost}.' },
+  belowCost: { en: 'A price is below the average cost of {cost}.', ar: 'متوسط التكلفة {cost}، وأحد السعرين أقل منه.' },
   stockHeading: { en: 'Stock control', ar: 'ضبط المخزون' },
   openingHeading: { en: 'Opening stock', ar: 'الرصيد الافتتاحي' },
   openingQty: { en: 'Quantity on the shelf', ar: 'الكمية الموجودة حالياً' },

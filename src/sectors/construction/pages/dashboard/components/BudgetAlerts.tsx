@@ -82,15 +82,10 @@ function AlertRow({ alert }: { alert: BudgetAlert }) {
             )}
           </Link>
         </p>
-        <p className="text-[13px] text-ink-2">
-          {tr(m.usedVsProgress, { used: ltr(pct(alert.usedPct, 1)), progress: ltr(pct(alert.progressPct, 1)) })}
-          {alert.kind === 'ahead_of_progress' ? (
-            <>
-              {' '}
-              <span className="font-medium text-warn">{tr(m.aheadBy, { pts: ltr(num(aheadPoints(alert), 1)) })}</span>
-            </>
-          ) : null}
-        </p>
+        <p className="text-[13px] text-ink-2">{tr(m.usedVsProgress, { used: ltr(pct(alert.usedPct, 1)), progress: ltr(pct(alert.progressPct, 1)) })}</p>
+        {alert.kind === 'ahead_of_progress' ? (
+          <p className="text-[13px] font-medium text-warn">{tr(m.aheadBy, { pts: ltr(num(aheadPoints(alert), 1)) })}</p>
+        ) : null}
       </div>
 
       <div className="flex flex-col gap-2 sm:items-end">

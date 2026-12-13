@@ -1,5 +1,5 @@
 /** Chart cards of the analytics screen. Every chart sits in a `ChartCard` with its table twin. */
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import {
   BarChart,
   ChartCard,
@@ -78,7 +78,11 @@ export function RevenueCard({ rows, hourly, className }: { rows: readonly DailyR
 export function TicketTrendCard({ rows, widenedTo, className }: { rows: readonly DailyRow[]; widenedTo: number | null; className?: string }) {
   const { tr, money, lang } = useI18n();
   const series: ChartSeries[] = [{ id: 'ticket', label: tr(an.ticketTitle) }];
-  const data: ChartDatum[] = rows.map((row) => ({ key: row.date, label: axisDay(row.date), values: row.averageTicket === null ? {} : { ticket: row.averageTicket } }));
+  const data: ChartDatum[] = rows.map((row) => {
+    const values: Record<string, number> = {};
+    if (row.averageTicket !== null) values.ticket = row.averageTicket;
+    return { key: row.date, label: axisDay(row.date), values };
+  });
   return (
     <ChartCard
       title={tr(an.ticketTitle)}
@@ -251,7 +255,7 @@ export type PeakMetric = 'orders' | 'revenue';
 
 /** Weekday × hour heatmap of an average day: receipts or net sales per hour. */
 export function PeakCard({ peak, metric, className }: { peak: PeakHours; metric: PeakMetric; className?: string }) {
-  const { tr, money, num, date } = useI18n();
+  const { tr, lang, money, num, date } = useI18n();
   const view = useMemo(() => {
     const window = hourWindow(peak.orders);
     const hours = Array.from({ length: window.to - window.from + 1 }, (_, index) => window.from + index);
@@ -276,7 +280,7 @@ export function PeakCard({ peak, metric, className }: { peak: PeakHours; metric:
           ? tr(an.peakBusiest, {
               weekday: weekdays[busiest.weekday]!,
               hour: ltr(hourLabel(busiest.hour)),
-              orders: countText(Math.round(busiest.orders / peak.weeks), COUNTS.receipts, 'en' === tr({ en: 'en', ar: 'ar' }) ? 'en' : 'ar'),
+              orders: countText(Math.round(busiest.orders / peak.weeks), COUNTS.receipts, lang),
               revenue: money(Math.round(busiest.revenue / peak.weeks)),
             })
           : undefined
@@ -303,7 +307,7 @@ export function AdjustmentsPanel({ adjustments, className }: { adjustments: Adju
   const { tr, lang } = useI18n();
   const { path } = useWorkspace();
   const counted = (count: number, text: string) => (count > 0 ? <span className="text-[13px] text-ink-2">{text}</span> : null);
-  const row = (amount: Baisa, note: React.ReactNode) => (
+  const row = (amount: Baisa, note: ReactNode) => (
     <span className="inline-flex flex-wrap items-baseline justify-end gap-x-2">
       {note}
       <Money value={amount} />

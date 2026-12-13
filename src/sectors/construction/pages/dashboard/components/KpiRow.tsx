@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Banknote, ClipboardList, HardHat, ReceiptText, ShoppingCart, Store, TriangleAlert, Wallet, Warehouse } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, Money, ProgressBar, StatTile } from '@/core/ui';
 import { invoiceKindLabels, type DivisionDashboard } from '@/sectors/construction/data';
@@ -61,7 +61,7 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
         value={projectCount}
         icon={HardHat}
         to={path('projects?status=active')}
-        hint={projectCount > 0 ? tr(m.kpiProjectsHint, { pct: pct(dashboard.averageProgressPct, 1) }) : tr(m.kpiProjectsNone)}
+        hint={projectCount > 0 ? tr(m.kpiProjectsHint, { pct: ltr(pct(dashboard.averageProgressPct, 1)) }) : tr(m.kpiProjectsNone)}
         footer={projectCount > 0 ? <ProgressBar value={dashboard.averageProgressPct} size="sm" label={tr(m.kpiProjectsWeighted)} /> : undefined}
       />,
     );
