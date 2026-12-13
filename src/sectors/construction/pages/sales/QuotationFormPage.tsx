@@ -6,6 +6,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Save, Send } from 'lucide-react';
+import { useHasRole } from '@/core/auth';
 import { addDays, todayISO } from '@/core/date';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -15,6 +16,7 @@ import { useVat } from '@/core/settings';
 import type { ISODate } from '@/core/types';
 import { Alert, Button, Combobox, DateInput, Field, LinkButton, PageHeader, Panel, Textarea, useToast } from '@/core/ui';
 import {
+  CAN,
   createQuotation,
   errorMessage,
   getConstruction,
@@ -24,8 +26,10 @@ import {
   updateQuotation,
   useConstruction,
   vocab,
+  type CreditApproval,
 } from '@/sectors/construction/data';
 import { CustomerCard } from './components/CreditPanel';
+import { DiscountApprovalDialog } from './components/DiscountApprovalDialog';
 import { LineEditor, TotalsBlock } from './components/LineEditor';
 import {
   emptyLine,
@@ -115,6 +119,8 @@ export default function QuotationFormPage() {
   const [{ editId, state: initial }] = useState(() => initialState(params));
   const [form, setForm] = useState<FormState>(() => (initial.lines.length > 0 ? initial : { ...initial, lines: [emptyLine()] }));
   const [error, setError] = useState<string | null>(null);
+  const [approving, setApproving] = useState<{ thenSend: boolean } | null>(null);
+  const isManager = useHasRole(CAN.manageSales);
   const today = todayISO();
 
   const editing = editId ? data.quotations.find((q) => q.id === editId) : undefined;
@@ -144,14 +150,18 @@ export default function QuotationFormPage() {
   const validityError = form.validUntil === '' ? tr(common.required) : form.validUntil < today ? tr(t.validityPast) : null;
   const valid = Boolean(customer) && !preview.customerError && !validityError && !preview.lineError && !hasMissingPrice(form.lines);
 
-  const save = (thenSend: boolean) => {
-    if (!valid || !form.customerId || form.validUntil === '') return;
+  /** Save (and send); returns the store's error code, or `null` when the quotation was saved. */
+  const save = (thenSend: boolean, approval?: CreditApproval): string | null => {
+    if (!valid || !form.customerId || form.validUntil === '') return null;
     const input = { customerId: form.customerId, validUntil: form.validUntil, lines: toLineInputs(form.lines), notes: form.notes };
-    const saved = editing ? updateQuotation(editing.id, input) : createQuotation(input);
+    const saved = editing ? updateQuotation(editing.id, input, approval) : createQuotation(input, approval);
     if (!saved.ok) {
-      setError(tr(errorMessage(saved.error)));
-      return;
+      // A discount beyond what a sales officer may give: the manager types a PIN, then the save is retried.
+      if (saved.error === 'discount_approval_required' && !approval) setApproving({ thenSend });
+      else if (!approval) setError(tr(errorMessage(saved.error)));
+      return saved.error;
     }
+    setApproving(null);
     if (thenSend) {
       const sent = sendQuotation(saved.value.id);
       if (sent.ok) toast.success(tr(m.quotationSent, { number: saved.value.number }));
@@ -160,6 +170,7 @@ export default function QuotationFormPage() {
       toast.success(tr(m.quotationSaved, { number: saved.value.number }));
     }
     navigate(path(`sales/quotations/${saved.value.id}`));
+    return null;
   };
 
   const backTo = editing ? path(`sales/quotations/${editing.id}`) : path('sales?tab=quotations');
@@ -235,6 +246,12 @@ export default function QuotationFormPage() {
           />
         </Panel>
 
+        {preview.discount.needsApproval && hasLines ? (
+          <Alert tone={isManager ? 'info' : 'warn'} data-testid="discount-needs-approval">
+            {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
+          </Alert>
+        ) : null}
+
         <Panel title={tr(t.totalsPanel)}>
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="md:w-96">
@@ -254,6 +271,13 @@ export default function QuotationFormPage() {
           </div>
         </Panel>
       </div>
+
+      <DiscountApprovalDialog
+        open={approving !== null}
+        onClose={() => setApproving(null)}
+        check={preview.discount}
+        onApprove={(approval) => save(approving?.thenSend ?? false, approval)}
+      />
     </>
   );
 }

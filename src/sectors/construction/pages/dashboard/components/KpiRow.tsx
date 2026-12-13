@@ -8,7 +8,7 @@ import { Banknote, ClipboardList, HardHat, ReceiptText, ShoppingCart, Store, Tri
 import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, Money, ProgressBar, StatTile } from '@/core/ui';
-import { invoiceKindLabels, type DivisionDashboard } from '@/sectors/construction/data';
+import { invoiceKindLabels, type DivisionDashboard, type SalesSoFar } from '@/sectors/construction/data';
 import type { ModulePermissions } from '../hooks';
 import { inlineMoney, type Audience, type LpoBacklog } from '../lib';
 import { m } from '../messages';
@@ -41,37 +41,44 @@ export interface KpiRowProps {
   lowNotOnOrder: number;
   permissions: ModulePermissions;
   audience: Audience;
+  /** Today's sales compared with the same hours of the previous 14 days (`salesSoFarToday`). */
+  salesSoFar: SalesSoFar;
 }
 
-export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permissions, audience }: KpiRowProps) {
+/**
+ * Every role sees the five figures the division is run on — active projects, stock value, today's sales, pending
+ * LPOs and purchase orders — in the order of its half of the business; a tile links only to a screen the role can
+ * open. Receivables and payables are the manager's and the owner's.
+ */
+export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permissions, audience, salesSoFar }: KpiRowProps) {
   const { tr, pct, money, num } = useI18n();
   const { path } = useWorkspace();
   const { opens, canSeeCost, canSeeFinance, canApprove, canIssue, canPurchase } = permissions;
-  const { stock, sales, purchaseOrders, requisitions } = dashboard;
+  const { stock, purchaseOrders, requisitions } = dashboard;
+  const sales = salesSoFar;
   const projectCount = dashboard.activeProjects.length;
   const storekeeper = canIssue && !canApprove;
 
   const tiles: ReactNode[] = [];
-
-  if (opens('projects')) {
-    tiles.push(
+  const projectsTile = (
       <StatTile
         key="projects"
         label={tr(m.kpiProjects)}
         value={projectCount}
         icon={HardHat}
-        to={path('projects?status=active')}
+        {...(opens('projects') ? { to: path('projects?status=active') } : {})}
         hint={projectCount > 0 ? tr(m.kpiProjectsHint, { pct: ltr(pct(dashboard.averageProgressPct, 1)) }) : tr(m.kpiProjectsNone)}
         footer={projectCount > 0 ? <ProgressBar value={dashboard.averageProgressPct} size="sm" label={tr(m.kpiProjectsWeighted)} /> : undefined}
-      />,
-    );
-  }
+      />
+  );
+  // The contracting half leads with its projects.
+  if (audience !== 'trading') tiles.push(projectsTile);
 
   tiles.push(
     <StatTile
       key="stock"
-      label={tr(canSeeCost ? m.kpiStockValue : m.kpiStockSkus)}
-      value={canSeeCost ? <Money value={stock.total} /> : stock.skuCount}
+      label={tr(m.kpiStockValue)}
+      value={<Money value={stock.total} />}
       icon={Warehouse}
       to={path('catalog')}
       hint={canSeeCost ? tr(m.kpiStockHint, { n: num(stock.skuCount) }) : tr(m.kpiStockOf, { n: num(catalogSize) })}
@@ -102,16 +109,17 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
     );
   }
 
-  if (opens('sales')) {
+  {
     tiles.push(
       <StatTile
         key="sales"
-        label={tr(m.kpiSalesToday)}
+        label={tr(m.kpiSalesSoFar)}
         value={<Money value={sales.total} />}
         icon={Store}
-        to={path(opens('invoice') ? 'sales?tab=invoices' : 'sales')}
-        delta={sales.average14 > 0 ? { pct: sales.deltaPct, label: tr(m.kpiSalesDelta) } : undefined}
-        hint={sales.average14 > 0 ? undefined : tr(m.kpiSalesNoHistory)}
+        {...(opens('sales') ? { to: path(opens('invoice') ? 'sales?tab=invoices' : 'sales') } : {})}
+        // Like for like: the same hours of the previous 14 days, so a morning is not measured against whole days.
+        delta={sales.averageSoFar14 > 0 ? { pct: sales.deltaSoFarPct, label: tr(m.kpiSalesDeltaSoFar) } : undefined}
+        hint={tr(m.kpiSalesAsOf, { time: ltr(sales.asOf) })}
         footer={
           <dl className="flex flex-col gap-1">
             {(
@@ -140,7 +148,7 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
         label={tr(m.kpiLpos)}
         value={lpos.toDeliver}
         icon={ReceiptText}
-        to={path('sales?tab=orders')}
+        {...(opens('sales') ? { to: path('sales?tab=orders') } : {})}
         hint={lpos.toDeliver > 0 ? tr(m.kpiLposValue, { amount: inlineMoney(money(lpos.toDeliverValue)) }) : tr(m.kpiLposNone)}
         footer={
           lpos.toInvoice > 0 ? (
@@ -158,8 +166,9 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
     );
   }
 
-  if (opens('purchaseOrders')) {
+  {
     const pending = purchaseOrders.awaitingApproval + purchaseOrders.awaitingReceipt;
+    const linked = opens('purchaseOrders');
     tiles.push(
       <StatTile
         key="pos"
@@ -167,7 +176,7 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
         value={pending}
         icon={ShoppingCart}
         tone={canApprove && purchaseOrders.awaitingApproval > 0 ? 'warn' : undefined}
-        to={path('purchase-orders')}
+        {...(linked ? { to: path('purchase-orders') } : {})}
         hint={
           pending > 0 ? (
             <>
@@ -178,14 +187,21 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
           )
         }
         footer={
-          <span className="flex flex-col items-start gap-1">
-            <Link to={path('purchase-orders?status=pending_approval')} className={cn(TEXT_LINK, 'font-normal')} data-testid="kpi-po-approval">
-              {tr(m.kpiPoApproval, { n: num(purchaseOrders.awaitingApproval) })}
-            </Link>
-            <Link to={path('purchase-orders?status=to_receive')} className={cn(TEXT_LINK, 'font-normal')} data-testid="kpi-po-receipt">
-              {tr(m.kpiPoReceipt, { n: num(purchaseOrders.awaitingReceipt) })}
-            </Link>
-          </span>
+          linked ? (
+            <span className="flex flex-col items-start gap-1">
+              <Link to={path('purchase-orders?status=pending_approval')} className={cn(TEXT_LINK, 'font-normal')} data-testid="kpi-po-approval">
+                {tr(m.kpiPoApproval, { n: num(purchaseOrders.awaitingApproval) })}
+              </Link>
+              <Link to={path('purchase-orders?status=to_receive')} className={cn(TEXT_LINK, 'font-normal')} data-testid="kpi-po-receipt">
+                {tr(m.kpiPoReceipt, { n: num(purchaseOrders.awaitingReceipt) })}
+              </Link>
+            </span>
+          ) : (
+            <span className="flex flex-col items-start gap-1">
+              <span>{tr(m.kpiPoApproval, { n: num(purchaseOrders.awaitingApproval) })}</span>
+              <span>{tr(m.kpiPoReceipt, { n: num(purchaseOrders.awaitingReceipt) })}</span>
+            </span>
+          )
         }
       />,
     );
@@ -213,6 +229,9 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
       />,
     );
   }
+
+  // The trading half sees the projects after its own figures.
+  if (audience === 'trading') tiles.push(projectsTile);
 
   if (canSeeFinance) {
     tiles.push(

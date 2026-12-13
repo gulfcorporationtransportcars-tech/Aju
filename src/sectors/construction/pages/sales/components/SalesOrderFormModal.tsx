@@ -1,9 +1,11 @@
 /**
  * New sales order taken directly against a customer's LPO (no quotation). Lines are priced by `previewSale`;
- * a credit-limit refusal opens the credit dialog (manager approval or PIN).
+ * a credit-limit refusal opens the credit dialog (manager approval or PIN), a discount beyond what a sales
+ * officer may give opens the discount approval (manager PIN).
  */
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ClipboardCheck } from 'lucide-react';
+import { useHasRole } from '@/core/auth';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -11,6 +13,7 @@ import { useVat } from '@/core/settings';
 import type { ISODate } from '@/core/types';
 import { Alert, Button, Combobox, DateInput, Field, Input, Modal, Textarea, useToast } from '@/core/ui';
 import {
+  CAN,
   createSalesOrder,
   errorMessage,
   previewSale,
@@ -22,6 +25,7 @@ import {
 import { emptyLine, hasMissingPrice, indexById, previewByKey, repriceLines, toLineInputs, type LineDraft } from '../lib';
 import { m } from '../messages';
 import { CreditOverrideDialog } from './CreditOverrideDialog';
+import { DiscountApprovalDialog } from './DiscountApprovalDialog';
 import { CustomerCard } from './CreditPanel';
 import { LineEditor, TotalsBlock } from './LineEditor';
 
@@ -49,6 +53,8 @@ export function SalesOrderFormModal({ open, onClose, customerId: initialCustomer
   const [lines, setLines] = useState<LineDraft[]>(() => [emptyLine()]);
   const [error, setError] = useState<string | null>(null);
   const [creditOpen, setCreditOpen] = useState(false);
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const isManager = useHasRole(CAN.manageSales);
 
   useEffect(() => {
     if (!open) return;
@@ -60,6 +66,7 @@ export function SalesOrderFormModal({ open, onClose, customerId: initialCustomer
     setLines([emptyLine()]);
     setError(null);
     setCreditOpen(false);
+    setDiscountOpen(false);
   }, [open, initialCustomerId]);
 
   const skuById = useMemo(() => indexById(data.skus), [data.skus]);
@@ -105,6 +112,7 @@ export function SalesOrderFormModal({ open, onClose, customerId: initialCustomer
     if (!result.ok) return result.error;
     toast.success(tr(result.value.creditOverride ? m.orderCreatedOverLimit : m.orderCreated, { number: result.value.number }));
     setCreditOpen(false);
+    setDiscountOpen(false);
     onClose();
     onCreated?.(result.value);
     return null;
@@ -116,6 +124,9 @@ export function SalesOrderFormModal({ open, onClose, customerId: initialCustomer
     if (code === 'credit_limit_exceeded') {
       setError(null);
       setCreditOpen(true);
+    } else if (code === 'discount_approval_required') {
+      setError(null);
+      setDiscountOpen(true);
     } else if (code) {
       setError(tr(errorMessage(code)));
     }
@@ -178,6 +189,12 @@ export function SalesOrderFormModal({ open, onClose, customerId: initialCustomer
             <LineEditor lines={lines} onChange={setLines} skus={data.skus} tier={preview.tier} preview={rows} />
           </section>
 
+          {preview.discount.needsApproval && !preview.lineError ? (
+            <Alert tone={isManager ? 'info' : 'warn'} data-testid="discount-needs-approval">
+              {tr(isManager ? m.discountManagerNote : m.discountNeedsManager)}
+            </Alert>
+          ) : null}
+
           <div className="grid gap-4 md:grid-cols-2">
             <Field label={tr(common.notes)}>
               <Textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} maxLength={500} />
@@ -201,6 +218,21 @@ export function SalesOrderFormModal({ open, onClose, customerId: initialCustomer
           onApprove={attempt}
         />
       ) : null}
+      <DiscountApprovalDialog
+        open={discountOpen}
+        onClose={() => setDiscountOpen(false)}
+        check={preview.discount}
+        onApprove={(approval) => {
+          const code = attempt(approval);
+          // The discount is approved; the order also needs the credit-limit approval, asked for next.
+          if (code === 'credit_limit_exceeded') {
+            setDiscountOpen(false);
+            setCreditOpen(true);
+            return null;
+          }
+          return code;
+        }}
+      />
     </>
   );
 }

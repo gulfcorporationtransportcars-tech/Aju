@@ -2077,6 +2077,244 @@ describe('device store', () => {
     });
   });
 
+  describe('when the page is hidden or goes away', () => {
+    /** The page events of one window, fired by the test (`pagehide` would reach every window of the test). */
+    function hideable() {
+      let hide: () => void = () => {
+        throw new Error('the device store did not ask to hear when the page is hidden');
+      };
+      return {
+        onHide: (flush: () => void) => {
+          hide = flush;
+          return () => {};
+        },
+        hide: () => hide(),
+      };
+    }
+    /** Both windows hold the same saved café store, ledger and audit trail. */
+    function seed(...names: string[]) {
+      for (const name of names) {
+        backend.data.set(K(name), `${name}-0`);
+        backend.revisions.set(K(name), '1:w0:1');
+      }
+    }
+
+    it('writes what it has not saved blind — put at once, without reading the stored revisions — when it holds the latest revision of every key', async () => {
+      const page = hideable();
+      const device = windowOf({ onHide: page.onHide });
+      await device.open();
+      device.storage.setItem(K('restaurant'), 'paid');
+      device.storage.setItem(K('ledger'), 'postings');
+      page.hide();
+      expect(backend.transactions).toEqual([{ put: { [K('restaurant')]: 'paid', [K('ledger')]: 'postings' }, deleted: [] }]);
+      expect(backend.modes).toEqual(['blind']);
+      await drain();
+      expect(backend.data.get(K('ledger'))).toBe('postings');
+      expect(backend.revisions.get(K('ledger'))).toBe(device.inspector.revision('ledger'));
+      // Nothing is left to save, and the timer that was set for it writes nothing.
+      await tick();
+      expect(backend.transactions).toHaveLength(1);
+    });
+
+    it('withdraws a guarded save still waiting for the database, and writes its keys again blind', async () => {
+      const page = hideable();
+      const device = windowOf({ onHide: page.onHide });
+      await device.open();
+      const hold = gate();
+      backend.control.holdWrites = hold.promise;
+      device.storage.setItem(K('ledger'), 'postings');
+      await tick(); // the write-behind save is on its way, and waits (in a browser: for its read of the stored revision)
+      expect(backend.modes).toEqual(['guarded']);
+
+      page.hide();
+      expect(backend.modes).toEqual(['guarded', 'blind']);
+      expect(backend.transactions[1]).toEqual({ put: { [K('ledger')]: 'postings' }, deleted: [] });
+      await drain();
+      expect(backend.data.get(K('ledger'))).toBe('postings');
+      hold.release();
+      await drain();
+      // The withdrawn save failed on purpose: no storage problem, nothing to retry, no new connection.
+      expect(health.seen).toEqual([]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(backend.transactions).toHaveLength(2);
+      await device.flush();
+    });
+
+    it('does nothing when everything is saved', async () => {
+      const page = hideable();
+      const device = windowOf({ onHide: page.onHide });
+      await device.open();
+      device.storage.setItem(K('ledger'), 'postings');
+      await tick();
+      page.hide();
+      expect(backend.transactions).toHaveLength(1);
+    });
+
+    it('takes, before it writes, what another window wrote; an action of its own that this overrides is taken back whole and said so in the same task', async () => {
+      seed('restaurant', 'ledger', 'audit');
+      const page = hideable();
+      const till = windowOf({ onHide: page.onHide });
+      const kitchen = windowOf();
+      await Promise.all([till.open(), kitchen.open()]);
+      const conflicts: string[][] = [];
+      till.onConflict((keys) => conflicts.push(keys));
+      // The till takes a payment; in the same instant the kitchen bumps the ticket, not having seen the payment.
+      till.storage.setItem(K('restaurant'), 'restaurant-0+paid');
+      till.storage.setItem(K('ledger'), 'ledger-0+postings');
+      till.storage.setItem(K('audit'), 'audit-0+payment');
+      localStorage.removeItem(REV('restaurant'));
+      localStorage.removeItem(LIVE('restaurant'));
+      kitchen.storage.setItem(K('restaurant'), 'restaurant-0+bumped');
+      await endOfTick();
+
+      page.hide();
+      expect(conflicts).toEqual([[K('restaurant'), K('ledger'), K('audit')]]);
+      expect(till.storage.getItem(K('restaurant'))).toBe('restaurant-0+bumped');
+      expect(till.storage.getItem(K('ledger'))).toBe('ledger-0');
+      // What it holds now is the latest of every key: the kitchen's bump and its own withdrawals, blind.
+      expect(backend.modes).toEqual(['blind']);
+      expect(backend.transactions[0]).toEqual({
+        put: { [K('restaurant')]: 'restaurant-0+bumped', [K('ledger')]: 'ledger-0', [K('audit')]: 'audit-0' },
+        deleted: [],
+      });
+      await tick();
+      await tick();
+      for (const name of ['ledger', 'audit']) expect(backend.data.get(K(name))).toBe(`${name}-0`);
+      expect(backend.data.get(K('restaurant'))).toBe('restaurant-0+bumped');
+      expect(conflicts).toHaveLength(1);
+    });
+
+    it('takes back whole, at once, an action with a write that was out of date when it was made — even when it cannot see the later value', async () => {
+      seed('ledger', 'audit');
+      const page = hideable();
+      const till = windowOf({ onHide: page.onHide });
+      const office = windowOf();
+      await Promise.all([till.open(), office.open()]);
+      const conflicts: string[][] = [];
+      till.onConflict((keys) => conflicts.push(keys));
+      // The office posts; localStorage refuses its hand-over copy: the till sees that the office is ahead, not what it wrote.
+      office.storage.setItem(K('ledger'), 'ledger-0+office');
+      localStorage.removeItem(LIVE('ledger'));
+      await endOfTick();
+      // The till posts on what it still holds (no user action made it look): its posting is out of date as it is made.
+      till.storage.setItem(K('ledger'), 'ledger-0+till');
+      till.storage.setItem(K('audit'), 'audit-0+till');
+
+      page.hide();
+      expect(conflicts).toEqual([[K('ledger'), K('audit')]]);
+      expect(till.storage.getItem(K('ledger'))).toBe('ledger-0');
+      expect(till.storage.getItem(K('audit'))).toBe('audit-0');
+      // The audit trail goes back blind. The ledger does not go blind over the office's later revision: guarded.
+      expect(backend.modes).toEqual(['blind', 'guarded']);
+      expect(backend.transactions[0]).toEqual({ put: { [K('audit')]: 'audit-0' }, deleted: [] });
+      await tick();
+      await tick();
+      await tick();
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0+office');
+      expect(backend.data.get(K('audit'))).toBe('audit-0');
+      expect(till.storage.getItem(K('ledger'))).toBe('ledger-0+office');
+      expect(conflicts).toHaveLength(1);
+      expect(health.problem()).toBeNull();
+    });
+
+    it('keeps the guarded save when another window built on its write and could not leave a copy: that window carries it', async () => {
+      seed('ledger', 'audit');
+      const page = hideable();
+      const a = windowOf({ onHide: page.onHide });
+      const b = windowOf();
+      await Promise.all([a.open(), b.open()]);
+      const conflicts: string[][] = [];
+      a.onConflict((keys) => conflicts.push(keys));
+      a.storage.setItem(K('ledger'), 'ledger-0+a');
+      a.storage.setItem(K('audit'), 'audit-0+a');
+      await endOfTick();
+      expect(b.refresh()).toBe(true);
+      b.storage.setItem(K('ledger'), 'ledger-0+a+b');
+      localStorage.removeItem(LIVE('ledger'));
+
+      page.hide();
+      // Not blind, and not in part: the whole action keeps the guarded save.
+      expect(backend.modes).toEqual(['guarded']);
+      expect(backend.transactions[0]).toEqual({ put: { [K('ledger')]: 'ledger-0+a', [K('audit')]: 'audit-0+a' }, deleted: [] });
+      await tick();
+      await tick();
+      await tick();
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0+a+b');
+      expect(backend.data.get(K('audit'))).toBe('audit-0+a');
+      expect(a.storage.getItem(K('ledger'))).toBe('ledger-0+a+b');
+      expect(conflicts).toEqual([]);
+    });
+
+    it('tells the other windows at once, value included: a window takes a write whose hand-over copy was refused, and saves it too', async () => {
+      const page = hideable();
+      // The page goes away before its own save commits: its writes never settle.
+      const leaving = windowOf({ onHide: page.onHide, openBackend: async () => ({ ...backend.api, writeMany: () => new Promise<never>(() => {}) }) });
+      const staying = windowOf();
+      await Promise.all([leaving.open(), staying.open()]);
+      expect(staying.storage.getItem(K('ledger'))).toBeNull();
+      const heard: string[] = [];
+      staying.subscribe((key) => heard.push(key));
+      const original = Storage.prototype.setItem;
+      const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+        if (key.startsWith('darwas:v1:live:')) throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        original.call(this, key, value);
+      });
+      leaving.storage.setItem(K('ledger'), 'posting');
+      spy.mockRestore();
+      await endOfTick();
+      expect(staying.refresh()).toBe(false); // no copy to take
+
+      page.hide();
+      expect(hub.sent.at(-1)).toMatchObject({ type: 'saving', keys: [K('ledger')], values: { [K('ledger')]: 'posting' } });
+      await drain();
+      expect(staying.storage.getItem(K('ledger'))).toBe('posting');
+      expect(heard).toEqual([K('ledger')]);
+      expect(staying.inspector.revision('ledger')).toBe(leaving.inspector.revision('ledger'));
+      await tick();
+      expect(backend.data.get(K('ledger'))).toBe('posting');
+    });
+
+    it('a window that holds a later revision than one written blind saves its own again', async () => {
+      seed('ledger');
+      // Two processes: neither sees the other's stamp in time, and neither hears the other's broadcast in time.
+      const hubA = fakeHub();
+      const hubB = fakeHub();
+      const page = hideable();
+      const held: Array<() => void> = [];
+      const a = windowOf({
+        onHide: page.onHide,
+        openChannel: () => hubA.connect(),
+        // A does not save before its page is hidden.
+        defer: (task) => {
+          held.push(task);
+          return () => void held.splice(held.indexOf(task), 1);
+        },
+      });
+      const b = windowOf({ openChannel: () => hubB.connect() });
+      await Promise.all([a.open(), b.open()]);
+      a.storage.setItem(K('ledger'), 'ledger-0+a');
+      const stampOfA = localStorage.getItem(REV('ledger'))!;
+      localStorage.removeItem(REV('ledger'));
+      b.storage.setItem(K('ledger'), 'ledger-0+b'); // the same count; w2 orders after w1: B's is the later revision
+      await b.flush();
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0+b');
+      localStorage.setItem(REV('ledger'), stampOfA); // what A's process still sees
+
+      page.hide();
+      expect(backend.modes.at(-1)).toBe('blind');
+      await drain();
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0+a'); // for a moment, the older revision
+      // A's announcement reaches B.
+      const saving = hubA.sent.find((message) => message.type === 'saving')!;
+      hubB.connect().post(saving);
+      await drain();
+      await tick();
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0+b');
+      expect(backend.revisions.get(K('ledger'))).toBe(b.inspector.revision('ledger'));
+      expect(b.storage.getItem(K('ledger'))).toBe('ledger-0+b');
+    });
+  });
+
   describe('a reset that could not finish', () => {
     it('is finished by the next window to open', async () => {
       const device = windowOf();

@@ -35,8 +35,10 @@ import {
   stockStatus,
   stockValuation,
   todaySales,
+  salesSoFarToday,
   voidInvoice,
   weightedProgress,
+  type SalesInvoice,
   type SalesOrder,
 } from '../index';
 import { PROJECT_TERMS, as, fixture, ledger, ok, project, resetAll, sku, type Fixture } from './helpers';
@@ -101,6 +103,23 @@ describe('sales selectors', () => {
     expect(todaySales(getConstruction(), addDays(todayISO(), 1))).toMatchObject({ total: 0, average14: Math.round(omr(329.8) / 14), deltaPct: -100 });
     // The ledger agrees with the screen.
     expect(divisionPnl(ledger())).toMatchObject({ revenue: omr(329.8), from: `${monthKey(todayISO())}-01`, to: todayISO() });
+  });
+
+  it('compares today so far with the same hours of the previous 14 days, not with whole days', () => {
+    const at = (day: number, hhmm: string) => new Date(Date.parse(`${addDays(todayISO(), day)}T${hhmm}:00+04:00`)).toISOString();
+    const sale = (day: number, hhmm: string, net: number) => ({
+      id: `inv_${day}_${hhmm}`, number: `SINV-T-${day}-${hhmm}`, kind: 'counter', status: 'paid', date: addDays(todayISO(), day), issuedAt: at(day, hhmm),
+      totals: { subtotal: net, discount: 0, taxable: net, exempt: 0, vat: 0, total: net, ratePct: 0 },
+    }) as unknown as SalesInvoice;
+    // Each of the last 14 days: 100.000 by 09:00 and 900.000 in the afternoon; today 90.000 by 08:30.
+    const invoices: SalesInvoice[] = [sale(0, '08:30', omr(90))];
+    for (let day = -14; day <= -1; day++) invoices.push(sale(day, '08:45', omr(100)), sale(day, '15:00', omr(900)));
+    const morning = salesSoFarToday({ invoices }, at(0, '09:00'));
+    expect(morning).toMatchObject({ asOf: '09:00', total: omr(90), average14: omr(1000), averageSoFar14: omr(100), deltaSoFarPct: -10 });
+    // Against whole days the same morning would read -91 %.
+    expect(morning.deltaPct).toBe(-91);
+    expect(salesSoFarToday({ invoices }, at(0, '16:00'))).toMatchObject({ averageSoFar14: omr(1000), deltaSoFarPct: -91 });
+    expect(salesSoFarToday({ invoices: [] }, at(0, '10:00'))).toMatchObject({ averageSoFar14: 0, deltaSoFarPct: 0 });
   });
 
   it('reports order fulfilment and pending LPOs', () => {

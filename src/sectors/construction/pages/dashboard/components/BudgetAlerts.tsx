@@ -17,7 +17,16 @@ import { TEXT_LINK } from './bits';
 
 const COLLAPSED = 5;
 
-export function BudgetAlerts({ alerts, className }: { alerts: readonly BudgetAlert[]; className?: string }) {
+export function BudgetAlerts({
+  alerts,
+  linked = true,
+  className,
+}: {
+  alerts: readonly BudgetAlert[];
+  /** The viewer can open the project files (otherwise the alerts are read-only). */
+  linked?: boolean;
+  className?: string;
+}) {
   const { tr, num } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? alerts : alerts.slice(0, COLLAPSED);
@@ -36,7 +45,7 @@ export function BudgetAlerts({ alerts, className }: { alerts: readonly BudgetAle
         <>
           <ul className="divide-y divide-line" data-testid="budget-alerts">
             {visible.map((alert) => (
-              <AlertRow key={alertKey(alert)} alert={alert} />
+              <AlertRow key={alertKey(alert)} alert={alert} linked={linked} />
             ))}
           </ul>
           {alerts.length > COLLAPSED ? (
@@ -52,12 +61,19 @@ export function BudgetAlerts({ alerts, className }: { alerts: readonly BudgetAle
   );
 }
 
-function AlertRow({ alert }: { alert: BudgetAlert }) {
+function AlertRow({ alert, linked }: { alert: BudgetAlert; linked: boolean }) {
   const { tr, L, pct, num } = useI18n();
   const { path } = useWorkspace();
   const { project, item } = alert;
   const over = alert.variance < 0;
   const file = `projects/${project.id}`;
+  const what = item ? (
+    <>
+      <span className="num">{item.code}</span> {L(item, 'description')}
+    </>
+  ) : (
+    tr(m.wholeProject)
+  );
 
   return (
     <li className="grid gap-x-6 gap-y-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]" data-testid="budget-alert">
@@ -71,19 +87,17 @@ function AlertRow({ alert }: { alert: BudgetAlert }) {
           </span>
         </div>
         <p className="text-sm text-ink">
-          <Link
-            to={path(`${file}?tab=boq`)}
-            className={TEXT_LINK}
-            aria-label={item ? tr(m.openBoq, { code: item.code }) : tr(m.openBoqProject, { project: L(project) })}
-          >
-            {item ? (
-              <>
-                <span className="num">{item.code}</span> {L(item, 'description')}
-              </>
-            ) : (
-              tr(m.wholeProject)
-            )}
-          </Link>
+          {linked ? (
+            <Link
+              to={path(`${file}?tab=boq`)}
+              className={TEXT_LINK}
+              aria-label={item ? tr(m.openBoq, { code: item.code }) : tr(m.openBoqProject, { project: L(project) })}
+            >
+              {what}
+            </Link>
+          ) : (
+            what
+          )}
         </p>
         <p className="text-[13px] text-ink-2">{tr(m.usedVsProgress, { used: ltr(pct(alert.usedPct, 1)), progress: ltr(pct(alert.progressPct, 1)) })}</p>
         {alert.kind === 'ahead_of_progress' ? (
@@ -112,9 +126,11 @@ function AlertRow({ alert }: { alert: BudgetAlert }) {
             </dd>
           </div>
         </dl>
-        <LinkButton to={path(`${file}?tab=budget&alerts=1`)} size="sm" variant="ghost" iconEnd={ArrowRight} flipIcon className="-me-2 w-fit">
-          {tr(m.budgetVsActual)}
-        </LinkButton>
+        {linked ? (
+          <LinkButton to={path(`${file}?tab=budget&alerts=1`)} size="sm" variant="ghost" iconEnd={ArrowRight} flipIcon className="-me-2 w-fit">
+            {tr(m.budgetVsActual)}
+          </LinkButton>
+        ) : null}
       </div>
     </li>
   );

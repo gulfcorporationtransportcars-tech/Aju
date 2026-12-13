@@ -464,6 +464,43 @@ export function todaySales(data: Pick<ConstructionData, 'invoices'>, today: ISOD
   return { ...current, average14, deltaPct: average14 ? pct(current.total - average14, average14) : 0 };
 }
 
+export interface SalesSoFar extends TodaySales {
+  /** Oman time of day the comparison is made at, `HH:MM`. */
+  asOf: string;
+  /** Average net sales of the previous 14 days up to the same time of day. */
+  averageSoFar14: Baisa;
+  /** Today so far against that like-for-like average, in %. 0 without history. */
+  deltaSoFarPct: number;
+}
+
+/** Minutes past midnight, Oman time (UTC+4 all year), of an instant. */
+const omanMinuteOfDay = (instant: string): number => Math.floor(((Date.parse(instant) + 4 * 3_600_000) % 86_400_000) / 60_000);
+
+/**
+ * Today's sales so far compared like for like: with the average of the previous 14 days UP TO THE SAME TIME OF
+ * DAY (by the time each invoice was issued), so a morning is not measured against whole days.
+ */
+export function salesSoFarToday(data: Pick<ConstructionData, 'invoices'>, now: string = new Date().toISOString()): SalesSoFar {
+  const today = new Date(Date.parse(now) + 4 * 3_600_000).toISOString().slice(0, 10) as ISODate;
+  const base = todaySales(data, today);
+  const cutoff = omanMinuteOfDay(now);
+  const from = addDays(today, -14);
+  let earlier = 0;
+  for (const invoice of data.invoices) {
+    if (invoice.status === 'void' || invoice.date < from || invoice.date >= today) continue;
+    if (omanMinuteOfDay(invoice.issuedAt) <= cutoff) earlier += invoiceNet(invoice);
+  }
+  const averageSoFar14 = roundBaisa(earlier / 14);
+  const hh = String(Math.floor(cutoff / 60)).padStart(2, '0');
+  const mm = String(cutoff % 60).padStart(2, '0');
+  return {
+    ...base,
+    asOf: `${hh}:${mm}`,
+    averageSoFar14,
+    deltaSoFarPct: averageSoFar14 ? pct(base.total - averageSoFar14, averageSoFar14) : 0,
+  };
+}
+
 export interface OrderLineFulfilment {
   line: SalesOrderLine;
   /** Still to deliver / to invoice, in the line's unit. */

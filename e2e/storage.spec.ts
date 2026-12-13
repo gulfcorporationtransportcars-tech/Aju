@@ -363,23 +363,39 @@ test.describe('device storage', () => {
   });
 
   /*
-   * A page that goes away right after a write may not live long enough for its own save to reach the database (the
-   * save reads the stored revision before it writes, which takes another task). The write is then still in the
-   * hand-over copy it left in localStorage, and the next window that opens the app takes it over and saves it.
-   * Either way it is there on reopening — which is what is asserted, then that it is on disk.
+   * A page that goes away right after a write saves it as it goes: on `pagehide` the device store puts what it has
+   * not saved and commits it in that same task (a save that first reads the stored revision would need another task,
+   * which a closing page does not get). So the write is on disk the moment the page is gone — read from a page where
+   * the app does not run (the favicon), before any window of the app opens again: nothing can be taken over from a
+   * hand-over copy and saved on the way. Then it is there on reopening, too.
    */
-  test('durability: a write followed at once by closing the page is there on reopening', async ({ page, context }) => {
+  test('durability: a write followed at once by closing the page is on disk before the app opens again', async ({ page, context }) => {
     await ownerSignsIn(page);
     await inspect(page); // the first-run seeding is saved
+
+    /**
+     * The keys holding `needle` on disk include `keys` — read where the app does not run, before any window of it
+     * opens again. Polled only while the browser finishes a commit it has been handed: nothing else can write.
+     */
+    const expectOnDisk = (needle: string, keys: string[], read: () => Promise<OnDisk>) =>
+      expect
+        .poll(async () => (await read()).containing[needle]!.filter((key) => keys.includes(key)).sort(), {
+          intervals: [100],
+          timeout: 5_000,
+          message: `${needle} on disk before any window of the app opened again`,
+        })
+        .toEqual([...keys].sort());
+    const sale = [KEY('audit'), KEY('ledger')];
 
     // 1. Written, then the window is closed straight away: nothing awaited in between.
     const closed = 'E2E-CLOSED-00001';
     await counterSale(page, closed);
     await page.close();
+    await expectOnDisk(closed, sale, () => onDiskWithoutTheApp(context, [closed]));
     const second = await openWindow(await context.newPage(), '/group');
     expect(await holding(second, [closed])).toMatchObject({ ledger: [1], audit: [1], chainValid: true });
 
-    // 2. Written in the same task that leaves the page.
+    // 2. Written in the same task that leaves the page; the page it lands on (the favicon) does not run the app.
     const left = 'E2E-LEFT-00001';
     await second
       .evaluate(async (ref) => {
@@ -391,6 +407,7 @@ test.describe('device storage', () => {
       }, left)
       .catch(() => {}); // the navigation may tear the evaluation down before it answers
     await second.waitForURL('**/favicon.svg');
+    await expectOnDisk(left, sale, async () => (await onDisk(second, [left]))!);
     await openWindow(second, '/group');
     expect(await holding(second, [closed, left])).toMatchObject({ ledger: [1, 1], audit: [1, 1], chainValid: true });
 
@@ -399,16 +416,17 @@ test.describe('device storage', () => {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await toggle.click();
     await second.close();
+    const collapsed = '"collapsed":true';
+    await expectOnDisk(collapsed, [KEY('ui-rail')], () => onDiskWithoutTheApp(context, [collapsed]));
     const third = await openWindow(await context.newPage(), '/group');
     await expect(third.getByTestId('rail-toggle')).toHaveAttribute('aria-expanded', 'false');
     expect(await holding(third, [closed, left])).toMatchObject({ ledger: [1, 1], audit: [1, 1], chainValid: true });
 
-    // Once the app has been opened again, all of it is in the database.
+    // And it stays: after the app has run again, all of it is still in the database.
     await inspect(third);
-    const collapsed = '"collapsed":true';
     const disk = await onDiskWithoutTheApp(context, [closed, left, collapsed]);
-    expect(disk.containing[closed]!.sort()).toEqual([KEY('audit'), KEY('ledger')]);
-    expect(disk.containing[left]!.sort()).toEqual([KEY('audit'), KEY('ledger')]);
+    expect(disk.containing[closed]!.sort()).toEqual(sale);
+    expect(disk.containing[left]!.sort()).toEqual(sale);
     expect(disk.containing[collapsed]).toContain(KEY('ui-rail'));
   });
 
