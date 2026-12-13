@@ -6,7 +6,7 @@
  */
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LockOpen, Milestone } from 'lucide-react';
+import { Clock, LockOpen, Milestone } from 'lucide-react';
 import { daysBetween, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -31,7 +31,6 @@ import {
 } from '@/core/ui';
 import {
   errorMessage,
-  projectStatusLabels,
   releaseRetention,
   retentionReleaseLabels,
   vocab,
@@ -42,7 +41,7 @@ import {
 import { useDayCount, useUserName } from '../hooks';
 import { csvAmount, formatPct, monthsText } from '../lib';
 import { m } from '../messages';
-import { ReleaseStageBadge } from './bits';
+import { ProjectStatusBadge, ReleaseStageBadge } from './bits';
 
 type CertificateRow = RetentionLedger['rows'][number];
 
@@ -157,7 +156,7 @@ function ScheduleRow({ row, canRelease, onRelease }: { row: RetentionScheduleRow
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
           <span>{when}</span>
           {countdown ? (
-            <Badge size="sm" tone={row.status === 'due' ? 'warn' : 'neutral'} icon={false}>
+            <Badge size="sm" tone={row.status === 'due' ? 'warn' : 'neutral'} icon={Clock}>
               {countdown}
             </Badge>
           ) : null}
@@ -261,9 +260,7 @@ export function RetentionLedgerPanel({ ledger, canRelease }: { ledger: Retention
       subtitle={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="num">{project.code}</span>
-          <Badge size="sm" icon={false}>
-            {tr(projectStatusLabels[project.status])}
-          </Badge>
+          <ProjectStatusBadge status={project.status} size="sm" />
           {ledger.capReached ? (
             <Badge tone="info" size="sm">
               {tr(m.capReached)}
@@ -341,7 +338,7 @@ export function RetentionLedgerPanel({ ledger, canRelease }: { ledger: Retention
           <h3 className="text-[13px] font-semibold text-ink">{tr(m.schedule)}</h3>
           <p className="mt-0.5 text-[13px] text-ink-2">{tr(m.scheduleSubtitle)}</p>
         </header>
-        <ul className="grid lg:grid-cols-2 lg:divide-x lg:divide-line rtl:lg:divide-x-reverse max-lg:divide-y max-lg:divide-line">
+        <ul className="grid divide-line max-lg:divide-y lg:grid-cols-2 lg:divide-x">
           {ledger.schedule.map((row) => (
             <ScheduleRow key={row.kind} row={row} canRelease={canRelease} onRelease={() => setReleasing(row)} />
           ))}

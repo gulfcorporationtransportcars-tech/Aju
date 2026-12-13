@@ -192,30 +192,22 @@ export default function OrdersPage() {
 
   const columns: Column<OrderRow>[] = [
     {
+      key: 'ticket',
+      header: tr(m.colTicket),
+      cell: (row) => <span className="num font-medium">{`#${row.order.ticketNo}`}</span>,
+      sortValue: (row) => row.order.ticketNo,
+      hideBelow: 'sm',
+    },
+    {
       key: 'order',
       header: tr(m.colOrder),
       cell: (row) => (
         <div className="flex flex-col">
           <span className="num font-medium">{row.order.number}</span>
-          <span className="text-[13px] text-ink-2">
-            {row.kind === 'refund' ? (
-              <>
-                {tr(m.refundOf)} <span className="num">{row.order.receiptNo}</span>
-              </>
-            ) : (
-              tr(m.ticket, { n: row.order.ticketNo })
-            )}
-          </span>
+          {row.order.receiptNo ? <span className="num text-[13px] text-ink-2">{row.order.receiptNo}</span> : <span className="text-[13px] text-ink-3">{tr(m.noReceiptYet)}</span>}
         </div>
       ),
       sortValue: (row) => row.order.number,
-    },
-    {
-      key: 'receipt',
-      header: tr(m.colReceipt),
-      cell: (row) => (row.order.receiptNo ? <span className="num">{row.order.receiptNo}</span> : <span className="text-ink-3">—</span>),
-      sortValue: (row) => row.order.receiptNo,
-      hideBelow: 'md',
     },
     {
       key: 'time',
@@ -244,13 +236,15 @@ export default function OrdersPage() {
         );
       },
       sortValue: (row) => row.order.mode,
+      hideBelow: 'md',
     },
     {
       key: 'cashier',
       header: tr(m.colCashier),
       cell: (row) => staffName(row.order.cashierId ?? row.order.waiterId, lang),
       sortValue: (row) => staffName(row.order.cashierId ?? row.order.waiterId, lang),
-      hideBelow: 'lg',
+      hideBelow: 'xl',
+      className: 'min-w-36',
     },
     {
       key: 'tenders',
@@ -273,13 +267,13 @@ export default function OrdersPage() {
         );
       },
       sortValue: (row) => tenderMethods(row.order).join('+'),
-      hideBelow: 'md',
+      hideBelow: 'xl',
     },
     {
       key: 'status',
       header: tr(m.colStatus),
       cell: (row) => (
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-col items-start gap-1">
           <RowStatusBadge status={row.status} />
           {row.order.discount ? (
             <Badge tone="accent" icon={Percent}>

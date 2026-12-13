@@ -83,7 +83,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
   return (
     <div className="flex flex-col gap-4" data-testid="live-shift">
       <Panel>
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-center gap-3">
             <Avatar name={cashier} size="lg" />
             <div className="min-w-0">
@@ -96,20 +96,20 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
               <p className="truncate text-sm text-ink-2">{cashier}</p>
             </div>
           </div>
-          <KeyValue
-            className="min-w-0 flex-1 basis-80"
-            columns={3}
-            dense
-            items={[
-              { label: tr(m.openedAt), value: <span className="tabular">{dateTime(shift.openedAt)}</span> },
-              { label: tr(m.duration), value: duration(minutesBetween(shift.openedAt, now)) },
-              { label: tr(rc.openingFloat), value: <Money value={shift.openingFloat} tone="none" /> },
-            ]}
-          />
           <Button size="touch" variant="primary" icon={Lock} onClick={onClose} data-testid="close-shift">
             {tr(rc.closeShift)}
           </Button>
         </div>
+        <KeyValue
+          className="mt-4 border-t border-line pt-4"
+          columns={3}
+          dense
+          items={[
+            { label: tr(m.openedAt), value: <span className="tabular">{dateTime(shift.openedAt)}</span> },
+            { label: tr(m.duration), value: duration(minutesBetween(shift.openedAt, now)) },
+            { label: tr(rc.openingFloat), value: <Money value={shift.openingFloat} tone="none" /> },
+          ]}
+        />
       </Panel>
 
       {user && user.employeeId !== shift.cashierId ? <Alert tone="info">{tr(m.notYourShift, { name: cashier })}</Alert> : null}
@@ -125,7 +125,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
         <StatTile label={tr(m.totalInclVat)} value={<Money value={totals.total} tone="none" />} hint={tr(m.totalCollectedHint, { vat: money(totals.vat) })} />
       </section>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
+      <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
         <Panel title={tr(m.salesByTender)} subtitle={tr(m.salesByTenderSub)}>
           <KeyValue
             columns={1}
@@ -168,7 +168,7 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
           />
         </Panel>
 
-        <Panel title={tr(m.voidsAndRefunds)} subtitle={nothingVoided ? tr(m.nothingYet) : undefined}>
+        <Panel title={tr(m.voidsAndRefunds)} subtitle={nothingVoided ? tr(m.nothingYet) : undefined} className="md:col-span-2 2xl:col-span-1">
           <KeyValue
             columns={1}
             dense

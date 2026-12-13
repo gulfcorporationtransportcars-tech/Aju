@@ -10,9 +10,14 @@ import {
   CalendarClock,
   CircleCheck,
   CircleDashed,
+  CirclePause,
   CircleX,
+  Flag,
+  HardHat,
   Hourglass,
+  Lock,
   PencilLine,
+  PencilRuler,
   Send,
   type LucideIcon,
 } from 'lucide-react';
@@ -29,6 +34,7 @@ import {
   type IpcHistoryRow,
   type IpcStatus,
   type Project,
+  type ProjectStatus,
   type RetentionScheduleRow,
   type VariationOrder,
   type VariationStatus,
@@ -50,6 +56,23 @@ export const IPC_STATUS_ICON: Record<IpcStatus, LucideIcon> = {
   certified: BadgeCheck,
   partially_paid: CircleDashed,
   paid: CircleCheck,
+};
+
+/** Project status tones and icons — the same pairing the project registry uses. */
+export const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = {
+  planning: 'info',
+  active: 'good',
+  on_hold: 'warn',
+  completed: 'accent',
+  closed: 'neutral',
+};
+
+export const PROJECT_STATUS_ICON: Record<ProjectStatus, LucideIcon> = {
+  planning: PencilRuler,
+  active: HardHat,
+  on_hold: CirclePause,
+  completed: Flag,
+  closed: Lock,
 };
 
 export const VARIATION_STATUSES: readonly VariationStatus[] = ['proposed', 'approved', 'rejected'];

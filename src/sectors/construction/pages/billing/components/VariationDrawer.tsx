@@ -4,7 +4,7 @@
  */
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleCheck, CircleX, SlidersHorizontal } from 'lucide-react';
+import { CircleCheck, CircleMinus, CirclePlus, CircleX, SlidersHorizontal } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -109,7 +109,7 @@ export function VariationDrawer({ variation, project, valueDone, permissions, on
       <div className="flex flex-col gap-5">
         <div className="flex flex-wrap items-center gap-2">
           <VariationStatusBadge status={variation.status} />
-          <Badge icon={false}>{tr(variation.amount < 0 ? m.omission : m.addition)}</Badge>
+          <Badge icon={variation.amount < 0 ? CircleMinus : CirclePlus}>{tr(variation.amount < 0 ? m.omission : m.addition)}</Badge>
           <SignedAmount value={variation.amount} currency strong className="ms-auto text-lg text-ink" />
         </div>
 

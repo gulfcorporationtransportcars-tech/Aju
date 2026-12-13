@@ -7,14 +7,18 @@ import type { Baisa } from '@/core/types';
 import { Badge, Select, cn } from '@/core/ui';
 import {
   ipcStatusLabels,
+  projectStatusLabels,
   variationStatusLabels,
   type IpcStatus,
   type Project,
+  type ProjectStatus,
   type VariationStatus,
 } from '@/sectors/construction/data';
 import {
   IPC_STATUS_ICON,
   IPC_STATUS_TONE,
+  PROJECT_STATUS_ICON,
+  PROJECT_STATUS_TONE,
   RELEASE_STAGE_ICON,
   RELEASE_STAGE_TONE,
   VARIATION_STATUS_ICON,
@@ -30,6 +34,15 @@ export function IpcStatusBadge({ status, size }: { status: IpcStatus; size?: 'sm
   return (
     <Badge tone={IPC_STATUS_TONE[status]} icon={IPC_STATUS_ICON[status]} size={size}>
       {tr(ipcStatusLabels[status])}
+    </Badge>
+  );
+}
+
+export function ProjectStatusBadge({ status, size }: { status: ProjectStatus; size?: 'sm' | 'md' }) {
+  const { tr } = useI18n();
+  return (
+    <Badge tone={PROJECT_STATUS_TONE[status]} icon={PROJECT_STATUS_ICON[status]} size={size}>
+      {tr(projectStatusLabels[status])}
     </Badge>
   );
 }

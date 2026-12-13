@@ -44,14 +44,14 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       ),
       sortValue: (row) => row.zReport.closedAt,
     },
-    { key: 'cashier', header: tr(rc.cashier), cell: (row) => staffName(row.zReport.cashierId, lang), sortValue: (row) => staffName(row.zReport.cashierId, lang), hideBelow: 'sm' },
+    { key: 'cashier', header: tr(rc.cashier), cell: (row) => staffName(row.zReport.cashierId, lang), sortValue: (row) => staffName(row.zReport.cashierId, lang), hideBelow: 'md', className: 'min-w-36' },
     {
       key: 'receipts',
       header: tr(m.receipts),
       align: 'end',
       cell: (row) => num(row.zReport.orders),
       sortValue: (row) => row.zReport.orders,
-      hideBelow: 'md',
+      hideBelow: 'xl',
       footer: num(sum((z) => z.orders)),
     },
     {
@@ -68,7 +68,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       align: 'end',
       cell: (row) => <Money value={row.zReport.total} plain tone="none" />,
       sortValue: (row) => row.zReport.total,
-      hideBelow: 'lg',
+      hideBelow: 'xl',
       footer: <Money value={sum((z) => z.total)} plain tone="none" />,
     },
     {
@@ -77,7 +77,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
       align: 'end',
       cell: (row) => <Money value={row.zReport.countedCash} plain tone="none" />,
       sortValue: (row) => row.zReport.countedCash,
-      hideBelow: 'lg',
+      hideBelow: 'xl',
     },
     {
       key: 'variance',

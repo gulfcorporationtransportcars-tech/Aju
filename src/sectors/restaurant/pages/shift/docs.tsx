@@ -42,13 +42,20 @@ const figure = (value: Baisa): ReactNode => <span className="doc-num">{formatAmo
 /** Dates on paper are numeric so they read the same in both languages. */
 const stamp = (at: ISODateTime): ReactNode => <span className="doc-num">{formatDateTime(at, 'en', 'short')}</span>;
 const bi = (text: BiText): ReactNode => <Bi en={text.en} ar={text.ar} className="bi--inline" />;
-const typed = (text: string): ReactNode => <span dir="auto">{text}</span>;
+/** A name in both languages, English above Arabic, so a long name never crowds the labels beside it. */
+const person = (name: BiName): ReactNode => <Bi en={name.en} ar={name.ar === name.en ? '' : name.ar} stacked />;
+/** Text as staff typed it (a reason, a note, a guest's name): it wraps inside the slip instead of running off the paper. */
+const typed = (text: string): ReactNode => (
+  <span dir="auto" style={{ display: 'inline-block', maxWidth: '42mm', overflowWrap: 'anywhere' }}>
+    {text}
+  </span>
+);
 const SIGNATURE_LINE = <span className="doc-num">________________</span>;
 
 /** The premises are printed by the kit from the company profile; a branch it does not know is named in the facts. */
 function branchFact(branch: BranchConfig | undefined): ThermalMeta[] {
   if (!branch || getBranch(branch.id)) return [];
-  return [{ label: m.paperBranch, value: bi({ en: branch.name_en, ar: branch.name_ar }) }];
+  return [{ label: m.paperBranch, value: person({ en: branch.name_en, ar: branch.name_ar }) }];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -77,7 +84,7 @@ export function ReceiptDoc({ order, branch, vat, cashier, tableLabel, reprintedA
 
   const meta: ThermalMeta[] = [
     ...branchFact(branch),
-    ...(cashier ? [{ label: m.paperCashier, value: bi(cashier) }] : []),
+    ...(cashier ? [{ label: m.paperCashier, value: person(cashier) }] : []),
     { label: m.paperOrderType, value: bi(ORDER_MODE_LABELS[order.mode]) },
     ...(tableLabel ? [{ label: m.paperTable, value: code(tableLabel) }] : []),
     ...(order.mode === 'dine_in' && order.guests ? [{ label: m.paperGuests, value: code(order.guests) }] : []),
@@ -191,8 +198,8 @@ export function ZReportDoc({ z, movements, note, cashier, closedBy, branch }: ZR
         { label: m.paperShift, value: code(z.shiftNumber) },
         { label: m.paperOpened, value: stamp(z.openedAt) },
         { label: m.paperClosed, value: stamp(z.closedAt) },
-        { label: m.paperCashier, value: bi(cashier) },
-        { label: m.paperClosedBy, value: bi(closedBy) },
+        { label: m.paperCashier, value: person(cashier) },
+        ...(closedBy.en === cashier.en && closedBy.ar === cashier.ar ? [] : [{ label: m.paperClosedBy, value: person(closedBy) }]),
       ]}
       sections={sections}
       footer={m.endOfReport}
@@ -226,7 +233,7 @@ export function CashSlipDoc({ shift, movement, by, branch }: CashSlipDocProps) {
         ...branchFact(branch),
         { label: m.paperShift, value: code(shift.number) },
         { label: m.paperTime, value: stamp(movement.at) },
-        { label: m.paperBy, value: bi(by) },
+        { label: m.paperBy, value: person(by) },
       ]}
       sections={[
         {
@@ -274,8 +281,7 @@ export function RefundNoteDoc({ order, by, approvedBy, branch }: RefundNoteDocPr
         ...(order.paidAt ? [{ label: m.paperReceiptDate, value: stamp(order.paidAt) }] : []),
         { label: m.paperRefundDate, value: stamp(refund.at) },
         { label: m.paperOrder, value: code(order.number) },
-        ...(by ? [{ label: m.paperCashier, value: bi(by) }] : []),
-        ...(approvedBy ? [{ label: m.paperApprovedBy, value: bi(approvedBy) }] : []),
+        ...(by ? [{ label: m.paperCashier, value: person(by) }] : []),
       ]}
       sections={[
         {
@@ -285,7 +291,12 @@ export function RefundNoteDoc({ order, by, approvedBy, branch }: RefundNoteDocPr
             { label: m.paperRefundTotal, value: figure(refund.total), emphasis: true },
           ],
         },
-        ...(order.void?.reason ? [{ rows: [{ label: m.paperReason, value: typed(order.void.reason) }] }] : []),
+        {
+          rows: [
+            ...(order.void?.reason ? [{ label: m.paperReason, value: typed(order.void.reason) }] : []),
+            ...(approvedBy ? [{ label: m.paperApprovedBy, value: person(approvedBy) }] : []),
+          ],
+        },
         { heading: m.zSignatures, rows: [{ label: m.paperGuestSignature, value: SIGNATURE_LINE }] },
       ]}
     />

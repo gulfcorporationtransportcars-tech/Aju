@@ -497,13 +497,8 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
         </Panel>
 
         <Panel padding="none" className="min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 pt-2">
+          <div className="border-b border-line px-3 pt-2">
             <Tabs tabs={tabs} value={tab} onChange={(id) => setUrl({ tab: id === 'prices' ? null : id })} label={tr(t.tabsLabel)} />
-            {tab === 'prices' && canPurchase ? (
-              <Button size="sm" variant="outline" icon={ListPlus} onClick={() => setPriceForm({ skuId: null })} className="mb-2" data-testid="price-add">
-                {tr(t.addPrice)}
-              </Button>
-            ) : null}
           </div>
 
           {tab === 'prices' ? (
@@ -515,6 +510,13 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
               rowKey={(row) => row.price.id}
               initialSort={{ key: 'item', dir: 'asc' }}
               search={{ placeholder: tr(t.searchPrices), text: (row) => `${row.sku.code} ${row.sku.name_ar} ${row.sku.name_en}` }}
+              toolbar={
+                canPurchase ? (
+                  <Button variant="outline" icon={ListPlus} onClick={() => setPriceForm({ skuId: null })} data-testid="price-add">
+                    {tr(t.addPrice)}
+                  </Button>
+                ) : undefined
+              }
               csv={{
                 filename: `price-list-${supplier.name_en.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}.csv`,
                 headers: [tr(vocab.skuCode), tr(common.nameEn), tr(common.nameAr), tr(vocab.baseUnit), tr(t.costPerBase), tr(vocab.minOrderQty), tr(vocab.leadTime), tr(t.updated)],

@@ -12,7 +12,6 @@ import { Badge, Button, KeyValue, LinkButton, Money, Panel, ProgressBar } from '
 import {
   percentOfContract,
   previewIpc,
-  projectStatusLabels,
   projectSummary,
   retentionLedger,
   useConstruction,
@@ -21,7 +20,7 @@ import {
 } from '@/sectors/construction/data';
 import { formatPct, isBillable, isOpenIpc } from '../lib';
 import { m } from '../messages';
-import { SignedAmount } from './bits';
+import { ProjectStatusBadge, SignedAmount } from './bits';
 import { AdvanceDialog } from './ReceiptDialog';
 
 function Block({ title, children, footer }: { title: string; children: ReactNode; footer?: ReactNode }) {
@@ -65,9 +64,7 @@ export function ProjectPosition({ project, canBill, onDraft }: ProjectPositionPr
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>{L(project)}</span>
           <span className="num">{project.code}</span>
-          <Badge size="sm" icon={false}>
-            {tr(projectStatusLabels[project.status])}
-          </Badge>
+          <ProjectStatusBadge status={project.status} size="sm" />
         </span>
       }
       padding="none"

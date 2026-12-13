@@ -113,7 +113,7 @@ export function VoidOrderDialog({ order: current, shiftPath, onClose }: VoidOrde
       footer={
         <>
           <Button size="lg" onClick={onClose}>
-            {tr(m.keepOrder)}
+            {tr(paid ? m.keepReceipt : m.keepOrder)}
           </Button>
           {isManager ? (
             <Button size="lg" variant="danger" icon={paid ? Undo2 : Ban} disabled={!reasonReady || blockedByShift} onClick={() => run()} data-testid="void-confirm">
