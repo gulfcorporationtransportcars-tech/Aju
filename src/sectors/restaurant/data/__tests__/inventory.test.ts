@@ -281,6 +281,12 @@ describe('stock levels', () => {
     expect(errorOf(adjustIngredientStock('nope', { countedQty: 1 }))).toBe('ingredient_not_found');
   });
 
+  it('records which branch a stock count was taken in', () => {
+    // The ingredient catalogue is shared by all branches: the audit entry of a count names the branch it belongs to.
+    must(adjustIngredientStock('ing_beans', { countedQty: 2500, note: 'Spill' }));
+    expect(lastAudit().meta).toMatchObject({ before: 3000, after: 2500, branch: data().activeBranchId, note: 'Spill' });
+  });
+
   it('adds ingredients to the catalogue with a cost rate from the pack price', () => {
     const saffron = must(addIngredient({ name_ar: 'زعفران', name_en: 'Saffron', unit: 'g', category: 'dry_goods', packQty: 5, packCost: 9000, minQty: 10, pack_en: '5 g tin' }));
     expect(saffron).toMatchObject({ unit: 'g', perishable: false, pack_en: '5 g tin', pack_ar: '5 g tin', active: true });

@@ -7,7 +7,7 @@
 import { useMemo } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, ClipboardPen, HardHat, List, Plus, TrendingUp, Users, Wallet } from 'lucide-react';
 import { BarChart, ChartCard, LineChart, chartTable, type ChartDatum, type ChartSeries } from '@/core/charts';
-import { addDays, monthKey, todayISO } from '@/core/date';
+import { addDays, monthKey, omanWeekday, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -77,6 +77,9 @@ interface LogRow {
 }
 
 type TradeRow = ManpowerSummary['byTrade'][number];
+
+/** Short weekday names indexed by `omanWeekday` (0 = Sunday). */
+const WEEKDAYS = [m.sunday, m.monday, m.tuesday, m.wednesday, m.thursday, m.friday, m.saturday] as const;
 
 /** `08/12` — the day and month of a date, the same in both languages, for chart axes. */
 const dayMonth = (date: ISODate): string => `${date.slice(8, 10)}/${date.slice(5, 7)}`;
@@ -179,7 +182,11 @@ export default function SiteLogsPage() {
         header: tr(m.reportDate),
         cell: ({ log }) => (
           <span className="flex flex-col">
-            <span className="font-medium whitespace-nowrap text-accent-ink">{date(log.date, 'weekday')}</span>
+            <span className="font-medium whitespace-nowrap text-accent-ink">
+              {tr(WEEKDAYS[omanWeekday(log.date)]!)}
+              {tr(m.listSeparator)}
+              {date(log.date, 'medium')}
+            </span>
             <span className="num self-start text-xs text-ink-2">{log.number}</span>
           </span>
         ),
@@ -228,21 +235,14 @@ export default function SiteLogsPage() {
         key: 'note',
         header: tr(m.progressNote),
         cell: ({ log }) => (
-          <span className="line-clamp-2 max-w-96 min-w-48 text-[13px] text-ink-2" title={L(log, 'progress')}>
+          <span className="line-clamp-2 max-w-md min-w-48 text-[13px] text-ink-2" title={L(log, 'progress')}>
             {L(log, 'progress')}
           </span>
         ),
         hideBelow: 'md',
       },
-      {
-        key: 'loggedBy',
-        header: tr(m.loggedBy),
-        cell: ({ log }) => <span className="whitespace-nowrap">{userName(log.loggedBy)}</span>,
-        sortValue: ({ log }) => userName(log.loggedBy),
-        hideBelow: 'xl',
-      },
     ],
-    [tr, L, date, counted, userName, listTotals],
+    [tr, L, date, counted, listTotals],
   );
 
   const tradeColumns = useMemo<Column<TradeRow>[]>(

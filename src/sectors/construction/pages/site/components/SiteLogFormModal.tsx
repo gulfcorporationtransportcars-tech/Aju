@@ -361,7 +361,7 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
           </div>
           {copiedFrom ? <p className="text-[13px] text-ink-2">{tr(m.crewCopied, { date: formatDay(copiedFrom) })}</p> : null}
 
-          <div className="hidden gap-2 px-3 text-xs font-semibold text-ink-2 lg:grid lg:grid-cols-[10rem_minmax(0,1fr)_5.5rem_5.5rem_7.5rem_6.5rem_2.25rem]">
+          <div className="hidden gap-2 px-3 text-xs font-semibold text-ink-2 lg:grid lg:grid-cols-[9rem_minmax(0,1fr)_4.5rem_4.5rem_7rem_5.5rem_2.25rem]">
             <span>{tr(m.trade)}</span>
             <span>{tr(m.workedOn)}</span>
             <span>{tr(vocab.headcount)}</span>
@@ -370,7 +370,7 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
             <span className="ltr:text-end rtl:text-start">{tr(m.rowCost)}</span>
             <span />
           </div>
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-line rounded-lg border border-line">
             {crew.map((row, index) => {
               const number = index + 1;
               const complete = isCompleteCrewRow(row);
@@ -378,12 +378,12 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
               return (
                 <li
                   key={row.key}
-                  className="rounded-lg border border-line bg-surface p-3"
+                  className="px-3 py-2.5"
                   onBlur={(event) => {
                     if (!event.currentTarget.contains(event.relatedTarget)) leaveRow(row.key);
                   }}
                 >
-                  <div className="grid grid-cols-6 gap-2 lg:grid-cols-[10rem_minmax(0,1fr)_5.5rem_5.5rem_7.5rem_6.5rem_2.25rem] lg:items-center">
+                  <div className="grid grid-cols-6 gap-2 lg:grid-cols-[9rem_minmax(0,1fr)_4.5rem_4.5rem_7rem_5.5rem_2.25rem] lg:items-center">
                     <div className="col-span-5 lg:col-span-1">
                       <Select
                         aria-label={tr(m.tradeOfRow, { n: number })}
@@ -405,7 +405,7 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
                         clearable
                         disabled={projectId === ''}
                         placeholder={tr(m.generalSite)}
-                        options={boqItems.map((item) => ({ value: item.id, label: L(item, 'description'), hint: item.code }))}
+                        options={boqItems.map((item) => ({ value: item.id, label: `${item.code} ${L(item, 'description')}` }))}
                       />
                     </div>
                     <label className="col-span-2 flex flex-col gap-1 lg:col-span-1">
@@ -515,8 +515,8 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
                         invalid={incomplete && row.boqItemId === null}
                         options={boqItems.map((candidate) => ({
                           value: candidate.id,
-                          label: L(candidate, 'description'),
-                          hint: `${candidate.code}  ${formatPct(candidate.progressPct)}`,
+                          label: `${candidate.code} ${L(candidate, 'description')}`,
+                          hint: formatPct(candidate.progressPct),
                           disabled: taken.has(candidate.id),
                         }))}
                       />
@@ -550,7 +550,6 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
                     </div>
                     {item ? (
                       <p className="mt-1.5 text-[13px] text-ink-2">
-                        <span className="num font-medium text-ink">{item.code}</span>{' '}
                         {tr(m.currentProgress, { pct: formatPct(item.progressPct) })}
                         {item.progressAsOf ? ` ${tr(m.asOf, { date: formatDay(item.progressAsOf, 'short') })}` : ''}
                       </p>

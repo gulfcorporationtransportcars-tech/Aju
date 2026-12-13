@@ -433,8 +433,10 @@ export interface AssignmentCandidates {
  * Every truck, trailer and driver as a candidate for `trip`, each with the
  * issues that concern it alone — so an assignment dialog can offer the usable
  * ones first and say why the others are not: not available, Mulkiya /
- * insurance / licence expired, cargo too heavy, gate pass missing. Usable
- * candidates come first, then by fleet / staff number.
+ * insurance / licence expired, cargo too heavy, gate pass missing. Candidates
+ * with nothing against them come first, then those that need the manager's
+ * override (a gate or port pass), then the blocked ones; within each group by
+ * fleet / staff number.
  *
  * The combined check (a tractor head with its trailer, the payload of the
  * pair) is still `assignmentIssues` with the final selection. Works for a
@@ -446,8 +448,10 @@ export function assignmentCandidates(
   today: ISODate = todayISO(),
 ): AssignmentCandidates {
   const none: TripAssignment = { truckId: null, trailerId: null, driverId: null };
+  // A clean pick first, then one that needs the manager's override, then the blocked ones.
+  const rank = <T>(candidate: AssignmentCandidate<T>) => (candidate.blocked ? 2 : candidate.issues.length > 0 ? 1 : 0);
   const order = <T extends { code: string }>(a: AssignmentCandidate<T>, b: AssignmentCandidate<T>) =>
-    Number(a.blocked) - Number(b.blocked) || a.record.code.localeCompare(b.record.code, undefined, { numeric: true });
+    rank(a) - rank(b) || a.record.code.localeCompare(b.record.code, undefined, { numeric: true });
   const candidate = <T>(record: T, issues: DispatchIssue[]): AssignmentCandidate<T> => ({
     record,
     issues,
