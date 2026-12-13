@@ -61,9 +61,9 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
       ),
       sortValue: (row) => row.kind,
     },
+    { key: 'amount', header: tr(m.paperAmount), align: 'end', cell: (row) => <Money value={row.amount} plain tone="none" />, sortValue: (row) => row.amount },
     { key: 'reason', header: tr(rc.reason), cell: (row) => <span dir="auto">{row.reason}</span>, className: 'min-w-40' },
     { key: 'by', header: tr(m.recordedBy), cell: (row) => staffName(row.by, lang), hideBelow: 'md' },
-    { key: 'amount', header: tr(m.paperAmount), align: 'end', cell: (row) => <Money value={row.amount} plain tone="none" />, sortValue: (row) => row.amount },
     {
       key: 'slip',
       header: tr(m.printSlip),
@@ -81,7 +81,8 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
   ];
 
   return (
-    <div className="flex flex-col gap-4" data-testid="live-shift">
+    // `relative`: visually hidden text (table captions) stays inside the page's scroll area instead of stretching the document.
+    <div className="relative flex flex-col gap-4" data-testid="live-shift">
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-center gap-3">

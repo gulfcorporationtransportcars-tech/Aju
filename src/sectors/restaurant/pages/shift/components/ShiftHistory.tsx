@@ -89,7 +89,7 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="relative flex flex-col gap-4">
       {ownOnly ? <Alert tone="info">{tr(m.historyOwnOnly)}</Alert> : null}
       <Panel padding="none">
         <DataTable

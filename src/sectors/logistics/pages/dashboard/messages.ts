@@ -94,7 +94,8 @@ export const m = defineMessages({
   countryUae: { en: 'UAE', ar: 'الإمارات' },
   countryKsa: { en: 'Saudi Arabia', ar: 'السعودية' },
   countryYemen: { en: 'Yemen', ar: 'اليمن' },
-  notAssigned: { en: 'Not assigned', ar: 'غير مسندة' },
+  noTruck: { en: 'No truck assigned', ar: 'لم تُسند شاحنة' },
+  noDriver: { en: 'No driver assigned', ar: 'لم يُسند سائق' },
 
   /* ------------------------------- live board ------------------------------- */
   boardTitle: { en: 'Live trips', ar: 'الرحلات الجارية الآن' },
@@ -138,7 +139,7 @@ export const m = defineMessages({
   attnService: { en: 'Service due by odometer', ar: 'صيانة مستحقة حسب العداد' },
   attnServiceNone: { en: 'No vehicle is due for service.', ar: 'لا توجد مركبات مستحقة الصيانة.' },
   attnOverdueBy: { en: 'Overdue by {km} km', ar: 'تجاوزت الموعد بمسافة {km} كم' },
-  attnDueIn: { en: '{km} km to the next service', ar: 'متبقٍ {km} كم على الصيانة' },
+  attnDueIn: { en: '{km} km to the next service', ar: 'المتبقي على الصيانة: {km} كم' },
   attnFuel: { en: 'Fuel-efficiency alerts', ar: 'تنبيهات كفاءة الوقود' },
   attnFuelNone: { en: 'Every truck is running at its usual consumption.', ar: 'جميع الشاحنات ضمن معدل استهلاكها المعتاد.' },
   attnFuelDrop: { en: '{kmpl} km/L on the last fill, {pct} below its average', ar: '{kmpl} كم/لتر في آخر تعبئة، أقل من متوسطها بنسبة {pct}' },
@@ -163,7 +164,7 @@ export const m = defineMessages({
   compTileValid: { en: 'Valid', ar: 'سارية' },
   compTileBlocked: { en: 'Cannot be dispatched', ar: 'ممنوعة من الإرسال' },
   compTileHint: { en: 'Vehicles: {vehicles}. Drivers: {drivers}.', ar: 'مركبات: {vehicles}. سائقون: {drivers}.' },
-  compFilterActive: { en: 'Showing only these', ar: 'المعروض الآن' },
+  compFilterActive: { en: 'Showing only these', ar: 'تُعرض هذه فقط' },
   compBlockedTitle: { en: 'Cannot be dispatched until renewed', ar: 'لا يمكن الإرسال قبل التجديد' },
   compBlockedVehicle: { en: 'Cannot be dispatched', ar: 'لا يمكن إرسالها' },
   compBlockedDriver: { en: 'Cannot be dispatched', ar: 'لا يمكن إرساله' },
@@ -204,7 +205,7 @@ export const m = defineMessages({
   },
   compOpenFleet: { en: 'Vehicles & trailers', ar: 'المركبات والمقطورات' },
   compOpenDrivers: { en: 'Drivers', ar: 'السائقون' },
-  compShown: { en: '{shown} of {total} documents', ar: 'المعروض {shown} من {total} وثيقة' },
+  compShown: { en: '{shown} of {total} documents', ar: 'الوثائق المعروضة: {shown} من {total}' },
 
   renew: { en: 'Renew', ar: 'تجديد' },
   renewAria: { en: 'Renew {document} of {holder}', ar: 'تجديد {document} لـ {holder}' },

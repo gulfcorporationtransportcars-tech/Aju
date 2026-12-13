@@ -38,7 +38,7 @@ export function OpenShiftPanel({ lastShift, onViewZReport }: OpenShiftPanelProps
   const z = lastShift?.zReport;
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="relative grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Panel title={tr(m.openShiftPanel)} subtitle={tr(m.noOpenShiftBody)}>
         <div className="flex flex-col gap-4">
           {refusal ? <Alert tone="bad">{tr(errorMessage(refusal))}</Alert> : null}

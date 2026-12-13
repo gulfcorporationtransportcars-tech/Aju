@@ -205,7 +205,7 @@ export const m = defineMessages({
     en: 'Quantities are added to the portion when the option is chosen. Use a negative quantity to take an ingredient out (oat milk in place of milk).',
     ar: 'تُضاف الكميات إلى الحصة عند اختيار الإضافة. استخدم كمية سالبة لاستبعاد مادة (حليب الشوفان بدلاً من الحليب).',
   },
-  addonSharedWith: { en: 'Offered on {dishes}', ar: 'تُقدَّم مع: {dishes}' },
+  addonSharedWith: { en: 'In the group {group}, offered on {dishes}', ar: 'ضمن مجموعة {group}، وتُقدَّم مع: {dishes}' },
   saveAddon: { en: 'Save add-on recipe', ar: 'حفظ وصفة الإضافة' },
   addonSaved: { en: 'Add-on recipe saved', ar: 'تم حفظ وصفة الإضافة' },
   addonNetCost: { en: 'Net cost of the add-on', ar: 'صافي تكلفة الإضافة' },

@@ -113,7 +113,7 @@ function LiveTripRow({ row, now }: { row: LiveTrip; now: number }) {
                 ) : null}
               </>
             ) : (
-              tr(m.notAssigned)
+              tr(m.noTruck)
             )}
           </dd>
         </div>
@@ -121,7 +121,7 @@ function LiveTripRow({ row, now }: { row: LiveTrip; now: number }) {
           <dt className="shrink-0">
             <UserRound className="size-3.5" role="img" aria-label={tr(terms.driver)} />
           </dt>
-          <dd className="min-w-0 truncate">{L(driver) || tr(m.notAssigned)}</dd>
+          <dd className="min-w-0 truncate">{L(driver) || tr(m.noDriver)}</dd>
         </div>
         <div className="flex min-w-0 items-center gap-1.5">
           <dt className="shrink-0">

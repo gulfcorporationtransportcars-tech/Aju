@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
+import { common } from '@/core/i18n/common';
 import { ratioPct } from '@/core/money';
 import { Button, cn, Combobox, IconButton, Money, NumberInput } from '@/core/ui';
 import { INGREDIENT_UNIT_LABELS, ingredientCost, type InventoryRow } from '@/sectors/restaurant/data';
@@ -70,7 +71,7 @@ export function RecipeLinesEditor({ lines, onChange, ingredients, allowNegative 
               {tr(m.colShare)}
             </span>
             <span role="columnheader" className="sr-only">
-              {tr(m.removeLine, { n: '' })}
+              {tr(common.remove)}
             </span>
           </div>
           {lines.map((line, index) => {

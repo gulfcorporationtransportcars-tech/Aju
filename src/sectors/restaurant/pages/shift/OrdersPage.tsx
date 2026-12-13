@@ -206,6 +206,8 @@ export default function OrdersPage() {
         <div className="flex flex-col">
           <span className="num font-medium">{row.order.number}</span>
           {row.order.receiptNo ? <span className="num text-[13px] text-ink-2">{row.order.receiptNo}</span> : <span className="text-[13px] text-ink-3">{tr(m.noReceiptYet)}</span>}
+          {/* On a phone the time column is folded into this cell so the status and the total stay on screen. */}
+          <span className="num text-[13px] text-ink-2 sm:hidden">{singleDay ? time(row.at) : `${date(row.at, 'short')} ${time(row.at)}`}</span>
         </div>
       ),
       sortValue: (row) => row.order.number,
@@ -220,6 +222,7 @@ export default function OrdersPage() {
         </div>
       ),
       sortValue: (row) => row.at,
+      hideBelow: 'sm',
     },
     {
       key: 'mode',
@@ -349,7 +352,8 @@ export default function OrdersPage() {
         </Alert>
       ) : null}
 
-      <Panel padding="none">
+      {/* `relative`: the table's visually hidden caption stays inside the page's scroll area. */}
+      <Panel padding="none" className="relative">
         <DataTable
           bare
           caption={tr(m.ordersCaption)}

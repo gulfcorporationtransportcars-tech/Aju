@@ -13,7 +13,7 @@ import { Clock, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useClickOutside, useEscapeKey } from '@/core/lib/hooks';
-import { buttonClasses, cn, IconButton, KeyValue } from '@/core/ui';
+import { buttonClasses, cn, IconButton } from '@/core/ui';
 import { locationKind, LOCATIONS, ROUTES, terms, tripStatus, type LocationKind, type TripStatus } from '@/sectors/logistics/data';
 import {
   createProjection,
@@ -105,6 +105,8 @@ export function CorridorMap({ trips }: CorridorMapProps) {
   const [pinned, setPinned] = useState(false);
   const closeTimer = useRef<number | undefined>(undefined);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const popover = useRef<HTMLDivElement>(null);
+  const [popoverHeight, setPopoverHeight] = useState(320);
   /** Set while focus is handed back to a marker, so that returning focus does not reopen its popover. */
   const returningFocus = useRef(false);
 
@@ -305,12 +307,20 @@ export function CorridorMap({ trips }: CorridorMapProps) {
     }
   }, [activeId, layout]);
 
+  // The popover opens under its marker; only when it does not fit there, and does fit above, it opens above.
+  useLayoutEffect(() => {
+    if (activeId !== null && popover.current) setPopoverHeight(popover.current.offsetHeight);
+  }, [activeId, width, dir]);
   const popoverWidth = Math.min(POPOVER_WIDTH, Math.max(0, width - 16));
+  const roomBelow = active ? height - active.y - MARKER_RADIUS - 6 : 0;
+  const roomAbove = active ? active.y - MARKER_RADIUS - 6 : 0;
   const popoverStyle = active
     ? {
         width: popoverWidth,
         left: Math.round(Math.min(Math.max(8, active.x - popoverWidth / 2), Math.max(8, width - popoverWidth - 8))),
-        ...(active.y > height / 2 ? { bottom: Math.round(height - active.y + MARKER_RADIUS + 6) } : { top: Math.round(active.y + MARKER_RADIUS + 6) }),
+        ...(roomBelow < popoverHeight && roomAbove >= popoverHeight
+          ? { bottom: Math.round(height - active.y + MARKER_RADIUS + 6) }
+          : { top: Math.round(active.y + MARKER_RADIUS + 6) }),
       }
     : undefined;
 
@@ -476,6 +486,7 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                     ) : null}
                     {open && popoverStyle ? (
                       <div
+                        ref={popover}
                         data-map-popover=""
                         data-testid="map-popover"
                         role="group"
@@ -499,15 +510,12 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                           {delayed ? <DelayedBadge minutes={delayMinutes} size="sm" /> : null}
                         </div>
                         <RouteLabel origin={origin} destination={destination} className="mt-2 font-medium" />
-                        <KeyValue
-                          columns={1}
-                          dense
-                          className="mt-1"
-                          items={[
-                            {
-                              label: tr(terms.truck),
-                              value: marker.row.truck ? (
-                                <span className="inline-flex flex-wrap items-center gap-x-1.5">
+                        <dl className="mt-2 divide-y divide-line border-y border-line text-[13px]">
+                          <div className="flex items-baseline justify-between gap-3 py-1.5">
+                            <dt className="shrink-0 text-ink-2">{tr(terms.truck)}</dt>
+                            <dd className="min-w-0 text-end text-ink">
+                              {marker.row.truck ? (
+                                <span className="inline-flex flex-wrap items-center justify-end gap-x-1.5">
                                   <Plate vehicle={marker.row.truck} />
                                   {marker.row.trailer ? (
                                     <>
@@ -519,13 +527,19 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                                   ) : null}
                                 </span>
                               ) : (
-                                tr(m.notAssigned)
-                              ),
-                            },
-                            { label: tr(terms.driver), value: L(marker.row.driver) || tr(m.notAssigned) },
-                            { label: tr(terms.eta), value: dateTime(trip.promisedDeliveryAt) },
-                          ]}
-                        />
+                                tr(m.noTruck)
+                              )}
+                            </dd>
+                          </div>
+                          <div className="flex items-baseline justify-between gap-3 py-1.5">
+                            <dt className="shrink-0 text-ink-2">{tr(terms.driver)}</dt>
+                            <dd className="min-w-0 text-end text-ink">{L(marker.row.driver) || tr(m.noDriver)}</dd>
+                          </div>
+                          <div className="flex items-baseline justify-between gap-3 py-1.5">
+                            <dt className="shrink-0 text-ink-2">{tr(terms.eta)}</dt>
+                            <dd className={cn('min-w-0 text-end', delayed ? 'font-medium text-bad' : 'text-ink')}>{dateTime(trip.promisedDeliveryAt)}</dd>
+                          </div>
+                        </dl>
                         <div className="mt-2 text-[13px] text-ink-2">
                           <p>{tr(m.mapProgress, { pct: pct(marker.row.progressPct, 0) })}</p>
                           {marker.row.lastPlace ? <p>{tr(m.mapLastSeen, { place: L(marker.row.lastPlace) })}</p> : null}
