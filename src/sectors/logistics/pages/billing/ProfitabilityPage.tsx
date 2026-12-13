@@ -355,9 +355,11 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-3">
-        <Field label={tr(t.periodLabel)} className="w-full sm:w-auto">
+        {/* Not a Field: the filter holds up to three controls (preset and two dates), each with its own name. */}
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
+          <span className="text-sm font-medium text-ink">{tr(t.periodLabel)}</span>
           <PeriodFilter value={period} onChange={onPeriod} presets={REPORT_PRESETS} today={today} />
-        </Field>
+        </div>
         <Field label={tr(t.clientLabel)} className="w-full sm:w-56">
           <Select value={clientId} onChange={setClientId} options={[{ value: '', label: tr(m.allClients) }, ...clientOptions]} name="client" />
         </Field>
@@ -545,9 +547,11 @@ function Breakdowns({ period, onPeriod, today }: { period: PeriodChoice; onPerio
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-line bg-surface p-3">
-        <Field label={tr(t.periodLabel)} className="w-full sm:w-auto">
+        {/* Not a Field: the filter holds up to three controls (preset and two dates), each with its own name. */}
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto">
+          <span className="text-sm font-medium text-ink">{tr(t.periodLabel)}</span>
           <PeriodFilter value={period} onChange={onPeriod} presets={REPORT_PRESETS} today={today} />
-        </Field>
+        </div>
       </div>
 
       {empty ? (

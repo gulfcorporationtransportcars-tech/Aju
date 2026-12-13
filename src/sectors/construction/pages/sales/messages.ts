@@ -198,5 +198,4 @@ export const m = defineMessages({
   },
   deliveryAddress: { en: 'Delivery address', ar: 'عنوان التسليم' },
   createOrder: { en: 'Create sales order', ar: 'إنشاء أمر البيع' },
-
 });

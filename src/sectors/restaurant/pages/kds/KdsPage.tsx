@@ -64,6 +64,9 @@ type Pane = 'active' | 'ready' | 'allDay';
 /** How long the "handed over — undo" bar stays after a ticket was served. */
 const UNDO_SERVE_MS = 12_000;
 
+/** Taps closer together than this, around a tap that moved a card, count as one. */
+const DOUBLE_TAP_MS = 400;
+
 interface ServedTicket {
   key: string;
   ticketNo: number;
@@ -135,28 +138,47 @@ export default function KdsPage() {
 
   /* ------------------------------- actions ------------------------------- */
 
-  const report = (result: Result<unknown, RestaurantError>): boolean => {
+  // When a tap moves a card, the next card slides under the finger: a second tap right behind it is the same tap.
+  const lastMove = useRef(Number.NEGATIVE_INFINITY);
+  const settled = () => performance.now() - lastMove.current >= DOUBLE_TAP_MS;
+  /** Run a store action unless the board has only just moved; show its refusal, if any. */
+  const act = (run: () => Result<unknown, RestaurantError>, moves = true): boolean => {
+    if (!settled()) return false;
+    const result = run();
     if (!result.ok) toast.error(tr(errorMessage(result.error)));
+    else if (moves) lastMove.current = performance.now();
     return result.ok;
   };
-  const onStart = (ticket: KdsTicket) => void report(startLines(ticket.orderId, ticket.batchId, ticket.station));
-  const onBump = (ticket: KdsTicket) => void report(bumpTicket(ticket.orderId, ticket.batchId, ticket.station));
-  const onRecall = (ticket: KdsTicket) => void report(recallTicket(ticket.orderId, ticket.batchId, ticket.station));
-  const onLine = (ticket: KdsTicket, line: OrderLine, to: 'ready' | 'preparing') =>
-    void report(setLineStatus(orderIdOfLine(getRestaurant(), ticket, line.id), line.id, to));
+  const onStart = (ticket: KdsTicket) => void act(() => startLines(ticket.orderId, ticket.batchId, ticket.station));
+  const onBump = (ticket: KdsTicket) => void act(() => bumpTicket(ticket.orderId, ticket.batchId, ticket.station));
+  const onRecall = (ticket: KdsTicket) => void act(() => recallTicket(ticket.orderId, ticket.batchId, ticket.station));
+  const onLine = (ticket: KdsTicket, line: OrderLine, to: 'ready' | 'preparing') => {
+    // Ticking the last open line finishes the ticket, which then leaves for the ready lane.
+    const finishes = to === 'ready' && ticket.lines.every((other) => other.id === line.id || (other.status !== 'sent' && other.status !== 'preparing'));
+    void act(() => setLineStatus(orderIdOfLine(getRestaurant(), ticket, line.id), line.id, to), finishes);
+  };
   const onServe = (ticket: KdsTicket) => {
     const data = getRestaurant();
     const lines = ticket.lines.filter((line) => line.status === 'ready').map((line) => ({ orderId: orderIdOfLine(data, ticket, line.id), lineId: line.id }));
-    if (report(serveTicket(ticket.orderId, ticket.batchId, ticket.station))) setServed({ key: ticket.key, ticketNo: ticket.ticketNo, lines, at: Date.now() });
+    if (act(() => serveTicket(ticket.orderId, ticket.batchId, ticket.station))) setServed({ key: ticket.key, ticketNo: ticket.ticketNo, lines, at: Date.now() });
   };
   const undoServe = () => {
-    if (!served) return;
+    if (!served || !settled()) return;
     for (const { orderId, lineId } of served.lines) {
-      if (!report(setLineStatus(orderId, lineId, 'ready'))) break;
+      const result = setLineStatus(orderId, lineId, 'ready');
+      if (!result.ok) {
+        toast.error(tr(errorMessage(result.error)));
+        break;
+      }
     }
+    lastMove.current = performance.now();
     setServed(null);
   };
-  const onDismiss = (ticket: KdsTicket) => setDismissed((keys) => new Set(keys).add(ticket.key));
+  const onDismiss = (ticket: KdsTicket) => {
+    if (!settled()) return;
+    lastMove.current = performance.now();
+    setDismissed((keys) => new Set(keys).add(ticket.key));
+  };
   const undoable = served !== null && now - served.at < UNDO_SERVE_MS ? served : null;
 
   /* -------------------------------- layout ------------------------------- */

@@ -168,7 +168,7 @@ export function ContractInvoiceDialog({ open, onClose, initialContractId, initia
                   totals.ratePct > 0
                     ? { label: tr(common.vatPct, { rate: totals.ratePct }), value: <Money value={totals.vat} /> }
                     : { label: tr(common.vat), value: <Money value={0} />, note: tr(t.vatOff) },
-                  { label: tr(common.totalInclVat), value: <Money value={totals.total} />, strong: true },
+                  { label: tr(totals.ratePct > 0 ? common.totalInclVat : common.total), value: <Money value={totals.total} />, strong: true },
                   {
                     label: tr(t.dueDate),
                     value: date && current.client ? <DateText value={dueDateFor(date, current.client.paymentTermsDays)} variant="medium" /> : '—',

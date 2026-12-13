@@ -249,7 +249,7 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
                     preview && preview.totals.ratePct > 0
                       ? { label: tr(common.vatPct, { rate: preview.totals.ratePct }), value: <Money value={preview.totals.vat} /> }
                       : { label: tr(common.vat), value: <Money value={0} />, note: tr(t.vatOff) },
-                    { label: tr(common.totalInclVat), value: <Money value={preview?.totals.total ?? 0} />, strong: true },
+                    { label: tr(preview && preview.totals.ratePct > 0 ? common.totalInclVat : common.total), value: <Money value={preview?.totals.total ?? 0} />, strong: true },
                     {
                       label: tr(t.dueDate),
                       value: date && client ? <DateText value={dueDateFor(date, client.paymentTermsDays)} variant="medium" /> : '—',

@@ -343,7 +343,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
                 rows={[
                   { label: tr(t.subtotal), value: <Money value={invoice.totals.subtotal} /> },
                   ...(invoice.totals.ratePct > 0 ? [{ label: tr(common.vatPct, { rate: invoice.totals.ratePct }), value: <Money value={invoice.totals.vat} /> }] : []),
-                  { label: tr(common.totalInclVat), value: <Money value={invoice.totals.total} />, strong: true },
+                  { label: tr(invoice.totals.ratePct > 0 ? common.totalInclVat : common.total), value: <Money value={invoice.totals.total} />, strong: true },
                 ]}
               />
             </div>
@@ -373,7 +373,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
           <Panel title={tr(t.position)}>
             <AmountRows
               rows={[
-                { label: tr(common.totalInclVat), value: <Money value={invoice.totals.total} /> },
+                { label: tr(invoice.totals.ratePct > 0 ? common.totalInclVat : common.total), value: <Money value={invoice.totals.total} /> },
                 { label: tr(m.paidAmount), value: <Money value={paid} /> },
                 {
                   label: tr(terms.balance),
