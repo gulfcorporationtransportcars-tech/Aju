@@ -206,8 +206,11 @@ export default function OrdersPage() {
         <div className="flex flex-col">
           <span className="num font-medium">{row.order.number}</span>
           {row.order.receiptNo ? <span className="num text-[13px] text-ink-2">{row.order.receiptNo}</span> : <span className="text-[13px] text-ink-3">{tr(m.noReceiptYet)}</span>}
-          {/* On a phone the time column is folded into this cell so the status and the total stay on screen. */}
-          <span className="num text-[13px] text-ink-2 sm:hidden">{singleDay ? time(row.at) : `${date(row.at, 'short')} ${time(row.at)}`}</span>
+          {/* On a phone the ticket and time columns are folded into this cell so the status and the total stay on screen. */}
+          <span className="flex gap-2 text-[13px] text-ink-2 sm:hidden">
+            <span className="num">{`#${row.order.ticketNo}`}</span>
+            <span className="num">{singleDay ? time(row.at) : `${date(row.at, 'short')} ${time(row.at)}`}</span>
+          </span>
         </div>
       ),
       sortValue: (row) => row.order.number,
@@ -393,7 +396,11 @@ export default function OrdersPage() {
                 aria-label={tr(m.statusFilter)}
                 className="lg:w-36"
                 value={status}
-                onChange={(value) => setStatus(value as StatusFilter)}
+                onChange={(value) => {
+                  setStatus(value as StatusFilter);
+                  // Keep a shared link honest: the address carries the status that is shown.
+                  if (params.has('status')) patchParams({ status: value === 'all' ? null : value });
+                }}
                 options={STATUS_FILTERS.map((value) => ({ value, label: statusLabel(value) }))}
                 name="orders-status"
               />

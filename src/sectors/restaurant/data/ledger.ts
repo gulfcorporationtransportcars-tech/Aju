@@ -23,7 +23,7 @@ export const LEDGER = defineLedgerCategories('restaurant', {
   BEVERAGE_SALES: { kind: 'revenue', en: 'Beverage sales', ar: 'مبيعات المشروبات' },
   DELIVERY_SALES: { kind: 'revenue', en: 'Delivery sales', ar: 'مبيعات التوصيل' },
 
-  FOOD_COST: { kind: 'direct_cost', en: 'Food cost (COGS)', ar: 'تكلفة المواد المباعة' },
+  FOOD_COST: { kind: 'direct_cost', en: 'Food cost (COGS)', ar: 'تكلفة الأطعمة والمشروبات المباعة' },
   WASTAGE: { kind: 'direct_cost', en: 'Wastage & spoilage', ar: 'الهدر والتالف' },
   DELIVERY_COMMISSION: { kind: 'direct_cost', en: 'Delivery app commission', ar: 'عمولات تطبيقات التوصيل' },
   STOCK_VARIANCE: { kind: 'direct_cost', en: 'Stock count variance', ar: 'فروقات جرد المخزون' },

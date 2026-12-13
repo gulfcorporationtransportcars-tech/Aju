@@ -7,6 +7,7 @@ import { ClipboardList, LayoutDashboard, MonitorSmartphone, Truck, Wallet } from
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useAudit } from '../../audit';
+import { reportStorageProblem } from '../../lib/storageHealth';
 import { login, useAuth } from '../../auth';
 import { useSettings } from '../../settings';
 import { AccessDenied, useWorkspace, WorkspaceShell, type WorkspaceNavItem, type WorkspaceRoute } from '..';
@@ -243,6 +244,20 @@ describe('WorkspaceShell — chrome', () => {
     expect(screen.getByText(/Trip 42 in logistics at \/logistics — list: \/logistics\/trips — home: \/logistics$/)).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveAttribute('id', 'workspace-main');
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#workspace-main');
+  });
+
+  it('warns under the top bar while the device is not saving, on fullscreen pages too', () => {
+    asManager();
+    renderApp('/logistics/board');
+    expect(screen.queryByTestId('storage-notice')).not.toBeInTheDocument();
+    act(() => reportStorageProblem('full'));
+    expect(screen.getByTestId('storage-notice')).toHaveTextContent('This device has run out of storage space.');
+    act(() => reportStorageProblem('unavailable'));
+    expect(screen.getByRole('alert')).toHaveTextContent('This browser is not saving data.');
+    act(() => useSettings.setState({ lang: 'ar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('هذا المتصفح لا يحفظ البيانات.');
+    act(() => reportStorageProblem(null));
+    expect(screen.queryByTestId('storage-notice')).not.toBeInTheDocument();
   });
 
   it('groups navigation items under their section and shows a live badge', () => {

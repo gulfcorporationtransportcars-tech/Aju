@@ -55,7 +55,7 @@ export function LiveTripsBoard({ trips, now, canOperate, className }: LiveTripsB
             <h3 className="sticky top-0 z-[1] flex items-center gap-2 border-b border-line bg-sunken px-4 py-1.5 text-[13px] font-semibold text-ink">
               <Icon className="size-4 shrink-0 text-ink-2" aria-hidden="true" />
               <span className="min-w-0 flex-1">{tr(tripStatus[group.status])}</span>
-              <span className="num rounded-md bg-surface px-1.5 text-xs font-medium text-ink-2" aria-label={tr(m.tripCount, { n: group.trips.length })}>
+              <span className="num rounded-md bg-surface px-1.5 text-xs font-medium text-ink-2" title={tr(m.tripCount, { n: group.trips.length })}>
                 {group.trips.length}
               </span>
             </h3>

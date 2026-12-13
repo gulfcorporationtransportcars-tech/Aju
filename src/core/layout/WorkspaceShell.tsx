@@ -21,6 +21,7 @@ import { NavDrawer } from './NavDrawer';
 import { Rail } from './Rail';
 import { Redirect } from './Redirect';
 import { useRailPrefs } from './railStore';
+import { StorageNotice } from './StorageNotice';
 import { TopBar } from './TopBar';
 import type { WorkspaceRoute, WorkspaceShellProps } from './types';
 
@@ -199,6 +200,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUs
               onSwitchUser={onSwitchUser}
             />
             <DocumentTitle title={pageTitle} />
+            <StorageNotice />
             <main
               id={MAIN_ID}
               ref={mainRef}

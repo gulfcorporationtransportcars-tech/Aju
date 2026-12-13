@@ -51,6 +51,19 @@ Options added after the kit review (they are not repeated in the sections below)
   the screen is not empty while the page loads.
 - Branches (`@/core/company`): `name_*` is the premises name ("Muscat Branch (Branch 1)"), `place_*` the town
   or district, `address_*` the full address.
+- Filters kept in the address bar: `useQueryParams()` / `useQueryUpdate()` from `@/core/lib/query`. Do not use
+  react-router's `setSearchParams((current) => …)` for them: it drops the first of two quick changes.
+- Bringing something into view: `scrollToInPage(element)` from `@/core/lib/scroll`, never
+  `element.scrollIntoView()` (it scrolls the document and pushes the top bar away).
+- `DocText` (`@/core/ui`) shows free text written by a department (audit summaries, ledger memos) with its
+  document numbers and ISO dates kept whole and left to right inside Arabic.
+- `Drawer` takes `initialFocusRef`, like `Modal`. Toasts move to the top of the screen while a dialog or drawer
+  is open, so they never cover its action row.
+- `StatTile` delta: `unit: 'points'` for the change of a rate (percentage points). `LinkButton` takes `testId`.
+  `KeyValue columns={1}` lets a long label wrap. `Combobox` lists options that start with the typed text first.
+- The shell's page area and `DataTable`'s scroller are positioned boxes, so visually hidden text inside a page
+  never makes the document taller or wider than the window.
+- `formatDate(value, 'ar', 'short')` contains right-to-left marks: do not put its result inside a `num` span.
 - End-to-end tests: `npx playwright test --trace off` (Chromium; `e2e/helpers.ts` has `signIn`,
   `signInWithPin`, `signOut`, `setLang`, `readSession`). Run a suite on a private server with
   `E2E_PORT=<free port> npx playwright test e2e/<name>.spec.ts --trace off` when others may be running theirs.

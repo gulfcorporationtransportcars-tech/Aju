@@ -49,6 +49,17 @@ export const m = defineMessages({
     ar: 'تعذّر عرض هذه الصفحة. أعد تحميلها للمحاولة مجدداً. البيانات التي حفظتها لم تتأثر.',
   },
   reload: { en: 'Reload page', ar: 'إعادة تحميل الصفحة' },
+
+  storageFullTitle: { en: 'This device has run out of storage space.', ar: 'مساحة التخزين على هذا الجهاز ممتلئة.' },
+  storageFullText: {
+    en: 'New entries are kept only while this window stays open. Tell the group administrator before you close it.',
+    ar: 'الإدخالات الجديدة محفوظة ما دامت هذه النافذة مفتوحة فقط. أبلغ مدير النظام قبل إغلاقها.',
+  },
+  storageOffTitle: { en: 'This browser is not saving data.', ar: 'هذا المتصفح لا يحفظ البيانات.' },
+  storageOffText: {
+    en: 'It is a private window or storage is switched off, so nothing entered here will survive a reload.',
+    ar: 'النافذة خاصة أو التخزين معطَّل، ولن يبقى أي إدخال بعد إعادة تحميل الصفحة.',
+  },
   errorDetails: { en: 'Technical details', ar: 'التفاصيل التقنية' },
 });
 

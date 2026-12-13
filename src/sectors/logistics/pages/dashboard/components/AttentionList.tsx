@@ -5,11 +5,11 @@
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleCheck, Fuel, Send, TriangleAlert, Wallet, Wrench, type LucideIcon } from 'lucide-react';
+import { CircleCheck, Clock, Fuel, Send, TriangleAlert, Wallet, Wrench, type LucideIcon } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, Money, Panel } from '@/core/ui';
-import { dispatchIssueMessage, SERVICE_TONE, serviceState } from '@/sectors/logistics/data';
+import { dispatchIssueMessage, SERVICE_TONE, serviceState, terms } from '@/sectors/logistics/data';
 import { useDayTime, type DashboardPermissions } from '../hooks';
 import type { Attention } from '../lib';
 import { m } from '../messages';
@@ -97,7 +97,12 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
                   <span className="text-[13px] text-ink-2">{tr(m.attnPickup, { time: dayTime(item.trip.pickupAt) })}</span>
                 </div>
                 <RouteLabel origin={item.origin} destination={item.destination} className="text-[13px] text-ink" />
-                <div className="mt-1">
+                <div className="mt-1 flex flex-col items-start gap-1">
+                  {item.delayed ? (
+                    <Badge tone="bad" icon={Clock} size="sm">
+                      {tr(terms.delayed)}
+                    </Badge>
+                  ) : null}
                   {item.ready ? (
                     <Badge tone="good" size="sm">
                       {tr(m.attnReady)}
@@ -105,7 +110,7 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
                   ) : item.issue ? (
                     <>
                       {item.needsApproval ? (
-                        <Badge tone="warn" size="sm" className="mb-1">
+                        <Badge tone="warn" size="sm">
                           {tr(m.attnNeedsApproval)}
                         </Badge>
                       ) : null}

@@ -129,6 +129,11 @@ export function presetPeriod(preset: PeriodPreset, today: ISODate = todayISO(), 
   return lastDays(Number(preset), today);
 }
 
+/** Day and month of a calendar date for a chart axis: `2026-12-13` → `13/12` (the same in both languages). */
+export function dayLabel(date: ISODate): string {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Recipe drafts                                                             */
 /* -------------------------------------------------------------------------- */
