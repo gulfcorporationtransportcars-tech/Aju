@@ -17,10 +17,12 @@ export interface ProjectsStripProps {
   projects: readonly ProjectSummary[];
   /** The data layer's budget alerts — tells each row whether one of its alerts is an overrun. */
   alerts: readonly BudgetAlert[];
+  /** The viewer can open the project files (otherwise the strip is read-only: no links into the registry). */
+  linked?: boolean;
   className?: string;
 }
 
-export function ProjectsStrip({ projects, alerts, className }: ProjectsStripProps) {
+export function ProjectsStrip({ projects, alerts, linked = true, className }: ProjectsStripProps) {
   const { tr } = useI18n();
   const { path } = useWorkspace();
   const overrun = useMemo(() => new Set(alerts.filter((alert) => alert.kind === 'over_budget').map((alert) => alert.project.id)), [alerts]);
@@ -31,9 +33,11 @@ export function ProjectsStrip({ projects, alerts, className }: ProjectsStripProp
       padding="none"
       className={className}
       actions={
-        <LinkButton to={path('projects')} size="sm" iconEnd={ArrowRight} flipIcon>
-          {tr(m.allProjects)}
-        </LinkButton>
+        linked ? (
+          <LinkButton to={path('projects')} size="sm" iconEnd={ArrowRight} flipIcon>
+            {tr(m.allProjects)}
+          </LinkButton>
+        ) : undefined
       }
     >
       {projects.length === 0 ? (
@@ -42,15 +46,17 @@ export function ProjectsStrip({ projects, alerts, className }: ProjectsStripProp
           title={tr(m.noActiveProjects)}
           description={tr(m.noActiveProjectsBody)}
           action={
-            <LinkButton to={path('projects')} size="sm">
-              {tr(m.openRegistry)}
-            </LinkButton>
+            linked ? (
+              <LinkButton to={path('projects')} size="sm">
+                {tr(m.openRegistry)}
+              </LinkButton>
+            ) : undefined
           }
         />
       ) : (
         <ul className="divide-y divide-line" data-testid="projects-strip">
           {projects.map((summary) => (
-            <ProjectRow key={summary.project.id} summary={summary} overrun={overrun.has(summary.project.id)} />
+            <ProjectRow key={summary.project.id} summary={summary} overrun={overrun.has(summary.project.id)} linked={linked} />
           ))}
         </ul>
       )}
@@ -58,7 +64,7 @@ export function ProjectsStrip({ projects, alerts, className }: ProjectsStripProp
   );
 }
 
-function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: boolean }) {
+function ProjectRow({ summary, overrun, linked }: { summary: ProjectSummary; overrun: boolean; linked: boolean }) {
   const { tr, L, lang, pct, money, amount, num } = useI18n();
   const { path } = useWorkspace();
   const { project } = summary;
@@ -72,9 +78,13 @@ function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: bo
           <span className="num font-medium text-ink">{project.code}</span> <span>{tr(projectTypeLabels[project.type])}</span>
         </p>
         <h3 className="text-[15px] leading-snug font-semibold text-ink">
-          <Link to={file} className="rounded-sm underline-offset-2 hover:underline">
-            {L(project)}
-          </Link>
+          {linked ? (
+            <Link to={file} className="rounded-sm underline-offset-2 hover:underline">
+              {L(project)}
+            </Link>
+          ) : (
+            L(project)
+          )}
         </h3>
         <p className="text-sm text-ink-2">{L(project, 'clientName')}</p>
         <p className="flex items-start gap-1.5 text-[13px] text-ink-2">
@@ -102,9 +112,15 @@ function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: bo
           <p className="mt-1 text-[13px] text-ink-2">{tr(m.budgetUsedOf, { actual: inlineMoney(money(summary.actual.total)), budget: inlineMoney(money(summary.budget.total)) })}</p>
         </div>
         {summary.alertCount > 0 ? (
-          <Link to={`${file}?tab=budget&alerts=1`} className="inline-flex w-fit rounded-md" data-testid="project-alerts">
-            <Badge tone={overrun ? 'bad' : 'warn'}>{tr(m.projectAlerts, { n: num(summary.alertCount) })}</Badge>
-          </Link>
+          linked ? (
+            <Link to={`${file}?tab=budget&alerts=1`} className="inline-flex w-fit rounded-md" data-testid="project-alerts">
+              <Badge tone={overrun ? 'bad' : 'warn'}>{tr(m.projectAlerts, { n: num(summary.alertCount) })}</Badge>
+            </Link>
+          ) : (
+            <span className="inline-flex w-fit" data-testid="project-alerts">
+              <Badge tone={overrun ? 'bad' : 'warn'}>{tr(m.projectAlerts, { n: num(summary.alertCount) })}</Badge>
+            </span>
+          )
         ) : null}
       </div>
 
@@ -132,10 +148,12 @@ function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: bo
             </dd>
           </div>
         </dl>
-        <Link to={file} className={cn(TEXT_LINK, 'mt-auto inline-flex w-fit items-center gap-1.5 text-sm')}>
-          {tr(m.openProject)}
-          <ArrowRight className="rtl-flip size-4 shrink-0" aria-hidden="true" />
-        </Link>
+        {linked ? (
+          <Link to={file} className={cn(TEXT_LINK, 'mt-auto inline-flex w-fit items-center gap-1.5 text-sm')}>
+            {tr(m.openProject)}
+            <ArrowRight className="rtl-flip size-4 shrink-0" aria-hidden="true" />
+          </Link>
+        ) : null}
       </div>
     </li>
   );
