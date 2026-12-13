@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClock, PackageCheck, PackageOpen, Printer, Truck } from 'lucide-react';
 import { monthKey, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -55,7 +55,7 @@ const t = defineMessages({
   expectedPanelHint: { en: 'Approved orders, soonest first', ar: 'الأوامر المعتمدة، الأقرب موعداً أولاً' },
   expectedOn: { en: 'Expected {date}', ar: 'متوقع في {date}' },
   toArrive: { en: 'to arrive', ar: 'لم يصل بعد' },
-  receivedShare: { en: 'Received {pct}%', ar: 'استُلم {pct}%' },
+  receivedShare: { en: 'Received {pct}', ar: 'استُلم {pct}' },
   expectedEmptyTitle: { en: 'Nothing is on its way', ar: 'لا بضاعة في الطريق' },
   expectedEmptyBody: {
     en: 'Approved purchase orders appear here until their goods have been received.',
@@ -283,7 +283,7 @@ export default function GrnPage() {
                   </div>
                   <div className="flex items-center gap-4">
                     <div className="w-36">
-                      <ProgressBar value={row.receivedPct} size="sm" label={tr(t.receivedShare, { pct: num(row.receivedPct) })} />
+                      <ProgressBar value={row.receivedPct} size="sm" label={tr(t.receivedShare, { pct: ltr(`${num(row.receivedPct)}%`) })} />
                     </div>
                     {canReceive ? (
                       <Button size="sm" variant="outline" icon={PackageCheck} onClick={() => setUrl({ po: row.order.id, receive: null })}>

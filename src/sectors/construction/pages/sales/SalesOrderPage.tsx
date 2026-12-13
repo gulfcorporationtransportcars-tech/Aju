@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Ban, Lock, Printer, ReceiptText, ShieldCheck, TriangleAlert, Truck } from 'lucide-react';
 import { findUser, useHasRole } from '@/core/auth';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -273,8 +273,8 @@ export default function SalesOrderPage() {
             steps={[
               { id: 'quotation', label: tr(t.stepQuotation), caption: documents.quotation ? documents.quotation.number : tr(m.directOrder) },
               { id: 'order', label: tr(t.stepOrder), caption: date(order.date) },
-              { id: 'delivered', label: tr(t.stepDelivered), caption: tr(t.pctDone, { pct: pct(fulfilment.deliveredPct, 0) }) },
-              { id: 'invoiced', label: tr(t.stepInvoiced), caption: tr(t.pctDone, { pct: pct(fulfilment.invoicedPct, 0) }) },
+              { id: 'delivered', label: tr(t.stepDelivered), caption: tr(t.pctDone, { pct: ltr(pct(fulfilment.deliveredPct, 0)) }) },
+              { id: 'invoiced', label: tr(t.stepInvoiced), caption: tr(t.pctDone, { pct: ltr(pct(fulfilment.invoicedPct, 0)) }) },
             ]}
           />
         </Panel>

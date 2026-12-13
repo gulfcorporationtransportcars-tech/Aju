@@ -313,11 +313,11 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     lines.map(([code, unit, qty, discountPct]) => ({ skuId: sku(code), unit, qty, ...(discountPct ? { discountPct } : {}) }));
 
   const TRUCKS = [
-    { plate: '7214 AS', driver: 'Abdullah Al Araimi' },
+    { plate: '7214 AS', driver: 'عبدالله العريمي' },
     { plate: '3390 BD', driver: 'Mohammed Iqbal' },
-    { plate: '9056 RK', driver: 'Salim Al Jaafari' },
+    { plate: '9056 RK', driver: 'سالم الجعفري' },
   ];
-  const RECEIVERS = ['Site storekeeper', 'Eng. Nasser', 'Rashid (foreman)', 'Imran (site supervisor)', 'Owner'];
+  const RECEIVERS = ['أمين مخزن الموقع', 'م. ناصر', 'راشد (مراقب العمال)', 'Imran (site supervisor)', 'المالك'];
   const bankRef = () => `TRF-${tools.int(100000, 999999)}`;
 
   interface OrderSpec {
@@ -429,7 +429,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   order({ d: -16, cust: 'bilad', lpo: 'BSB-0356', lines: [['PLB-PVC-4', 'length', 90], ['PLB-PVC-2', 'length', 120], ['PLB-PPR-25', 'bundle', 18], ['PLB-ELB-4', 'box', 8], ['PLB-GV-1', 'box', 6], ['PLB-TNK-500', 'pcs', 6]], del: [{ d: -15, q: [90, 120, 18, 8, 6, 6] }], inv: [{ d: -15, type: 'credit', pay: [{ d: -2, f: 1 }] }] });
   order({ d: -14, cust: 'sharqiyah', lpo: 'ASC/LPO/2254', lines: [['BLK-H8', 'pallet', 300], ['BLK-H4', 'pallet', 60], ['CEM-OPC-50', 'ton', 75], ['AGG-SND-P', 'trip', 9]], del: [{ d: -13, q: [220, 60, 75, 9] }], inv: [{ d: -13, type: 'credit' }] });
   order({ d: -13, cust: 'hamood', lines: [['CEM-TA-25', 'pallet', 2], ['CEM-WHT-25', 'bag', 12], ['PLB-PVC-4', 'length', 14], ['PLB-ELB-4', 'pcs', 20]], del: [{ d: -13, q: [2, 12, 14, 20] }], inv: [{ d: -13, type: 'cash' }] });
-  order({ d: -12, cust: 'ashkharah', lpo: 'AT-PO-0785', lines: [['BLK-H4', 'pallet', 20], ['CEM-OPC-50', 'ton', 10]], cancel: { d: -11, reason: 'Customer postponed the project and withdrew the LPO' } });
+  order({ d: -12, cust: 'ashkharah', lpo: 'AT-PO-0785', lines: [['BLK-H4', 'pallet', 20], ['CEM-OPC-50', 'ton', 10]], cancel: { d: -11, reason: 'أجّل العميل المشروع وسحب أمر الشراء المحلي' } });
   order({ d: -11, cust: 'qalhat', lpo: 'QCS-PO-0931', lines: [['STL-RB-12', 'ton', 9], ['STL-RB-10', 'ton', 6], ['STL-BRC-A142', 'sheet', 90], ['CEM-OPC-50', 'ton', 60]], del: [{ d: -10, q: [9, 6, 90, 60] }], inv: [{ d: -9, type: 'credit' }] });
   order({ d: -10, cust: 'ashkharah', lpo: 'AT-PO-0792', override: true, lines: [['BLK-H6', 'pallet', 180], ['BLK-H4', 'pallet', 80], ['CEM-OPC-50', 'ton', 25]], del: [{ d: -9, q: [180, 80, 25] }], inv: [{ d: -9, type: 'credit' }] });
   order({ d: -10, cust: 'tiwi', lines: [['PLB-PVC-2', 'length', 60], ['PLB-GV-1', 'box', 3], ['PLB-PPR-25', 'bundle', 8]], del: [{ d: -10, q: [60, 3, 8] }], inv: [{ d: -10, type: 'cash' }] });
@@ -463,7 +463,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   };
   quote(-22, 'bilad', 14, [['ELC-DB-12', 'pcs', 12], ['ELC-MCB-20', 'box', 10], ['ELC-CBL-4', 'roll', 40]], 'sent');
   quote(-18, 'hamood', 14, [['BLK-INT-6', 'pallet', 12], ['CEM-OPC-50', 'ton', 4], ['AGG-SUB', 'trip', 2]], 'sent');
-  quote(-15, 'wadi', 14, [['STL-RB-16', 'ton', 10], ['STL-RB-20', 'ton', 5]], { rejectDay: -13, reason: 'Customer found a lower steel price from a Muscat trader' });
+  quote(-15, 'wadi', 14, [['STL-RB-16', 'ton', 10], ['STL-RB-20', 'ton', 5]], { rejectDay: -13, reason: 'حصل العميل على سعر أقل للحديد من تاجر في مسقط' });
   quote(-3, 'rasalhadd', 14, [['CEM-OPC-50', 'ton', 180], ['STL-RB-12', 'ton', 20], ['STL-RB-16', 'ton', 14], ['TMB-PLY-18', 'sheet', 200]], 'sent');
   quote(-1, 'qalhat', 14, [['BLK-H8', 'pallet', 160], ['AGG-SND-P', 'trip', 8], ['CEM-SRC-50', 'ton', 30]], 'sent');
   quote(0, 'carpentry', 10, [['TMB-PLY-18', 'sheet', 40], ['TMB-PLY-12', 'sheet', 60], ['HDW-NL-3', 'carton', 4]], 'draft');
@@ -525,7 +525,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
       );
     });
     at(-3, 1740, 'mgr', 'void counter sale', () => {
-      must(trading.voidInvoice(tx, ref.sale!.id, 'Wrong pipe size sold — customer returned the goods the same day'));
+      must(trading.voidInvoice(tx, ref.sale!.id, 'بيع مقاس أنبوب غير مطلوب — أعاد العميل البضاعة في اليوم نفسه'));
     });
   }
 
@@ -534,10 +534,10 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
     at(d, 1615, 'store', `adjust ${code}`, () => {
       must(trading.adjustStock(tx, sku(code), qty, reason, note));
     });
-  adjust(-20, 'CEM-OPC-50', -12, 'damaged', 'Bags torn while unloading the delivery truck');
-  adjust(-13, 'BLK-H8', -85, 'damaged', 'Broken blocks found when restacking pallets');
-  adjust(-7, 'PLB-PPR-25', 6, 'count_correction', 'Cycle count found one extra part bundle in bin P-03');
-  adjust(-2, 'PNT-ENM-3.6', -3, 'damaged', 'Dented, leaking tins removed from the shelf');
+  adjust(-20, 'CEM-OPC-50', -12, 'damaged', 'أكياس ممزقة أثناء التنزيل من شاحنة التوريد');
+  adjust(-13, 'BLK-H8', -85, 'damaged', 'طابوق مكسور ظهر عند إعادة رصّ المنصات');
+  adjust(-7, 'PLB-PPR-25', 6, 'count_correction', 'الجرد الدوري وجد حزمة زائدة في الرف P-03');
+  adjust(-2, 'PNT-ENM-3.6', -3, 'damaged', 'علب مبعوجة ومسرّبة سُحبت من الرف');
 
   /* ------------------------------ procurement ----------------------------- */
 
@@ -615,7 +615,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   po({ d: -18, sup: 'muttrah', due: 3, submit: -18, approve: -17, lines: [['PLB-PPR-25', 'bundle', 40], ['ELC-CBL-2.5', 'roll', 80], ['ELC-MCB-20', 'box', 20], ['ELC-BOX-3X3', 'box', 30], ['PLB-GV-1', 'box', 10], ['PLB-ELB-4', 'box', 12]], grn: [{ d: -14, q: [40, 80, 20, 30, 10, 12], invoice: 'MSE-0027390' }] });
   po({ d: -15, sup: 'ruwi', due: 4, submit: -15, approve: -14, lines: [['TMB-PLY-18', 'bundle', 8], ['HDW-NL-3', 'carton', 12], ['HDW-CD-9', 'box', 8], ['TMB-PLY-12', 'bundle', 3], ['TMB-WW-2X2', 'bundle', 8]], grn: [{ d: -10, q: [8, 12, 8, 0, 0], invoice: 'RTH-4471/A' }] });
   po({ d: -12, sup: 'nizwa', due: 3, submit: -12, approve: -11, lines: [['PNT-WSH-18', 'drum', 60], ['PNT-PRM-18', 'drum', 50], ['PNT-ENM-3.6', 'carton', 30], ['PNT-PTY-25', 'bag', 200], ['HDW-WPM-4', 'roll', 80]], grn: [{ d: -9, q: [60, 50, 30, 200, 80], invoice: 'NPT/INV/3620' }] });
-  po({ d: -9, sup: 'barka', due: 3, submit: -9, reject: { d: -8, reason: 'Quoted timber price is above the Ruwi Timber list — ask for a requote' }, lines: [['TMB-WW-2X4', 'bundle', 20]] });
+  po({ d: -9, sup: 'barka', due: 3, submit: -9, reject: { d: -8, reason: 'سعر الخشب أعلى من قائمة أسعار مؤسسة روي للأخشاب — اطلبوا عرضاً جديداً' }, lines: [['TMB-WW-2X4', 'bundle', 20]] });
   po({ d: -6, sup: 'waha', due: 7, submit: -6, approve: -5, lines: [['CEM-OPC-50', 'ton', 160], ['CEM-WHT-25', 'bag', 160], ['CEM-TA-25', 'pallet', 6]] });
   po({ d: -4, sup: 'sohar', due: 6, submit: -4, approve: -3, lines: [['STL-RB-12', 'ton', 20], ['STL-BRC-A142', 'sheet', 200]] });
   po({ d: -2, sup: 'surblocks', due: 3, submit: -2, lines: [['BLK-H8', 'pallet', 300], ['BLK-INT-6', 'pallet', 40]] });
@@ -760,7 +760,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   openProject(VILLA);
   variation('pergola', 'villa', -95, 2850, 'Additional car shade and garden pergola requested by the owner', 'إضافة مظلة سيارات وبرجولة للحديقة بطلب المالك', { d: -90, approve: true });
   variation('ceiling', 'villa', -60, -420, 'Omission of the false ceiling in the store and laundry rooms', 'إلغاء السقف المعلّق في غرفتي المخزن والغسيل', { d: -55, approve: true });
-  variation('lighting', 'villa', -35, 780, 'Additional external façade lighting', 'إنارة إضافية للواجهات الخارجية', { d: -32, approve: false, reason: 'Owner declined the price and will arrange the lighting separately' });
+  variation('lighting', 'villa', -35, 780, 'Additional external façade lighting', 'إنارة إضافية للواجهات الخارجية', { d: -32, approve: false, reason: 'رفض المالك السعر وسيتولى توفير الإنارة بنفسه' });
   variation('porcelain', 'villa', -4, 1960, 'Upgrade of the floor tiles to 60 × 60 cm porcelain', 'ترقية بلاط الأرضيات إلى بورسلان 60 × 60 سم');
   ipc({ project: 'villa', progress: VILLA_IPC_PROGRESS[0]!, period: -132, certify: -128, pay: [{ d: -104, f: 1 }] });
   ipc({ project: 'villa', progress: VILLA_IPC_PROGRESS[1]!, vo: { ceiling: 100 }, period: -52, certify: -48, pay: [{ d: -19, f: 1 }] });
@@ -832,19 +832,19 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
   mr({ d: -15, project: 'villa', item: 'E.1', lines: [['ELC-CND-20', 6, 'bundle'], ['ELC-BOX-3X3', 3, 'box'], ['ELC-CBL-2.5', 10], ['ELC-CBL-4', 3]], approve: -15, issue: [{ d: -14 }] });
   mr({ d: -13, project: 'villa', item: 'E.3', lines: [['PLB-PVC-4', 20], ['PLB-PVC-2', 30], ['PLB-PPR-25', 60], ['PLB-ELB-4', 40], ['PLB-GV-1', 8]], approve: -13, issue: [{ d: -12 }] });
   mr({ d: -11, project: 'villa', item: 'D.2', lines: [['AGG-SND-P', 12], ['CEM-OPC-50', 3, 'ton']], approve: -11, issue: [{ d: -10 }] });
-  mr({ d: -9, project: 'villa', lines: [['HDW-WB-85', 6], ['HDW-SHV', 10]], reject: { d: -9, reason: 'Use the wheelbarrows and shovels returned from the Al Kamil site' } });
-  mr({ d: -8, project: 'villa', item: 'F.2', lines: [['BLK-H8', 1200], ['CEM-OPC-50', 40], ['STL-RB-10', 30], ['AGG-SND-W', 6]], approve: -8, issue: [{ d: -7, q: [800, 40, 30, 6] }], note: 'Boundary wall footing and first courses' });
+  mr({ d: -9, project: 'villa', lines: [['HDW-WB-85', 6], ['HDW-SHV', 10]], reject: { d: -9, reason: 'استخدموا العربات والمجارف المرتجعة من موقع الكامل' } });
+  mr({ d: -8, project: 'villa', item: 'F.2', lines: [['BLK-H8', 1200], ['CEM-OPC-50', 40], ['STL-RB-10', 30], ['AGG-SND-W', 6]], approve: -8, issue: [{ d: -7, q: [800, 40, 30, 6] }], note: 'قواعد السور الخارجي والمداميك الأولى' });
   mr({ d: -6, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60], ['CEM-WHT-25', 10], ['AGG-SND-W', 8]], approve: -6, issue: [{ d: -5 }] });
-  mr({ d: -5, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60]], cancel: -4, note: 'Duplicate of the tiling request raised the day before' });
+  mr({ d: -5, project: 'villa', item: 'D.3', lines: [['CEM-TA-25', 60]], cancel: -4, note: 'مكرر لطلب البلاط المرفوع في اليوم السابق' });
   mr({ d: -4, project: 'villa', item: 'D.1', lines: [['CEM-OPC-50', 3, 'ton'], ['AGG-SND-P', 12]], approve: -4, issue: [{ d: -3 }] });
   mr({ d: -2, project: 'villa', item: 'D.2', lines: [['CEM-OPC-50', 50], ['AGG-SND-P', 10], ['HDW-NL-3', 10]], approve: -1 });
   mr({ d: -1, project: 'villa', item: 'E.3', lines: [['PLB-TNK-500', 2], ['PLB-PPR-25', 40], ['PLB-GV-1', 6]] });
-  mr({ d: 0, project: 'villa', item: 'D.4', lines: [['PNT-PRM-18', 6], ['PNT-EMU-18', 10], ['PNT-PTY-25', 30]], note: 'Start of internal painting next week' });
+  mr({ d: 0, project: 'villa', item: 'D.4', lines: [['PNT-PRM-18', 6], ['PNT-EMU-18', 10], ['PNT-PTY-25', 30]], note: 'بدء الدهانات الداخلية الأسبوع القادم' });
 
   // Commercial building.
   mr({ d: -16, project: 'commercial', item: 'B.1', lines: [['STL-RB-16', 5, 'ton'], ['STL-RB-12', 4, 'ton'], ['STL-RB-10', 2, 'ton'], ['STL-BW-25', 6], ['TMB-PLY-18', 60], ['TMB-WW-2X4', 120]], approve: -16, issue: [{ d: -15 }] });
   mr({ d: -9, project: 'commercial', item: 'B.2', lines: [['STL-RB-20', 3, 'ton'], ['STL-RB-16', 4, 'ton'], ['TMB-PLY-18', 40], ['HDW-NL-3', 2, 'carton'], ['ELC-CND-20', 8, 'bundle'], ['ELC-BOX-3X3', 4, 'box']], approve: -9, issue: [{ d: -8 }] });
-  mr({ d: -4, project: 'commercial', item: 'B.2', lines: [['STL-RB-12', 5, 'ton'], ['STL-RB-08', 2, 'ton']], approve: -4, issue: [{ d: -3, q: [187.5, 422] }], note: 'Balance of the 12 mm bars when the next steel delivery arrives' });
+  mr({ d: -4, project: 'commercial', item: 'B.2', lines: [['STL-RB-12', 5, 'ton'], ['STL-RB-08', 2, 'ton']], approve: -4, issue: [{ d: -3, q: [187.5, 422] }], note: 'باقي حديد 12 ملم عند وصول شحنة الحديد القادمة' });
   mr({ d: -1, project: 'commercial', item: 'A.2', lines: [['CEM-SRC-50', 200], ['BLK-H8', 2000]] });
 
   /* -------------------------- direct project expenses --------------------- */
@@ -1043,7 +1043,7 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
         boqItemId: boq('villa', 'F.2'),
         from: date(1),
         plannedTo: date(6),
-        note: 'Evening concreting of the boundary wall footings',
+        note: 'صبّ مسائي لقواعد السور الخارجي',
       }),
     );
   });

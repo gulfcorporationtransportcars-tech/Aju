@@ -107,6 +107,8 @@ export default function InvoicePage() {
   const challans = data.challans.filter((challan) => invoice.challanIds.includes(challan.id));
   const balance = invoiceBalance(invoice);
   const isVoid = invoice.status === 'void';
+  // The store refuses to void a credit invoice the customer has already paid against (`has_payments`), so the button is not offered.
+  const receivedOnCredit = invoice.paymentType === 'credit' && invoice.payments.length > 0;
   const lateDays = balance > 0 ? daysBetween(invoice.dueDate, todayISO()) : 0;
   const counter = invoice.kind === 'counter';
   const nameOf = (employeeId: string | undefined) => {
@@ -159,7 +161,7 @@ export default function InvoicePage() {
         }
         actions={
           <>
-            {canVoid && !isVoid ? (
+            {canVoid && !isVoid && !receivedOnCredit ? (
               <Button variant="danger" icon={Ban} onClick={() => { setReason(''); setVoidError(null); setVoidOpen(true); }} data-testid="void-invoice">
                 {tr(t.voidAction)}
               </Button>

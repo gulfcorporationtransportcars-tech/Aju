@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { CalendarClock, CircleCheck, HandCoins, ReceiptText, TriangleAlert, Wallet } from 'lucide-react';
 import { BarChart, ChartCard, chartTable, formatAxisOMR } from '@/core/charts';
 import { addDays, daysBetween, monthKey, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -374,7 +374,7 @@ export default function PayablesPage() {
           <StatTile
             label={tr(t.overdue)}
             value={<Money value={totals.overdue} tone="none" />}
-            hint={totals.overdue > 0 && totals.total > 0 ? tr(t.overdueShare, { pct: pct(ratioPct(totals.overdue, totals.total), 0) }) : tr(t.nothingOverdue)}
+            hint={totals.overdue > 0 && totals.total > 0 ? tr(t.overdueShare, { pct: ltr(pct(ratioPct(totals.overdue, totals.total), 0)) }) : tr(t.nothingOverdue)}
             icon={TriangleAlert}
             tone={totals.overdue > 0 ? 'bad' : 'good'}
           />

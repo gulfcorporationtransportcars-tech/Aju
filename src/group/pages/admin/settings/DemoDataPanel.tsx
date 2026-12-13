@@ -50,7 +50,7 @@ export function DemoDataPanel() {
   const [confirming, setConfirming] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  // A new archive segment (the audit trail moved older entries out) is read again.
+  // Archive segments are measured again when the audit trail moves older entries into a new one, and on "Refresh".
   const [archiveReads, setArchiveReads] = useState(0);
   useEffect(() => {
     let cancelled = false;

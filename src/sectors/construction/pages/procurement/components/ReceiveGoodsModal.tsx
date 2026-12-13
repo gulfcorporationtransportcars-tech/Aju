@@ -8,7 +8,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { CircleCheck, PackageCheck, PackageX, Printer } from 'lucide-react';
 import { formatNumber, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { PrintPreview } from '@/core/print';
@@ -465,7 +465,7 @@ export function ReceiveGoodsModal({ open, onClose, orderId: presetOrderId }: Rec
                         { label: tr(common.subtotal), value: <Money value={preview.net} /> },
                         {
                           label: supplier?.vatRegistered
-                            ? tr(m.inputVat, { rate: formatNumber(vat.vatEnabled ? vat.ratePct : 0, { maxDecimals: 2 }) })
+                            ? tr(m.inputVat, { rate: ltr(`${formatNumber(vat.vatEnabled ? vat.ratePct : 0, { maxDecimals: 2 })}%`) })
                             : tr(m.inputVatPlain),
                           value: <Money value={preview.vat} />,
                         },

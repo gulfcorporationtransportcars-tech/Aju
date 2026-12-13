@@ -7,7 +7,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ListPlus, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { addDays, formatNumber, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useVat } from '@/core/settings';
 import type { ISODate } from '@/core/types';
@@ -529,7 +529,7 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                 { label: tr(common.subtotal), value: <Money value={preview.subtotal} /> },
                 {
                   label: supplier?.vatRegistered
-                    ? tr(m.inputVat, { rate: formatNumber(vat.vatEnabled ? vat.ratePct : 0, { maxDecimals: 2 }) })
+                    ? tr(m.inputVat, { rate: ltr(`${formatNumber(vat.vatEnabled ? vat.ratePct : 0, { maxDecimals: 2 })}%`) })
                     : tr(m.inputVatPlain),
                   value: <Money value={preview.vat} />,
                 },

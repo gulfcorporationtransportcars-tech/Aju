@@ -84,6 +84,17 @@ async function quickCount(page: Page, id: string): Promise<number> {
   return Number((await page.getByTestId(`quick-${id}`).innerText()).replace(/,/g, '').match(/(\d+)\s*$/)![1]);
 }
 
+/** Today's date in Oman (UTC+4), as the portal reads it: `YYYY-MM-DD`. */
+const omanToday = (): string => new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+/** Days in the month of an ISO date. */
+const daysInMonth = (date: string): number => new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).getUTCDate();
+/** "13 December 2026": a date as the printed statement writes it in English. */
+const longDate = (date: string): string =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`));
+/** The figure on the "Comparison period" line of a KPI tile. */
+const tileComparison = (page: Page, testId: string) =>
+  page.getByTestId(testId).locator('xpath=ancestor::div[contains(@class,"@container")][1]').getByText('Comparison period').locator('xpath=following-sibling::*[1]');
+
 /* -------------------------------------------------------------------------- */
 /* Navigation and access                                                       */
 /* -------------------------------------------------------------------------- */
@@ -216,20 +227,23 @@ test.describe('consolidated profit and loss', () => {
   });
 
   test('shows one sector month by month, and another fiscal year on request', async ({ page }) => {
+    test.setTimeout(90_000);
     await ownerSignsIn(page);
     await open(page, 'pnl?period=fy');
     const fy = await fiscalYear(page);
     const revenue = await amountOf(statementCell(page, 'total:revenue', 'total'));
-    const previousYear = await amountOf(statementCell(page, 'total:revenue', 'previous'));
     const logistics = await amountOf(statementCell(page, 'total:revenue', 'logistics'));
 
-    // Switching the fiscal year: the year before is what the comparison column said it was.
+    // Switching the fiscal year: the closed year in full, the figure its ledger postings add up to.
     await page.getByLabel('Fiscal year', { exact: true }).selectOption(String(fy - 1));
     await expect(page).toHaveURL(new RegExp(`fy=${fy - 1}`));
-    await expect(statementCell(page, 'total:revenue', 'total')).toContainText(plain(previousYear));
-    expect(previousYear).not.toBe(revenue);
     await expect(main(page)).toContainText(`1 Jan ${fy - 1} – 31 Dec ${fy - 1}`);
-    await page.getByLabel('Fiscal year', { exact: true }).selectOption(String(fy));
+    const previousYear = await amountOf(statementCell(page, 'total:revenue', 'total'));
+    expect(previousYear).not.toBe(revenue);
+    await statementCell(page, 'total:revenue', 'total').getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`kind=revenue&from=${fy - 1}-01-01&to=${fy - 1}-12-31$`));
+    await expect(page.getByTestId('ledger-total-revenue')).toContainText(plain(previousYear));
+    await open(page, 'pnl?period=fy');
     await expect(statementCell(page, 'total:revenue', 'total')).toContainText(plain(revenue));
 
     // One sector: twelve month columns that add up to the sector's total.
@@ -249,6 +263,60 @@ test.describe('consolidated profit and loss', () => {
     await page.getByTestId('period-month').click();
     await expect(page).toHaveURL(/period=month/);
     await expect(main(page).locator('table thead th')).toHaveCount(5);
+  });
+
+  test('compares the year to date and the month in progress like for like, a month-end summary taken pro rata', async ({ page }) => {
+    test.setTimeout(120_000);
+    const today = omanToday();
+    const year = Number(today.slice(0, 4));
+    const day = Number(today.slice(8, 10));
+    const days = daysInMonth(today);
+    test.skip(day === days, 'on the last day of a month the month is whole in both years');
+    const lastYear = `${year - 1}${today.slice(4)}`;
+    const monthStart = `${lastYear.slice(0, 7)}-01`;
+    const monthEnd = `${lastYear.slice(0, 7)}-${String(daysInMonth(lastYear)).padStart(2, '0')}`;
+    await ownerSignsIn(page);
+
+    // What the ledger holds for the previous year: the postings up to the same day, and the month of today
+    // a year ago, which the opening data holds as one summary dated on its last day.
+    await open(page, `ledger?kind=revenue&from=${year - 1}-01-01&to=${lastYear}`);
+    const toSameDay = await amountOf(page.getByTestId('ledger-total-revenue'));
+    await open(page, `ledger?kind=revenue&source=baseline&from=${monthStart}&to=${monthEnd}`);
+    const monthSummary = await amountOf(page.getByTestId('ledger-total-revenue'));
+    expect(monthSummary, 'last year’s month is a month-end summary').toBeGreaterThan(0);
+    await open(page, `ledger?kind=revenue&from=${monthStart}&to=${lastYear}`);
+    const insideMonth = await amountOf(page.getByTestId('ledger-total-revenue'));
+    expect(insideMonth, 'nothing of that summary is dated before its last day').toBe(0);
+    // Each summary posting is rounded to the baisa on its own: allow half a baisa per posting.
+    const share = Math.round((monthSummary * day) / days);
+    const tolerance = 30;
+
+    // Year to date (the default): the comparison holds the same days, not eleven months against eleven and a half.
+    await open(page, '');
+    const ytd = await amountOf(tileComparison(page, 'kpi-revenue'));
+    expect(Math.abs(ytd - (toSameDay + share))).toBeLessThanOrEqual(tolerance);
+    await expect(page.getByTestId('comparison-basis')).toContainText(`takes ${day} of its ${days} days, pro rata`);
+    // The statement and its comparison column agree with the overview.
+    await open(page, 'pnl');
+    expect(await amountOf(statementCell(page, 'total:revenue', 'previous'))).toBe(ytd);
+    await expect(page.getByTestId('comparison-basis')).toContainText(`1 Jan ${year - 1} – `);
+    // The full fiscal year in progress is compared up to the same date too.
+    await open(page, 'pnl?period=fy');
+    expect(await amountOf(statementCell(page, 'total:revenue', 'previous'))).toBe(ytd);
+    await expect(page.getByTestId('comparison-basis')).toContainText(`FY ${year - 1} to the same date`);
+
+    // The month in progress runs to today, and is compared with the same days a year earlier.
+    await open(page, '?period=month');
+    await expect(main(page)).toContainText('to date');
+    const monthToDate = await amountOf(tileComparison(page, 'kpi-revenue'));
+    expect(Math.abs(monthToDate - share)).toBeLessThanOrEqual(tolerance);
+    await expect(page.getByTestId('comparison-basis')).toContainText('the same days of');
+    // Printed: the period names the day the figures run to, never the end of the month.
+    await open(page, 'pnl?period=month');
+    await page.getByRole('button', { name: /Print/ }).click();
+    await expect(dialog(page)).toContainText(`For the period from ${longDate(`${today.slice(0, 7)}-01`)} to ${longDate(today)}`);
+    await expect(dialog(page)).toContainText(`takes ${day} of its ${days} days, pro rata`);
+    await expect(dialog(page)).not.toContainText(`month ended`);
   });
 
   test('drills from a figure to its postings, exports CSV and prints a bilingual A4 statement', async ({ page }) => {
@@ -271,6 +339,14 @@ test.describe('consolidated profit and loss', () => {
     await expect(dialog(page)).toContainText('Net amount (OMR)');
     await page.keyboard.press('Escape');
     await expect(main(page)).toContainText('Read-only by design');
+
+    // Gross profit opens revenue and direct costs only, and the explorer's net is that gross profit.
+    await open(page, 'pnl?period=fy');
+    const gross = await amountOf(statementCell(page, 'gross', 'logistics'));
+    await statementCell(page, 'gross', 'logistics').getByRole('link').click();
+    await expect(page).toHaveURL(new RegExp(`/group/ledger\\?sector=logistics&kind=gross&from=${fy}-01-01&to=${fy}-12-31$`));
+    await expect(page.getByTestId('ledger-total-net')).toContainText('Gross profit');
+    await expect(page.getByTestId('ledger-total-net')).toContainText(plain(gross));
 
     // CSV of the statement.
     await open(page, 'pnl?period=fy');
@@ -445,12 +521,27 @@ test.describe('VAT', () => {
     await rate.blur();
     await expect(save).toBeDisabled();
 
+    // The demo-data panel lists data stores only (no sync markers) and names where the device keeps them.
+    await expect(page.getByTestId('storage-usage')).toContainText('Group ledger');
+    await expect(page.getByTestId('storage-usage')).not.toContainText(/\b(rev|tick|live):/);
+    await expect(page.getByTestId('storage-backend')).toHaveAttribute('data-backend', 'indexeddb');
+
+    // "7,5" with a decimal comma reads as 75: the form warns, and the confirmation names both rates.
+    await rate.fill('7,5');
+    await rate.blur();
+    await expect(page.getByTestId('tax-unusual-rate')).toContainText('75% is far above');
+    await save.click();
+    await expect(dialog(page)).toContainText('The VAT rate changes from 5% to 75%.');
+    await dialog(page).getByRole('button', { name: 'Cancel' }).click();
+
     // 7.5%: the worked example follows, saving asks first, and the change is recorded.
     await rate.fill('7.5');
     await rate.blur();
     await expect(page.getByTestId('example-invoice')).toContainText('VAT 7.5%');
     await expect(page.getByTestId('example-invoice')).toContainText('107.500');
+    await expect(page.getByTestId('tax-unusual-rate')).toHaveCount(0);
     await save.click();
+    await expect(dialog(page)).toContainText('The VAT rate changes from 5% to 7.5%.');
     await expect(dialog(page)).toContainText('Issued documents keep');
     await dialog(page).getByRole('button', { name: /Save/ }).click();
     await expect(toasts(page).first()).toContainText(/saved/i);
@@ -500,6 +591,14 @@ test('users: create, sign in to one department only, change role, reset password
   };
   const seeded = await tableRows(page).count();
   expect(seeded).toBeGreaterThanOrEqual(16);
+  // The seeded history already holds user administration and refused sign-ins: count what this test adds.
+  const auditBadge = page.locator('#workspace-rail nav a[href="/group/audit"]');
+  const badgeCount = async () => Number((await auditBadge.innerText()).match(/\d+/)?.[0] ?? 0);
+  await open(page, 'audit?quick=user_admin');
+  const adminBefore = await auditCount(page);
+  const failedBefore = await quickCount(page, 'failed');
+  const badgeBefore = await badgeCount();
+  await open(page, 'users');
 
   // ---- a new dispatcher for Logistics
   await page.getByTestId('add-user').click();
@@ -513,8 +612,10 @@ test('users: create, sign in to one department only, change role, reset password
   await page.getByTestId('password-input').fill('short');
   await expect(page.getByTestId('user-form-submit')).toBeDisabled();
   await page.getByTestId('password-input').fill('Hamed@2026x');
-  await page.getByTestId('user-form-submit').click();
+  // A double click on "Add user" keeps the one-time sign-in details on screen: its second click lands on "Done".
+  await page.getByTestId('user-form-submit').dblclick();
   await expect(page.getByTestId('credentials-card')).toContainText(employeeId);
+  await expect(toasts(page).first()).toContainText(employeeId);
   await expect(page.getByTestId('credentials-password')).toHaveText('Hamed@2026x');
   await expect(page.getByTestId('credentials-card')).toContainText('/login/logistics');
   await page.getByTestId('user-form-done').click();
@@ -569,6 +670,10 @@ test('users: create, sign in to one department only, change role, reset password
   await form.getByLabel('Email').fill('sara.balushi@darwas.om');
   await page.getByTestId('password-input').fill('Waiter@2027x');
   await expect(page.getByTestId('user-form-pin')).toBeVisible();
+  // An Arabic keyboard types Arabic-Indic digits: the PIN field keeps them as digits.
+  await page.getByTestId('user-form-pin').pressSequentially('٤٨٢١');
+  await expect(page.getByTestId('user-form-pin')).toHaveValue('4821');
+  await page.getByTestId('user-form-pin').fill('');
   await page.getByTestId('user-form-submit').click();
   await expect(page.getByTestId('credentials-card')).toContainText(waiterId);
   await page.getByTestId('user-form-done').click();
@@ -614,13 +719,15 @@ test('users: create, sign in to one department only, change role, reset password
   await page.keyboard.press('Escape');
 
   // ---- all of it is audited, and the refused sign-ins show on the sidebar badge
+  // Six changes: two users created, a role change, a password reset, a PIN, a deactivation.
   await open(page, 'audit?quick=user_admin');
-  await expectAuditCount(page, 6);
+  await expectAuditCount(page, adminBefore + 6);
   await expect(tableRows(page).filter({ hasText: employeeId })).toHaveCount(4);
   await expect(tableRows(page).filter({ hasText: waiterId })).toHaveCount(2);
+  // Four refused sign-ins: two wrong departments, the old password, the deactivated account.
   const failed = await quickCount(page, 'failed');
-  expect(failed).toBe(4);
-  await expect(page.locator('#workspace-rail nav a[href="/group/audit"]')).toContainText(String(failed));
+  expect(failed).toBe(failedBefore + 4);
+  await expect.poll(badgeCount).toBe(badgeBefore + 4);
 });
 
 /* -------------------------------------------------------------------------- */
@@ -743,6 +850,15 @@ test.describe('audit trail', () => {
     await expect(drawer).toContainText('Read-only record. It cannot be edited or deleted.');
     await expect(page.getByTestId('entry-position')).toContainText(`of ${total.toLocaleString('en-US')} entries`);
     await expect(drawer.locator('code')).toHaveText([/^[0-9a-f]{64}$/, /^[0-9a-f]{64}$/]);
+    await expect(drawer).toContainText('Hash and link verified');
+    await page.keyboard.press('Escape');
+
+    // A link to an entry the trail does not hold says so; closing the notice clears it from the address.
+    await page.goto('/group/audit?entry=999999');
+    await expect(page.getByTestId('audit-entry-missing')).toContainText(/Entry no\. \W?999999\W? is not in the audit trail/);
+    await page.getByTestId('audit-entry-missing-close').click();
+    await expect(page).not.toHaveURL(/entry=/);
+    await tableRows(page).nth(1).click();
     await expect(drawer).toContainText('Hash and link verified');
 
     // No control on the page or in the drawer edits or deletes anything.

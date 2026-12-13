@@ -70,7 +70,7 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
         </th>
         {compared ? (
           <>
-            <th scope="col" className={cn('border-s border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
+            <th scope="col" className={cn('border-s border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC, leadTotal && 'sm:border-s-0')}>
               {tr(fm.previousYear)}
             </th>
             <th scope="col" className={cn('border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
@@ -93,7 +93,7 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
         </td>
         {compared && layout.previous ? (
           <>
-            <td data-col="previous" className={cn('border-s', CELL, NUMERIC, border, surface)}>
+            <td data-col="previous" className={cn('border-s', CELL, NUMERIC, border, surface, leadTotal && 'sm:border-s-0')}>
               {hasComparison ? figure(row, row.previous, layout.previous, false) : dash}
             </td>
             <td data-col="change" className={cn(CELL, NUMERIC, border, surface)}>

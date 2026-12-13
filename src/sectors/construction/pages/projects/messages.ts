@@ -2,7 +2,7 @@
  * Strings of the projects module: project registry, project file (overview, BOQ, budget vs actual, job cost
  * ledger) and site material requisitions. Shared sector vocabulary comes from `data/messages.ts`.
  */
-import { defineMessages } from '@/core/i18n';
+import { defineMessages, ltr } from '@/core/i18n';
 
 export const m = defineMessages({
   /* ------------------------------ registry ------------------------------ */
@@ -91,7 +91,7 @@ export const m = defineMessages({
   advanceRecoveryPct: { en: 'Advance recovery', ar: 'استرداد الدفعة المقدمة' },
   advanceRecoveryHint: { en: 'Deducted from each certificate until the advance is repaid.', ar: 'تُخصم من كل مستخلص حتى تُسترد الدفعة المقدمة.' },
   retentionPct: { en: 'Retention', ar: 'نسبة المحتجز' },
-  retentionHint: { en: 'Held from each certificate, usually 5 to 10%.', ar: 'تُحجز من كل مستخلص، وعادةً تكون بين 5 و10%.' },
+  retentionHint: { en: 'Held from each certificate, usually 5 to 10%.', ar: `تُحجز من كل مستخلص، وعادةً تكون بين ${ltr('5%')} و${ltr('10%')}.` },
   retentionCapPct: { en: 'Retention cap', ar: 'سقف المحتجزات' },
   retentionCapHint: { en: 'Optional. Most retention ever held, as a share of the original contract.', ar: 'اختياري. أقصى ما يُحجز كنسبة من قيمة العقد الأصلية.' },
   dlpMonths: { en: 'Defects liability period', ar: 'فترة ضمان العيوب' },
@@ -369,7 +369,7 @@ export const m = defineMessages({
   expenseDescription: { en: 'What was bought', ar: 'بيان المصروف' },
   supplierRef: { en: 'Supplier invoice or voucher no.', ar: 'رقم فاتورة المورّد أو السند' },
   amountNet: { en: 'Amount before VAT', ar: 'المبلغ قبل الضريبة' },
-  vatCharged: { en: 'The supplier charged VAT at {rate}%', ar: 'المورّد احتسب ضريبة القيمة المضافة بنسبة {rate}%' },
+  vatCharged: { en: 'The supplier charged VAT at {rate}', ar: 'المورّد احتسب ضريبة القيمة المضافة بنسبة {rate}' },
   inputVat: { en: 'Input VAT', ar: 'ضريبة المدخلات' },
   totalPaid: { en: 'Total paid to the supplier', ar: 'إجمالي المدفوع للمورّد' },
   boqItemOptional: { en: 'Bill of quantities item (optional)', ar: 'بند جدول الكميات (اختياري)' },

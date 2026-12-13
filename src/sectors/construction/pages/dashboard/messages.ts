@@ -185,7 +185,7 @@ export const m = defineMessages({
   searchPlaceholder: { en: 'Search or scan: name, SKU code, barcode', ar: 'ابحث أو امسح: الاسم، رمز الصنف، الباركود' },
   scanHint: {
     en: 'Scan a barcode, or type a code and press Enter, to open the SKU file directly.',
-    ar: 'امسح الباركود أو اكتب الرمز ثم اضغط Enter لفتح ملف الصنف مباشرة.',
+    ar: 'امسح الباركود أو اكتب الرمز ثم اضغط مفتاح الإدخال لفتح ملف الصنف مباشرة.',
   },
   noMatchCode: { en: 'No SKU has the code or barcode {code}.', ar: 'لا يوجد صنف برمز أو باركود {code}.' },
   inactiveMatch: { en: '{code} is inactive. It is shown in the list.', ar: 'الصنف {code} غير نشط، وهو معروض في القائمة.' },

@@ -67,7 +67,8 @@ export const m = defineMessages({
     ar: 'أوقفها فقط إذا لم تكن الشركة مسجّلة في الضريبة، وعندها لا يظهر بند الضريبة في المستندات.',
   },
   vatRate: { en: 'VAT rate', ar: 'نسبة ضريبة القيمة المضافة' },
-  vatRateHint: { en: 'Oman’s standard rate is {rate}%. Enter 0 to 100.', ar: 'النسبة الأساسية في سلطنة عُمان {rate}%. أدخل قيمة من 0 إلى 100.' },
+  /** `{rate}` arrives with its percent sign, isolated left to right ("5%"). */
+  vatRateHint: { en: 'Oman’s standard rate is {rate}. Enter 0 to 100.', ar: 'النسبة الأساسية في سلطنة عُمان {rate}. أدخل قيمة من 0 إلى 100.' },
   vatRateRequired: { en: 'Enter the VAT rate as a number, for example 5.', ar: 'أدخل نسبة الضريبة كرقم، مثل 5.' },
   vatRateRange: { en: 'The VAT rate must be between 0 and 100.', ar: 'يجب أن تكون نسبة الضريبة بين 0 و100.' },
   vatRateOff: { en: 'Kept for when VAT is switched on again.', ar: 'تُحفظ لحين إعادة تفعيل الضريبة.' },
@@ -108,7 +109,7 @@ export const m = defineMessages({
   exampleInvoice: { en: 'Tax invoice line', ar: 'بند فاتورة ضريبية' },
   exampleMenu: { en: 'Restaurant menu item', ar: 'صنف في قائمة المطعم' },
   exampleNet: { en: 'Net amount', ar: 'المبلغ الصافي' },
-  exampleVat: { en: 'VAT {rate}%', ar: 'ضريبة القيمة المضافة {rate}%' },
+  exampleVat: { en: 'VAT {rate}', ar: 'ضريبة القيمة المضافة {rate}' },
   exampleNoVat: { en: 'VAT (not charged)', ar: 'الضريبة (غير محتسبة)' },
   exampleTotal: { en: 'Total payable', ar: 'الإجمالي المستحق' },
   exampleMenuPrice: { en: 'Menu price', ar: 'سعر القائمة' },

@@ -37,6 +37,7 @@ export const fm = defineMessages({
   points: { en: 'pts', ar: 'نقطة' },
   noComparison: { en: 'No figures for {period}', ar: 'لا توجد أرقام عن {period}' },
   partialComparisonShort: { en: 'Incomplete figures for {period}', ar: 'أرقام غير مكتملة عن {period}' },
+  notStartedComparison: { en: 'Not compared: {fy} has not started', ar: 'لا مقارنة: لم تبدأ {fy} بعد' },
   partialComparison: {
     en: 'The group ledger starts on {date}, so {period} cannot be compared in full and no change is shown',
     ar: 'يبدأ دفتر المجموعة في {date}، لذلك لا تكتمل المقارنة مع {period} ولا يُعرض التغيّر',
@@ -266,7 +267,7 @@ export const fm = defineMessages({
   entriesCount: { en: 'Postings', ar: 'عدد القيود' },
   costs: { en: 'Costs', ar: 'التكاليف' },
   net: { en: 'Net', ar: 'الصافي' },
-  grossProfitKind: { en: 'Revenue and direct costs (gross profit)', ar: 'الإيرادات والتكاليف المباشرة (مجمل الربح)' },
+  grossProfitKind: { en: 'Gross profit (revenue and direct costs)', ar: 'مجمل الربح (الإيرادات والتكاليف المباشرة)' },
   totalsFor: { en: 'Totals of the filtered postings', ar: 'إجماليات القيود المطابقة للتصفية' },
   vatOutputInput: { en: 'VAT (output / input)', ar: 'الضريبة (مخرجات / مدخلات)' },
   noPostingsTitle: { en: 'No postings match these filters', ar: 'لا توجد قيود مطابقة لهذه التصفية' },

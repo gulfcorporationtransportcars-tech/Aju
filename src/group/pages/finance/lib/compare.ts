@@ -115,9 +115,11 @@ export function comparisonSlice(entries: readonly LedgerEntry[], compare: DateRa
  * Whether the comparison can be shown: `complete` when the ledger covers the
  * whole comparison period and holds postings in it, `partial` when the period
  * starts before the ledger's first figures (a growth rate would then compare
- * part of a period with a whole one), `none` when nothing was posted in it.
+ * part of a period with a whole one), `none` when nothing was posted in it,
+ * `not_started` when the fiscal year shown has not begun (whatever is dated in
+ * it is posted ahead, and a change against a year would mean nothing).
  */
-export type ComparisonStatus = 'complete' | 'partial' | 'none';
+export type ComparisonStatus = 'complete' | 'partial' | 'none' | 'not_started';
 
 export function comparisonStatus(slice: ComparisonSlice, compare: DateRange, coverageStart: ISODate | null): ComparisonStatus {
   if (slice.entries.length === 0 || coverageStart === null) return 'none';

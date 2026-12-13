@@ -7,7 +7,7 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CircleCheck, CircleOff, HandCoins, ListPlus, Pencil, Plus, Printer, ReceiptText, ShoppingCart, Tags, Trash2 } from 'lucide-react';
 import { daysBetween, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { PrintPreview } from '@/core/print';
@@ -99,7 +99,7 @@ const t = defineMessages({
   position: { en: 'Against other suppliers', ar: 'مقارنةً بالمورّدين الآخرين' },
   best: { en: 'Best price', ar: 'أفضل سعر' },
   onlyOffer: { en: 'Only supplier', ar: 'المورّد الوحيد' },
-  above: { en: '{pct}% above best', ar: 'أعلى من الأفضل بـ {pct}%' },
+  above: { en: '{pct} above best', ar: 'أعلى من الأفضل بـ {pct}' },
   editPrice: { en: 'Update price of {code}', ar: 'تحديث سعر {code}' },
   removePrice: { en: 'Remove {code} from the price list', ar: 'حذف {code} من قائمة الأسعار' },
   removeTitle: { en: 'Remove {code} from this price list?', ar: 'حذف {code} من قائمة الأسعار هذه؟' },
@@ -255,7 +255,7 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
         }
         return (
           <Link to={path(`price-comparison?sku=${row.sku.id}`)} className="text-[13px] text-ink-2 hover:text-accent-ink hover:underline">
-            {tr(t.above, { pct: num(row.offer.abovePct, 1) })}
+            {tr(t.above, { pct: ltr(`${num(row.offer.abovePct, 1)}%`) })}
           </Link>
         );
       },

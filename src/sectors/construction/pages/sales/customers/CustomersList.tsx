@@ -1,7 +1,7 @@
 /** Customers register: type, tier, credit limit, outstanding, available credit with a usage bar, terms, last purchase. */
 import { useMemo, useState } from 'react';
 import { Ban, CreditCard, TriangleAlert, UserPlus, Users, Wallet } from 'lucide-react';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import {
   Badge,
@@ -42,7 +42,7 @@ const t = defineMessages({
   outstandingOmr: { en: 'Outstanding (OMR)', ar: 'المستحق (ر.ع.)' },
   overdueOf: { en: '{amount} overdue', ar: 'منها {amount} متأخرة' },
   nearLimit: { en: 'Accounts near their limit', ar: 'حسابات قاربت حدها' },
-  nearLimitHint: { en: 'At 80% of the credit limit or more', ar: 'عند 80% من الحد الائتماني أو أكثر' },
+  nearLimitHint: { en: 'At 80% of the credit limit or more', ar: `عند ${ltr('80%')} من الحد الائتماني أو أكثر` },
   overLimit: { en: 'Accounts over their limit', ar: 'حسابات تجاوزت حدها' },
   overLimitHint: { en: 'New orders need the manager’s approval', ar: 'الأوامر الجديدة تحتاج اعتماد المدير' },
   search: { en: 'Search by name, phone or C.R.', ar: 'ابحث بالاسم أو الهاتف أو السجل التجاري' },
@@ -115,7 +115,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
       sortValue: ({ customer }) => L(customer),
     },
     { key: 'type', header: tr(common.type), cell: ({ customer }) => <CustomerTypeBadge type={customer.type} size="sm" />, sortValue: ({ customer }) => customer.type },
-    { key: 'tier', header: tr(m.tier), cell: ({ customer }) => <TierBadge tier={customer.priceTier} size="sm" />, sortValue: ({ customer }) => customer.priceTier, hideBelow: 'lg' },
+    { key: 'tier', header: tr(m.tier), cell: ({ customer }) => <TierBadge tier={customer.priceTier} size="sm" />, sortValue: ({ customer }) => customer.priceTier, hideBelow: 'lg', hideBelowWidth: 1152 },
     {
       key: 'limit',
       header: tr(t.limitOmr),
@@ -148,7 +148,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
           <div className="w-36">
             <div className="flex items-baseline justify-between gap-2">
               <Money value={credit.available} plain strong />
-              <span className="num text-xs text-ink-2">{tr(t.used, { pct: pct(credit.usagePct, 0) })}</span>
+              <span className="text-xs text-ink-2">{tr(t.used, { pct: ltr(pct(credit.usagePct, 0)) })}</span>
             </div>
             <ProgressBar value={credit.usagePct} tone={creditTone(credit.usagePct)} size="sm" className="mt-1" />
           </div>

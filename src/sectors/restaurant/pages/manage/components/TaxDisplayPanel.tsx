@@ -82,9 +82,9 @@ export function TaxDisplayPanel({ openBills, className }: TaxDisplayPanelProps) 
           <p className="text-[13px] text-ink-2">{tr(br.issuedKeep)}</p>
         </div>
 
-        <div className="min-w-0">
+        <div className="@container min-w-0">
           <p className="mb-2 text-[13px] font-medium text-ink-2">{tr(br.example, { price: money(EXAMPLE_PRICE) })}</p>
-          <div className="grid grid-cols-2 gap-3" data-testid="tax-example">
+          <div className="grid gap-3 @md:grid-cols-2" data-testid="tax-example">
             {columns.map((column) => {
               const current = column.include === inclusive;
               return (

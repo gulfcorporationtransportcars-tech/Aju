@@ -8,7 +8,7 @@ import { CircleCheck, HandCoins, TriangleAlert, Wallet } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { BarChart, ChartCard, chartTable, formatAxisOMR } from '@/core/charts';
 import { daysBetween, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -197,7 +197,7 @@ export default function ReceivablesPage() {
           <StatTile
             label={tr(t.overdue)}
             value={<Money value={totals.overdue} tone="none" />}
-            hint={totals.total > 0 ? tr(t.overdueShare, { pct: pct((totals.overdue * 100) / totals.total, 0) }) : undefined}
+            hint={totals.total > 0 ? tr(t.overdueShare, { pct: ltr(pct((totals.overdue * 100) / totals.total, 0)) }) : undefined}
             tone={totals.overdue > 0 ? 'bad' : 'good'}
           />
           <StatTile label={tr(t.current)} value={<Money value={totals.current} />} icon={CircleCheck} tone="good" />

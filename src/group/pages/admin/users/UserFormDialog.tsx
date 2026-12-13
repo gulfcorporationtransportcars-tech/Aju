@@ -3,7 +3,7 @@
  * After an account is added the dialog shows its sign-in details once, so the
  * administrator can hand them over.
  */
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { CircleCheck, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { createUser, ROLES, updateUser, useAuth, useCurrentUser, type Role, type User, type UserAdminError } from '@/core/auth';
 import { BRANCHES } from '@/core/company';
@@ -170,19 +170,19 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
     });
     if (!result.ok) return setRefused(result.error);
     // The dialog turns into the confirmation with the one-time sign-in details. Its "Done" sits where "Add user"
-    // was, so it ignores clicks for a moment (a double click must not dismiss the details unread), and a toast
+    // was, so the rest of a double click is ignored (it must not dismiss the details unread), and a toast
     // (shown at the top while a dialog is open) leaves a trace of the new account on screen in any case.
     confirmation.arm();
     setCreated({ user: result.value, password: values.password, ...(pin ? { pin } : {}) });
     toast.success(tr(m.userAddedToast, { id: ltr(result.value.employeeId) }), { description: L(result.value) });
   };
 
-  const done = () => {
-    if (confirmation.ready()) onClose();
+  const done = (event?: MouseEvent) => {
+    if (confirmation.accepts(event)) onClose();
   };
 
-  const addAnother = () => {
-    if (!confirmation.ready()) return;
+  const addAnother = (event: MouseEvent) => {
+    if (!confirmation.accepts(event)) return;
     setValues(initialValues(undefined));
     setEdited(new Set());
     setRefused(null);
@@ -196,7 +196,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
       <Modal
         open={open}
         // A shorter confirmation can put the backdrop under the pointer: the second click must not close it either.
-        onClose={done}
+        onClose={() => done()}
         size="lg"
         title={tr(m.userAdded)}
         footer={

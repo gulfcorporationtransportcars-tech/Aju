@@ -1,5 +1,5 @@
 /** Reset a user's password; the new password is shown once so it can be handed over. */
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type MouseEvent } from 'react';
 import { CircleCheck } from 'lucide-react';
 import { MIN_PASSWORD_LENGTH, resetPassword, type User, type UserAdminError } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
@@ -38,19 +38,19 @@ export function PasswordDialog({ user, open, onClose }: { user: User; open: bool
     const result = resetPassword(user.id, password);
     if (!result.ok) return setRefused(result.error);
     // The dialog itself confirms and shows the new password once. Its "Done" takes the place of the submit
-    // button, so it ignores clicks for a moment: a double click must not dismiss the password unread.
+    // button, so the rest of a double click is ignored: it must not dismiss the password unread.
     confirmation.arm();
     setDone(true);
   };
 
   if (done) {
-    const finish = () => {
-      if (confirmation.ready()) onClose();
+    const finish = (event?: MouseEvent) => {
+      if (confirmation.accepts(event)) onClose();
     };
     return (
       <Modal
         open={open}
-        onClose={finish}
+        onClose={() => finish()}
         title={tr(m.passwordResetDone)}
         footer={
           <Button variant="primary" onClick={finish} data-testid="password-done">

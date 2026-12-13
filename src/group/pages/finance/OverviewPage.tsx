@@ -95,7 +95,10 @@ export default function OverviewPage() {
   const periodText = periodLabel(selection, range, lang);
   const compareText = comparisonLabel(selection, compare, lang);
   const versus = tr(fm.versus, { period: compareText });
-  const noComparison = tr(comparisonStatus === 'partial' ? fm.partialComparisonShort : fm.noComparison, { period: compareText });
+  const noComparison =
+    comparisonStatus === 'not_started'
+      ? tr(fm.notStartedComparison, { fy: fiscalYearShort(selection.fy, lang) })
+      : tr(comparisonStatus === 'partial' ? fm.partialComparisonShort : fm.noComparison, { period: compareText });
   /** The change against the comparison period under a tile, in the same sign and wording as the statement. */
   const changeHint = (change: number | null, options: { unit?: 'pct' | 'pts'; goodWhen?: 'up' | 'down' } = {}) =>
     change === null ? (
@@ -110,7 +113,7 @@ export default function OverviewPage() {
   // A margin on no revenue means nothing, in either period.
   const marginChange = hasComparison && group.revenue && before.revenue ? group.netMarginPct - before.netMarginPct : null;
   const comparisonNotes = hasComparison
-    ? [`${tr(fm.comparedWith, { period: comparisonCaption(selection, compare, lang) })}.`, ...comparison.apportioned.map((month) => apportionNote(month)[lang])]
+    ? [`${tr(fm.comparedWith, { period: comparisonCaption(selection, compare, lang) })}.`, ...comparison.apportioned.map((part) => apportionNote(part)[lang])]
     : comparisonStatus === 'partial' && ledgerStart
       ? [`${tr(fm.partialComparison, { date: date(ledgerStart, 'medium'), period: compareText })}.`]
       : [];

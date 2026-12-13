@@ -360,7 +360,7 @@ export const menu = defineMessages({
   categoryEditTitle: { en: 'Edit category', ar: 'تعديل الفئة' },
   categoryAdded: { en: 'Category {name} added', ar: 'أُضيفت الفئة {name}' },
   categorySaved: { en: 'Category {name} saved', ar: 'حُفظت الفئة {name}' },
-  categoryMoved: { en: '{name} moved', ar: 'نُقلت {name}' },
+  categoryMoved: { en: 'Category {name} moved', ar: 'نُقلت فئة {name}' },
   noCategories: { en: 'No categories yet', ar: 'لا توجد فئات بعد' },
   noCategoriesBody: { en: 'Add a category, then put items in it.', ar: 'أضف فئة ثم ضع فيها الأصناف.' },
 
@@ -453,7 +453,7 @@ export const menu = defineMessages({
   itemAdded: { en: '{name} added to the menu', ar: 'أُضيف {name} إلى القائمة' },
   itemAddedRecipe: { en: 'Add its recipe', ar: 'أضف وصفته' },
   itemSaved: { en: '{name} saved', ar: 'حُفظ {name}' },
-  itemDuplicated: { en: '{name} added as a copy', ar: 'أُضيف {name} نسخةً' },
+  itemDuplicated: { en: 'Copy saved as {name}', ar: 'حُفظت النسخة باسم {name}' },
   recipeCopied: { en: 'Its recipe was copied.', ar: 'نُسخت وصفته.' },
   recipeNotCopied: { en: 'It has no recipe yet.', ar: 'لا وصفة له بعد.' },
   saveItem: { en: 'Save item', ar: 'حفظ الصنف' },
@@ -462,6 +462,10 @@ export const menu = defineMessages({
   sizesInvalid: { en: 'Give every size a name of its own and a price.', ar: 'أعطِ كل حجم اسماً مختلفاً وسعراً.' },
   prepInvalid: { en: 'Enter a time between 0 and 240 minutes.', ar: 'أدخل مدة بين 0 و240 دقيقة.' },
   categoryRequired: { en: 'Choose a category.', ar: 'اختر الفئة.' },
+  namesake: {
+    en: '{name} in {category} already has this name. Guests and the kitchen will not tell them apart.',
+    ar: 'يحمل الصنف {name} في فئة {category} هذا الاسم. لن يميّز الزبائن والمطبخ بينهما.',
+  },
 
   /* modifier groups */
   searchGroups: { en: 'Search groups and options', ar: 'ابحث في المجموعات والخيارات' },

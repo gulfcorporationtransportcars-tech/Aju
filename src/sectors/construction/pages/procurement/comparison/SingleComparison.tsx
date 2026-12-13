@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom';
 import { BadgeCheck, PackageSearch, Scale, ShoppingCart, Timer, TriangleAlert, Zap } from 'lucide-react';
 import { BarChart, ChartCard, chartTable, formatAxisOMR } from '@/core/charts';
 import { daysBetween, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { ratioPct } from '@/core/money';
@@ -74,8 +74,8 @@ const t = defineMessages({
   lastCost: { en: 'Last purchase cost', ar: 'آخر تكلفة شراء' },
   lastFrom: { en: '{supplier}, {date}', ar: '{supplier}، {date}' },
   never: { en: 'Not purchased yet', ar: 'لم يُشترَ بعد' },
-  bestBelowAvg: { en: 'The best offer is {pct}% below it', ar: 'أفضل عرض أقل منه بـ {pct}%' },
-  bestAboveAvg: { en: 'The best offer is {pct}% above it', ar: 'أفضل عرض أعلى منه بـ {pct}%' },
+  bestBelowAvg: { en: 'The best offer is {pct} below it', ar: 'أفضل عرض أقل منه بـ {pct}' },
+  bestAboveAvg: { en: 'The best offer is {pct} above it', ar: 'أفضل عرض أعلى منه بـ {pct}' },
   bestEqualsAvg: { en: 'The best offer matches it', ar: 'أفضل عرض يطابقه' },
   noOffers: { en: 'No offer', ar: 'لا يوجد عرض' },
   viewIn: { en: 'Show costs per', ar: 'عرض التكلفة لكل' },
@@ -383,7 +383,7 @@ export function SingleComparison() {
                   ? undefined
                   : num(Math.abs(avgDelta), 1) === '0.0'
                     ? tr(t.bestEqualsAvg)
-                    : tr(avgDelta < 0 ? t.bestBelowAvg : t.bestAboveAvg, { pct: num(Math.abs(avgDelta), 1) })
+                    : tr(avgDelta < 0 ? t.bestBelowAvg : t.bestAboveAvg, { pct: ltr(`${num(Math.abs(avgDelta), 1)}%`) })
               }
               icon={Scale}
             />

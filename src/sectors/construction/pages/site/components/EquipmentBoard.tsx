@@ -261,8 +261,8 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
       cell: (equipment) => (
         <span className="flex flex-col items-start gap-1.5">
           <MachineName equipment={equipment} onOpen={actions.openMachine} />
-          {/* On a phone the status rides along and the action column gives way to a button here. */}
-          <span className="sm:hidden">
+          {/* In a narrow table (a phone, or the half-width panel at 1280–1440) the status rides along here; on a phone the action column gives way to a button too. */}
+          <span className="@min-[40rem]:hidden">
             <EquipmentStatusBadge equipment={equipment} size="sm" />
           </span>
           {idleAction(equipment, 'sm:hidden')}
@@ -271,7 +271,7 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
       sortValue: (equipment) => equipment.code,
     },
     { key: 'rate', header: tr(vocab.dailyRate), align: 'end', cell: (equipment) => <Money value={equipment.dailyRate} plain />, sortValue: (equipment) => equipment.dailyRate },
-    { key: 'status', header: tr(common.status), cell: (equipment) => <EquipmentStatusBadge equipment={equipment} size="sm" />, sortValue: (equipment) => equipment.status, hideBelow: 'sm' },
+    { key: 'status', header: tr(common.status), cell: (equipment) => <EquipmentStatusBadge equipment={equipment} size="sm" />, sortValue: (equipment) => equipment.status, hideBelowWidth: 640 },
     ...(permissions.canManageEquipment || permissions.canRequestEquipment
       ? ([{ key: 'action', header: tr(common.actions), cell: (equipment) => idleAction(equipment), hideBelow: 'sm' }] satisfies Column<Equipment>[])
       : []),

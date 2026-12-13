@@ -7,6 +7,7 @@ import { liveSearchParams } from '@/group/shared/query';
 import { comparisonSlice, comparisonStatus, ledgerCoverageStart, type ComparisonSlice, type ComparisonStatus } from './compare';
 import {
   comparisonRange,
+  fiscalYearState,
   parsePeriod,
   periodParams,
   resolveRange,
@@ -69,7 +70,8 @@ export function usePeriod(options: { allowCustom?: boolean } = {}): PeriodState 
   const compare = useMemo(() => comparisonRange(selection, range, today), [selection, range, today]);
   const comparison = useMemo(() => comparisonSlice(entries, compare), [entries, compare]);
   const ledgerStart = useMemo(() => ledgerCoverageStart(entries), [entries]);
-  const status = comparisonStatus(comparison, compare, ledgerStart);
+  const status =
+    selection.mode !== 'custom' && fiscalYearState(selection.fy, today) === 'upcoming' ? 'not_started' : comparisonStatus(comparison, compare, ledgerStart);
   const query = useMemo(() => new URLSearchParams(periodParams(selection)).toString(), [selection]);
 
   const update = useCallback(

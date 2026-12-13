@@ -278,7 +278,8 @@ export function FloorPlanEditor({ branch, takenIds, occupied }: FloorPlanEditorP
         {!inspectorValid ? <Alert tone="warn">{tr(br.fixTables)}</Alert> : null}
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_19rem]">
-          <div className="scrollbar-thin min-w-0 overflow-x-auto rounded-lg border border-line bg-sunken/60 p-4">
+          {/* Left to right like the plan inside it, so a narrow screen opens the plan at its left wall in both languages. */}
+          <div dir="ltr" className="scrollbar-thin min-w-0 overflow-x-auto rounded-lg border border-line bg-sunken/60 p-4">
             <div
               ref={planeRef}
               dir="ltr"
@@ -359,7 +360,7 @@ export function FloorPlanEditor({ branch, takenIds, occupied }: FloorPlanEditorP
                 );
               })}
             </div>
-            <p aria-live="polite" className="sr-only">
+            <p aria-live="polite" dir={dir} className="sr-only">
               {announcement}
             </p>
           </div>

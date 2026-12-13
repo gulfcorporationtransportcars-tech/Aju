@@ -34,7 +34,7 @@ import {
   type CostType,
   type Project,
 } from '@/sectors/construction/data';
-import { COST_TYPES } from '../lib';
+import { COST_TYPES, formatPct } from '../lib';
 import { m } from '../messages';
 
 type FieldKey = 'date' | 'description' | 'reference' | 'amount';
@@ -169,7 +169,7 @@ export function ExpenseFormModal({ open, onClose, project }: { open: boolean; on
             />
           </Field>
         </div>
-        {vat.vatEnabled ? <Checkbox checked={withVat} onChange={setWithVat} label={tr(m.vatCharged, { rate: vat.ratePct })} /> : null}
+        {vat.vatEnabled ? <Checkbox checked={withVat} onChange={setWithVat} label={tr(m.vatCharged, { rate: formatPct(vat.ratePct) })} /> : null}
         <div className="rounded-lg border border-line bg-canvas px-4 py-1">
           <KeyValue
             columns={1}

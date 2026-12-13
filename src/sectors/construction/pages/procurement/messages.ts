@@ -22,7 +22,7 @@ export const m = defineMessages({
   paidOmr: { en: 'Paid (OMR)', ar: 'المدفوع (ر.ع.)' },
   balanceOmr: { en: 'Balance (OMR)', ar: 'الرصيد (ر.ع.)' },
   amountOmr: { en: 'Amount (OMR)', ar: 'المبلغ (ر.ع.)' },
-  inputVat: { en: 'Input VAT {rate}%', ar: 'ضريبة المدخلات {rate}%' },
+  inputVat: { en: 'Input VAT {rate}', ar: 'ضريبة المدخلات {rate}' },
   inputVatPlain: { en: 'Input VAT', ar: 'ضريبة المدخلات' },
   totalInclVat: { en: 'Total incl. VAT', ar: 'الإجمالي شامل الضريبة' },
   noVatSupplier: {

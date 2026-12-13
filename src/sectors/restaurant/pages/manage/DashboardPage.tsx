@@ -204,12 +204,8 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid gap-4 xl:grid-cols-12">
-          <div className="flex min-w-0 flex-col gap-4 xl:col-span-8">
-            <HourlyChart data={hourlyData} weekdayName={weekdayName} weeksText={countText(TYPICAL_WEEKS, COUNTS.weeks, lang)} />
-            <ModeShareCard modes={sales.modes} />
-            <TopSellersPanel items={sales.top} categories={data.categories} />
-          </div>
-          <div className="flex min-w-0 flex-col gap-4 xl:col-span-4">
+          {/* What needs attention comes first when the columns stack; on a wide screen it is the side column. */}
+          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:order-last xl:col-span-4 xl:flex xl:flex-col xl:items-stretch">
             <AttentionPanel
               input={{
                 ...attention,
@@ -221,6 +217,11 @@ export default function DashboardPage() {
               }}
             />
             <ShiftPanel shift={shift.open} totals={shift.totals} />
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 xl:col-span-8">
+            <HourlyChart data={hourlyData} weekdayName={weekdayName} weeksText={countText(TYPICAL_WEEKS, COUNTS.weeks, lang)} />
+            <ModeShareCard modes={sales.modes} />
+            <TopSellersPanel items={sales.top} categories={data.categories} />
           </div>
         </div>
       </div>

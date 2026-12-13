@@ -6,7 +6,7 @@
  * new item deducts stock from its first sale.
  */
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { ChefHat, Coffee, CookingPot, Plus, Trash2 } from 'lucide-react';
+import { ChefHat, Coffee, CookingPot, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -95,6 +95,7 @@ export function ItemFormDrawer({ mode, open, onClose }: ItemFormDrawerProps) {
   const categories = useRestaurant((state) => state.categories);
   const groups = useRestaurant((state) => state.modifierGroups);
   const recipes = useRestaurant((state) => state.recipes);
+  const items = useRestaurant((state) => state.items);
   const sortedCategories = useMemo(() => [...categories].sort((a, b) => a.sortOrder - b.sortOrder), [categories]);
 
   const [draft, setDraft] = useState<ItemDraft>(() => {
@@ -108,6 +109,12 @@ export function ItemFormDrawer({ mode, open, onClose }: ItemFormDrawerProps) {
   const [refusal, setRefusal] = useState<MenuItemError | null>(null);
 
   const source = mode.kind === 'add' ? null : mode.item;
+  // Two items with the same name confuse the till and the reports: warn, without refusing (a seasonal twin is legitimate).
+  const namesake = useMemo(() => {
+    const same = (a: string, b: string) => a.trim() !== '' && a.trim().toLowerCase() === b.trim().toLowerCase();
+    const editingId = mode.kind === 'edit' ? mode.item.id : null;
+    return items.find((item) => item.id !== editingId && item.active !== false && (same(draft.name.en, item.name_en) || same(draft.name.ar, item.name_ar))) ?? null;
+  }, [items, mode, draft.name.en, draft.name.ar]);
   const sourceHasRecipe = !!source && recipes.some((recipe) => recipe.itemId === source.id);
   const problems = itemProblems(draft);
   const invalid = Object.keys(problems).length > 0 || unreadable.size > 0;
@@ -227,6 +234,17 @@ export function ItemFormDrawer({ mode, open, onClose }: ItemFormDrawerProps) {
             required="either"
             error={shown('name') ? tr(menu.nameRequired) : undefined}
           />
+          {namesake ? (
+            <p className="-mt-2 flex items-start gap-1.5 text-[13px] text-warn" data-testid="item-namesake">
+              <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                {tr(menu.namesake, {
+                  name: L(namesake),
+                  category: L(categories.find((category) => category.id === namesake.categoryId)) || '—',
+                })}
+              </span>
+            </p>
+          ) : null}
           <BilingualInput label={tr(menu.itemDescription)} value={draft.description} onChange={(description) => change({ description })} multiline hint={tr(menu.itemDescriptionHint)} />
         </FormSection>
 

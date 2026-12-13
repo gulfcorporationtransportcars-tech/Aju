@@ -88,7 +88,8 @@ export function TaxPanel() {
     [draft, rateError],
   );
   const changeLines = useMemo(() => (pending ? vatChangeLines(saved, pending) : []), [saved, pending]);
-  const pctText = (value: number) => ltr(`${formatRate(value)}%`);
+  // Inside an Arabic sentence a bare "5%" shows its sign on the wrong side ("%5"): isolate it left to right.
+  const pctText = (value: number) => (lang === 'ar' ? ltr(`${formatRate(value)}%`) : `${formatRate(value)}%`);
   const unusual = draft.vatEnabled && isUnusualVatRate(draft.vatRatePct);
   const unusualText = unusual ? tr(m.unusualRate, { rate: pctText(draft.vatRatePct as number), standard: pctText(COMPANY.defaultVatPct) }) : null;
   const confirmMessage = (
@@ -108,8 +109,7 @@ export function TaxPanel() {
     </span>
   );
 
-  const rate = formatRate(example.ratePct);
-  const vatLabel = example.ratePct > 0 ? tr(m.exampleVat, { rate }) : tr(m.exampleNoVat);
+  const vatLabel = example.ratePct > 0 ? tr(m.exampleVat, { rate: pctText(example.ratePct) }) : tr(m.exampleNoVat);
   const menuInclusive = draft.menuPricesIncludeVat;
   const menuNote = example.ratePct === 0 ? m.exampleOffNote : menuInclusive ? m.exampleInclusiveNote : m.exampleExclusiveNote;
 
@@ -130,7 +130,7 @@ export function TaxPanel() {
             label={tr(m.vatRate)}
             required
             className="max-w-xs"
-            hint={draft.vatEnabled ? tr(m.vatRateHint, { rate: formatRate(COMPANY.defaultVatPct) }) : tr(m.vatRateOff)}
+            hint={draft.vatEnabled ? tr(m.vatRateHint, { rate: pctText(COMPANY.defaultVatPct) }) : tr(m.vatRateOff)}
             error={rateError ? tr(rateError === 'required' ? m.vatRateRequired : m.vatRateRange) : undefined}
           >
             <NumberInput

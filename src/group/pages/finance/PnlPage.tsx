@@ -24,7 +24,7 @@ import { StatementTable } from './components/StatementTable';
 import { isSectorId } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
 import { apportionNote, comparisonLedgerRange } from './lib/compare';
-import { comparisonCaption, comparisonLabel, monthsInRange, periodLabel, periodTag, rangeLabel } from './lib/period';
+import { comparisonCaption, comparisonLabel, fiscalYearShort, monthsInRange, periodLabel, periodTag, rangeLabel } from './lib/period';
 import { monthlyTrend } from './lib/pnl';
 import { buildStatement, MAX_MONTH_COLUMNS, rowChange, statementLayout, type StatementColumn, type StatementRow } from './lib/statement';
 import { commaJoin } from '@/group/shared/format';
@@ -81,7 +81,9 @@ export default function PnlPage() {
       ? [`${tr(fm.comparedWith, { period: comparisonCaption(selection, compare, lang) })}.`, ...apportioned.map((month) => apportionNote(month)[lang])]
       : comparisonStatus === 'partial' && ledgerStart
         ? [`${tr(fm.partialComparison, { date: date(ledgerStart, 'medium'), period: compareText })}.`]
-        : [`${tr(fm.noComparison, { period: compareText })}.`];
+        : comparisonStatus === 'not_started'
+          ? [`${tr(fm.notStartedComparison, { fy: fiscalYearShort(selection.fy, lang) })}.`]
+          : [`${tr(fm.noComparison, { period: compareText })}.`];
   // The postings behind a comparison figure include the whole summary of a month taken pro rata.
   const previousLedgerRange = comparisonLedgerRange(compare, apportioned);
 

@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { approvalPinLockSecondsRemaining, useHasRole } from '@/core/auth';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { Alert, Button, KeyValue, Modal, Money, PinPad, ProgressBar } from '@/core/ui';
 import { CAN, errorMessage, vocab, type CreditApproval, type CreditStatus, type Customer } from '@/sectors/construction/data';
@@ -89,7 +89,7 @@ export function CreditOverrideDialog({ open, onClose, customer, credit, onApprov
       }
     >
       <div className="flex flex-col gap-4">
-        <ProgressBar value={usagePct} tone={creditTone(usagePct)} label={tr(m.creditUsage, { pct: pct(usagePct, 0) })} />
+        <ProgressBar value={usagePct} tone={creditTone(usagePct)} label={tr(m.creditUsage, { pct: ltr(pct(usagePct, 0)) })} />
         <KeyValue
           columns={1}
           dense

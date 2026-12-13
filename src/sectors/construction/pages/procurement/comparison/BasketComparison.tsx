@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { BadgeCheck, ListPlus, Plus, ShoppingBasket, ShoppingCart, Split, Trash2, TriangleAlert } from 'lucide-react';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { ratioPct } from '@/core/money';
@@ -61,7 +61,7 @@ const t = defineMessages({
   splitHint: { en: 'Suppliers: {n}', ar: 'عدد المورّدين: {n}' },
   splitHintOne: { en: 'All from one supplier', ar: 'الكل من مورّد واحد' },
   saving: { en: 'Saving by splitting', ar: 'الوفر عند التوزيع' },
-  savingHint: { en: '{pct}% less than the single supplier', ar: 'أقل بـ {pct}% من المورّد الواحد' },
+  savingHint: { en: '{pct} less than the single supplier', ar: 'أقل بـ {pct} من المورّد الواحد' },
   noSaving: { en: 'The single supplier is already the cheapest', ar: 'المورّد الواحد هو الأرخص أصلاً' },
   bySupplier: { en: 'Total per supplier', ar: 'الإجمالي لكل مورّد' },
   bySupplierHint: { en: 'For the items each supplier lists; costs before VAT', ar: 'للأصناف التي يدرجها كل مورّد؛ التكاليف قبل الضريبة' },
@@ -343,7 +343,7 @@ export function BasketComparison() {
             <StatTile
               label={tr(t.saving)}
               value={single ? <Money value={saving} /> : '—'}
-              hint={single && saving > 0 ? tr(t.savingHint, { pct: num(ratioPct(saving, single.total), 1) }) : single ? tr(t.noSaving) : tr(t.savingNone)}
+              hint={single && saving > 0 ? tr(t.savingHint, { pct: ltr(`${num(ratioPct(saving, single.total), 1)}%`) }) : single ? tr(t.noSaving) : tr(t.savingNone)}
             />
           </div>
 

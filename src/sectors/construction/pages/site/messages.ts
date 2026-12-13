@@ -2,7 +2,7 @@
  * Strings of the site-operations module: daily site reports, equipment allocation and subcontracts.
  * Shared sector vocabulary (entity names, status labels, error codes) comes from the data layer's `messages.ts`.
  */
-import { defineMessages } from '@/core/i18n';
+import { defineMessages, ltr } from '@/core/i18n';
 
 export const m = defineMessages({
   /* ------------------------------- shared -------------------------------- */
@@ -460,7 +460,7 @@ export const m = defineMessages({
   backdatedOrder: { en: 'The order is dated {date}.', ar: 'تاريخ الأمر {date}.' },
   updateProgress: { en: 'Update progress', ar: 'تحديث نسبة الإنجاز' },
   updateProgressTitle: { en: 'Progress of {number}', ar: 'نسبة إنجاز الأمر {number}' },
-  updateProgressIntro: { en: 'How much of the scope is built. 100% marks the work order completed.', ar: 'نسبة ما نُفّذ من نطاق العمل. عند 100% يُعدّ أمر العمل منجزاً.' },
+  updateProgressIntro: { en: 'How much of the scope is built. 100% marks the work order completed.', ar: `نسبة ما نُفّذ من نطاق العمل. عند ${ltr('100%')} يُعدّ أمر العمل منجزاً.` },
   workProgress: { en: 'Work progress', ar: 'نسبة إنجاز العمل' },
   progressUpdated: { en: 'Progress of {number} set to {pct}', ar: 'حُدّثت نسبة إنجاز الأمر {number} إلى {pct}' },
   progressCompletedHint: { en: 'The work order is completed. Pay its certificates, then close it to release the retention.', ar: 'أُنجز أمر العمل. سدّد شهاداته ثم أقفله للإفراج عن المحتجز.' },
