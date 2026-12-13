@@ -1358,6 +1358,7 @@ export type ConstructionError =
   | 'retention_outstanding'
   | 'variation_exceeds_contract'
   | 'vat_rate_changed'
+  | 'discount_approval_required'
   | InsufficientStockError;
 
 /** Why a sales / requisition line was refused. */
