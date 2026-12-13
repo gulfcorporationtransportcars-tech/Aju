@@ -89,7 +89,8 @@ export interface CartProps {
 export function Cart({ order, mode, className, ...rest }: CartProps) {
   const { tr } = useI18n();
   return (
-    <section aria-label={tr(m.cartRegion)} data-testid="pos-cart" className={cn('flex min-h-0 min-w-0 flex-col bg-surface', className)}>
+    // On a short screen the lines keep a usable height and the whole cart scrolls instead.
+    <section aria-label={tr(m.cartRegion)} data-testid="pos-cart" className={cn('scrollbar-thin flex min-h-0 min-w-0 flex-col overflow-y-auto overscroll-contain bg-surface', className)}>
       {order ? <CartOrder order={order} {...rest} /> : <CartEmpty mode={mode} onStart={rest.onStart} />}
     </section>
   );
@@ -180,7 +181,7 @@ function CartOrder({
         </div>
       ) : null}
 
-      <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="pos-cart-lines">
+      <div className="scrollbar-thin min-h-40 flex-1 overflow-y-auto overscroll-contain" data-testid="pos-cart-lines">
         {order.lines.length === 0 ? <EmptyState icon={ReceiptText} title={tr(m.emptyOrder)} description={tr(m.emptyOrderHint)} className={cn('py-8', TOUCH_EMPTY)} /> : null}
 
         {drafts.length > 0 ? (

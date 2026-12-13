@@ -24,9 +24,11 @@ import {
   MAP_LABEL_SIDES,
   MAP_NAMES,
   mapHeightFor,
+  boxesOverlap,
   MUSANDAM_OUTLINE,
   OMAN_OUTLINE,
   placeLabels,
+  roundedOutline,
   shortWaybill,
   tripPathNodes,
   type LabelPlacement,
@@ -80,8 +82,8 @@ const toPoints = (points: readonly Point[]) => points.map((point) => `${point.x}
 interface MapLayout {
   nodes: { id: string; kind: LocationKind; name: string; fullName: string; p: Point }[];
   legs: [Point, Point][];
-  outline: Point[];
-  musandam: Point[];
+  outline: string;
+  musandam: string;
   nodeLabels: LabelPlacement[];
   markers: (MarkerLayout & { row: LiveTrip; path: Point[] })[];
   tripLabels: Map<string, LabelPlacement>;
@@ -154,12 +156,27 @@ export function CorridorMap({ trips }: CorridorMapProps) {
     const nodeBoxes: Obstacle[] = nodes.map((node) => ({ x: node.p.x - 6, y: node.p.y - 6, w: 12, h: 12 }));
     const lineBoxes = legs.flatMap(([a, b]) => lineObstacles(a, b));
 
+    const drawn = trips.filter((row) => row.position !== null);
+    const paths = new Map(drawn.map((row) => [row.trip.id, tripPathNodes(row.trip).map((location) => project(location))]));
+    const placed = layoutMarkers(
+      drawn.map((row) => ({ id: row.trip.id, position: project(row.position!), path: paths.get(row.trip.id) ?? [] })),
+      bounds,
+      { radius: MARKER_RADIUS },
+    );
+    const markers = placed.map((marker) => ({ ...marker, row: drawn.find((row) => row.trip.id === marker.id)!, path: paths.get(marker.id) ?? [] }));
+    const markerBoxes: Obstacle[] = markers.map((marker) => ({
+      x: marker.x - MARKER_RADIUS - 1,
+      y: marker.y - MARKER_RADIUS - 1,
+      w: MARKER_RADIUS * 2 + 2,
+      h: MARKER_RADIUS * 2 + 2,
+    }));
+
     // Node names: hubs and the ends of today's trips first; on a phone only those are named.
     const endpoints = new Set(trips.flatMap((row) => [row.trip.originId, row.trip.destinationId]));
     const important = (id: string) => MAP_HUBS.includes(id) || endpoints.has(id);
     const fontSize = narrow ? 10.5 : 11.5;
     const named = nodes.filter((node) => !narrow || important(node.id)).sort((a, b) => Number(important(b.id)) - Number(important(a.id)));
-    const nodeLabels = placeLabels(
+    const allNodeLabels = placeLabels(
       named.map((node) => ({
         id: node.id,
         cx: node.p.x,
@@ -169,38 +186,41 @@ export function CorridorMap({ trips }: CorridorMapProps) {
         gap: 8,
         prefer: MAP_LABEL_SIDES[node.id],
       })),
-      [...nodeBoxes, ...lineBoxes],
+      [...nodeBoxes, ...markerBoxes, ...lineBoxes],
       bounds,
-    ).filter((label) => important(label.id) || label.overlap < 0.15);
-
-    const drawn = trips.filter((row) => row.position !== null);
-    const paths = new Map(drawn.map((row) => [row.trip.id, tripPathNodes(row.trip).map((location) => project(location))]));
-    const placed = layoutMarkers(
-      drawn.map((row) => ({ id: row.trip.id, position: project(row.position!), path: paths.get(row.trip.id) ?? [] })),
-      bounds,
-      { radius: MARKER_RADIUS },
     );
-    const markers = placed.map((marker) => ({ ...marker, row: drawn.find((row) => row.trip.id === marker.id)!, path: paths.get(marker.id) ?? [] }));
 
+    // Waybill numbers: in full where there is room, the running number alone where trucks are close together.
     const tripLabels = new Map(
       placeLabels(
-        markers.map((marker) => ({
-          id: marker.id,
-          cx: marker.x,
-          cy: marker.y,
-          w: textWidth(narrow ? shortWaybill(marker.row.trip.waybillNo) : marker.row.trip.waybillNo, 11, 600) + (marker.row.delayed ? 30 : 14),
-          h: 20,
-          gap: MARKER_RADIUS + 4,
-          prefer: ['E', 'W', 'N', 'S'] as const,
-        })),
+        markers.map((marker) => {
+          const extra = marker.row.delayed ? 30 : 14;
+          const short = textWidth(shortWaybill(marker.row.trip.waybillNo), 11, 600) + extra;
+          return {
+            id: marker.id,
+            cx: marker.x,
+            cy: marker.y,
+            w: narrow ? short : textWidth(marker.row.trip.waybillNo, 11, 600) + extra,
+            h: 20,
+            gap: MARKER_RADIUS + 4,
+            prefer: ['E', 'W', 'N', 'S'] as const,
+            compactW: narrow ? undefined : short,
+          };
+        }),
         [
           ...nodeBoxes,
-          ...markers.map((marker) => ({ x: marker.x - MARKER_RADIUS - 1, y: marker.y - MARKER_RADIUS - 1, w: MARKER_RADIUS * 2 + 2, h: MARKER_RADIUS * 2 + 2 })),
-          ...nodeLabels.map((label) => ({ x: label.x, y: label.y, w: label.w, h: label.h, weight: 0.8 })),
+          ...markerBoxes,
+          ...allNodeLabels.map((label) => ({ x: label.x, y: label.y, w: label.w, h: label.h, weight: important(label.id) ? 1.5 : 0.3 })),
           ...lineBoxes.map((box) => ({ ...box, weight: 0.15 })),
         ],
         bounds,
       ).map((label) => [label.id, label]),
+    );
+
+    // A minor place gives up its name when it would sit under a truck or a waybill number.
+    const tripBoxes = [...markerBoxes, ...tripLabels.values()];
+    const nodeLabels = allNodeLabels.filter(
+      (label) => important(label.id) || (label.overlap < 0.15 && !tripBoxes.some((box) => boxesOverlap(label, box))),
     );
 
     const seas = narrow
@@ -216,8 +236,14 @@ export function CorridorMap({ trips }: CorridorMapProps) {
     return {
       nodes,
       legs,
-      outline: OMAN_OUTLINE.map(([x, y]) => project({ x, y })),
-      musandam: MUSANDAM_OUTLINE.map(([x, y]) => project({ x, y })),
+      outline: roundedOutline(
+        OMAN_OUTLINE.map(([x, y]) => project({ x, y })),
+        narrow ? 4 : 7,
+      ),
+      musandam: roundedOutline(
+        MUSANDAM_OUTLINE.map(([x, y]) => project({ x, y })),
+        3,
+      ),
       nodeLabels,
       markers,
       tripLabels,
@@ -302,8 +328,8 @@ export function CorridorMap({ trips }: CorridorMapProps) {
               className="block"
               onClick={pinned ? close : undefined}
             >
-              <polygon points={toPoints(layout.outline)} className="fill-sunken stroke-line-strong" strokeWidth={1} strokeLinejoin="round" />
-              <polygon points={toPoints(layout.musandam)} className="fill-sunken stroke-line-strong" strokeWidth={1} strokeLinejoin="round" />
+              <path d={layout.outline} className="fill-sunken stroke-line-strong" strokeWidth={1} />
+              <path d={layout.musandam} className="fill-sunken stroke-line-strong" strokeWidth={1} />
               {layout.seas.map((sea) => (
                 <text key={sea.key} x={sea.p.x} y={sea.p.y} textAnchor="middle" className="fill-ink-3 text-[11px] italic" aria-hidden="true">
                   {sea.text}
@@ -429,7 +455,7 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                         style={{ left: label.x, top: label.y, width: label.w, height: label.h }}
                       >
                         {delayed ? <Clock className="size-3 shrink-0" aria-hidden="true" /> : null}
-                        {narrow ? shortWaybill(trip.waybillNo) : trip.waybillNo}
+                        {narrow || label.compact ? shortWaybill(trip.waybillNo) : trip.waybillNo}
                       </span>
                     ) : null}
                     {open && popoverStyle ? (

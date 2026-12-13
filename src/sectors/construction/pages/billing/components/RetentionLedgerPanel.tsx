@@ -264,6 +264,11 @@ export function RetentionLedgerPanel({ ledger, canRelease }: { ledger: Retention
           <Badge size="sm" icon={false}>
             {tr(projectStatusLabels[project.status])}
           </Badge>
+          {ledger.capReached ? (
+            <Badge tone="info" size="sm">
+              {tr(m.capReached)}
+            </Badge>
+          ) : null}
         </span>
       }
       padding="none"
@@ -280,22 +285,10 @@ export function RetentionLedgerPanel({ ledger, canRelease }: { ledger: Retention
               columns={1}
               dense
               items={[
-                { label: tr(vocab.retention), value: tr(m.retentionRate, { pct: formatPct(ledger.retentionPct) }) },
+                { label: tr(m.retentionPerCertificate), value: <span className="num">{formatPct(ledger.retentionPct)}</span> },
                 {
                   label: ledger.retentionCapPct !== undefined ? tr(m.retentionCapOf, { pct: formatPct(ledger.retentionCapPct) }) : tr(m.retCap),
-                  value:
-                    ledger.capAmount !== undefined ? (
-                      <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                        {ledger.capReached ? (
-                          <Badge tone="info" size="sm">
-                            {tr(m.capReached)}
-                          </Badge>
-                        ) : null}
-                        <Money value={ledger.capAmount} plain />
-                      </span>
-                    ) : (
-                      <span className="text-ink-2">{tr(m.retentionNoCap)}</span>
-                    ),
+                  value: ledger.capAmount !== undefined ? <Money value={ledger.capAmount} plain /> : <span className="text-ink-2">{tr(m.retentionNoCap)}</span>,
                 },
                 { label: tr(m.dlpMonths), value: monthsText(project.dlpMonths, lang) },
                 {

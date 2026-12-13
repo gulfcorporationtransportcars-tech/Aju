@@ -36,7 +36,7 @@ interface GroupProps {
 function Group({ icon: Icon, title, count, empty, more, testId, children }: GroupProps) {
   const isEmpty = count === 0;
   return (
-    <section aria-label={title} data-testid={testId} className="flex min-w-0 flex-col bg-surface @2xl:last:odd:col-span-2">
+    <section aria-label={title} data-testid={testId} className="flex min-w-0 flex-col bg-surface @xl:last:odd:col-span-2">
       <h3 className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-[13px] font-semibold text-ink">
         <Icon className="size-4 shrink-0 text-ink-2" aria-hidden="true" />
         <span className="min-w-0 flex-1">{title}</span>
@@ -78,7 +78,7 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
 
   return (
     <Panel title={tr(m.attentionTitle)} subtitle={tr(m.attentionSubtitle)} padding="none" className={cn('@container', className)}>
-      <div className="grid grid-cols-1 gap-px bg-line @2xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-px bg-line @xl:grid-cols-2">
         <Group
           icon={Send}
           title={tr(m.attnAwaiting)}

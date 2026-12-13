@@ -136,7 +136,7 @@ export function ProjectPosition({ project, canBill, onDraft }: ProjectPositionPr
             columns={1}
             dense
             items={[
-              { label: tr(m.retentionRate, { pct: formatPct(project.retentionPct) }), value: <Money value={ledger.held} plain /> },
+              { label: tr(m.colHeld), value: <Money value={ledger.held} plain /> },
               {
                 label: ledger.retentionCapPct !== undefined ? tr(m.retentionCapOf, { pct: formatPct(ledger.retentionCapPct) }) : tr(m.retCap),
                 value: ledger.capAmount !== undefined ? <Money value={ledger.capAmount} plain /> : <span className="text-ink-2">{tr(m.retentionNoCap)}</span>,
@@ -145,11 +145,14 @@ export function ProjectPosition({ project, canBill, onDraft }: ProjectPositionPr
               { label: tr(m.colBalanceHeld), value: <Money value={ledger.balance} plain strong /> },
             ]}
           />
-          {ledger.capReached ? (
-            <Badge tone="info" size="sm" className="self-start">
-              {tr(m.capReached)}
-            </Badge>
-          ) : null}
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
+            <span>{tr(m.retentionRate, { pct: formatPct(project.retentionPct) })}</span>
+            {ledger.capReached ? (
+              <Badge tone="info" size="sm">
+                {tr(m.capReached)}
+              </Badge>
+            ) : null}
+          </p>
         </Block>
 
         <Block

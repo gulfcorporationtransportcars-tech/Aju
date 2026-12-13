@@ -149,7 +149,7 @@ export default function RetentionPage() {
                 <>
                   {' '}
                   <span className="tabular whitespace-nowrap">{date(next.dueDate, 'short')}</span>
-                  {next.status === 'scheduled' && away !== null ? <span className="ms-1.5 whitespace-nowrap">({tr(m.inDays, { days: dayCount(away) })})</span> : null}
+                  {next.status === 'scheduled' && away !== null ? <span className="ms-1.5 whitespace-nowrap">({tr(m.inDaysInline, { days: dayCount(away) })})</span> : null}
                 </>
               ) : null}
             </span>

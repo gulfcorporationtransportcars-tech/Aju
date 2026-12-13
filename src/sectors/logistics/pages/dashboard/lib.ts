@@ -609,7 +609,7 @@ export const MAP_LABEL_SIDES: Readonly<Record<string, readonly Side[]>> = {
 export function mapHeightFor(width: number): number {
   if (width <= 0) return 0;
   if (width < 520) return Math.round(width * 1.1);
-  return Math.round(Math.min(600, Math.max(420, width * 0.68)));
+  return Math.round(Math.min(640, Math.max(420, width * 0.78)));
 }
 
 /** Schematic coordinates → pixels inside a `width × height` drawing with `pad` px of margin. */
@@ -634,7 +634,7 @@ export function nearestLeg(path: readonly Point[], point: Point): number {
     const lengthSq = (b.x - a.x) ** 2 + (b.y - a.y) ** 2;
     const t = lengthSq === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / lengthSq));
     const d = distance(point, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-    // Ties go to the later leg, so a truck standing on a node counts as having finished the leg before it.
+    // A truck standing on a node is equally close to the legs on both sides of it: either answer draws the same split.
     if (d <= bestDistance) {
       best = index;
       bestDistance = d;
@@ -750,6 +750,8 @@ export interface LabelRequest {
   gap: number;
   /** Sides to try first, in order. */
   prefer?: readonly Side[];
+  /** Width of a shorter form of the label, used when the full one cannot be placed clear of everything. */
+  compactW?: number;
 }
 
 export interface LabelPlacement extends Box {
@@ -757,6 +759,8 @@ export interface LabelPlacement extends Box {
   side: Side;
   /** Share of the label's area that collides with something (0 = clear). */
   overlap: number;
+  /** The shorter form of the label was placed (`compactW`). */
+  compact: boolean;
 }
 
 /** Something a label should keep off; `weight` below 1 makes it a soft obstacle (a corridor line). */
@@ -805,21 +809,35 @@ export function placeLabels(
   bounds: { width: number; height: number },
 ): LabelPlacement[] {
   const taken: Obstacle[] = [...obstacles];
+  const frame: Box = { x: 0, y: 0, w: bounds.width, h: bounds.height };
+  const bestFor = (request: LabelRequest, compact: boolean): LabelPlacement | null => {
+    const sized = compact && request.compactW !== undefined ? { ...request, w: request.compactW } : request;
+    const order = [...(request.prefer ?? []), ...SIDES.filter((side) => !request.prefer?.includes(side))];
+    const area = Math.max(1, sized.w * sized.h);
+    let best: LabelPlacement | null = null;
+    // Right beside the anchor first; when every side there is taken, one label-height further out.
+    for (const gap of [sized.gap, sized.gap + sized.h * 0.8]) {
+      for (const side of order) {
+        const box = labelBox({ ...sized, gap }, side);
+        let cost = 0;
+        for (const obstacle of taken) cost += intersection(box, obstacle) * (obstacle.weight ?? 1);
+        // What hangs outside the drawing is worse than any collision inside it.
+        cost += (area - intersection(box, frame)) * 4;
+        const overlap = cost / area;
+        if (!best || overlap < best.overlap - 1e-6) best = { id: request.id, side, overlap, compact, ...box };
+        if (overlap <= 1e-6) return best;
+      }
+    }
+    return best;
+  };
+
   const placed: LabelPlacement[] = [];
   for (const request of requests) {
-    const order = [...(request.prefer ?? []), ...SIDES.filter((side) => !request.prefer?.includes(side))];
-    const area = Math.max(1, request.w * request.h);
-    let best: LabelPlacement | null = null;
-    for (const side of order) {
-      const box = labelBox(request, side);
-      let cost = 0;
-      for (const obstacle of taken) cost += intersection(box, obstacle) * (obstacle.weight ?? 1);
-      // What hangs outside the drawing is worse than any collision inside it.
-      const inside = intersection(box, { x: 0, y: 0, w: bounds.width, h: bounds.height });
-      cost += (area - inside) * 4;
-      const overlap = cost / area;
-      if (!best || overlap < best.overlap - 1e-6) best = { id: request.id, side, overlap, ...box };
-      if (overlap <= 1e-6) break;
+    let best = bestFor(request, false);
+    if (best && best.overlap > 1e-6 && request.compactW !== undefined) {
+      const compact = bestFor(request, true);
+      // The short form wins only when it actually collides with less (weighed by area, so it is not favoured for being small).
+      if (compact && compact.overlap * compact.w < best.overlap * best.w) best = compact;
     }
     if (!best) continue;
     best.x = Math.round(best.x * 10) / 10;
@@ -828,6 +846,35 @@ export function placeLabels(
     taken.push({ x: best.x, y: best.y, w: best.w, h: best.h });
   }
   return placed;
+}
+
+/** `true` when two boxes share any area. */
+export function boxesOverlap(a: Box, b: Box): boolean {
+  return intersection(a, b) > 0;
+}
+
+/**
+ * An SVG path through the points of a closed outline with every corner eased
+ * by `radius` px, so a hand-drawn coast does not look like a cut-out.
+ */
+export function roundedOutline(points: readonly Point[], radius: number): string {
+  const count = points.length;
+  if (count < 3) return '';
+  const round = (value: number) => Math.round(value * 10) / 10;
+  let path = '';
+  for (let index = 0; index < count; index += 1) {
+    const previous = points[(index + count - 1) % count];
+    const corner = points[index];
+    const next = points[(index + 1) % count];
+    const inLength = distance(previous, corner);
+    const outLength = distance(corner, next);
+    const inStep = Math.min(radius, inLength / 2) / (inLength || 1);
+    const outStep = Math.min(radius, outLength / 2) / (outLength || 1);
+    const start = { x: corner.x + (previous.x - corner.x) * inStep, y: corner.y + (previous.y - corner.y) * inStep };
+    const end = { x: corner.x + (next.x - corner.x) * outStep, y: corner.y + (next.y - corner.y) * outStep };
+    path += `${index === 0 ? 'M' : 'L'}${round(start.x)} ${round(start.y)} Q${round(corner.x)} ${round(corner.y)} ${round(end.x)} ${round(end.y)} `;
+  }
+  return `${path}Z`;
 }
 
 /** Small soft obstacles along a line, so labels prefer not to sit on a corridor. */

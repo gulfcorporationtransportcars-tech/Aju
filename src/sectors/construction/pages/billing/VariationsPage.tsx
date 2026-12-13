@@ -162,36 +162,31 @@ export default function VariationsPage() {
   const columns = useMemo<Column<Row>[]>(
     () => [
       {
+        // The variation, whether it adds or omits and — when every project is listed — the project it belongs to.
         key: 'number',
         header: tr(m.colVariation),
-        cell: ({ variation }) => (
-          <span className="flex flex-col items-start gap-1">
+        cell: ({ variation, project: owner }) => (
+          <span className="flex flex-col items-start gap-0.5">
             <span className="num font-medium whitespace-nowrap text-accent-ink">{variation.number}</span>
+            {projectId || !owner ? null : (
+              <span className="max-w-40 truncate text-xs text-ink" title={L(owner)}>
+                {L(owner)}
+              </span>
+            )}
             <span className="text-xs text-ink-2">{tr(variation.amount < 0 ? m.omission : m.addition)}</span>
             {/* On a phone the status column is off-screen, so the status rides along with the number. */}
-            <span className="sm:hidden">
+            <span className="mt-0.5 sm:hidden">
               <VariationStatusBadge status={variation.status} size="sm" />
             </span>
           </span>
         ),
         sortValue: ({ variation }) => variation.number,
       },
-      ...(projectId
-        ? []
-        : ([
-            {
-              key: 'project',
-              header: tr(vocab.project),
-              cell: (row) => (row.project ? <ProjectCell project={row.project} /> : '—'),
-              sortValue: (row) => row.project?.code ?? null,
-              hideBelow: 'lg',
-            },
-          ] satisfies Column<Row>[])),
       {
         key: 'description',
         header: tr(common.description),
         cell: ({ variation }) => (
-          <span className="line-clamp-2 max-w-80 min-w-44" title={L(variation, 'description')}>
+          <span className="line-clamp-2 max-w-96 min-w-40" title={L(variation, 'description')}>
             {L(variation, 'description')}
           </span>
         ),
@@ -206,45 +201,24 @@ export default function VariationsPage() {
         footer: <SignedAmount value={totals.approved} />,
       },
       {
+        // The status with the date it took effect: proposed on, or decided on.
         key: 'status',
         header: tr(common.status),
-        cell: ({ variation }) => <VariationStatusBadge status={variation.status} size="sm" />,
-        sortValue: ({ variation }) => tr(variationStatusLabels[variation.status]),
-        hideBelow: 'sm',
-      },
-      {
-        key: 'proposed',
-        header: tr(m.colProposed),
         cell: ({ variation }) => (
-          <span className="flex flex-col">
-            <span className="tabular whitespace-nowrap">{date(variation.proposedDate, 'short')}</span>
-            <span className="max-w-32 truncate text-xs text-ink-2">{userName(variation.proposedBy)}</span>
+          <span className="flex flex-col items-start gap-1">
+            <VariationStatusBadge status={variation.status} size="sm" />
+            <span className="tabular text-xs whitespace-nowrap text-ink-2">{date(variation.decidedDate ?? variation.proposedDate, 'short')}</span>
           </span>
         ),
-        sortValue: ({ variation }) => variation.proposedDate,
-        hideBelow: 'md',
-      },
-      {
-        key: 'decided',
-        header: tr(m.colDecided),
-        cell: ({ variation }) =>
-          variation.decidedDate ? (
-            <span className="flex flex-col">
-              <span className="tabular whitespace-nowrap">{date(variation.decidedDate, 'short')}</span>
-              <span className="max-w-32 truncate text-xs text-ink-2">{userName(variation.decidedBy)}</span>
-            </span>
-          ) : (
-            <span className="text-ink-3">—</span>
-          ),
-        sortValue: ({ variation }) => variation.decidedDate ?? null,
-        hideBelow: 'lg',
+        sortValue: ({ variation }) => `${tr(variationStatusLabels[variation.status])} ${variation.decidedDate ?? variation.proposedDate}`,
+        hideBelow: 'sm',
       },
       {
         key: 'completion',
         header: tr(m.colCompletion),
         cell: ({ variation }) =>
           variation.status === 'approved' ? (
-            <ProgressBar size="sm" value={variation.completionPct} label={formatPct(variation.completionPct)} className="min-w-24" />
+            <ProgressBar size="sm" value={variation.completionPct} label={formatPct(variation.completionPct)} className="min-w-20" />
           ) : (
             <span className="text-ink-3">—</span>
           ),
@@ -256,7 +230,6 @@ export default function VariationsPage() {
         header: tr(m.colBillable),
         align: 'end',
         cell: (row) => (row.valueDone === undefined ? <span className="text-ink-3">—</span> : <SignedAmount value={row.valueDone} />),
-        sortValue: (row) => row.valueDone ?? null,
         footer: <SignedAmount value={sumBy(rows, (row) => row.valueDone ?? 0)} />,
         hideBelow: 'sm',
       },
@@ -282,7 +255,7 @@ export default function VariationsPage() {
           ),
       },
     ],
-    [tr, L, date, userName, projectId, totals.approved, rows, permissions.canApprove, permissions.canPropose],
+    [tr, L, date, projectId, totals.approved, rows, permissions.canApprove, permissions.canPropose],
   );
 
   const actionVariation = live(action?.variation);

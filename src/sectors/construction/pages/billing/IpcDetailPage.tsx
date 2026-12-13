@@ -246,13 +246,42 @@ export default function IpcDetailPage() {
         ) : null}
         {!canBill ? <Alert tone="info">{tr(m.readOnlyNote)}</Alert> : null}
 
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
-          {/* The computation leads on a phone; on a wide screen it sits beside the schedules it is built from. */}
-          <div className="flex min-w-0 flex-col gap-4 xl:order-2">
+        {/* The computation leads; the schedules it is built from follow at full width. */}
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="flex min-w-0 flex-col gap-4">
             <Panel title={tr(m.computation)} subtitle={tr(m.computationSubtitle)} padding="none" bodyClassName="overflow-hidden rounded-b-lg">
               <Computation computation={ipc} project={project} />
             </Panel>
 
+            {certified ? (
+              <Panel title={tr(m.payments)} padding="none">
+                <DataTable
+                  bare
+                  caption={tr(m.payments)}
+                  columns={paymentColumns}
+                  rows={ipc.payments}
+                  rowKey={(payment) => payment.id}
+                  pageSize={0}
+                  empty={
+                    <EmptyState
+                      icon={HandCoins}
+                      title={tr(m.noPayments)}
+                      description={canBill && balance > 0 ? tr(m.noPaymentsBody) : undefined}
+                      action={
+                        canBill && balance > 0 ? (
+                          <Button variant="primary" icon={HandCoins} onClick={() => setDialog('payment')}>
+                            {tr(m.recordPayment)}
+                          </Button>
+                        ) : undefined
+                      }
+                    />
+                  }
+                />
+              </Panel>
+            ) : null}
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4">
             <Panel title={tr(m.settlement)}>
               {certified ? (
                 <KeyValue
@@ -335,38 +364,10 @@ export default function IpcDetailPage() {
               />
             </Panel>
           </div>
-
-          <div className="flex min-w-0 flex-col gap-4 xl:order-1">
-            <IpcBoqPanel ipc={ipc} />
-            <IpcVariationsPanel ipc={ipc} />
-            {certified ? (
-              <Panel title={tr(m.payments)} padding="none">
-                <DataTable
-                  bare
-                  caption={tr(m.payments)}
-                  columns={paymentColumns}
-                  rows={ipc.payments}
-                  rowKey={(payment) => payment.id}
-                  pageSize={0}
-                  empty={
-                    <EmptyState
-                      icon={HandCoins}
-                      title={tr(m.noPayments)}
-                      description={canBill && balance > 0 ? tr(m.noPaymentsBody) : undefined}
-                      action={
-                        canBill && balance > 0 ? (
-                          <Button variant="primary" icon={HandCoins} onClick={() => setDialog('payment')}>
-                            {tr(m.recordPayment)}
-                          </Button>
-                        ) : undefined
-                      }
-                    />
-                  }
-                />
-              </Panel>
-            ) : null}
-          </div>
         </div>
+
+        <IpcBoqPanel ipc={ipc} />
+        <IpcVariationsPanel ipc={ipc} />
       </div>
 
       {dialog === 'recalculate' && fresh ? <RecalculateDialog open onClose={close} ipc={ipc} project={project} fresh={fresh} /> : null}

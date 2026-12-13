@@ -388,15 +388,15 @@ export interface ReportSection {
 
 const money = (label: Msg, value: Baisa, extra: Partial<ReportLine> = {}): ReportLine => ({ label, value, kind: 'money', ...extra });
 
+const REFUND_BY: Record<PaymentMethod, Msg> = { cash: m.refundsCash, card: m.refundsCard, delivery_app: m.refundsApp };
+
 /**
  * The Z-report as sections of labelled figures, in the order they are read out: sales, tenders, order modes,
  * voids and refunds, and the cash drawer reconciliation. Deductions carry a minus sign.
  */
 export function zReportSections(z: ZReport): ReportSection[] {
   const tendersTotal = z.tenders.cash + z.tenders.card + z.tenders.delivery_app;
-  const refundLines = PAYMENT_METHODS.filter((method) => z.refunds[method] > 0).map((method) =>
-    money({ en: `${m.refundedBy.en} ${PAYMENT_METHOD_LABELS[method].en.toLowerCase()}`, ar: `${m.refundedBy.ar} ${PAYMENT_METHOD_LABELS[method].ar}` }, -z.refunds[method]),
-  );
+  const refundLines = PAYMENT_METHODS.filter((method) => z.refunds[method] > 0).map((method) => money(REFUND_BY[method], -z.refunds[method]));
   return [
     {
       id: 'sales',

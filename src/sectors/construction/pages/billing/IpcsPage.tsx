@@ -13,7 +13,7 @@ import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import { Button, DataTable, EmptyState, Money, PageHeader, Panel, SegmentedControl, StatTile, type Column } from '@/core/ui';
 import { ipcStatusLabels, isCertified, projectSummary, useConstruction, vocab } from '@/sectors/construction/data';
-import { IpcStatusBadge, OverdueBadge, ProjectCell, ProjectFilter } from './components/bits';
+import { IpcStatusBadge, OverdueBadge, ProjectFilter } from './components/bits';
 import { NewIpcModal } from './components/NewIpcModal';
 import { ProjectPosition } from './components/ProjectPosition';
 import { useDayCount, usePermissions, useProjectFilter, useUrlState } from './hooks';
@@ -79,38 +79,28 @@ export default function IpcsPage() {
     const provisional = (row: IpcRegisterRow) => (isCertified(row.ipc) ? undefined : 'text-ink-2');
     return [
       {
+        // The certificate, the period it covers and — when every project is listed — the project it belongs to.
         key: 'number',
         header: tr(m.colCertificate),
-        cell: ({ ipc }) => (
-          <span className="flex flex-col items-start gap-1">
+        cell: ({ ipc, project: owner }) => (
+          <span className="flex flex-col items-start gap-0.5">
             <Link to={path(`ipcs/${ipc.id}`)} className="num font-medium whitespace-nowrap text-accent-ink hover:underline">
               {ipc.number}
             </Link>
+            {projectId ? null : (
+              <span className="max-w-40 truncate text-xs text-ink" title={L(owner)}>
+                {L(owner)}
+              </span>
+            )}
+            <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.periodTo, { date: date(ipc.periodEnd, 'short') })}</span>
             {/* On a phone the status column is off-screen, so the status rides along with the number. */}
-            <span className="sm:hidden">
+            <span className="mt-0.5 sm:hidden">
               <IpcStatusBadge status={ipc.status} size="sm" />
             </span>
           </span>
         ),
         sortValue: ({ ipc }) => ipc.number,
         footer: tr(m.certifiedTotal),
-      },
-      ...(projectId
-        ? []
-        : ([
-            {
-              key: 'project',
-              header: tr(vocab.project),
-              cell: (row) => <ProjectCell project={row.project} />,
-              sortValue: (row) => row.project.code,
-            },
-          ] satisfies Column<IpcRegisterRow>[])),
-      {
-        key: 'periodEnd',
-        header: tr(m.colPeriodEnd),
-        cell: ({ ipc }) => <span className="tabular whitespace-nowrap">{date(ipc.periodEnd, 'short')}</span>,
-        sortValue: ({ ipc }) => ipc.periodEnd,
-        hideBelow: 'md',
       },
       {
         key: 'gross',
@@ -124,8 +114,7 @@ export default function IpcsPage() {
         key: 'advance',
         header: tr(m.colAdvance),
         align: 'end',
-        cell: (row) => <Money value={row.ipc.advanceRecovery} plain className={provisional(row) ?? 'text-ink-2'} />,
-        sortValue: ({ ipc }) => ipc.advanceRecovery,
+        cell: (row) => <Money value={row.ipc.advanceRecovery} plain className="text-ink-2" />,
         footer: <Money value={totals.advanceRecovery} plain />,
         hideBelow: 'md',
       },
@@ -133,8 +122,7 @@ export default function IpcsPage() {
         key: 'retention',
         header: tr(m.colRetention),
         align: 'end',
-        cell: (row) => <Money value={row.ipc.retention} plain className={provisional(row) ?? 'text-ink-2'} />,
-        sortValue: ({ ipc }) => ipc.retention,
+        cell: (row) => <Money value={row.ipc.retention} plain className="text-ink-2" />,
         footer: <Money value={totals.retention} plain />,
         hideBelow: 'md',
       },
@@ -143,7 +131,6 @@ export default function IpcsPage() {
         header: tr(m.colNet),
         align: 'end',
         cell: (row) => <Money value={row.ipc.netCertified} plain className={provisional(row)} />,
-        sortValue: ({ ipc }) => ipc.netCertified,
         footer: <Money value={totals.netCertified} plain />,
         hideBelow: 'sm',
       },
@@ -151,8 +138,7 @@ export default function IpcsPage() {
         key: 'vat',
         header: tr(m.colVat),
         align: 'end',
-        cell: (row) => <Money value={row.ipc.vat} plain className={provisional(row) ?? 'text-ink-2'} />,
-        sortValue: ({ ipc }) => ipc.vat,
+        cell: (row) => <Money value={row.ipc.vat} plain className="text-ink-2" />,
         footer: <Money value={totals.vat} plain />,
         hideBelow: 'md',
       },
@@ -169,7 +155,6 @@ export default function IpcsPage() {
         header: tr(m.colReceived),
         align: 'end',
         cell: ({ ipc }) => (isCertified(ipc) ? <Money value={ipc.paidAmount} plain /> : <span className="text-ink-3">—</span>),
-        sortValue: ({ ipc }) => ipc.paidAmount,
         footer: <Money value={totals.received} plain />,
         hideBelow: 'sm',
       },
@@ -192,7 +177,7 @@ export default function IpcsPage() {
             ) : balance > 0 && ipc.dueDate ? (
               <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.dueOn, { date: date(ipc.dueDate, 'short') })}</span>
             ) : !isCertified(ipc) ? (
-              <span className="text-xs text-ink-2">{tr(m.provisional)}</span>
+              <span className="max-w-36 text-xs text-ink-2">{tr(m.provisional)}</span>
             ) : null}
           </span>
         ),
@@ -200,7 +185,7 @@ export default function IpcsPage() {
         hideBelow: 'sm',
       },
     ];
-  }, [tr, date, path, projectId, totals, dayCount, today]);
+  }, [tr, L, date, path, projectId, totals, dayCount, today]);
 
   const openNew = () => setNewOpen(true);
 
@@ -285,16 +270,16 @@ export default function IpcsPage() {
                 tr(m.colCertificate),
                 tr(m.csvProjectCode),
                 tr(vocab.project),
-                tr(m.colPeriodEnd),
+                tr(vocab.periodEnd),
                 tr(common.status),
                 tr(m.csvCertifiedOn),
                 tr(common.dueDate),
-                tr(m.colGross),
-                tr(m.colAdvance),
-                tr(m.colRetention),
-                tr(m.colNet),
-                tr(m.colVat),
-                tr(m.colReceivable),
+                tr(vocab.thisGross),
+                tr(vocab.advanceRecovery),
+                tr(vocab.retention),
+                tr(vocab.netCertified),
+                tr(common.vat),
+                tr(vocab.totalReceivable),
                 tr(m.colReceived),
                 tr(m.colBalance),
               ],

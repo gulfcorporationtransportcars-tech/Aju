@@ -25,7 +25,7 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
   const { tr, pct, num, month } = useI18n();
   const { path } = useWorkspace();
   const { canSeeFinance, canSeeCosts } = permissions;
-  const monthName = month(kpis.month, 'long');
+  const monthName = month(kpis.month, 'short');
   const rate = onTime.current;
 
   const breakdown = [
