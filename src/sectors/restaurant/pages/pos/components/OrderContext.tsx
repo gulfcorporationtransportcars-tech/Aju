@@ -13,7 +13,7 @@ import { Button, cn, EmptyState, IconButton, SegmentedControl } from '@/core/ui'
 import { TABLE_STATUS_LABELS, type Order, type OrderMode, type TableState, type TableStatus } from '@/sectors/restaurant/data';
 import { m } from '../messages';
 import type { FloorView } from '../prefs';
-import { MODE_ICON, TABLE_LOOK } from './bits';
+import { MODE_ICON, TABLE_LOOK, TOUCH_EMPTY } from './bits';
 import { FloorMap } from './FloorMap';
 import { OrderCard } from './OrderCard';
 import { TableList } from './TableList';
@@ -75,7 +75,7 @@ function FloorPanel({ layout, order, tables, branchName, floorView, onFloorView,
     return (
       <>
         <PanelHeader title={tr(m.floorTitle)} layout={layout} onCollapse={onCollapse} />
-        <EmptyState icon={MapIcon} title={tr(m.noTables)} description={tr(m.noTablesHint)} />
+        <EmptyState icon={MapIcon} title={tr(m.noTables)} description={tr(m.noTablesHint)} className={TOUCH_EMPTY} />
       </>
     );
   }
@@ -177,7 +177,7 @@ function QueuePanel({ mode, layout, order, queue, onRecall, onNewOrder, onCollap
       </div>
       <div className={cn('scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain', dense ? 'px-2.5 pb-3' : 'px-3 pb-3')}>
         {queue.length === 0 ? (
-          <EmptyState icon={MODE_ICON[mode]} title={tr(text.empty)} description={tr(text.emptyHint)} className="py-6" />
+          <EmptyState icon={MODE_ICON[mode]} title={tr(text.empty)} description={tr(text.emptyHint)} className={cn('py-6', TOUCH_EMPTY)} />
         ) : (
           <ul className={cn('grid gap-2', !dense && 'sm:grid-cols-2')}>
             {queue.map((item) => (

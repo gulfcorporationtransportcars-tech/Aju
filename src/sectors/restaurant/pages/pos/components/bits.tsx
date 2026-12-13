@@ -24,6 +24,17 @@ import type { ISODateTime } from '@/core/types';
 import { Button, cn, Modal, type Tone } from '@/core/ui';
 import type { LineStatus, OrderMode, TableStatus } from '@/sectors/restaurant/data';
 
+/* ------------------------------ touch-size text ---------------------------- */
+
+/**
+ * The kit's labels, hints, badges and empty states are set for desktop density (13–14px). The till has a 15px
+ * floor, so these classes lift their small print where the point of sale uses them.
+ */
+export const TOUCH_FORM = '[&_label]:text-[15px] [&_p]:text-[15px]';
+export const TOUCH_BADGE = 'h-7 px-2.5 text-[15px]';
+export const TOUCH_EMPTY = '[&_p+p]:text-[15px]';
+export const TOUCH_ALERT = 'text-[15px]';
+
 /* --------------------------------- looks ---------------------------------- */
 
 export const MODE_ICON: Record<OrderMode, LucideIcon> = {

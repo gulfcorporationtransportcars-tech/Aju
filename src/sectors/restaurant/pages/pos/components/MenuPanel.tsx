@@ -23,6 +23,7 @@ import {
 } from '@/sectors/restaurant/data';
 import { draftUnitsByItem, itemHasOptions, matchesItem } from '../lib';
 import { m } from '../messages';
+import { TOUCH_ALERT, TOUCH_BADGE, TOUCH_EMPTY } from './bits';
 
 export interface MenuPanelProps {
   /** The order in the cart — its unsent quantities are shown on the tiles. */
@@ -62,7 +63,7 @@ export function MenuPanel({ order, onPick, className }: MenuPanelProps) {
   if (menu.length === 0) {
     return (
       <section aria-label={tr(m.menuRegion)} className={cn('flex min-h-0 min-w-0 flex-col justify-center', className)}>
-        <EmptyState icon={UtensilsCrossed} title={tr(m.menuEmpty)} description={tr(m.menuEmptyHint)} />
+        <EmptyState icon={UtensilsCrossed} title={tr(m.menuEmpty)} description={tr(m.menuEmptyHint)} className={TOUCH_EMPTY} />
       </section>
     );
   }
@@ -101,7 +102,7 @@ export function MenuPanel({ order, onPick, className }: MenuPanelProps) {
       />
 
       {marking ? (
-        <Alert tone="warn" icon={PackageX} className="mx-3 mt-2">
+        <Alert tone="warn" icon={PackageX} className={cn('mx-3 mt-2', TOUCH_ALERT)}>
           {tr(m.availabilityOn)}
         </Alert>
       ) : null}
@@ -109,9 +110,9 @@ export function MenuPanel({ order, onPick, className }: MenuPanelProps) {
       <div id={panelId} role="tabpanel" aria-label={searching ? tr(m.searchResults, { query: query.trim() }) : current ? L(current.category) : undefined} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-4">
         {items.length === 0 ? (
           searching ? (
-            <EmptyState icon={SearchX} title={tr(m.noItemsFound, { query: query.trim() })} description={tr(m.noItemsFoundHint)} />
+            <EmptyState icon={SearchX} title={tr(m.noItemsFound, { query: query.trim() })} description={tr(m.noItemsFoundHint)} className={TOUCH_EMPTY} />
           ) : (
-            <EmptyState icon={UtensilsCrossed} title={tr(m.categoryEmpty)} description={tr(m.menuEmptyHint)} />
+            <EmptyState icon={UtensilsCrossed} title={tr(m.categoryEmpty)} description={tr(m.menuEmptyHint)} className={TOUCH_EMPTY} />
           )
         ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2.5 min-[1800px]:grid-cols-[repeat(auto-fill,minmax(12.5rem,1fr))] min-[1800px]:gap-3">
@@ -182,11 +183,13 @@ function ItemTile({ item, groups, inOrder, marking, onPick }: ItemTileProps) {
       ) : null}
       <span className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-2">
         {soldOut ? (
-          <Badge tone="bad" icon={Ban}>
+          <Badge tone="bad" icon={Ban} className={TOUCH_BADGE}>
             {tr(rc.soldOut)}
           </Badge>
         ) : marking ? (
-          <Badge tone="good">{tr(m.available)}</Badge>
+          <Badge tone="good" className={TOUCH_BADGE}>
+            {tr(m.available)}
+          </Badge>
         ) : (
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-base font-semibold text-accent-ink">
             {sized ? <span className="text-[15px] font-normal text-ink-2">{tr(m.fromLabel)}</span> : null}

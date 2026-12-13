@@ -6,7 +6,7 @@ import { useNow } from '@/core/lib/hooks';
 import { Drawer, EmptyState } from '@/core/ui';
 import { ORDER_MODE_LABELS, ORDER_MODES, type Order } from '@/sectors/restaurant/data';
 import { m } from '../messages';
-import { MODE_ICON } from './bits';
+import { MODE_ICON, TOUCH_EMPTY } from './bits';
 import { OrderCard } from './OrderCard';
 
 export interface OpenOrdersDrawerProps {
@@ -22,7 +22,7 @@ export interface OpenOrdersDrawerProps {
 export function OpenOrdersDrawer({ open, onClose, orders, activeOrderId, tableLabelOf, onRecall }: OpenOrdersDrawerProps) {
   const { tr } = useI18n();
   return (
-    <Drawer open={open} onClose={onClose} title={tr(m.openOrders)} description={tr(m.openOrdersHint)} width="md">
+    <Drawer open={open} onClose={onClose} title={tr(m.openOrders)} description={<span className="text-[15px]">{tr(m.openOrdersHint)}</span>} width="md">
       {open ? <OpenOrdersList orders={orders} activeOrderId={activeOrderId} tableLabelOf={tableLabelOf} onRecall={onRecall} /> : null}
     </Drawer>
   );
@@ -35,7 +35,7 @@ function OpenOrdersList({ orders, activeOrderId, tableLabelOf, onRecall }: Omit<
     () => ORDER_MODES.map((mode) => ({ mode, orders: orders.filter((order) => order.mode === mode) })).filter((group) => group.orders.length > 0),
     [orders],
   );
-  if (orders.length === 0) return <EmptyState icon={ClipboardList} title={tr(m.noOpenOrders)} description={tr(m.noOpenOrdersHint)} />;
+  if (orders.length === 0) return <EmptyState icon={ClipboardList} title={tr(m.noOpenOrders)} description={tr(m.noOpenOrdersHint)} className={TOUCH_EMPTY} />;
   return (
     <div className="flex flex-col gap-5">
       {groups.map((group) => {

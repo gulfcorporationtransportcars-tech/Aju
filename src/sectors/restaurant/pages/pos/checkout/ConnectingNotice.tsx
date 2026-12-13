@@ -36,7 +36,7 @@ export function ConnectingNotice({ title, orderId, lineId, open, onClose }: Conn
       }
     >
       <div className="flex flex-col gap-4">
-        <Alert tone="info" icon={PlugZap} title={tr(m.beingConnected)}>
+        <Alert tone="info" icon={PlugZap} title={tr(m.beingConnected)} className="text-[15px]">
           {tr(m.beingConnectedBody)}
         </Alert>
         {facts.length > 0 ? <KeyValue columns={1} items={facts} /> : null}
