@@ -166,7 +166,7 @@ export interface SubcontractFormModalProps {
 }
 
 export function SubcontractFormModal({ onClose, defaultProjectId, defaultSubcontractorId, onCreated }: SubcontractFormModalProps) {
-  const { tr, L, date: formatDay } = useI18n();
+  const { tr, L, lang, date: formatDay } = useI18n();
   const toast = useToast();
   const formId = useId();
   const vat = useVat();
@@ -179,8 +179,8 @@ export function SubcontractFormModal({ onClose, defaultProjectId, defaultSubcont
     [data.projects],
   );
   const subcontractors = useMemo(
-    () => data.subcontractors.filter((candidate) => candidate.active).sort((a, b) => a.name_en.localeCompare(b.name_en)),
-    [data.subcontractors],
+    () => data.subcontractors.filter((candidate) => candidate.active).sort((a, b) => L(a).localeCompare(L(b), lang)),
+    [data.subcontractors, L, lang],
   );
 
   const [projectId, setProjectId] = useState(() => {

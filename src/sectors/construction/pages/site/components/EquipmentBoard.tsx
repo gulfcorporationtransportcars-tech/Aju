@@ -50,7 +50,7 @@ function MachineName({ equipment, onOpen }: { equipment: Equipment | undefined; 
   const { tr, L } = useI18n();
   if (!equipment) return <span className="text-ink-3">—</span>;
   return (
-    <span className="flex max-w-56 min-w-32 flex-col">
+    <span className="flex max-w-56 min-w-44 flex-col">
       <button type="button" onClick={() => onOpen(equipment.id)} className="w-fit text-start font-medium text-accent-ink hover:underline">
         {L(equipment)}
       </button>

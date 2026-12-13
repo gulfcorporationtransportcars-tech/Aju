@@ -10,7 +10,7 @@ import { useWorkspace } from '@/core/layout';
 import { Badge, cn, Money, ProgressBar, StatTile } from '@/core/ui';
 import { invoiceKindLabels, type DivisionDashboard } from '@/sectors/construction/data';
 import type { ModulePermissions } from '../hooks';
-import type { Audience, LpoBacklog } from '../lib';
+import { inlineMoney, type Audience, type LpoBacklog } from '../lib';
 import { m } from '../messages';
 import { TEXT_LINK } from './bits';
 
@@ -141,7 +141,7 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
         value={lpos.toDeliver}
         icon={ReceiptText}
         to={path('sales?tab=orders')}
-        hint={lpos.toDeliver > 0 ? tr(m.kpiLposValue, { amount: money(lpos.toDeliverValue) }) : tr(m.kpiLposNone)}
+        hint={lpos.toDeliver > 0 ? tr(m.kpiLposValue, { amount: inlineMoney(money(lpos.toDeliverValue)) }) : tr(m.kpiLposNone)}
         footer={
           lpos.toInvoice > 0 ? (
             <span className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -224,7 +224,7 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
         to={path('receivables')}
         hint={
           dashboard.receivables.overdue > 0 ? (
-            <span className="text-bad">{tr(m.kpiOverdue, { amount: money(dashboard.receivables.overdue) })}</span>
+            <span className="text-bad">{tr(m.kpiOverdue, { amount: inlineMoney(money(dashboard.receivables.overdue)) })}</span>
           ) : (
             tr(m.kpiNothingOverdue)
           )
@@ -248,7 +248,7 @@ export function KpiRow({ dashboard, lpos, catalogSize, lowNotOnOrder, permission
         to={path('payables')}
         hint={
           dashboard.payables.overdue > 0 ? (
-            <span className="text-bad">{tr(m.kpiOverdue, { amount: money(dashboard.payables.overdue) })}</span>
+            <span className="text-bad">{tr(m.kpiOverdue, { amount: inlineMoney(money(dashboard.payables.overdue)) })}</span>
           ) : (
             tr(m.kpiNothingOverdue)
           )

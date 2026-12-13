@@ -303,9 +303,10 @@ function TripMargins({ period, onPeriod, today }: { period: PeriodChoice; onPeri
           <span className="truncate" title={row.client ? L(row.client) : undefined}>
             {row.client ? L(row.client) : '—'}
           </span>
-          <span className="flex min-w-0 items-center gap-x-2 text-xs text-ink-2">
-            <RouteLabel originId={row.trip.originId} destinationId={row.trip.destinationId} />
-            <span className="shrink-0 whitespace-nowrap">
+          {/* The route may run onto a second line: two port names cut to "Sohar Po… → Khatmat…" say nothing. */}
+          <span className="text-xs text-ink-2">
+            <RouteLabel originId={row.trip.originId} destinationId={row.trip.destinationId} wrap />
+            <span className="ms-2 whitespace-nowrap">
               <span className="num">{formatQuantity(row.trip.distanceKm, 0)}</span> {tr(terms.km)}
             </span>
           </span>

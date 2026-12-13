@@ -42,6 +42,7 @@ import {
   checkSkuForm,
   draftUnitTable,
   emptySkuForm,
+  inlineMoney,
   newUnitRow,
   qtyText,
   skuFormOf,
@@ -260,8 +261,8 @@ export function SkuFormModal({ open, onClose, sku, defaultCategory, canSeeCost, 
                           <>
                             {'. '}
                             {tr(m.unitPreview, {
-                              retail: money(unitPriceFor(unitTable, row.unit, 'retail')),
-                              wholesale: money(unitPriceFor(unitTable, row.unit, 'wholesale')),
+                              retail: inlineMoney(money(unitPriceFor(unitTable, row.unit, 'retail'))),
+                              wholesale: inlineMoney(money(unitPriceFor(unitTable, row.unit, 'wholesale'))),
                               unit: tr(unitLabels[row.unit]),
                             })}
                           </>
@@ -302,7 +303,7 @@ export function SkuFormModal({ open, onClose, sku, defaultCategory, canSeeCost, 
               {tr(warning)}
             </Alert>
           ))}
-          {belowCost && sku ? <Alert tone="warn">{tr(m.belowCost, { cost: money(sku.avgCost) })}</Alert> : null}
+          {belowCost && sku ? <Alert tone="warn">{tr(m.belowCost, { cost: inlineMoney(money(sku.avgCost)) })}</Alert> : null}
         </section>
 
         <section className="flex flex-col gap-3">

@@ -473,6 +473,10 @@ export const m = defineMessages({
   grossThisCertificate: { en: 'Work certified this time (gross)', ar: 'قيمة الأعمال المعتمدة هذه المرة (الإجمالي)' },
   grossHint: { en: 'Net of VAT, before retention.', ar: 'غير شاملة الضريبة وقبل خصم المحتجز.' },
   fillWorkDone: { en: 'Up to work done', ar: 'حتى نسبة الإنجاز' },
+  certifyAheadWarning: {
+    en: 'After this certificate {pct} of the order value is certified, while the work is {progress} complete.',
+    ar: 'بعد هذه الشهادة يصبح المعتمد {pct} من قيمة الأمر، بينما نسبة إنجاز العمل {progress}.',
+  },
   fillRemaining: { en: 'All that is left', ar: 'كامل المتبقي' },
   errExceedsRemaining: { en: 'Only {amount} of the work order is left to certify.', ar: 'المتبقي للاعتماد من أمر العمل {amount} فقط.' },
   errBeforeOrderDate: { en: 'The work order is dated {date}. Choose that day or a later one.', ar: 'تاريخ أمر العمل {date}. اختر ذلك اليوم أو يوماً بعده.' },

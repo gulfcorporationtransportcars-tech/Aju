@@ -6,7 +6,7 @@ import { Meter, type MeterTone } from '@/core/charts';
 import { ltr, useI18n } from '@/core/i18n';
 import { KeyValue, Money, Panel } from '@/core/ui';
 import { fromBaseQty, roundQty, skuStockValue, stockStatus, unitLabels, vocab, type Sku, type StockStatus, type Supplier } from '@/sectors/construction/data';
-import { qtyText } from '../lib';
+import { inlineMoney, qtyText } from '../lib';
 import { m } from '../messages';
 import { Qty, StockStatusBadge } from './bits';
 
@@ -85,7 +85,7 @@ export function StockCard({ sku, canSeeCost, lastSupplier, className }: { sku: S
                     value:
                       sku.lastPurchaseCost !== undefined && sku.lastPurchaseDate ? (
                         <span className="flex flex-col ltr:items-end rtl:items-start">
-                          <span>{tr(m.lastPurchaseValue, { cost: money(sku.lastPurchaseCost), date: date(sku.lastPurchaseDate, 'medium') })}</span>
+                          <span>{tr(m.lastPurchaseValue, { cost: inlineMoney(money(sku.lastPurchaseCost)), date: date(sku.lastPurchaseDate, 'medium') })}</span>
                           {lastSupplier ? <span className="text-[13px] text-ink-2">{L(lastSupplier)}</span> : null}
                         </span>
                       ) : (

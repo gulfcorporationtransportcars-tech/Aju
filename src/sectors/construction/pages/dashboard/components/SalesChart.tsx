@@ -4,7 +4,7 @@ import { BarChart, ChartCard, formatAxisOMR, type ChartDatum, type ChartSeries, 
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { vocab, type DailySales } from '@/sectors/construction/data';
-import { dayLabel, salesPeriodTotals } from '../lib';
+import { dayLabel, inlineMoney, salesPeriodTotals } from '../lib';
 import { m } from '../messages';
 
 export function SalesChart({ days, className }: { days: readonly DailySales[]; className?: string }) {
@@ -43,9 +43,9 @@ export function SalesChart({ days, className }: { days: readonly DailySales[]; c
       footer={
         totals.total > 0
           ? tr(m.salesChartFooter, {
-              counter: money(totals.counter),
-              wholesale: money(totals.wholesale),
-              total: money(totals.total),
+              counter: inlineMoney(money(totals.counter)),
+              wholesale: inlineMoney(money(totals.wholesale)),
+              total: inlineMoney(money(totals.total)),
               n: num(totals.invoices),
             })
           : tr(m.salesChartEmpty)

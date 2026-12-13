@@ -17,8 +17,8 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { audit, setAuditContextResolver } from '../audit';
-import { nowISO } from '../date';
+import { audit, seedAuditOnce, setAuditContextResolver, type AuditEvent } from '../audit';
+import { daysFromToday, nowISO } from '../date';
 import { setLedgerActorResolver } from '../ledger';
 import { randomSalt, uid } from '../lib/ids';
 import { persistConfig, STORAGE_PREFIX, syncAcrossTabs } from '../lib/persist';
@@ -26,7 +26,7 @@ import { hashSecret } from '../lib/sha256';
 import { WORKSPACES } from '../sectors';
 import { err, ok, type ISODateTime, type Result, type WorkspaceId } from '../types';
 import { ROLES, type Role } from './roles';
-import { DEMO_ACCOUNTS } from './seed';
+import { DEMO_ACCOUNTS, DEMO_MODE, type DemoAccount } from './seed';
 
 export { ROLES, ALL_ROLES, rolesOfWorkspace, managerRoleOf, type Role, type RoleMeta } from './roles';
 export { DEMO_ACCOUNTS, DEMO_MODE, type DemoAccount } from './seed';
@@ -95,8 +95,18 @@ export const MIN_PASSWORD_LENGTH = 8;
 const hashPassword = (password: string, salt: string) => hashSecret(password, salt);
 const hashPin = (pin: string, salt: string) => hashSecret(`pin:${pin}`, salt, PIN_ITERATIONS);
 
+/** An Oman-time instant some days ago; if that moment is still to come today, the day before. */
+function pastOmanInstant(daysAgo: number, at: string): ISODateTime {
+  const now = Date.now();
+  let instant = new Date(`${daysFromToday(-daysAgo)}T${at}:00+04:00`).getTime();
+  while (instant > now) instant -= 86_400_000;
+  return new Date(instant).toISOString();
+}
+
+const joinedAt = (account: DemoAccount) => pastOmanInstant(account.joinedDaysAgo, '09:00');
+const lastSeenAt = (account: DemoAccount) => pastOmanInstant(account.lastSeen.daysAgo, account.lastSeen.at);
+
 function seedUsers(): User[] {
-  const createdAt = nowISO();
   return DEMO_ACCOUNTS.map((account) => {
     // Deterministic salt for seed accounts keeps the demo identical everywhere.
     const salt = `seed-${account.employeeId.toLowerCase()}`;
@@ -114,7 +124,8 @@ function seedUsers(): User[] {
       salt,
       passwordHash: hashPassword(account.password, salt),
       ...(account.pin ? { pinHash: hashPin(account.pin, salt) } : {}),
-      createdAt,
+      createdAt: joinedAt(account),
+      lastLoginAt: lastSeenAt(account),
     };
   });
 }
@@ -271,6 +282,95 @@ setAuditContextResolver(() => {
   return user && session ? { actor: auditActor(user), workspace: session.workspace } : {};
 });
 setLedgerActorResolver(() => getCurrentUser()?.employeeId);
+
+/* ------------------------------ demo history ------------------------------ */
+
+const SYSTEM_ACTOR = { id: 'system', name_en: 'System', name_ar: 'النظام', role: 'system' };
+
+/**
+ * The demo's access history: when each account was opened, each person's last sign-in, two failed
+ * attempts and a password reset, so the user directory and the audit log's sign-in and
+ * administration views have a past on first launch. Written once per device (`seedAuditOnce`);
+ * the app calls it at start-up while `DEMO_MODE` is on.
+ */
+export function seedAccessHistory(): void {
+  if (!DEMO_MODE) return;
+  const byId = new Map(useAuth.getState().users.map((user) => [user.employeeId, user]));
+  const owner = byId.get('DH-0001');
+  if (!owner) return;
+  const ownerActor = auditActor(owner);
+  const events: AuditEvent[] = [];
+  for (const account of DEMO_ACCOUNTS) {
+    const user = byId.get(account.employeeId);
+    if (!user) continue;
+    events.push({
+      action: 'user_admin',
+      entity: 'user',
+      entityId: user.employeeId,
+      workspace: 'group',
+      actor: user.id === owner.id ? SYSTEM_ACTOR : ownerActor,
+      at: joinedAt(account),
+      summary: {
+        en: `Created user ${user.name_en} (${ROLES[user.role].label.en})`,
+        ar: `إنشاء المستخدم ${user.name_ar} (${ROLES[user.role].label.ar})`,
+      },
+    });
+    const byPin = user.workspace === 'restaurant' && account.pin !== undefined && !ROLES[user.role].manager;
+    events.push({
+      action: 'login',
+      entity: 'session',
+      entityId: user.employeeId,
+      workspace: user.workspace,
+      actor: auditActor(user),
+      at: lastSeenAt(account),
+      summary: {
+        en: `${user.name_en} signed in to ${WORKSPACES[user.workspace].name.en} (${byPin ? 'PIN' : 'password'})`,
+        ar: `تسجيل دخول ${user.name_ar} إلى ${WORKSPACES[user.workspace].name.ar} (${byPin ? 'رمز PIN' : 'كلمة المرور'})`,
+      },
+    });
+  }
+  const failed = (workspace: WorkspaceId, identifier: string, daysAgo: number, at: string): AuditEvent => ({
+    action: 'login_failed',
+    entity: 'session',
+    entityId: identifier,
+    workspace,
+    actor: { id: 'anonymous', name_en: 'Unauthenticated', name_ar: 'غير مسجّل', role: 'anonymous' },
+    at: pastOmanInstant(daysAgo, at),
+    summary: {
+      en: `Failed sign-in to ${WORKSPACES[workspace].name.en} (invalid credentials)`,
+      ar: `محاولة دخول فاشلة إلى ${WORKSPACES[workspace].name.ar}`,
+    },
+    meta: { reason: 'invalid_credentials' },
+  });
+  // A mistyped password just before the dispatcher's sign-in this morning, and a wrong PIN at the café till last night.
+  events.push(failed('logistics', 'LG-1002', 0, '06:18'), failed('restaurant', 'PIN', 1, '23:08'));
+  const dispatcher = byId.get('LG-1002');
+  if (dispatcher) {
+    events.push({
+      action: 'user_admin',
+      entity: 'user',
+      entityId: dispatcher.employeeId,
+      workspace: 'group',
+      actor: ownerActor,
+      at: pastOmanInstant(6, '10:15'),
+      summary: { en: `Reset password for ${dispatcher.name_en}`, ar: `إعادة تعيين كلمة المرور للمستخدم ${dispatcher.name_ar}` },
+    });
+  }
+  const surveyor = byId.get('CN-2006');
+  if (surveyor) {
+    events.push({
+      action: 'user_admin',
+      entity: 'user',
+      entityId: surveyor.employeeId,
+      workspace: 'group',
+      actor: ownerActor,
+      at: pastOmanInstant(30, '11:30'),
+      summary: { en: `Updated user ${surveyor.name_en}`, ar: `تحديث بيانات المستخدم ${surveyor.name_ar}` },
+      meta: { role: surveyor.role },
+    });
+  }
+  seedAuditOnce('access-history', events);
+}
 
 /* --------------------------------- sign-in -------------------------------- */
 

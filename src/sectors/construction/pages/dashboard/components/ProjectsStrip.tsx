@@ -9,7 +9,7 @@ import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, EmptyState, LinkButton, Money, Panel, ProgressBar } from '@/core/ui';
 import { projectTypeLabels, vocab, type BudgetAlert, type ProjectSummary } from '@/sectors/construction/data';
-import { costTone, daysText, handoverLook } from '../lib';
+import { costTone, daysText, handoverLook, inlineMoney } from '../lib';
 import { m } from '../messages';
 import { TEXT_LINK } from './bits';
 
@@ -91,7 +91,7 @@ function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: bo
       <div className="flex min-w-0 flex-col gap-3">
         <div>
           <ProgressBar value={summary.progressPct} label={`${tr(vocab.progress)} ${ltr(pct(summary.progressPct, 1))}`} />
-          <p className="mt-1 text-[13px] text-ink-2">{tr(m.workDoneValue, { amount: money(summary.workDone) })}</p>
+          <p className="mt-1 text-[13px] text-ink-2">{tr(m.workDoneValue, { amount: inlineMoney(money(summary.workDone)) })}</p>
         </div>
         <div>
           <ProgressBar
@@ -99,7 +99,7 @@ function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: bo
             tone={costTone(summary)}
             label={`${tr(m.budgetUsed)} ${ltr(pct(summary.costUsedPct, 1))}`}
           />
-          <p className="mt-1 text-[13px] text-ink-2">{tr(m.budgetUsedOf, { actual: money(summary.actual.total), budget: money(summary.budget.total) })}</p>
+          <p className="mt-1 text-[13px] text-ink-2">{tr(m.budgetUsedOf, { actual: inlineMoney(money(summary.actual.total)), budget: inlineMoney(money(summary.budget.total)) })}</p>
         </div>
         {summary.alertCount > 0 ? (
           <Link to={`${file}?tab=budget&alerts=1`} className="inline-flex w-fit rounded-md" data-testid="project-alerts">

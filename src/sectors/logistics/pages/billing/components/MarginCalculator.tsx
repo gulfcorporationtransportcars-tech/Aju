@@ -39,7 +39,7 @@ const t = defineMessages({
   moneyHeading: { en: 'Charge and trip costs', ar: 'الأجور وتكاليف الرحلة' },
   choosePlace: { en: 'Choose a place', ar: 'اختر موقعاً' },
   sameRoute: { en: 'Choose a destination different from the origin.', ar: 'اختر وجهة مختلفة عن نقطة التحميل.' },
-  distanceHintRoute: { en: 'Route table: {km} km, about {hours} hours loaded.', ar: 'جدول المسارات: {km} كم، نحو {hours} ساعة بالحمولة.' },
+  distanceHintRoute: { en: 'Route table: {km} km, about {time} of driving loaded.', ar: 'جدول المسارات: {km} كم، نحو {time} قيادة بالحمولة.' },
   distanceHintManual: { en: 'This route is not in the table. Enter the road distance.', ar: 'هذا المسار غير موجود في الجدول. أدخل مسافة الطريق.' },
   distanceHintEdited: { en: 'Edited. The route table says {km} km.', ar: 'معدّلة. جدول المسارات يذكر {km} كم.' },
   distanceRequired: { en: 'Enter the distance in km (above zero).', ar: 'أدخل المسافة بالكيلومتر (أكبر من صفر).' },
@@ -97,7 +97,7 @@ const DEFAULT_DESTINATION = 'sur';
 const DEFAULT_TARGET_PCT = 25;
 
 export function MarginCalculator() {
-  const { tr, L, lang, money, amount, num, pct } = useI18n();
+  const { tr, L, lang, money, amount, num, pct, duration } = useI18n();
   const vat = useVat();
   const data = useLogistics();
   const context = useMemo(() => createMarginContext(data), [data]);
@@ -238,7 +238,7 @@ export function MarginCalculator() {
                 hint={
                   route ? (
                     distanceKm === route.km ? (
-                      tr(t.distanceHintRoute, { km: formatQuantity(route.km), hours: formatQuantity(route.hours, 1) })
+                      tr(t.distanceHintRoute, { km: formatQuantity(route.km), time: duration(Math.round(route.hours * 60)) })
                     ) : (
                       <>
                         {tr(t.distanceHintEdited, { km: formatQuantity(route.km) })}{' '}

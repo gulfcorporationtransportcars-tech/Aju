@@ -6,10 +6,11 @@
  *  - `CertificatePaymentDialog` — pay a certificate (never more than its balance).
  */
 import { useId, useState, type FormEvent } from 'react';
+import { TriangleAlert } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import { percentOf } from '@/core/money';
+import { percentOf, ratioPct } from '@/core/money';
 import { useVat } from '@/core/settings';
 import type { Baisa, ISODate } from '@/core/types';
 import { Alert, Button, DateInput, Field, Input, KeyValue, Modal, Money, MoneyInput, NumberInput, ProgressBar, Select, useToast } from '@/core/ui';
@@ -156,6 +157,9 @@ export function CertifyDialog({
         ? tr(m.errBeforeOrderDate, { date: formatDay(order.date) })
         : undefined;
   const valid = gross !== null && gross > 0 && !grossError && reference.trim() !== '' && !dateError && remaining > 0;
+  // Certifying beyond the physical progress is the QS's call (an advance on materials, say), but it is flagged.
+  const certifiedAfterPct = gross !== null && gross > 0 ? ratioPct(summary.certified + gross, order.value) : 0;
+  const aheadOfProgress = !grossError && certifiedAfterPct > order.progressPct;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -269,6 +273,12 @@ export function CertifyDialog({
                 <p className="mt-2 border-t border-line pt-2 text-[13px] text-ink-2">
                   {tr(m.certifyPostNote, { amount: money(preview.gross), code: project?.code ?? '—' })}
                 </p>
+                {aheadOfProgress ? (
+                  <p className="mt-2 flex items-start gap-1.5 text-[13px] font-medium text-warn">
+                    <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+                    <span>{tr(m.certifyAheadWarning, { pct: formatPct(certifiedAfterPct), progress: formatPct(order.progressPct) })}</span>
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </>

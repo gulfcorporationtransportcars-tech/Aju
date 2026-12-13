@@ -10,7 +10,7 @@ import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { Money, cn } from '@/core/ui';
 import { skuCategoryLabels, vocab, type StockValuation } from '@/sectors/construction/data';
-import { categoryParts } from '../lib';
+import { categoryParts, inlineMoney } from '../lib';
 import { m } from '../messages';
 import { TEXT_LINK } from './bits';
 
@@ -53,7 +53,7 @@ export function StockByCategory({ valuation, className }: { valuation: StockValu
   return (
     <ChartCard
       title={tr(m.stockCatTitle)}
-      subtitle={tr(m.stockCatSubtitle, { amount: money(valuation.total) })}
+      subtitle={tr(m.stockCatSubtitle, { amount: inlineMoney(money(valuation.total)) })}
       table={table}
       className={className}
     >

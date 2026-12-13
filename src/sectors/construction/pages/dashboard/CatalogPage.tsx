@@ -137,6 +137,9 @@ export default function CatalogPage() {
           </span>
         ),
         sortValue: (sku) => sku.code,
+        footer: canSeeCost ? <span className="font-semibold">{tr(common.total)}</span> : undefined,
+        // On a phone the code moves under the name, so the stock figures stay in view.
+        hideBelow: 'sm',
       },
       {
         key: 'name',
@@ -147,6 +150,7 @@ export default function CatalogPage() {
             <span className="text-[13px] text-ink-2">
               <bdi lang={otherLang}>{otherLang === 'ar' ? sku.name_ar : sku.name_en}</bdi>
             </span>
+            <span className="num text-xs text-ink-2 sm:hidden">{sku.code}</span>
             {sku.active ? null : (
               <span>
                 <Badge size="sm" icon={Ban}>
@@ -157,6 +161,7 @@ export default function CatalogPage() {
           </span>
         ),
         sortValue: (sku) => L(sku),
+        footer: canSeeCost ? <span className="font-semibold sm:hidden">{tr(common.total)}</span> : undefined,
       },
       {
         key: 'category',

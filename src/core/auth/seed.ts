@@ -18,6 +18,10 @@ export interface DemoAccount {
   password: string;
   /** 4-digit PIN: fast sign-in for restaurant staff, approval PIN for managers. */
   pin?: string;
+  /** When the account was opened, as days before today (demo history). */
+  joinedDaysAgo: number;
+  /** Last sign-in before today's session, as days before today and Oman time (demo history). */
+  lastSeen: { daysAgo: number; at: string };
   branchId: string;
   phone?: string;
 }
@@ -32,6 +36,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Darwas@2026',
     pin: '9999',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 700,
+    lastSeen: { daysAgo: 1, at: '21:40' },
   },
 
   // Logistics — Sur head office
@@ -44,6 +50,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Logistics@2026',
     pin: '1313',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 610,
+    lastSeen: { daysAgo: 0, at: '07:05' },
   },
   {
     employeeId: 'LG-1002',
@@ -53,6 +61,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'dispatcher',
     password: 'Dispatch@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 540,
+    lastSeen: { daysAgo: 0, at: '06:20' },
   },
   {
     employeeId: 'LG-1003',
@@ -62,6 +72,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'fleet_supervisor',
     password: 'Fleet@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 480,
+    lastSeen: { daysAgo: 1, at: '17:30' },
   },
   {
     employeeId: 'LG-1004',
@@ -71,6 +83,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'logistics_accountant',
     password: 'Accounts@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 395,
+    lastSeen: { daysAgo: 1, at: '08:10' },
   },
 
   // Building materials & construction — Sur head office
@@ -83,6 +97,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Build@2026',
     pin: '4263',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 650,
+    lastSeen: { daysAgo: 1, at: '16:45' },
   },
   {
     employeeId: 'CN-2002',
@@ -92,6 +108,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'sales_officer',
     password: 'Sales@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 300,
+    lastSeen: { daysAgo: 1, at: '19:55' },
   },
   {
     employeeId: 'CN-2003',
@@ -101,6 +119,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'procurement_officer',
     password: 'Procure@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 270,
+    lastSeen: { daysAgo: 1, at: '14:20' },
   },
   {
     employeeId: 'CN-2004',
@@ -110,6 +130,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'storekeeper',
     password: 'Store@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 420,
+    lastSeen: { daysAgo: 1, at: '07:00' },
   },
   {
     employeeId: 'CN-2005',
@@ -119,6 +141,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'site_engineer',
     password: 'Site@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 180,
+    lastSeen: { daysAgo: 1, at: '06:35' },
   },
   {
     employeeId: 'CN-2006',
@@ -128,6 +152,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     role: 'quantity_surveyor',
     password: 'Survey@2026',
     branchId: HQ_BRANCH_ID,
+    joinedDaysAgo: 95,
+    lastSeen: { daysAgo: 2, at: '09:15' },
   },
 
   // Restaurants & cafés — Muscat Branch 1 (South Al Mawaleh)
@@ -140,6 +166,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Cafe@2026',
     pin: '1234',
     branchId: MUSCAT_BRANCH_ID,
+    joinedDaysAgo: 330,
+    lastSeen: { daysAgo: 1, at: '22:30' },
   },
   {
     employeeId: 'RC-3002',
@@ -150,6 +178,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Cashier@2026',
     pin: '1111',
     branchId: MUSCAT_BRANCH_ID,
+    joinedDaysAgo: 240,
+    lastSeen: { daysAgo: 1, at: '23:10' },
   },
   {
     employeeId: 'RC-3003',
@@ -160,6 +190,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Waiter@2026',
     pin: '2222',
     branchId: MUSCAT_BRANCH_ID,
+    joinedDaysAgo: 120,
+    lastSeen: { daysAgo: 1, at: '18:05' },
   },
   {
     employeeId: 'RC-3004',
@@ -170,6 +202,8 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Chef@2026',
     pin: '3333',
     branchId: MUSCAT_BRANCH_ID,
+    joinedDaysAgo: 210,
+    lastSeen: { daysAgo: 1, at: '11:40' },
   },
   {
     employeeId: 'RC-3005',
@@ -180,5 +214,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: 'Barista@2026',
     pin: '4444',
     branchId: MUSCAT_BRANCH_ID,
+    joinedDaysAgo: 60,
+    lastSeen: { daysAgo: 1, at: '06:50' },
   },
 ];

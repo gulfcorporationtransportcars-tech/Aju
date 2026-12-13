@@ -266,3 +266,32 @@ describe('auth — sessions belong to a window, users to the device', () => {
     }
   });
 });
+
+describe('demo access history', () => {
+  it('seeded accounts were opened in the past and have a last sign-in before today', async () => {
+    const { useAuth } = await import('../auth');
+    const now = Date.now();
+    for (const user of useAuth.getState().users.filter((u) => /^(DH|LG|CN|RC)-\d{4}$/.test(u.employeeId))) {
+      expect(Date.parse(user.createdAt)).toBeLessThan(now - 30 * 86_400_000);
+      expect(user.lastLoginAt).toBeDefined();
+      expect(Date.parse(user.lastLoginAt!)).toBeLessThanOrEqual(now);
+      expect(Date.parse(user.lastLoginAt!)).toBeGreaterThan(Date.parse(user.createdAt));
+    }
+  });
+
+  it('writes sign-ins, failed sign-ins and user administration to the audit trail once, oldest first', async () => {
+    const { seedAccessHistory } = await import('../auth');
+    const { useAudit, verifyAuditChain } = await import('../audit');
+    useAudit.setState({ entries: [], seededKeys: [] } as never);
+    seedAccessHistory();
+    const first = useAudit.getState().entries;
+    expect(first.filter((e) => e.action === 'login').length).toBe(16);
+    expect(first.filter((e) => e.action === 'login_failed').length).toBe(2);
+    expect(first.filter((e) => e.action === 'user_admin').length).toBe(18);
+    const times = first.map((e) => e.at);
+    expect([...times].sort()).toEqual(times);
+    expect(verifyAuditChain(first)).toMatchObject({ valid: true });
+    seedAccessHistory();
+    expect(useAudit.getState().entries).toHaveLength(first.length);
+  });
+});

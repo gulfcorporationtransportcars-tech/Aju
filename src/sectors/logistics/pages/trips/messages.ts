@@ -261,6 +261,7 @@ export const m = defineMessages({
     ar: 'هذه البوليصة غير موجودة على هذا الجهاز، وربما حُذفت عند إعادة ضبط البيانات التجريبية.',
   },
   backToTrips: { en: 'Back to trips', ar: 'العودة إلى الرحلات' },
+  noCheckpointStop: { en: 'No stop on this run', ar: 'دون توقف في هذه الرحلة' },
   statusPanel: { en: 'Status', ar: 'حالة الرحلة' },
   statusLog: { en: 'Status log', ar: 'سجل الحالة' },
   statusAtPlace: { en: '{status}, {place}', ar: '{status}، {place}' },

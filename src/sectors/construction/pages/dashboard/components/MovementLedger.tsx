@@ -69,6 +69,7 @@ export function MovementLedger({ sku, movements, projects, canSeeCost, className
           </span>
         ),
         sortValue: (movement) => movement.at,
+        footer: <span className="font-semibold">{tr(common.total)}</span>,
       },
       {
         key: 'type',

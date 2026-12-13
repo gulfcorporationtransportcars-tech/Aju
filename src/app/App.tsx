@@ -1,8 +1,12 @@
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { seedAccessHistory } from '@/core/auth';
 import { ErrorBoundary } from '@/core/layout/ErrorBoundary';
 import { applyDocumentSettings, useSettings } from '@/core/settings';
 import { FullPageLoader, ToastProvider } from '@/core/ui';
+
+// The demo's sign-in and user-administration history, written once per device before anyone signs in.
+seedAccessHistory();
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));

@@ -352,7 +352,7 @@ export const m = defineMessages({
   tileAlerts: { en: 'Trucks with an efficiency alert', ar: 'شاحنات عليها تنبيه كفاءة' },
   tileAlertsHint: { en: 'Flagged fills in the period: {n}', ar: 'تعبئات منبَّه عليها في الفترة: {n}' },
   monthlySpendTitle: { en: 'Monthly fuel spend', ar: 'تكلفة الوقود الشهرية' },
-  monthlySpendSubtitle: { en: 'Net of VAT, as posted to the ledger', ar: 'صافية من الضريبة كما قُيّدت في الدفاتر' },
+  monthlySpendSubtitle: { en: 'Net of VAT, from the fill-ups on record', ar: 'صافية من الضريبة، من التعبئات المسجّلة' },
   monthlySpendAria: { en: 'Net fuel spend per month for the fill-ups on show', ar: 'صافي تكلفة الوقود لكل شهر للتعبئات المعروضة' },
   seriesFuelSpend: { en: 'Fuel spend', ar: 'تكلفة الوقود' },
   monthHeader: { en: 'Month', ar: 'الشهر' },

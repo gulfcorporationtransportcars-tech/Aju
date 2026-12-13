@@ -72,6 +72,12 @@ export const csvQty = (qty: number): string => String(roundQty(qty));
 /** An amount for a CSV cell: three decimals, no thousands separators. */
 export const csvAmount = (value: Baisa): string => formatAmount(value, { grouping: false });
 
+/**
+ * An amount placed inside a sentence (`money(v)` from `useI18n()`), with its currency held to the figure by a
+ * no-break space, so a narrow tile never wraps "ر.ع." or "OMR" onto a line of its own.
+ */
+export const inlineMoney = (text: string): string => text.replace(/ /g, '\u00A0');
+
 /** A number of days in words that agree with the count: `30 days` / `30 يوماً`, `7 days` / `7 أيام`. */
 export const daysText = (days: number, lang: Lang): string => (lang === 'ar' ? arabicDays(days) : days === 1 ? '1 day' : `${days} days`);
 

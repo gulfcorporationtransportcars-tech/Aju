@@ -190,7 +190,13 @@ function StatusPanel({ trip }: { trip: Trip }) {
           id: status,
           label: tr(tripStatus[status]),
           // Only steps the trip has reached carry a time; a checkpoint it has since left is behind it, not ahead.
-          caption: index <= currentIndex && entered[status] ? dateTime(entered[status]) : undefined,
+          // A run that went straight through says so rather than ticking a stop it never made.
+          caption:
+            index <= currentIndex && entered[status]
+              ? dateTime(entered[status])
+              : index < currentIndex && status === 'at_checkpoint'
+                ? tr(m.noCheckpointStop)
+                : undefined,
           icon: TRIP_STATUS_ICON[status],
         }))}
       />

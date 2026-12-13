@@ -10,10 +10,10 @@ import { m } from '../messages';
 export { AmountRows, INVOICE_STATUS_ICON, InvoiceStatusBadge, type AmountRow } from '@/sectors/logistics/shared';
 
 /**
- * A date in the interface language, kept on one line with tabular figures.
- * Not the `num` class: an Arabic numeric date carries its own direction marks and must follow the text direction.
+ * A date in the interface language, kept on one line with tabular figures: "13 Dec 2026" / "13 ديسمبر 2026",
+ * as on every other logistics register. Not the `num` class, which suits only the numeric `short` form.
  */
-export function DateText({ value, variant = 'short', className }: { value: ISODate | ISODateTime | null | undefined; variant?: DateVariant; className?: string }) {
+export function DateText({ value, variant = 'medium', className }: { value: ISODate | ISODateTime | null | undefined; variant?: DateVariant; className?: string }) {
   const { date } = useI18n();
   return <span className={cn('tabular whitespace-nowrap', className)}>{date(value, variant)}</span>;
 }

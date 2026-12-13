@@ -269,8 +269,9 @@ export default function SubcontractsPage() {
         cell: ({ subcontractor }) => (
           <span className="flex max-w-56 min-w-40 flex-col">
             <span className="font-medium text-accent-ink">{L(subcontractor)}</span>
-            <span className="text-xs text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'}>
-              {lang === 'ar' ? subcontractor.name_en : subcontractor.name_ar}
+            <span className="text-xs text-ink-2">
+              {/* Isolated, so the other script's punctuation stays at its own end ("Decor Est."). */}
+              <bdi lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? subcontractor.name_en : subcontractor.name_ar}</bdi>
             </span>
           </span>
         ),
