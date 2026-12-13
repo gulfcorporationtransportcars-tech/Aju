@@ -1,12 +1,12 @@
 /** Links between the finance screens (and into the group ledger explorer). */
-import type { LedgerKind } from '@/core/ledger';
 import type { SectorId } from '@/core/types';
+import type { KindFilter } from './ledgerView';
 import type { DateRange } from './period';
 
 export interface LedgerLinkFilter {
   sector?: SectorId;
   category?: string;
-  kind?: LedgerKind;
+  kind?: KindFilter;
   range?: DateRange;
   ref?: string;
 }

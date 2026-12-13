@@ -10,8 +10,10 @@
  *
  * Sales figures are **net of VAT, after discounts**, unless a field says
  * otherwise, and count a sale on the Oman calendar day and hour its receipt
- * was issued. They combine the retained order documents with the compact
- * history aggregates, so they also cover days whose documents were archived.
+ * was issued; a refund takes the receipt back out on the day and hour of the
+ * refund, as the group ledger does. They combine the retained order documents
+ * with the compact history aggregates, so they also cover days whose
+ * documents were archived.
  */
 import { addDays, daysBetween, omanWeekday, toOmanDate, todayISO, type ExpiryStatus } from '@/core/date';
 import { ratioPct, splitGross } from '@/core/money';
@@ -82,14 +84,18 @@ export function findTable(data: RestaurantData, tableId: string | undefined, bra
   return tableId ? findBranch(data, branchId)?.tables.find((t) => t.id === tableId) : undefined;
 }
 
-/** The menu as the POS shows it: active categories in order, each with its items in order. */
+/**
+ * The menu as the POS shows it: active categories in order, each with its
+ * items in order. Sold-out items are included (`available: false` — show them
+ * disabled); items taken off the menu (`active: false`) are not.
+ */
 export function menuByCategory(data: RestaurantData): { category: MenuCategory; items: MenuItem[] }[] {
   return data.categories
     .filter((c) => c.active)
     .sort((a, b) => a.sortOrder - b.sortOrder)
     .map((category) => ({
       category,
-      items: data.items.filter((i) => i.categoryId === category.id).sort((a, b) => a.sortOrder - b.sortOrder),
+      items: data.items.filter((i) => i.categoryId === category.id && i.active !== false).sort((a, b) => a.sortOrder - b.sortOrder),
     }));
 }
 
@@ -274,9 +280,9 @@ const seconds = (from: ISODateTime, to: number) => Math.max(0, Math.floor((to - 
  *
  * Voided lines stay on their ticket with status `void` (show them struck
  * through), and so do the lines of a bill that was cancelled or refunded
- * while the station still had them. Once nothing on a ticket is left to make
- * and something on it was cancelled at the station, it stays for
- * `KDS_CANCEL_NOTICE_SECONDS` with `cancelled: true` so the cook stops.
+ * while the station still had them. When a cancellation leaves nothing on a
+ * ticket to make, the ticket stays for `KDS_CANCEL_NOTICE_SECONDS` with
+ * `cancelled: true` so the cook stops.
  */
 export function kdsTickets(
   data: RestaurantData,
@@ -303,8 +309,11 @@ export function kdsTickets(
     const working: OrderLine[] = [];
     /** Latest moment something was cancelled while the station had it. */
     let lastCancel: ISODateTime | undefined;
+    /** Latest moment something on the ticket was handed over. */
+    let lastServed: ISODateTime | undefined;
     for (const { order, line } of held) {
       const atStation = IN_KITCHEN.includes(line.status);
+      if (line.status === 'served' && line.servedAt && (!lastServed || line.servedAt > lastServed)) lastServed = line.servedAt;
       if (order.status === 'void') {
         // The bill was cancelled or refunded: whatever the station still had of it is off.
         if (atStation && order.voidedAt && (!lastCancel || order.voidedAt > lastCancel)) lastCancel = order.voidedAt;
@@ -318,8 +327,9 @@ export function kdsTickets(
       }
     }
     const cancelled = working.length === 0;
-    // Served and done, or the cancellation notice has been up long enough.
-    if (cancelled && (!lastCancel || seconds(lastCancel, now) > KDS_CANCEL_NOTICE_SECONDS)) continue;
+    // Nothing left to make: the ticket is done — unless a cancellation is what ended it, which the station is
+    // told about for a short while (it has already seen cancellations that came before the last hand-over).
+    if (cancelled && (!lastCancel || (lastServed !== undefined && lastServed > lastCancel) || seconds(lastCancel, now) > KDS_CANCEL_NOTICE_SECONDS)) continue;
 
     // The bill the ticket is shown under: the original bill when it still holds part of it.
     const order =
@@ -438,11 +448,12 @@ export interface ItemCostingRow {
   hasRecipe: boolean;
 }
 
-/** Price, cost, margin and food-cost % of every menu item and size, flagged when above the 35% target. */
+/** Price, cost, margin and food-cost % of every item on the menu and each of its sizes, flagged when above the 35% target. */
 export function itemCosting(data: RestaurantData, vat: VatMode = currentVatMode(), branchId: string = data.activeBranchId): ItemCostingRow[] {
   const costOf = costLookup(data, branchId);
   const rows: ItemCostingRow[] = [];
   for (const item of data.items) {
+    if (item.active === false) continue;
     const variants = item.sizes?.length ? item.sizes.map((s) => ({ size: s, price: s.price })) : [{ size: undefined, price: item.price }];
     for (const { size, price } of variants) {
       const recipe = findRecipe(data.recipes, item.id, size?.id);
@@ -497,11 +508,14 @@ export function dailyRevenue(data: RestaurantData, days: number, branchId: strin
   return datesOf(lastDays(days, today)).map((date) => ({ date, ...totalsOfDay(dayOf(index, branchId, date)) }));
 }
 
-/** Average net sale per receipt in a period (today by default). */
+/** Average net sale per receipt in a period (today by default); 0 when the period has no net sales. */
 export function averageTicket(data: RestaurantData, period: Period = todayPeriod(), branchId: string = data.activeBranchId): Baisa {
   const totals = revenueOf(data, period, branchId);
-  return totals.orders ? Math.round(totals.net / totals.orders) : 0;
+  return totals.orders > 0 && totals.net > 0 ? Math.round(totals.net / totals.orders) : 0;
 }
+
+/** Share of a total in percent, kept between 0 and 100 (a refund of an earlier day can push a row below zero). */
+const sharePct = (part: Baisa, whole: Baisa): number => (whole > 0 ? Math.min(100, Math.max(0, ratioPct(part, whole))) : 0);
 
 export interface ModeSales extends DayTotals {
   mode: OrderMode;
@@ -514,7 +528,7 @@ export function salesByMode(data: RestaurantData, period: Period, branchId: stri
   const days = daysIn(salesIndex(data), branchId, period);
   const rows = ORDER_MODES.map((mode) => ({ mode, ...totalsOfDays(days, mode), sharePct: 0 }));
   const net = rows.reduce((sum, row) => sum + row.net, 0);
-  for (const row of rows) row.sharePct = ratioPct(row.net, net);
+  for (const row of rows) row.sharePct = sharePct(row.net, net);
   return rows;
 }
 
@@ -528,7 +542,7 @@ export interface ItemSales {
   net: Baisa;
 }
 
-/** Quantity and net revenue of every item sold in a period. */
+/** Quantity and net revenue of every item sold in a period (items whose only sales were refunded are left out). */
 function itemSales(data: RestaurantData, period: Period, branchId: string): Map<string, { qty: number; net: Baisa }> {
   const sold = new Map<string, { qty: number; net: Baisa }>();
   for (const day of daysIn(salesIndex(data), branchId, period)) {
@@ -540,6 +554,7 @@ function itemSales(data: RestaurantData, period: Period, branchId: string): Map<
       } else sold.set(itemId, { qty, net });
     }
   }
+  for (const [itemId, row] of sold) if (row.qty === 0 && row.net === 0) sold.delete(itemId);
   return sold;
 }
 
@@ -550,6 +565,7 @@ export function bestSellers(data: RestaurantData, period: Period, n = 10, branch
     const item = items.get(itemId);
     return { itemId, categoryId: item?.categoryId ?? '', name_ar: item?.name_ar ?? itemId, name_en: item?.name_en ?? itemId, qty, net };
   })
+    .filter((row) => row.qty > 0) // a dish whose only movement in the period was a refund did not sell
     .sort((a, b) => b.qty - a.qty || b.net - a.net || a.itemId.localeCompare(b.itemId))
     .slice(0, Math.max(0, n));
 }
@@ -581,14 +597,14 @@ export function salesByCategory(data: RestaurantData, period: Period, branchId: 
     row.net += net;
   }
   const list = Array.from(rows.values());
-  for (const row of list) row.sharePct = ratioPct(row.net, total);
+  for (const row of list) row.sharePct = sharePct(row.net, total);
   return list;
 }
 
-/** Food cost of a period: cost of goods sold ÷ net sales × 100. */
+/** Food cost of a period: cost of goods sold ÷ net sales × 100 (0 when the period has no net sales). */
 export function foodCostPct(data: RestaurantData, period: Period, branchId: string = data.activeBranchId): number {
   const totals = revenueOf(data, period, branchId);
-  return ratioPct(totals.cogs, totals.net);
+  return totals.net > 0 ? Math.max(0, ratioPct(totals.cogs, totals.net)) : 0;
 }
 
 export interface PeakHours {
@@ -623,6 +639,13 @@ export function peakHours(data: RestaurantData, weeks = 8, branchId: string = da
       const { hour } = cellKeyParts(key);
       orders[weekday]![hour]! += count;
       revenue[weekday]![hour]! += net;
+    }
+  }
+  // An hour that only saw the refund of an earlier receipt is an idle hour on the heatmap, not a negative one.
+  for (let weekday = 0; weekday < 7; weekday++) {
+    for (let hour = 0; hour < 24; hour++) {
+      if (orders[weekday]![hour]! < 0) orders[weekday]![hour] = 0;
+      if (revenue[weekday]![hour]! < 0) revenue[weekday]![hour] = 0;
     }
   }
   let maxOrders = 0;
@@ -708,11 +731,13 @@ export function menuEngineering(
   vat: VatMode = currentVatMode(),
 ): MenuEngineering {
   const sold = itemSales(data, period, branchId);
-  const items = data.items.filter((item) => item.available || sold.has(item.id));
+  const items = data.items.filter((item) => (item.available && item.active !== false) || sold.has(item.id));
   let totalQty = 0;
   let totalMargin = 0;
   const rows = items.map((item) => {
-    const sales = sold.get(item.id) ?? { qty: 0, net: 0 };
+    const found = sold.get(item.id);
+    // More refunded than sold in the period counts as not sold.
+    const sales = found && found.qty > 0 ? found : { qty: 0, net: 0 };
     const unitCost = recipeCost(data, item.id, undefined, branchId);
     const listNet = netPrice(resolveSize(item)?.price ?? item.price, item.vatable, vat);
     const unitMargin = sales.qty > 0 ? Math.round(sales.net / sales.qty) - unitCost : listNet - unitCost;
@@ -882,6 +907,7 @@ export interface IngredientUsageRow {
 export function ingredientUsage(data: RestaurantData, period: Period, branchId: string = data.activeBranchId): IngredientUsageRow[] {
   const usage: Usage = new Map();
   for (const [itemId, { qty }] of itemSales(data, period, branchId)) {
+    if (qty <= 0) continue;
     const item = findMenuItem(data, itemId);
     addUsage(usage, portionUsage(data, itemId, item ? resolveSize(item)?.id : undefined, [], qty));
   }

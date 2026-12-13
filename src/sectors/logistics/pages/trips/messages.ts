@@ -54,7 +54,7 @@ export const m = defineMessages({
   distanceKm: { en: '{n} km', ar: '{n} كم' },
   noTruckYet: { en: 'No truck assigned', ar: 'لم تُسند شاحنة' },
   noDriverYet: { en: 'No driver assigned', ar: 'لم يُسند سائق' },
-  receivedByAt: { en: 'Received by {name} at {time}', ar: 'استلمها {name} الساعة {time}' },
+  receivedByAt: { en: 'Received {time} by {name}', ar: 'استُلمت {time}، المستلم {name}' },
   pickupAt: { en: 'Pickup: {time}', ar: 'التحميل: {time}' },
   dueAt: { en: 'Due: {time}', ar: 'التسليم: {time}' },
   dayToday: { en: 'Today', ar: 'اليوم' },
@@ -413,6 +413,8 @@ export const m = defineMessages({
   },
   showAllWaybills: { en: 'Show all waybills', ar: 'عرض جميع البوالص' },
   noWaybillsTitle: { en: 'No waybills yet', ar: 'لا توجد بوالص بعد' },
+  noWaybillMatch: { en: 'No waybill matches this search. Check the spelling or try a shorter search.', ar: 'لا توجد بوليصة مطابقة لهذا البحث. تحقّق من الكتابة أو جرّب بحثاً أقصر.' },
+  clearSearch: { en: 'Clear search', ar: 'مسح البحث' },
 });
 
 /** Short action labels for the narrow board cards; menus and dialogs use the data layer's full `tripAction` wording. */

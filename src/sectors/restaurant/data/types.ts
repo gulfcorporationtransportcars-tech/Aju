@@ -135,6 +135,11 @@ export interface MenuItem extends Named {
   prepMinutes: number;
   /** `false` = 86'd: shown but not sellable. */
   available: boolean;
+  /**
+   * `false` = taken off the menu for good: hidden from the POS and not sellable, but kept (with its recipe) so
+   * past sales keep their names. Absent means on the menu.
+   */
+  active?: boolean;
   vatable: boolean;
   sortOrder: number;
 }
@@ -405,7 +410,7 @@ export interface KdsTicket {
   state: KdsState;
   /** Somebody has started on the ticket (true for `preparing`, and for a `delayed` ticket that was started). */
   started: boolean;
-  /** Nothing is left to make and something was cancelled at the station — shown for a short while so the cook stops. */
+  /** A cancellation left nothing on the ticket to make — it is shown for a short while so the cook stops. */
   cancelled: boolean;
   sentAt: ISODateTime;
   startedAt?: ISODateTime;
@@ -893,6 +898,8 @@ export interface MenuItemInput {
   station?: Station;
   prepMinutes?: number;
   available?: boolean;
+  /** `false` takes the item off the menu (it is kept for the sales history); `true` puts it back. */
+  active?: boolean;
   vatable?: boolean;
   sortOrder?: number;
 }

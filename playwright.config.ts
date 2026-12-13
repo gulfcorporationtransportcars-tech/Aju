@@ -2,6 +2,7 @@
  * End-to-end tests (Playwright, Chromium only) against the Vite dev server.
  *
  *   npx playwright test --trace off
+ *   E2E_PORT=4321 npx playwright test e2e/logistics.spec.ts --trace off   (a private server for this run)
  *
  * The dev server is started on port 4317 with its own dependency cache, or
  * reused when one is already listening there. `@playwright/test` is pinned to
@@ -11,7 +12,8 @@
  */
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 4317;
+// Several people (or agents) can run suites side by side: give each run its own port with E2E_PORT.
+const PORT = Number(process.env.E2E_PORT ?? 4317);
 const chromiumPath = process.env.PW_CHROMIUM_PATH;
 
 export default defineConfig({
@@ -44,7 +46,7 @@ export default defineConfig({
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    env: { VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
+    env: { VITE_CACHE_DIR: PORT === 4317 ? 'node_modules/.vite-e2e' : `node_modules/.vite-e2e-${PORT}` },
     reuseExistingServer: true,
     timeout: 120_000,
     // Let Vite close down by itself: it then removes its dev-process lock, so a run started right after this one can start its own server.

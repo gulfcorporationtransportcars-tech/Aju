@@ -1,7 +1,8 @@
 /** A department as an icon + label chip in that department's own accent colour. */
 import { useI18n } from '@/core/i18n';
 import { Badge, cn } from '@/core/ui';
-import { departmentIcon, departmentLabel, type DepartmentId } from './departments';
+import type { WorkspaceId } from '@/core/types';
+import { departmentIcon, departmentLabel, workspaceName, type DepartmentId } from './departments';
 
 export interface DepartmentChipProps {
   department: DepartmentId;
@@ -28,6 +29,20 @@ export function DepartmentChip({ department, size = 'md', className }: Departmen
       <Badge tone="accent" icon={departmentIcon(department)} size={size}>
         {label}
       </Badge>
+    </span>
+  );
+}
+
+/** A workspace by its full registered name, led by its icon in the department's accent colour. */
+export function WorkspaceName({ workspace, className }: { workspace: WorkspaceId; className?: string }) {
+  const { tr } = useI18n();
+  const Icon = departmentIcon(workspace);
+  return (
+    <span data-sector={workspace} className={cn('inline-flex min-w-0 items-center gap-2', className)}>
+      <span className="grid size-6 shrink-0 place-items-center rounded-md bg-accent-soft text-accent-ink">
+        <Icon className="size-3.5" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 text-ink">{tr(workspaceName(workspace))}</span>
     </span>
   );
 }

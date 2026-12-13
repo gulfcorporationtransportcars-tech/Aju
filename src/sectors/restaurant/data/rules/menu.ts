@@ -124,6 +124,7 @@ function normaliseItem(tx: Tx, input: MenuItemInput, id: string, fallbackSort: n
     item.sizes = sizes;
     if (input.defaultSizeId) item.defaultSizeId = input.defaultSizeId;
   }
+  if (input.active === false) item.active = false;
   return ok(item);
 }
 
@@ -147,7 +148,11 @@ export function addMenuItem(tx: Tx, input: MenuItemInput): Result<MenuItem, Menu
   return ok(built.value);
 }
 
-/** Change a menu item. Pass `sizes: []` to stop selling it in sizes. Open orders keep the prices they were keyed at. */
+/**
+ * Change a menu item. Pass `sizes: []` to stop selling it in sizes, and
+ * `active: false` to take it off the menu for good (it stays in the sales
+ * history). Open orders keep the lines and prices they were keyed at.
+ */
 export function updateMenuItem(tx: Tx, id: string, patch: Partial<MenuItemInput>): Result<MenuItem, MenuItemError> {
   if (!tx.can('menu')) return err('forbidden');
   const current = tx.data.items.find((i) => i.id === id);
@@ -169,6 +174,7 @@ export function updateMenuItem(tx: Tx, id: string, patch: Partial<MenuItemInput>
       station: patch.station ?? (patch.categoryId && patch.categoryId !== current.categoryId ? undefined : current.station),
       prepMinutes: patch.prepMinutes ?? current.prepMinutes,
       available: patch.available ?? current.available,
+      active: patch.active ?? current.active ?? true,
       vatable: patch.vatable ?? current.vatable,
       sortOrder: patch.sortOrder ?? current.sortOrder,
     } as MenuItemInput,
@@ -189,8 +195,10 @@ export function updateMenuItem(tx: Tx, id: string, patch: Partial<MenuItemInput>
     'update',
     'menu_item',
     built.value.id,
-    summary('Updated menu item {name}', 'تحديث الصنف {name}', { name: { en: built.value.name_en, ar: built.value.name_ar } }),
-    { price: built.value.price, previousPrice: current.price },
+    built.value.active === false && current.active !== false
+      ? summary('Took {name} off the menu', 'حذف الصنف {name} من القائمة', { name: { en: built.value.name_en, ar: built.value.name_ar } })
+      : summary('Updated menu item {name}', 'تحديث الصنف {name}', { name: { en: built.value.name_en, ar: built.value.name_ar } }),
+    { price: built.value.price, previousPrice: current.price, active: built.value.active !== false },
   );
   return ok(built.value);
 }

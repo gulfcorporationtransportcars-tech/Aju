@@ -51,20 +51,35 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
   };
 
   return (
-    <div className="scrollbar-thin overflow-x-auto">
+    // `relative` makes the scroller the containing block of the visually hidden texts inside the
+    // cells; otherwise those that sit past its edge would widen the page itself.
+    <div className="scrollbar-thin relative overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
             <th
               scope="col"
-              className="sticky start-0 z-[2] min-w-44 border-e border-b border-line bg-canvas px-3 py-2 text-start text-xs font-semibold text-ink-2 sm:min-w-64"
+              className="sticky start-0 z-[2] min-w-40 border-e border-b border-line bg-canvas px-3 py-2 text-start text-xs font-semibold text-ink-2 sm:min-w-56"
             >
               {tr(fm.line)}
             </th>
             {layout.columns.map((column) => (
-              <th key={column.id} scope="col" className={cn('border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
-                {column.sector && !layout.sector ? <SectorChip sector={column.sector} size="sm" className="font-semibold" /> : tr(column.label)}
+              <th
+                key={column.id}
+                scope="col"
+                className={cn(
+                  'border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2',
+                  NUMERIC,
+                  // A sector name may take two lines so its column stays as narrow as its figures.
+                  column.sector && !layout.sector && 'w-36 min-w-32 whitespace-normal',
+                )}
+              >
+                {column.sector && !layout.sector ? (
+                  <SectorChip sector={column.sector} size="sm" className="text-start font-semibold [&_span]:text-xs" />
+                ) : (
+                  tr(column.label)
+                )}
               </th>
             ))}
             <th scope="col" className={cn('border-s border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink', NUMERIC)}>

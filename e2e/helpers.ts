@@ -63,7 +63,8 @@ export const STAFF: Record<Exclude<Slug, 'group'>, Account[]> = {
 };
 
 const SETTINGS_KEY = 'darwas:v1:settings';
-const AUTH_KEY = 'darwas:v1:auth';
+/** Each window keeps its own session (sessionStorage); the user list is saved on the device. */
+const SESSION_KEY = 'darwas:v1:session';
 
 /**
  * Put the interface in a language (and theme) without going through the
@@ -170,14 +171,12 @@ export interface StoredSession {
   startedAt: string;
 }
 
-/** The session the app has persisted in this browser, or `null` when nobody is signed in. */
+/** The session the app keeps for this window, or `null` when nobody is signed in. */
 export async function readSession(page: Page): Promise<StoredSession | null> {
   return page.evaluate((key) => {
-    const raw = localStorage.getItem(key);
-    if (!raw) return null;
-    const session = (JSON.parse(raw) as { state?: { session?: StoredSession | null } }).state?.session;
-    return session ?? null;
-  }, AUTH_KEY);
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as StoredSession) : null;
+  }, SESSION_KEY);
 }
 
 /** The id the app gives a seeded demo user: `DH-0001` → `usr_dh-0001`. */

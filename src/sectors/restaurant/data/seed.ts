@@ -221,6 +221,20 @@ function staff(employeeId: string): Actor {
 
 const MANAGER_PIN = DEMO_ACCOUNTS.find((a) => a.employeeId === 'RC-3001')?.pin ?? '';
 
+/**
+ * Reasons the demo staff typed at the till — in Arabic, as they would. A typed
+ * reason is stored as it was keyed; the English wording is only used to keep
+ * the English summaries of the seeded audit entries readable.
+ */
+const TYPED = {
+  regularGuest: { ar: 'خصم زبون دائم باعتماد المدير', en: 'regular guest, approved by the manager' },
+  changedMind: { ar: 'الزبون غيّر رأيه بعد الطلب', en: 'the guest changed their mind after ordering' },
+  leftBeforePickup: { ar: 'الزبون غادر قبل استلام الطلب', en: 'the guest left before collecting the order' },
+  wrongOrder: { ar: 'طلب خاطئ، استُرد المبلغ للزبون', en: 'wrong order, the guest was refunded' },
+  cancelledFries: { ar: 'الزبون ألغى البطاطس', en: 'the guest cancelled the fries' },
+  safeDrop: { ar: 'إيداع في خزنة المدير', en: "drop to the manager's safe" },
+} as const;
+
 /* -------------------------------------------------------------------------- */
 /*  Opening stock                                                             */
 /* -------------------------------------------------------------------------- */
@@ -446,6 +460,7 @@ const SEED_WASTE: readonly SeedWaste[] = [
   { target: 'mutton', qty: 2600, reason: 'spoiled', note: 'عطل في الثلاجة ليلاً', by: 'chef' },
   { target: 'burger_bun', qty: 18, reason: 'expired', by: 'chef' },
   { target: 'item:luqaimat', qty: 4, reason: 'overcooked', by: 'chef' },
+  { target: 'espresso_beans', qty: 120, reason: 'other', note: 'معايرة مطحنة الإسبريسو بعد تغيير المحصول', by: 'barista' },
 ];
 
 interface SeedCompliance {
@@ -894,7 +909,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       cookBatch(() => orderId, () => batchId, stations, firedAt, target, waiter);
       if (p.special === 'discount') {
         step(p.doneAt - 3 * MINUTE, cashier, () =>
-          void must(applyDiscount(tx, orderId, { kind: 'percent', value: 10, reason: 'خصم زبون دائم باعتماد المدير', managerPin: MANAGER_PIN }), 'discount'),
+          void must(applyDiscount(tx, orderId, { kind: 'percent', value: 10, reason: TYPED.regularGuest.ar, managerPin: MANAGER_PIN }), 'discount'),
         );
       }
       if (p.special === 'void_line') {
@@ -902,7 +917,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
           // Void a line whose station keeps another one, so the rest of its ticket still gets cooked.
           const order = tx.order(orderId)!;
           const line = [...order.lines].reverse().find((l) => order.lines.filter((other) => other.station === l.station).length > 1);
-          if (line) must(voidLine(tx, orderId, line.id, { reason: 'الزبون غيّر رأيه بعد الطلب', managerPin: MANAGER_PIN }), 'void line');
+          if (line) must(voidLine(tx, orderId, line.id, { reason: TYPED.changedMind.ar, managerPin: MANAGER_PIN }), 'void line');
         });
       }
       step(p.doneAt - 4 * MINUTE, opener, () => void must(markBillPrinted(tx, orderId), 'print bill'));
@@ -952,7 +967,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
         batchId = must(sendToKitchen(tx, orderId), 'send').batchId;
       });
       step(openAt + 6 * MINUTE, cashier, () =>
-        void must(voidOrder(tx, orderId, { reason: 'الزبون غادر قبل استلام الطلب', managerPin: MANAGER_PIN }), 'cancel order'),
+        void must(voidOrder(tx, orderId, { reason: TYPED.leftBeforePickup.ar, managerPin: MANAGER_PIN }), 'cancel order'),
       );
       return;
     }
@@ -964,7 +979,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
     const handedAt = cookBatch(() => orderId, () => batchId, stations, paidAt + 2000, target, cashier);
     if (p.special === 'refund') {
       step(handedAt + 4 * MINUTE, cashier, () =>
-        void must(voidOrder(tx, orderId, { reason: 'طلب خاطئ، استُرد المبلغ للزبون', managerPin: MANAGER_PIN }), 'refund'),
+        void must(voidOrder(tx, orderId, { reason: TYPED.wrongOrder.ar, managerPin: MANAGER_PIN }), 'refund'),
       );
     }
   };
@@ -1000,6 +1015,9 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       { mode: 'drive_up', special: 'cancel', party: 1 },
       { mode: 'dine_in', special: 'even_split', party: 3 },
       { mode: 'dine_in', special: 'void_line', party: 3 },
+      // The scripted takeaway was refunded and the drive-up cancelled: one plain receipt of each.
+      { mode: 'takeaway', party: 1, tender: 'card' },
+      { mode: 'drive_up', party: 2, tender: 'cash' },
     ].slice(0, count) as Partial<Party>[];
     const specials = new Map<number, Partial<Party>>(scripted.map((party, k) => [Math.floor(((k + 0.5) * count) / scripted.length), party]));
     // The scripted bills are planned first so they are sure to get a table.
@@ -1031,7 +1049,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       step(windowFrom + Math.round(windowMinutes * 0.58) * MINUTE + 17_000, cashier, () => {
         const inDrawer = expectedCash(tx.data, tx.shift(shiftId)!);
         const amount = Math.min(omr(200), Math.max(omr(20), Math.floor((inDrawer - omr(60)) / 5000) * 5000));
-        must(addCashMovement(tx, shiftId, { kind: 'drop', amount: Math.min(amount, inDrawer), reason: 'إيداع في خزنة المدير' }), 'cash drop');
+        must(addCashMovement(tx, shiftId, { kind: 'drop', amount: Math.min(amount, inDrawer), reason: TYPED.safeDrop.ar }), 'cash drop');
       });
     }
   }
@@ -1139,7 +1157,7 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
   start(t6, 'kitchen', 17);
   step(ago(12), waiter, () => {
     const fries = tx.order(t6.orderId)!.lines.find((l) => l.itemId === itemId('french_fries'))!;
-    must(voidLine(tx, t6.orderId, fries.id, { reason: 'الزبون ألغى البطاطس', managerPin: MANAGER_PIN }), 'void fries');
+    must(voidLine(tx, t6.orderId, fries.id, { reason: TYPED.cancelledFries.ar, managerPin: MANAGER_PIN }), 'void fries');
   });
 
   // O2 — a couple on the terrace: sandwiches on the grill, drinks ready at the bar.
@@ -1203,6 +1221,13 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
   for (const s of due) {
     act(s.at, s.actor);
     s.run();
+  }
+
+  // The English audit summaries quote the typed reasons in English.
+  for (const event of tx.audits) {
+    for (const reason of Object.values(TYPED)) {
+      if (event.summary.en.includes(reason.ar)) event.summary = { ar: event.summary.ar, en: event.summary.en.replace(reason.ar, reason.en) };
+    }
   }
 
   /* --------------------------- ledger & audit -------------------------- */

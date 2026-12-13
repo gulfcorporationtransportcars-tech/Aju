@@ -60,6 +60,9 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
     workspace.pinLogin && pinLockSecondsRemaining(workspace.id) > 0 ? { code: 'locked', via: 'pin', identifier: '', attempt: 0 } : null,
   );
   const [pinResetKey, setPinResetKey] = useState(0);
+  // "Switch user" from the account menu: the person signed in on this window stays until someone else signs in.
+  const switching = new URLSearchParams(location.search).get('switch') === '1';
+  const [entered, setEntered] = useState(false);
 
   const attempts = useRef(0);
   const focusSubmitNext = useRef(false);
@@ -82,7 +85,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
   const clearFailure = useCallback(() => setFailure(null), []);
 
   // Signed in (just now, or already) with access to this department: go in.
-  if (user && canAccessWorkspace(user, workspace.id)) {
+  if (user && canAccessWorkspace(user, workspace.id) && (!switching || entered)) {
     return <Redirect to={returnPath(location.state, workspace.basePath)} />;
   }
 
@@ -102,12 +105,16 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
       return;
     }
     const result = login(workspace.id, identifier, password);
-    if (!result.ok) fail(result.error, 'password', identifier);
+    if (result.ok) setEntered(true);
+    else fail(result.error, 'password', identifier);
   };
 
   const submitPin = (pin: string) => {
     const result = loginWithPin(workspace.id, pin);
-    if (result.ok) return;
+    if (result.ok) {
+      setEntered(true);
+      return;
+    }
     fail(result.error, 'pin', '');
     setPinResetKey((key) => key + 1);
   };
@@ -177,6 +184,11 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
             </header>
 
             <div className="px-5 pt-4 pb-5 sm:px-6">
+              {switching && user ? (
+                <p data-testid="login-switch-hint" className="mb-4 rounded-md bg-accent-soft px-3 py-2 text-sm text-accent-ink">
+                  {tr(m.switchHint)}
+                </p>
+              ) : null}
               {workspace.pinLogin ? (
                 <Tabs variant="pills" size="touch" label={tr(m.method)} tabs={tabs} value={mode} onChange={changeMode} panelId={panelId} className="mb-4 w-full [&>button]:flex-1" />
               ) : null}

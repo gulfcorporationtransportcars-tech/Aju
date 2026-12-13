@@ -1,6 +1,6 @@
-/** Top-bar account menu: who is signed in, sign out and (demo mode) reset the demo data. */
+/** Top-bar account menu: who is signed in, switch user, sign out and (demo mode) reset the demo data. */
 import { useState } from 'react';
-import { ChevronDown, LogOut, RotateCcw } from 'lucide-react';
+import { ChevronDown, LogOut, RotateCcw, UsersRound } from 'lucide-react';
 import { DEMO_MODE, ROLES, type User } from '../auth';
 import { useI18n } from '../i18n';
 import { common } from '../i18n/common';
@@ -12,13 +12,18 @@ export interface UserMenuProps {
   user: User;
   onSignOut: () => void;
   /**
+   * Opens the department's sign-in screen so another person can take over this
+   * window without signing anyone out elsewhere (a second till, the kitchen display).
+   */
+  onSwitchUser?: () => void;
+  /**
    * Show the name and role beside the avatar on wide screens. Off while the
    * docked rail already shows them, so the same name is not on screen twice.
    */
   showIdentity?: boolean;
 }
 
-export function UserMenu({ user, onSignOut, showIdentity = true }: UserMenuProps) {
+export function UserMenu({ user, onSignOut, onSwitchUser, showIdentity = true }: UserMenuProps) {
   const { tr, L } = useI18n();
   const [confirmingReset, setConfirmingReset] = useState(false);
   const name = L(user);
@@ -39,6 +44,7 @@ export function UserMenu({ user, onSignOut, showIdentity = true }: UserMenuProps
       ),
     },
     { separator: true },
+    { id: 'switch-user', label: tr(m.switchUser), icon: UsersRound, hidden: !onSwitchUser, testId: 'user-menu-switch-user', onSelect: () => onSwitchUser?.() },
     { id: 'reset-demo', label: tr(m.resetDemo), icon: RotateCcw, hidden: !DEMO_MODE, testId: 'user-menu-reset-demo', onSelect: () => setConfirmingReset(true) },
     { id: 'sign-out', label: tr(common.signOut), icon: LogOut, flipIcon: true, testId: 'user-menu-sign-out', onSelect: onSignOut },
   ];

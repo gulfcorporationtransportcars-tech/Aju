@@ -215,9 +215,9 @@ export function BrandMark({ size = 32, className }: BrandMarkProps) {
       focusable="false"
       className={cn('shrink-0', className)}
     >
-      <rect width="64" height="64" rx="12" className="fill-rail-raised" />
-      <path d="M14 44c6 6 30 6 36 0l4-10H10z" className="fill-brass" />
-      <path d="M32 12v22M32 14l14 18H32z" className="fill-rail-ink stroke-rail-ink" strokeWidth="3" strokeLinejoin="round" />
+      <rect width="64" height="64" rx="12" className="fill-mark-tile" />
+      <path d="M14 44c6 6 30 6 36 0l4-10H10z" className="fill-mark-hull" />
+      <path d="M32 12v22M32 14l14 18H32z" className="fill-mark-sail stroke-mark-sail" strokeWidth="3" strokeLinejoin="round" />
     </svg>
   );
 }

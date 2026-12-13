@@ -36,6 +36,12 @@ async function open({ lang = 'ar', theme = 'light', width = 1440, height = 900, 
   return { browser, context, page, errors };
 }
 
+/** The workspace has rendered once the account menu is on screen (client-side navigation never goes idle). */
+async function workspaceReady(page) {
+  await page.getByTestId('user-menu').first().waitFor({ state: 'visible', timeout: 15000 });
+  await page.waitForLoadState('networkidle');
+}
+
 /** Sign in through the real login screen with Employee ID / email + password. */
 async function login(page, baseUrl, slug, identifier, password) {
   await page.goto(`${baseUrl}/login/${slug}`, { waitUntil: 'networkidle' });
@@ -45,7 +51,7 @@ async function login(page, baseUrl, slug, identifier, password) {
   await page.getByTestId('login-password').fill(password);
   await page.getByTestId('login-submit').click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 10000 });
-  await page.waitForLoadState('networkidle');
+  await workspaceReady(page);
 }
 
 /** Sign in with the restaurant PIN pad. */
@@ -55,7 +61,7 @@ async function loginWithPin(page, baseUrl, pin, slug = 'restaurants-cafe') {
   if (await pinTab.count()) await pinTab.click();
   for (const digit of String(pin)) await page.getByTestId(`pin-key-${digit}`).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 10000 });
-  await page.waitForLoadState('networkidle');
+  await workspaceReady(page);
 }
 
 async function shot(page, path, { full = false } = {}) {

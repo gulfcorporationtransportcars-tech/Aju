@@ -24,6 +24,7 @@ export const m = defineMessages({
 
   accountMenu: { en: 'Account menu', ar: 'قائمة الحساب' },
   employeeId: { en: 'Employee ID', ar: 'رقم الموظف' },
+  switchUser: { en: 'Switch user', ar: 'تبديل المستخدم' },
   resetDemo: { en: 'Reset demo data', ar: 'إعادة ضبط البيانات التجريبية' },
   resetDemoTitle: { en: 'Reset demo data?', ar: 'إعادة ضبط البيانات التجريبية؟' },
   resetDemoMessage: {

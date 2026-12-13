@@ -4,6 +4,10 @@
  * documents — the seeded demo history and the archive of aged live orders.
  *
  * A sale belongs to the Oman calendar day and hour its receipt was issued in.
+ * A refund takes the receipt back out on the day and hour it was refunded —
+ * exactly as the group ledger does (the reversal is dated the refund day) —
+ * so a receipt refunded the same day leaves no trace in the figures, while a
+ * refund of an earlier day's receipt never rewrites that day.
  */
 import { addDays, daysBetween, omanHour, startOfMonth, toOmanDate, todayISO } from '@/core/date';
 import type { Baisa, ISODate } from '@/core/types';
@@ -84,16 +88,38 @@ function addItem(day: DayAgg, itemId: string, qty: number, net: Baisa): void {
 export const isSale = (order: Order): order is Order & { paidAt: string; totals: NonNullable<Order['totals']> } =>
   order.status === 'paid' && !!order.paidAt && !!order.totals;
 
+/** A receipt was issued for the order — it is a sale, or was one until it was refunded. */
+const hasReceipt = (order: Order): order is Order & { paidAt: string; totals: NonNullable<Order['totals']> } =>
+  !!order.paidAt && !!order.totals && (order.status === 'paid' || !!order.refund);
+
 /** Net sales of a paid order: after discount, excluding VAT. */
 export const netSalesOf = (order: Pick<Order, 'totals'>): Baisa => (order.totals ? order.totals.taxable + order.totals.exempt : 0);
 
-/** Add a paid order to a day accumulation. */
-export function addOrderToDay(day: DayAgg, order: Order): void {
-  if (!isSale(order)) return;
-  addCell(day, omanHour(order.paidAt), MODE_INDEX[order.mode], 1, netSalesOf(order), order.totals.vat, order.cogs ?? 0);
+/**
+ * Add a receipt to a day accumulation at the instant it was issued — or, with
+ * `sign` −1, take it back out at the instant it was refunded.
+ */
+function addReceiptToDay(day: DayAgg, order: Order & { totals: NonNullable<Order['totals']> }, at: string, sign: 1 | -1): void {
+  addCell(day, omanHour(at), MODE_INDEX[order.mode], sign, sign * netSalesOf(order), sign * order.totals.vat, sign * (order.cogs ?? 0));
   const lines = activeLines(order);
   const nets = netByLine(lines, order.totals);
-  lines.forEach((line, i) => addItem(day, line.itemId, line.qty, nets[i] ?? 0));
+  lines.forEach((line, i) => addItem(day, line.itemId, sign * line.qty, sign * (nets[i] ?? 0)));
+}
+
+/** Add a paid order to a day accumulation. */
+export function addOrderToDay(day: DayAgg, order: Order): void {
+  if (isSale(order)) addReceiptToDay(day, order, order.paidAt, 1);
+}
+
+/**
+ * The sales events of an order: its receipt on the day it was paid and, when
+ * it was refunded, the receipt taken back out on the day of the refund.
+ */
+function forEachSalesEvent(order: Order, visit: (date: ISODate, apply: (day: DayAgg) => void) => void): void {
+  if (!hasReceipt(order)) return;
+  visit(toOmanDate(order.paidAt), (day) => addReceiptToDay(day, order, order.paidAt, 1));
+  const refund = order.refund;
+  if (refund) visit(toOmanDate(refund.at), (day) => addReceiptToDay(day, order, refund.at, -1));
 }
 
 /** Add a stored day aggregate to a day accumulation. */
@@ -102,12 +128,14 @@ export function addDaySales(day: DayAgg, sales: DaySales): void {
   for (const [itemId, qty, net] of sales.items) addItem(day, itemId, qty, net);
 }
 
-/** Freeze a day accumulation into its compact stored form. */
+/** Freeze a day accumulation into its compact stored form (cells a refund emptied again are left out). */
 export function toDaySales(day: DayAgg): DaySales {
   const cells: HourModeCell[] = Array.from(day.cells.entries())
+    .filter(([, cell]) => cell.some((value) => value !== 0))
     .sort((a, b) => a[0] - b[0])
     .map(([key, [orders, net, vat, cogs]]) => [Math.floor(key / MODE_COUNT), key % MODE_COUNT, orders, net, vat, cogs]);
   const items: ItemCell[] = Array.from(day.items.entries())
+    .filter(([, [qty, net]]) => qty !== 0 || net !== 0)
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([itemId, [qty, net]]) => [itemId, qty, net]);
   return { date: day.date, branchId: day.branchId, cells, items };
@@ -116,32 +144,33 @@ export function toDaySales(day: DayAgg): DaySales {
 const dayKey = (branchId: string, date: ISODate) => `${branchId}|${date}`;
 
 /**
- * Fold paid orders into a list of stored day aggregates (used when order
- * documents leave the retention window). Returns a new list sorted by date.
+ * Fold orders into a list of stored day aggregates (used when order documents
+ * leave the retention window): receipts on the day they were paid, refunds on
+ * the day they were refunded. Returns a new list sorted by date.
  */
 export function foldOrdersIntoArchive(archive: readonly DaySales[], orders: readonly Order[]): DaySales[] {
   const touched = new Map<string, DayAgg>();
   const untouched = new Map<string, DaySales>();
   for (const day of archive) untouched.set(dayKey(day.branchId, day.date), day);
   for (const order of orders) {
-    if (!isSale(order)) continue;
-    const date = toOmanDate(order.paidAt);
-    const key = dayKey(order.branchId, date);
-    let day = touched.get(key);
-    if (!day) {
-      day = emptyDay(date, order.branchId);
-      const stored = untouched.get(key);
-      if (stored) {
-        addDaySales(day, stored);
-        untouched.delete(key);
+    forEachSalesEvent(order, (date, apply) => {
+      const key = dayKey(order.branchId, date);
+      let day = touched.get(key);
+      if (!day) {
+        day = emptyDay(date, order.branchId);
+        const stored = untouched.get(key);
+        if (stored) {
+          addDaySales(day, stored);
+          untouched.delete(key);
+        }
+        touched.set(key, day);
       }
-      touched.set(key, day);
-    }
-    addOrderToDay(day, order);
+      apply(day);
+    });
   }
-  return [...untouched.values(), ...Array.from(touched.values(), toDaySales)].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.branchId.localeCompare(b.branchId),
-  );
+  return [...untouched.values(), ...Array.from(touched.values(), toDaySales)]
+    .filter((day) => day.cells.length > 0 || day.items.length > 0)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.branchId.localeCompare(b.branchId));
 }
 
 /* -------------------------------------------------------------------------- */
@@ -170,9 +199,9 @@ type IndexSource = Pick<RestaurantData, 'orders' | 'archive' | 'seedHistory'>;
 const indexCache = new WeakMap<object, { archive: DaySales[]; seedHistory: DaySales[]; index: SalesIndex }>();
 
 /**
- * Sales of every branch-day: seeded history + archived aggregates + the paid
- * orders still held as documents. Memoised on the identity of the three
- * source collections, so selectors can call it freely.
+ * Sales of every branch-day: seeded history + archived aggregates + the
+ * receipts (and refunds) still held as order documents. Memoised on the
+ * identity of the three source collections, so selectors can call it freely.
  */
 export function salesIndex(data: IndexSource): SalesIndex {
   const cached = indexCache.get(data.orders);
@@ -189,9 +218,7 @@ export function salesIndex(data: IndexSource): SalesIndex {
   };
   for (const sales of data.seedHistory) addDaySales(dayFor(sales.branchId, sales.date), sales);
   for (const sales of data.archive) addDaySales(dayFor(sales.branchId, sales.date), sales);
-  for (const order of data.orders) {
-    if (isSale(order)) addOrderToDay(dayFor(order.branchId, toOmanDate(order.paidAt)), order);
-  }
+  for (const order of data.orders) forEachSalesEvent(order, (date, apply) => apply(dayFor(order.branchId, date)));
   const index: SalesIndex = { byDay };
   indexCache.set(data.orders, { archive: data.archive, seedHistory: data.seedHistory, index });
   return index;

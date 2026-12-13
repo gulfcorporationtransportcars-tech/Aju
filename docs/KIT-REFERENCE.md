@@ -39,6 +39,21 @@ Options added after the kit review (they are not repeated in the sections below)
 - `@/core/date`: `arabicDays(count)` returns a day count with the correct Arabic plural.
 - `formatOMR(…, 'ar')` and `money()` end the Arabic label with a right-to-left mark, so the string can be placed
   inside a left-to-right `num` span, a chart tooltip or a printed cell as it is.
+- Sessions belong to a browser window (`sessionStorage`); the user list belongs to the device. A new window
+  starts with the latest sign-in; "Switch user" in the account menu opens the department sign-in
+  (`/login/<slug>?switch=1`) so another person takes over that window only; signing out reaches every window of
+  the same person. Wrong-password and wrong-PIN locks are kept on the device and survive a reload.
+- Shell test ids: `user-menu`, `user-menu-identity`, `user-menu-switch-user`, `user-menu-reset-demo`,
+  `user-menu-sign-out`, `topbar-department`. Keep `user-menu` reachable on every screen, fullscreen ones
+  included, and never add a catch-all route inside a workspace (unknown addresses must fall through to the
+  shell's "Page not found").
+- Redirect to a lazily loaded page with `Redirect` from `@/core/layout/Redirect`, not a bare `<Navigate>`, so
+  the screen is not empty while the page loads.
+- Branches (`@/core/company`): `name_*` is the premises name ("Muscat Branch (Branch 1)"), `place_*` the town
+  or district, `address_*` the full address.
+- End-to-end tests: `npx playwright test --trace off` (Chromium; `e2e/helpers.ts` has `signIn`,
+  `signInWithPin`, `signOut`, `setLang`, `readSession`). Run a suite on a private server with
+  `E2E_PORT=<free port> npx playwright test e2e/<name>.spec.ts --trace off` when others may be running theirs.
 
 <!-- source: ui-kit-review -->
 ### UI kit: import from `@/core/ui` (hooks from `@/core/lib/hooks`, CSV from `@/core/lib/csv`)
@@ -265,45 +280,36 @@ Types exported: `BiText`, `BiProps`, `PaperSize`, `PrintOptions`, `PrintNowOptio
 
 Worked examples of every document: `src/core/print/GallerySamples.tsx` (gallery at `/__kit/print`).
 
-<!-- source: gateway-shell -->
-### `@/core/layout`
+<!-- source: gateway-review -->
+#### End-to-end tests
+Run: `npx playwright test --trace off` (starts or reuses Vite on port 4317). If the browser is not found: `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --trace off`.
 
-```ts
-import { WorkspaceShell, useWorkspace, AccessDenied, type WorkspaceNavItem, type WorkspaceRoute, type WorkspaceShellProps } from '@/core/layout';
-```
+##### `e2e/helpers.ts`
+- `setLang(page, lang: 'ar' | 'en', theme: 'light' | 'dark' = 'light')` — before the first `goto` it seeds the first page load only; on an open page it applies and reloads. `await setLang(page, 'en')`
+- `openLogin(page, slug)` — opens `/login/<slug>` and waits until it is ready.
+- `loginReady(page)` — waits for the login form or its tabs; call before inspecting the tabs.
+- `submitCredentials(page, identifier, password)` — fills and submits on the open login page; no assumption about the outcome.
+- `signIn(page, slug, identifier, password)` — opens the login page, submits, and expects the workspace. `await signIn(page, 'logistics', 'LG-1002', 'Dispatch@2026')`
+- `enterPin(page, pin)` / `signInWithPin(page, pin, slug = 'restaurants-cafe')`.
+- `signOut(page)` — through the account menu; ends on the login page.
+- `expectInWorkspace(page, slug)` — address, `data-sector`, `#workspace-main` and `user-menu`.
+- `readSession(page)` — `{ userId, workspace, method, startedAt } | null` from storage.
+- `workspaceUrl(slug)` / `loginUrl(slug)` — RegExps for `toHaveURL`.
+- Data: `OWNER`, `STAFF[slug]` (first entry is the manager), `WORKSPACES[slug]` (`id`, `name.en`, `name.ar`), `SLUGS`, `DEPARTMENT_SLUGS`, `userIdOf(account)`.
+- Types: `Lang`, `Theme`, `Slug`, `WorkspaceId`, `Account`, `StoredSession`.
 
-#### `WorkspaceShell(props: WorkspaceShellProps)`
-Mount it as the element of `/<slug>/*`. It needs a Router and a `ToastProvider` above it (`App.tsx` provides both).
-- `workspace: WorkspaceId` — `'logistics' | 'construction' | 'restaurant' | 'group'`.
-- `nav: readonly WorkspaceNavItem[]` — `{ to, label: Msg, icon: LucideIcon, roles?, section?: Msg, badge?: () => number | string | null | undefined }`.
-  - `to` is relative to the base; `''` is home.
-  - Items with the same `section` are grouped under that heading; items without one come first.
-  - `badge` is called during render inside its own component, so it may use hooks. Pass a stable module-level function. `0`, `''`, `null` and `undefined` hide the badge.
-- `routes: readonly WorkspaceRoute[]` — `{ path, element, roles?, fullscreen? }`.
-  - `path` is a relative react-router path (`''`, `'trips'`, `'trips/:id'`).
-  - `roles` the user lacks render `<AccessDenied />`.
-  - `fullscreen` removes the rail and page padding and keeps a slim top bar with a menu button.
-- `homeByRole?: Partial<Record<Role, string>>` — the relative path the workspace root opens for a role. It is ignored if the role cannot open that page. Otherwise the root opens `''` if allowed, else the first nav item the role may open.
+#### `@/core/layout` (public contract unchanged)
+- `WorkspaceShell`, `useWorkspace`, `AccessDenied`, `WorkspaceNavItem`, `WorkspaceRoute`, `WorkspaceShellProps` — as before.
+- Behaviour added:
+  - the login redirect state `from` now carries path, query and fragment;
+  - the workspace root of a role with a `homeByRole` page shows a loader and marks that page current until it loads;
+  - the drawer closes when one of its links is followed.
 
-Usage: `<WorkspaceShell workspace="logistics" nav={nav} routes={routes} homeByRole={{ dispatcher: 'trips' }} />`
+#### Internal, by deep import
+- `@/core/layout/Redirect` — `<Redirect to state? />`: a replacing `<Navigate>` that shows the full-page loader until the next screen has loaded. Use it instead of a bare `<Navigate>` for redirects between lazily loaded screens.
+- `@/core/layout/ErrorBoundary` — `fullPage` now also renders a "Back to sector selection" link.
+- `src/app/pages/login/returnPath.ts` — `returnPath(state, basePath): string`: the remembered address if it lies inside the workspace, otherwise the base path.
 
-Pages render only their own content, starting with `<PageHeader>`. A page may call `useDocumentTitle()`; it overrides the shell's title.
-
-#### `useWorkspace(): { workspace: WorkspaceMeta; basePath: string; path(relative: string): string }`
-Only inside the shell; throws outside. `path('trips/42')` → `/logistics/trips/42`; `path('')` → the base.
-
-#### `AccessDenied()`
-Bilingual "your role does not have access" page with a button to the user's home. Works inside and outside the shell.
-
-### Internal helpers (deep imports, used by `src/app`)
-- `@/core/layout/messages` — `workspaceLabel(workspace, lang)`, `sectorCodesLabel(workspace, lang)` ("Sector S13" / "القطاعان S42 و S63").
-- `@/core/layout/ErrorBoundary` — `<ErrorBoundary resetKey? fullPage?>`.
-- `@/core/layout/StatusMessage` — `<StatusMessage icon title actions? tone?>`.
-
-### Test ids
-- **Landing:** `sector-card-logistics|construction|restaurant` (on the link; click this, not the card text), `executive-portal-link`, `signed-in-notice`.
-- **Login:** `login-identifier`, `login-password`, `login-password-toggle`, `login-submit`, `login-tab-pin`, `login-tab-password`, `login-error` (also carries `data-error="<code>"`), `login-lock-seconds`, `demo-accounts`, `demo-use-<EMPLOYEE-ID>`, `demo-pin-<EMPLOYEE-ID>`, and the kit's `pin-key-0…9`.
-- **Shell:** `sector-switcher`, `switch-to-logistics|construction|restaurant|group`, `user-menu`, `rail-toggle` (desktop), `nav-menu-button` (under 1024px and on fullscreen routes). Sign out and Reset demo data are `role="menuitem"` by name. Main area is `#workspace-main`.
-
-### Routes
-`/`, `/login/logistics|construction|restaurants-cafe|group`, `/<slug>/*`, `/track/:code`, `/__kit/:section?`; anything else is NotFound.
+#### Test ids added
+- Shell: `user-menu-sign-out`, `user-menu-reset-demo`, `user-menu-identity`, `topbar-department`.
+- Existing ids are unchanged. `login-tab-pin` and `login-tab-password` now come from the kit's `testId`.

@@ -15,6 +15,7 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { audit } from '../audit';
 import { endOfMonth, fiscalMonths, fiscalYearRange, monthKey, nowISO, todayISO } from '../date';
 import { seededTools, uid } from '../lib/ids';
 import { persistConfig, syncAcrossTabs } from '../lib/persist';
@@ -51,10 +52,18 @@ export interface LedgerEntry {
   dimension?: string;
   memo_en?: string;
   memo_ar?: string;
-  source: 'baseline' | 'seed' | 'live';
+  /**
+   * `baseline` / `seed`: opening and demo data. `live`: posted by a store
+   * action. `compaction`: a daily summary written by {@link compactLedger}
+   * in place of the individual postings it folded.
+   */
+  source: 'baseline' | 'seed' | 'live' | 'compaction';
   postedAt: ISODateTime;
+  /** Employee id of whoever posted the entry; `system` for seed, baseline and summary entries. */
   postedBy?: string;
   reversalOf?: string;
+  /** On a daily summary (`source: 'compaction'`): how many postings it stands for. */
+  summaryOf?: number;
 }
 
 export interface LedgerInput {
@@ -131,6 +140,9 @@ export const useLedger = create<LedgerState>()(
 );
 syncAcrossTabs(useLedger);
 
+/** `postedBy` of entries no user posted: seed, baseline and summary entries. */
+const SYSTEM_POSTER = 'system';
+
 let actorResolver: () => string | undefined = () => undefined;
 /** Registered by the auth module so postings record who made them. */
 export function setLedgerActorResolver(resolver: () => string | undefined): void {
@@ -142,7 +154,10 @@ function materialise(input: LedgerInput, seq: number): LedgerEntry {
   if (!registered && import.meta.env?.DEV) {
     console.warn(`[ledger] category "${input.category}" is not registered for sector "${input.sector}"`);
   }
-  const postedBy = input.postedBy ?? actorResolver();
+  const source = input.source ?? 'live';
+  // Opening and demo data is nobody's posting: whoever happens to be signed in when a sector is first opened
+  // did not post it.
+  const postedBy = input.postedBy ?? (source === 'live' ? actorResolver() : SYSTEM_POSTER);
   return {
     id: uid('led'),
     seq,
@@ -157,7 +172,7 @@ function materialise(input: LedgerInput, seq: number): LedgerEntry {
     ...(input.dimension !== undefined ? { dimension: input.dimension } : {}),
     ...(input.memo_en !== undefined ? { memo_en: input.memo_en } : {}),
     ...(input.memo_ar !== undefined ? { memo_ar: input.memo_ar } : {}),
-    source: input.source ?? 'live',
+    source,
     postedAt: nowISO(),
     ...(postedBy !== undefined ? { postedBy } : {}),
   };

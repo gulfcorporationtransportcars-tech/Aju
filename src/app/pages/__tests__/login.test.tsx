@@ -150,6 +150,18 @@ describe('LoginPage — signing in', () => {
     expect(screen.getByTestId('probe')).toHaveTextContent('workspace /restaurants-cafe');
   });
 
+  it('lets another person take over this window when it was opened to switch user', async () => {
+    const user = userEvent.setup();
+    expect(login('logistics', 'LG-1002', 'Dispatch@2026').ok).toBe(true);
+    renderLogin('/login/logistics?switch=1');
+    // The form stays, with the hint, and the dispatcher is still signed in until someone else signs in.
+    expect(screen.getByTestId('login-switch-hint')).toBeInTheDocument();
+    expect(useAuth.getState().session?.userId).toBe('usr_lg-1002');
+    await submit(user, 'LG-1004', 'Accounts@2026');
+    expect(screen.getByTestId('probe')).toHaveTextContent('workspace /logistics');
+    expect(useAuth.getState().session?.userId).toBe('usr_lg-1004');
+  });
+
   it('keeps staff of another department on the form, with a notice of who is signed in', () => {
     expect(login('construction', 'CN-2002', 'Sales@2026').ok).toBe(true);
     renderLogin('/login/logistics');

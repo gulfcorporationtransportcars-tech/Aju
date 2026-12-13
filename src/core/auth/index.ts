@@ -21,7 +21,7 @@ import { audit, setAuditContextResolver } from '../audit';
 import { nowISO } from '../date';
 import { setLedgerActorResolver } from '../ledger';
 import { randomSalt, uid } from '../lib/ids';
-import { persistConfig } from '../lib/persist';
+import { persistConfig, STORAGE_PREFIX, syncAcrossTabs } from '../lib/persist';
 import { hashSecret } from '../lib/sha256';
 import { WORKSPACES } from '../sectors';
 import { err, ok, type ISODateTime, type Result, type WorkspaceId } from '../types';
@@ -119,9 +119,95 @@ function seedUsers(): User[] {
   });
 }
 
+/* ------------------------- where the session lives ------------------------ */
+
+/**
+ * Users are saved on the device. The session is kept per browser window
+ * (`sessionStorage`), so a cashier in one window and the kitchen display in
+ * another stay signed in as different people, and a reload keeps each of
+ * them. A new window starts with the most recent sign-in on the device.
+ * Signing out reaches every window of the same person.
+ */
+const TAB_SESSION_KEY = `${STORAGE_PREFIX}session`;
+const LAST_SESSION_KEY = `${STORAGE_PREFIX}last-session`;
+const SIGNED_OUT_KEY = `${STORAGE_PREFIX}signed-out`;
+const THROTTLE_KEY = `${STORAGE_PREFIX}auth-throttle`;
+
+function browserStorage(kind: 'local' | 'session'): Storage | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    return kind === 'local' ? window.localStorage : window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readJson<T>(storage: Storage | null, key: string): T | null {
+  try {
+    const raw = storage?.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJson(storage: Storage | null, key: string, value: unknown): void {
+  try {
+    if (value === null || value === undefined) storage?.removeItem(key);
+    else storage?.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage refused the write: the session then lasts until the window reloads */
+  }
+}
+
+function asSession(value: unknown): Session | null {
+  if (!value || typeof value !== 'object') return null;
+  const candidate = value as Partial<Session>;
+  const known = typeof candidate.workspace === 'string' && candidate.workspace in WORKSPACES;
+  return typeof candidate.userId === 'string' && known && typeof candidate.startedAt === 'string' ? (candidate as Session) : null;
+}
+
+function initialSession(): Session | null {
+  return (
+    asSession(readJson(browserStorage('session'), TAB_SESSION_KEY)) ??
+    asSession(readJson(browserStorage('local'), LAST_SESSION_KEY))
+  );
+}
+
 export const useAuth = create<AuthState>()(
-  persist((): AuthState => ({ users: seedUsers(), session: null }), persistConfig<AuthState>('auth', { version: 1 })),
+  persist((): AuthState => ({ users: seedUsers(), session: initialSession() }), {
+    ...persistConfig<AuthState, Pick<AuthState, 'users'>>('auth', {
+      version: 1,
+      partialize: (state) => ({ users: state.users }),
+    }),
+    // Only the user list comes from the device; each window keeps its own session.
+    merge: (persisted, current) => {
+      const saved = persisted as Partial<AuthState> | undefined;
+      return { ...current, users: Array.isArray(saved?.users) && saved.users.length ? saved.users : current.users };
+    },
+  }),
 );
+
+// Pin the starting session to this window, then follow every change.
+writeJson(browserStorage('session'), TAB_SESSION_KEY, useAuth.getState().session);
+useAuth.subscribe((state, previous) => {
+  if (state.session !== previous.session) writeJson(browserStorage('session'), TAB_SESSION_KEY, state.session);
+});
+
+// User administration in one window (new employee, deactivation, password reset) reaches the others.
+syncAcrossTabs(useAuth);
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== SIGNED_OUT_KEY || !event.newValue) return;
+    try {
+      const { userId } = JSON.parse(event.newValue) as { userId?: string };
+      if (userId && useAuth.getState().session?.userId === userId) useAuth.setState({ session: null });
+    } catch {
+      /* not ours */
+    }
+  });
+}
 
 /* ------------------------------- selectors ------------------------------- */
 
@@ -188,30 +274,65 @@ setLedgerActorResolver(() => getCurrentUser()?.employeeId);
 
 /* --------------------------------- sign-in -------------------------------- */
 
-const attempts = new Map<string, { fails: number; lockedUntil: number }>();
+interface Attempt {
+  fails: number;
+  lockedUntil: number;
+  lastFailAt: number;
+}
+
+/** Wrong attempts older than this no longer count towards a lock. */
+const FAIL_WINDOW_MS = 15 * 60_000;
+const memoryAttempts = new Map<string, Attempt>();
+
+/** Failed attempts are kept on the device, so reloading the page does not lift a lock. */
+function readAttempts(): Map<string, Attempt> {
+  const storage = browserStorage('local');
+  if (!storage) return memoryAttempts;
+  const saved = readJson<Record<string, Attempt>>(storage, THROTTLE_KEY);
+  return new Map(saved && typeof saved === 'object' ? Object.entries(saved) : []);
+}
+
+function saveAttempts(map: Map<string, Attempt>): void {
+  const now = Date.now();
+  for (const [key, record] of map) {
+    if (record.lockedUntil <= now && now - record.lastFailAt > FAIL_WINDOW_MS) map.delete(key);
+  }
+  memoryAttempts.clear();
+  map.forEach((record, key) => memoryAttempts.set(key, record));
+  writeJson(browserStorage('local'), THROTTLE_KEY, map.size ? Object.fromEntries(map) : null);
+}
 
 function throttleKey(workspace: WorkspaceId, identifier: string) {
   return `${workspace}:${identifier.trim().toLowerCase()}`;
 }
 
 function isLocked(key: string): boolean {
-  const record = attempts.get(key);
+  const record = readAttempts().get(key);
   return !!record && record.lockedUntil > Date.now();
 }
 
 function registerFailure(key: string) {
-  const record = attempts.get(key) ?? { fails: 0, lockedUntil: 0 };
-  record.fails += 1;
+  const map = readAttempts();
+  const now = Date.now();
+  const previous = map.get(key);
+  const stale = !previous || now - previous.lastFailAt > FAIL_WINDOW_MS;
+  const record: Attempt = { fails: (stale ? 0 : previous.fails) + 1, lockedUntil: previous?.lockedUntil ?? 0, lastFailAt: now };
   if (record.fails >= MAX_FAILED_ATTEMPTS) {
     record.fails = 0;
-    record.lockedUntil = Date.now() + LOCK_MS;
+    record.lockedUntil = now + LOCK_MS;
   }
-  attempts.set(key, record);
+  map.set(key, record);
+  saveAttempts(map);
+}
+
+function clearFailures(key: string) {
+  const map = readAttempts();
+  if (map.delete(key)) saveAttempts(map);
 }
 
 /** Seconds remaining on a sign-in lock for this identifier (0 = not locked). */
 export function lockSecondsRemaining(workspace: WorkspaceId, identifier: string): number {
-  const record = attempts.get(throttleKey(workspace, identifier));
+  const record = readAttempts().get(throttleKey(workspace, identifier));
   if (!record) return 0;
   return Math.max(0, Math.ceil((record.lockedUntil - Date.now()) / 1000));
 }
@@ -226,10 +347,27 @@ export function pinLockSecondsRemaining(workspace: WorkspaceId): number {
 
 function startSession(user: User, workspace: WorkspaceId, method: Session['method']) {
   const now = nowISO();
+  const replaced = getCurrentUser();
+  const replacedSession = useAuth.getState().session;
+  if (replaced && replacedSession && replaced.id !== user.id) {
+    audit({
+      action: 'logout',
+      entity: 'session',
+      entityId: replaced.employeeId,
+      workspace: replacedSession.workspace,
+      actor: auditActor(replaced),
+      summary: {
+        en: `${replaced.name_en} signed out (another person signed in on the same window)`,
+        ar: `تسجيل خروج ${replaced.name_ar} (دخول مستخدم آخر من النافذة نفسها)`,
+      },
+    });
+  }
+  const session: Session = { userId: user.id, workspace, startedAt: now, method };
   useAuth.setState((s) => ({
-    session: { userId: user.id, workspace, startedAt: now, method },
+    session,
     users: s.users.map((u) => (u.id === user.id ? { ...u, lastLoginAt: now } : u)),
   }));
+  writeJson(browserStorage('local'), LAST_SESSION_KEY, session);
   audit({
     action: 'login',
     entity: 'session',
@@ -280,7 +418,7 @@ export function login(workspace: WorkspaceId, identifier: string, password: stri
     recordFailedLogin(workspace, identifier, 'wrong_department');
     return err('wrong_department');
   }
-  attempts.delete(key);
+  clearFailures(key);
   startSession(user, workspace, 'password');
   return ok(user);
 }
@@ -304,7 +442,7 @@ export function loginWithPin(workspace: WorkspaceId, pin: string): Result<User, 
     recordFailedLogin(workspace, 'PIN', 'invalid_credentials');
     return err(isLocked(key) ? 'locked' : 'invalid_credentials');
   }
-  attempts.delete(key);
+  clearFailures(key);
   startSession(user, workspace, 'pin');
   return ok(user);
 }
@@ -321,6 +459,12 @@ export function logout(): void {
     });
   }
   useAuth.setState({ session: null });
+  if (session) {
+    const local = browserStorage('local');
+    if (asSession(readJson(local, LAST_SESSION_KEY))?.userId === session.userId) writeJson(local, LAST_SESSION_KEY, null);
+    // Other windows signed in as the same person follow (they receive this as a storage event).
+    writeJson(local, SIGNED_OUT_KEY, { userId: session.userId, at: Date.now() });
+  }
 }
 
 /** Move the session to another workspace without signing out (super-admin only). */
@@ -329,7 +473,10 @@ export function switchWorkspace(workspace: WorkspaceId): boolean {
   const session = useAuth.getState().session;
   if (!user || !session || !canAccessWorkspace(user, workspace)) return false;
   if (session.workspace === workspace) return true;
-  useAuth.setState({ session: { ...session, workspace } });
+  const moved: Session = { ...session, workspace };
+  useAuth.setState({ session: moved });
+  const local = browserStorage('local');
+  if (asSession(readJson(local, LAST_SESSION_KEY))?.userId === user.id) writeJson(local, LAST_SESSION_KEY, moved);
   audit({
     action: 'switch_workspace',
     entity: 'session',
@@ -377,7 +524,7 @@ export function verifyManagerPin(workspace: WorkspaceId, pin: string): User | nu
         )
     : undefined;
   if (approver) {
-    attempts.delete(key);
+    clearFailures(key);
     return approver;
   }
   registerFailure(key);

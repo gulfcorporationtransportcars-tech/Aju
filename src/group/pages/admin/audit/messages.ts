@@ -14,8 +14,8 @@ export const m = defineMessages({
   /* ------------------------------ integrity banner -------------------------- */
   /** `{entries}` is a counted noun from `countText`: "117 entries" / "117 قيداً". */
   chainVerified: {
-    en: 'Chain verified — {entries}, hash-chained (SHA-256)',
-    ar: 'السلسلة سليمة — {entries}، مترابطة بتجزئة SHA-256',
+    en: 'Chain verified — {entries}, hash-chained (SHA‑256)',
+    ar: 'السلسلة سليمة — {entries}، مترابطة بتجزئة SHA‑256',
   },
   chainBroken: { en: 'Chain broken at entry no. {seq}', ar: 'السلسلة مكسورة عند القيد رقم {seq}' },
   chainBrokenBody: {
@@ -35,8 +35,8 @@ export const m = defineMessages({
     ar: 'أُرشفت القيود الأقدم؛ تبدأ السلسلة المحفوظة من القيد رقم {seq} وتستمر من نقطة الارتكاز المسجّلة.',
   },
   appendOnly: {
-    en: 'Entries are append-only: nothing on this screen, or anywhere in the system, can edit or delete one. Each entry stores the SHA-256 hash of the entry before it, so any change to history breaks the chain and is reported here.',
-    ar: 'القيود تُضاف فقط: لا شيء في هذه الشاشة أو في النظام يستطيع تعديل قيد أو حذفه. يحفظ كل قيد تجزئة SHA-256 للقيد السابق له، فأي تغيير في السجل يكسر السلسلة ويظهر هنا.',
+    en: 'Entries are append-only: nothing on this screen, or anywhere in the system, can edit or delete one. Each entry stores the SHA‑256 hash of the entry before it, so any change to history breaks the chain and is reported here.',
+    ar: 'القيود تُضاف فقط: لا شيء في هذه الشاشة أو في النظام يستطيع تعديل قيد أو حذفه. يحفظ كل قيد تجزئة SHA‑256 للقيد السابق له، فأي تغيير في السجل يكسر السلسلة ويظهر هنا.',
   },
   verifyNow: { en: 'Verify now', ar: 'تحقّق الآن' },
   verifiedToast: { en: 'Chain verified: {entries}, none altered', ar: 'السلسلة سليمة: {entries} دون أي تغيير' },
@@ -44,7 +44,7 @@ export const m = defineMessages({
 
   /* --------------------------------- filters -------------------------------- */
   quickFilters: { en: 'Quick filters', ar: 'عوامل التصفية السريعة' },
-  searchAudit: { en: 'Search summary, record no., user or hash', ar: 'ابحث في الوصف أو رقم السجل أو المستخدم' },
+  searchAudit: { en: 'Search summary, record or user', ar: 'ابحث في الوصف أو السجل أو المستخدم' },
   allDepartments: { en: 'All departments', ar: 'كل الأقسام' },
   allActions: { en: 'All action types', ar: 'كل أنواع الإجراءات' },
   anyUser: { en: 'Any user', ar: 'أي مستخدم' },
@@ -99,7 +99,7 @@ export const m = defineMessages({
   metaValue: { en: 'Recorded value', ar: 'القيمة المسجّلة' },
   chain: { en: 'Position in the chain', ar: 'الموقع في السلسلة' },
   chainPosition: { en: 'Entry {position} of {entries} in the retained chain', ar: 'القيد {position} من أصل {entries} في السلسلة المحفوظة' },
-  hash: { en: 'Hash of this entry (SHA-256)', ar: 'تجزئة هذا القيد (SHA-256)' },
+  hash: { en: 'Hash of this entry (SHA‑256)', ar: 'تجزئة هذا القيد (SHA‑256)' },
   prevHash: { en: 'Hash of the previous entry', ar: 'تجزئة القيد السابق' },
   prevIsGenesis: { en: 'First entry of the chain: it links to the genesis value.', ar: 'أول قيد في السلسلة: يرتبط بقيمة البداية.' },
   prevIsAnchor: { en: 'First retained entry: it links to the archive anchor.', ar: 'أول قيد محفوظ: يرتبط بنقطة ارتكاز الأرشيف.' },

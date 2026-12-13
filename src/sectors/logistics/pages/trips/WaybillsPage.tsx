@@ -2,9 +2,9 @@
  * Waybill register: every waybill issued, with its proof-of-delivery and
  * invoicing state — the hand-over list between dispatch and billing.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { FileCheck2, FileClock, Link2, Printer, Receipt, ScrollText } from 'lucide-react';
+import { FileCheck2, FileClock, Link2, Printer, Receipt, ScrollText, SearchX } from 'lucide-react';
 import { toOmanDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -16,8 +16,10 @@ import {
   EmptyState,
   IconButton,
   LinkButton,
+  matchesSearch,
   Money,
   PageHeader,
+  SearchInput,
   SegmentedControl,
   StatTile,
   type Column,
@@ -54,6 +56,7 @@ export default function WaybillsPage() {
   const actions = useTripActions();
   const copyLink = useCopyTrackingLink();
   const rows = useTripRows();
+  const [query, setQuery] = useState('');
   const invoices = useLogistics((state) => state.invoices);
   const invoiceById = useMemo(() => new Map<string, Invoice>(invoices.map((invoice) => [invoice.id, invoice])), [invoices]);
 
@@ -64,8 +67,7 @@ export default function WaybillsPage() {
   const pendingRows = useMemo(() => rows.filter(podPending), [rows]);
   const billableRows = useMemo(() => rows.filter(notInvoiced), [rows]);
   const billableValue = billableRows.reduce((sum, { trip }) => sum + trip.freightCharge, 0);
-  const visible = filter === 'pod_pending' ? pendingRows : filter === 'not_invoiced' ? billableRows : rows;
-  const freightTotal = visible.reduce((sum, { trip }) => sum + (trip.status === 'cancelled' ? 0 : trip.freightCharge), 0);
+  const inFilter = filter === 'pod_pending' ? pendingRows : filter === 'not_invoiced' ? billableRows : rows;
 
   const podText = (row: TripRow): string =>
     row.trip.pod ? tr(m.signedBy, { name: L(row.trip.pod, 'receiverName') }) : row.trip.status === 'cancelled' ? '' : tr(m.podPending);
@@ -75,6 +77,10 @@ export default function WaybillsPage() {
     if (trip.contractId) return tr(terms.underContract);
     return trip.status === 'cancelled' ? '' : tr(m.notInvoiced);
   };
+
+  // The search is applied here rather than inside the table, so the freight total always matches the rows on show.
+  const visible = query.trim() ? inFilter.filter((row) => matchesSearch(`${row.searchText} ${podText(row)} ${invoiceText(row)}`, query)) : inFilter;
+  const freightTotal = visible.reduce((sum, { trip }) => sum + (trip.status === 'cancelled' || trip.contractId ? 0 : trip.freightCharge), 0);
 
   const columns = useMemo<Column<TripRow>[]>(
     () => [
@@ -161,7 +167,8 @@ export default function WaybillsPage() {
               key: 'freight',
               header: tr(m.freightHeader),
               align: 'end',
-              cell: ({ trip }) => (trip.contractId ? <span className="text-ink-3">—</span> : <Money value={trip.freightCharge} plain />),
+              // A contract trip is billed by its contract and a cancelled waybill bills nothing: neither counts in the total below.
+              cell: ({ trip }) => (trip.contractId || trip.status === 'cancelled' ? <span className="text-ink-3">—</span> : <Money value={trip.freightCharge} plain />),
               sortValue: ({ trip }) => trip.freightCharge,
               footer: <Money value={freightTotal} plain />,
             } satisfies Column<TripRow>,
@@ -212,11 +219,12 @@ export default function WaybillsPage() {
         rows={visible}
         rowKey={(row) => row.trip.id}
         onRowClick={(row) => navigate(path(`trips/${row.trip.id}`))}
-        search={{ placeholder: tr(m.searchWaybills), text: (row) => `${row.searchText} ${podText(row)} ${invoiceText(row)}` }}
         initialSort={{ key: 'waybill', dir: 'desc' }}
         pageSize={20}
         toolbar={
-          <SegmentedControl<RegisterFilter>
+          <>
+            <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchWaybills)} aria-label={tr(m.searchWaybills)} className="w-full sm:w-72" />
+            <SegmentedControl<RegisterFilter>
             label={tr(m.registerFilter)}
             value={filter}
             onChange={setFilter}
@@ -224,11 +232,14 @@ export default function WaybillsPage() {
               { value: 'all', label: tr(common.all), testId: 'register-all' },
               { value: 'pod_pending', label: tr(m.filterPodPending), testId: 'register-pod-pending' },
               { value: 'not_invoiced', label: tr(m.filterNotInvoiced), testId: 'register-not-invoiced' },
-            ]}
-          />
+              ]}
+            />
+          </>
         }
         empty={
-          filter === 'not_invoiced' ? (
+          query.trim() ? (
+            <EmptyState icon={SearchX} title={tr(common.noResults)} description={tr(m.noWaybillMatch)} action={<Button onClick={() => setQuery('')}>{tr(m.clearSearch)}</Button>} />
+          ) : filter === 'not_invoiced' ? (
             <EmptyState icon={Receipt} title={tr(m.allInvoicedTitle)} description={tr(m.allInvoicedBody)} action={<Button onClick={() => setFilter('all')}>{tr(m.showAllWaybills)}</Button>} />
           ) : filter === 'pod_pending' ? (
             <EmptyState icon={FileCheck2} title={tr(m.allSignedTitle)} description={tr(m.allSignedBody)} action={<Button onClick={() => setFilter('all')}>{tr(m.showAllWaybills)}</Button>} />
@@ -261,7 +272,7 @@ export default function WaybillsPage() {
             podText(row),
             row.trip.deliveredAt ? dateTime(row.trip.deliveredAt) : '',
             invoiceText(row),
-            ...(canSeeFinance ? [amount(row.trip.freightCharge)] : []),
+            ...(canSeeFinance ? [row.trip.status === 'cancelled' ? '' : amount(row.trip.freightCharge)] : []),
             row.trip.trackingCode,
           ],
         }}

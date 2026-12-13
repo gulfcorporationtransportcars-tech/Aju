@@ -11,7 +11,7 @@ import { WORKSPACES } from '@/core/sectors';
 import { Alert, Avatar, Badge, Button, Drawer, KeyValue, LinkButton } from '@/core/ui';
 import { ActionBadge } from '../audit/ActionBadge';
 import { countText, ENTRY_COUNT } from '../shared/count';
-import { DepartmentChip } from '../shared/DepartmentChip';
+import { DepartmentChip, WorkspaceName } from '../shared/DepartmentChip';
 import { workspaceName } from '../shared/departments';
 import { areasOfRole, buildAccessMatrix, ROLE_SUMMARY } from './access';
 import { accessibleWorkspaces, isOnlySuperAdmin, protectionOf } from './lib';
@@ -44,7 +44,7 @@ function ActivityList({ entries }: { entries: readonly AuditEntry[] }) {
         <li key={entry.seq} className="flex flex-col gap-1 px-3 py-2.5">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <ActionBadge action={entry.action} size="sm" />
-            <time className="num text-xs text-ink-2" dateTime={entry.at}>
+            <time className="tabular text-xs whitespace-nowrap text-ink-2" dateTime={entry.at}>
               {dateTime(entry.at)}
             </time>
           </div>
@@ -119,8 +119,8 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
           <Avatar name={L(user)} size="lg" />
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-semibold text-ink">{L(user)}</h3>
-            <p className="text-sm text-ink-2" dir="auto" lang={lang === 'ar' ? 'en' : 'ar'}>
-              {otherName}
+            <p className="text-sm text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'}>
+              <bdi>{otherName}</bdi>
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge tone={user.active ? 'good' : 'neutral'} icon={user.active ? undefined : UserX}>
@@ -151,10 +151,10 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
               { label: tr(common.phone), value: user.phone ? <span className="num">{user.phone}</span> : '—' },
               { label: tr(common.branch), value: branch ? L(branch) : '—' },
               { label: tr(m.department), value: tr(workspaceName(user.workspace)) },
-              { label: tr(common.createdAt), value: <span className="num">{date(user.createdAt)}</span> },
+              { label: tr(common.createdAt), value: <span className="tabular">{date(user.createdAt)}</span> },
               {
                 label: tr(m.lastSignIn),
-                value: user.lastLoginAt ? <span className="num">{dateTime(user.lastLoginAt)}</span> : tr(m.neverSignedIn),
+                value: user.lastLoginAt ? <span className="tabular">{dateTime(user.lastLoginAt)}</span> : tr(m.neverSignedIn),
               },
             ]}
           />
@@ -177,9 +177,8 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
                 {user.active ? (
                   <ul className="flex flex-col gap-1.5">
                     {workspaces.map((workspace) => (
-                      <li key={workspace} className="flex flex-wrap items-center gap-2">
-                        <DepartmentChip department={workspace} size="sm" />
-                        <span className="text-ink">{tr(workspaceName(workspace))}</span>
+                      <li key={workspace}>
+                        <WorkspaceName workspace={workspace} />
                       </li>
                     ))}
                   </ul>

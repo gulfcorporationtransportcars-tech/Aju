@@ -105,7 +105,8 @@ function fractionalNumbers(value: unknown, path = ''): string[] {
 }
 
 const persistedLogistics = (): LogisticsData => (JSON.parse(window.localStorage.getItem('darwas:v1:logistics')!) as { state: LogisticsData }).state;
-const logisticsAudit = (): AuditEntry[] => useAudit.getState().entries.filter((entry) => entry.workspace === 'logistics' && entry.action !== 'login');
+/** The department's own audit entries, without sign-ins and sign-outs. */
+const logisticsAudit = (): AuditEntry[] => useAudit.getState().entries.filter((entry) => entry.workspace === 'logistics' && entry.entity !== 'session');
 
 /** Take a booked trip to the given status with the world's truck and driver. */
 function bring(w: World, status: TripStatus): Trip {
@@ -612,7 +613,7 @@ describe('selectors are pure and cheap enough to call on every render', () => {
 
   it('stays fast on twenty times the seeded history', () => {
     const seed = api.seedLogisticsData();
-    // 1,360 trips, 1,700 fuel logs, 340 invoices: several years of this fleet's work.
+    // About 3,900 trips, 2,400 fuel logs and 1,050 invoices: more than a year and a half of this fleet's work.
     const big: LogisticsData = { ...seed, trips: [], fuelLogs: [], invoices: [], maintenanceJobs: [] };
     for (let copy = 0; copy < 20; copy++) {
       const tag = `_${copy}`;
@@ -628,7 +629,7 @@ describe('selectors are pure and cheap enough to call on every render', () => {
         })),
       );
     }
-    expect(big.trips.length).toBeGreaterThan(1_300);
+    expect(big.trips.length).toBeGreaterThan(3_500);
     const started = performance.now();
     runEverySelector(big, []);
     const elapsed = performance.now() - started;

@@ -145,7 +145,10 @@ export const fm = defineMessages({
   },
   printStatement: { en: 'Print / Save PDF', ar: 'طباعة / حفظ PDF' },
   previewTitle: { en: 'Statement of profit or loss', ar: 'قائمة الأرباح والخسائر' },
-  basisNoteTitle: { en: 'Basis of preparation', ar: 'أساس الإعداد' },
+  pnlBasis: {
+    en: 'Prepared from the group ledger. Amounts are net of VAT; revenue is recognised when the tax invoice or receipt is issued and costs when incurred. A dash means nothing was posted.',
+    ar: 'أُعدّت من دفتر المجموعة. المبالغ بدون ضريبة القيمة المضافة؛ يُعترف بالإيراد عند إصدار الفاتورة الضريبية أو الإيصال وبالتكاليف عند تحمّلها. الشرطة تعني عدم وجود قيود.',
+  },
   monthlySummary: { en: 'Monthly summary', ar: 'الملخص الشهري' },
   csvSaved: { en: 'CSV file downloaded', ar: 'تم تنزيل ملف CSV' },
 
@@ -154,6 +157,16 @@ export const fm = defineMessages({
   vatSubtitle: {
     en: 'Output and input VAT by quarter and by sector, from the group ledger.',
     ar: 'ضريبة المخرجات والمدخلات حسب الربع والقطاع من دفتر المجموعة.',
+  },
+  vatRegistration: { en: 'VAT registration and settings', ar: 'التسجيل الضريبي والإعدادات' },
+  onTaxableSales: { en: 'Charged on taxable sales', ar: 'محصّلة على المبيعات الخاضعة للضريبة' },
+  onTaxablePurchases: { en: 'On taxable purchases of', ar: 'على مشتريات خاضعة للضريبة بقيمة' },
+  outputMinusInput: { en: 'Output VAT less input VAT', ar: 'ضريبة المخرجات ناقص ضريبة المدخلات' },
+  bySectorHint: { en: 'Each sector’s part of the group’s VAT.', ar: 'نصيب كل قطاع من ضريبة المجموعة.' },
+  stockNoteTitle: { en: 'Stock purchases', ar: 'مشتريات المخزون' },
+  vatSourceNote: {
+    en: 'Postings dated in the fiscal year: {n}. Select any amount to open its postings in the group ledger.',
+    ar: 'عدد القيود المؤرخة في السنة المالية: {n}. اختر أي مبلغ لفتح قيوده في دفتر المجموعة.',
   },
   vatStatus: { en: 'VAT status', ar: 'حالة الضريبة' },
   vatEnabled: { en: 'VAT enabled', ar: 'الضريبة مفعّلة' },
@@ -225,6 +238,9 @@ export const fm = defineMessages({
   filters: { en: 'Filters', ar: 'عوامل التصفية' },
   kind: { en: 'Kind', ar: 'النوع' },
   allKinds: { en: 'All kinds', ar: 'كل الأنواع' },
+  allCosts: { en: 'All costs (direct and overhead)', ar: 'كل التكاليف (مباشرة وعمومية)' },
+  matchingPostings: { en: '{n} of {total} postings', ar: '{n} من أصل {total} قيد' },
+  reversalOfHeader: { en: 'Reversal of no.', ar: 'عكس القيد رقم' },
   category: { en: 'Category', ar: 'الفئة' },
   allCategories: { en: 'All categories', ar: 'كل الفئات' },
   source: { en: 'Source', ar: 'المصدر' },
@@ -244,6 +260,7 @@ export const fm = defineMessages({
   dimension: { en: 'Dimension', ar: 'بُعد التحليل' },
   memo: { en: 'Memo', ar: 'البيان' },
   netAmount: { en: 'Net amount (OMR)', ar: 'المبلغ الصافي (ر.ع.)' },
+  netShort: { en: 'Net (OMR)', ar: 'الصافي (ر.ع.)' },
   vatAmount: { en: 'VAT (OMR)', ar: 'الضريبة (ر.ع.)' },
   postedBy: { en: 'Posted by', ar: 'قيّده' },
   postedAt: { en: 'Posted at', ar: 'وقت القيد' },
@@ -268,6 +285,14 @@ export const fm = defineMessages({
   showDocumentPostings: { en: 'Show all postings of this document', ar: 'عرض كل قيود هذا المستند' },
   pairedPosting: { en: 'Paired posting', ar: 'القيد المقابل' },
   notReversed: { en: 'Not reversed', ar: 'غير معكوس' },
+  reversalExplained: {
+    en: 'This posting cancels an earlier one: its amounts are the negative mirror of the original.',
+    ar: 'هذا القيد يلغي قيداً سابقاً: مبالغه هي الصورة السالبة للقيد الأصلي.',
+  },
+  reversedExplained: {
+    en: 'This posting was cancelled on {date}. Both stay in the ledger; together they add up to zero.',
+    ar: 'أُلغي هذا القيد في {date}. يبقى القيدان في الدفتر ومجموعهما صفر.',
+  },
   filteredByLink: { en: 'Opened from a report: the filters below match the amount you selected.', ar: 'فُتح من تقرير: عوامل التصفية أدناه تطابق المبلغ الذي اخترته.' },
 });
 

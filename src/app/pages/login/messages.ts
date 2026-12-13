@@ -4,6 +4,10 @@ import { defineMessages, type Msg } from '@/core/i18n';
 import type { Lang } from '@/core/types';
 
 export const m = defineMessages({
+  switchHint: {
+    en: 'Sign in to use this window as someone else. Other windows stay as they are.',
+    ar: 'سجّل الدخول لاستخدام هذه النافذة بحساب آخر، وتبقى النوافذ الأخرى كما هي.',
+  },
   signInTo: { en: 'Sign in to {department}', ar: 'تسجيل الدخول إلى {department}' },
   executivePortal: { en: 'the executive portal', ar: 'بوابة الإدارة التنفيذية' },
 

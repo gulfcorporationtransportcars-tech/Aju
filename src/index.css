@@ -45,6 +45,9 @@
   --color-rail-ink: var(--rail-ink);
   --color-rail-ink-2: var(--rail-ink-2);
   --color-rail-line: var(--rail-line);
+  --color-mark-tile: var(--mark-tile);
+  --color-mark-hull: var(--mark-hull);
+  --color-mark-sail: var(--mark-sail);
   /* sector accent — set by [data-sector] */
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
@@ -88,6 +91,10 @@
   --rail-ink: #e4e9f4;
   --rail-ink-2: #9eabc6;
   --rail-line: #2b3a60;
+  /* The company mark (same drawing as public/favicon.svg). */
+  --mark-tile: #1c2b4f;
+  --mark-hull: #c9a24a;
+  --mark-sail: #f4f1e8;
 
   --accent: #1c2b4f;
   --accent-strong: #131f3b;
@@ -132,6 +139,10 @@
   --rail-ink: #e4e9f4;
   --rail-ink-2: #8f9cb8;
   --rail-line: #1c2740;
+  /* The company mark: lifted off the dark header so the tile stays visible. */
+  --mark-tile: #2f447a;
+  --mark-hull: #d2ad58;
+  --mark-sail: #f4f1e8;
 
   --accent: #91a9ea;
   --accent-strong: #a9bdf0;

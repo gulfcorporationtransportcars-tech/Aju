@@ -182,7 +182,7 @@ function buildLine(
   opts: { allowUnavailable?: boolean } = {},
 ): Result<OrderLine, LineInputError> {
   const item = tx.data.items.find((i) => i.id === input.itemId);
-  if (!item) return err('item_not_found');
+  if (!item || (item.active === false && !opts.allowUnavailable)) return err('item_not_found');
   if (!item.available && !opts.allowUnavailable) return err('item_unavailable');
   const size = resolveSize(item, input.sizeId);
   if (input.sizeId && !size) return err('size_not_found');

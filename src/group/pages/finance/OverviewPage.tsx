@@ -286,7 +286,7 @@ export default function OverviewPage() {
 
       <PeriodControls period={period} className="mb-4" />
 
-      <section aria-label={tr(fm.figuresFor, { period: periodText })} className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <section aria-label={tr(fm.figuresFor, { period: periodText })} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile
           label={tr(fm.revenue)}
           icon={TrendingUp}
@@ -403,7 +403,7 @@ export default function OverviewPage() {
                 valueFormat={formatAxisOMR}
                 tooltipFormat={money}
                 ariaLabel={tr(fm.bySectorAria)}
-                height={280}
+                height={340}
               />
             </ChartCard>
             <div className="flex min-w-0 flex-col gap-4">

@@ -68,7 +68,7 @@ import * as kds from './rules/kds';
 import * as menu from './rules/menu';
 import * as pos from './rules/pos';
 import * as shifts from './rules/shift';
-import { useRestaurant } from './state';
+import { markCommitted, refreshFromOtherWindows, useRestaurant } from './state';
 import { Tx, type Actor, type Rule, type TxEnv } from './tx';
 import type {
   AddLineInput,
@@ -157,12 +157,15 @@ const liveEnv: TxEnv = {
 
 /** Run a rule against the live store and, when it succeeds, commit its state, ledger postings and audit entries. */
 function run<T, E extends string>(rule: Rule<T, E>): Result<T, E> {
+  // Another window (the kitchen display, a second till) may have saved a change this one has not heard of yet.
+  refreshFromOtherWindows();
   const tx = new Tx(useRestaurant.getState(), liveEnv);
   const result = rule(tx);
   if (!result.ok) return result;
   if (tx.changed) {
     try {
       useRestaurant.setState(tx.data, true);
+      markCommitted();
     } catch (error) {
       // The state is already updated in memory; only writing it to storage failed (quota). Keep trading —
       // the ledger and the audit trail must still record what happened.
@@ -257,9 +260,10 @@ export function removeDiscount(orderId: string): Result<Order, RemoveDiscountErr
  * branch; roles: cashier, manager. Any mix of tenders (split tender): card
  * and delivery-app amounts may not exceed what is due, cash may — the change
  * is computed to the baisa — and together they must settle the total exactly.
- * Deducts ingredient stock through the recipes (FEFO) and posts revenue, VAT,
- * cost of goods and delivery commission to the group ledger. Returns the paid
- * order for the receipt.
+ * Deducts ingredient stock through the recipes (FEFO; the shelf stops at zero
+ * and a shortfall is carried on the stock row — a sale is never refused for
+ * stock) and posts revenue, VAT, cost of goods and delivery commission to the
+ * group ledger. Returns the paid order for the receipt.
  */
 export function payOrder(orderId: string, payments: readonly PaymentInput[]): Result<Order, PayError> {
   return run((tx) => pos.payOrder(tx, orderId, payments));
@@ -293,7 +297,9 @@ export function splitOrderByLines(
 /**
  * Equal shares of an open bill for `parts` guests; they add up to the total
  * exactly. Nothing is stored — pay with one tender per share:
- * `payOrder(id, shares.map((amount, i) => ({ method: 'card', amount, part: i + 1 })))`.
+ * `payOrder(id, shares.map((share, i) => ({ method: 'card', amount: share, part: i + 1 })))`.
+ * A guest who pays cash hands over `amount` and settles `share`:
+ * `{ method: 'cash', amount: 5000, share, part: 1 }` — the rest is that guest's change.
  */
 export function splitOrderEvenly(orderId: string, parts: number): Result<Baisa[], EvenSplitError> {
   return run((tx) => pos.splitOrderEvenly(tx, orderId, parts));
@@ -313,7 +319,12 @@ export function moveOrderToTable(orderId: string, tableId: string): Result<Order
 /*  Kitchen & barista display                                                 */
 /* -------------------------------------------------------------------------- */
 
-/** Start a ticket (`sent → preparing`). Roles: chef (kitchen), barista (barista), manager. */
+/**
+ * Start a ticket (`sent → preparing`). Roles: chef (kitchen), barista (barista), manager.
+ *
+ * A ticket is one fired batch at one station (`KdsTicket.batchId` + `station`); pass `ticket.orderId` as
+ * `orderId`. After a bill split the ticket's lines sit on several bills and all of them move together.
+ */
 export function startLines(orderId: string, batchId: string, station: Station): Result<Order, KdsError> {
   return run((tx) => kds.startLines(tx, orderId, batchId, station));
 }
@@ -382,7 +393,10 @@ export function addMenuItem(input: MenuItemInput): Result<MenuItem, MenuItemErro
   return run((tx) => menu.addMenuItem(tx, input));
 }
 
-/** Change a menu item (pass `sizes: []` to stop selling it in sizes). Open orders keep their prices. */
+/**
+ * Change a menu item (pass `sizes: []` to stop selling it in sizes, `active: false` to take it off the menu
+ * while keeping it in the sales history). Open orders keep their lines and prices.
+ */
 export function updateMenuItem(id: string, patch: Partial<MenuItemInput>): Result<MenuItem, MenuItemError> {
   return run((tx) => menu.updateMenuItem(tx, id, patch));
 }
@@ -452,13 +466,18 @@ export function payRestockInvoice(id: string, input: RestockPaymentInput): Resul
 /**
  * Log wastage of an ingredient (base units) or a prepared menu item
  * (portions, exploded through its recipe): deducts stock FEFO, computes the
- * cost and posts it to wastage. Roles: chef, barista, manager.
+ * cost and posts it to wastage. An ingredient cannot be written off beyond
+ * the stock on record (`insufficient_stock`). Roles: chef, barista, manager.
  */
 export function logWastage(input: WastageInput): Result<WastageEntry, WastageError> {
   return run((tx) => inventory.logWastage(tx, input));
 }
 
-/** Correct an ingredient's stock to the counted quantity; the difference is posted as stock count variance. */
+/**
+ * Correct an ingredient's stock to the counted quantity. The difference to
+ * the books (the shelf minus any shortfall carried from sales) is posted as
+ * stock count variance, and the shortfall is cleared.
+ */
 export function adjustIngredientStock(ingredientId: string, input: StockAdjustmentInput): Result<StockItem, StockAdjustError> {
   return run((tx) => inventory.adjustIngredientStock(tx, ingredientId, input));
 }
@@ -495,7 +514,10 @@ export function addBranch(input: BranchInput): Result<BranchConfig, BranchError>
   return run((tx) => admin.addBranch(tx, input));
 }
 
-/** Change a branch's details, receipt footer or floor plan (`tables`). */
+/**
+ * Change a branch's details, receipt footer or floor plan (`tables`). A branch with open orders, or the one
+ * this device works in, cannot be deactivated.
+ */
 export function updateBranch(id: string, patch: BranchPatch): Result<BranchConfig, BranchError> {
   return run((tx) => admin.updateBranch(tx, id, patch));
 }

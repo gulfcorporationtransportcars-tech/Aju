@@ -12,7 +12,8 @@
  * from `seededOn` on every load. Order documents are kept for a few days and
  * then folded into the compact `archive` aggregates (`archiveOldOrders`).
  * The POS and the kitchen display stay in step across windows of the same
- * device through `syncAcrossTabs`.
+ * device through `syncAcrossTabs`, and no action in one window overwrites
+ * what the other has just saved (`refreshFromOtherWindows`).
  */
 import { useMemo, type DependencyList } from 'react';
 import { create } from 'zustand';
@@ -20,7 +21,7 @@ import { persist } from 'zustand/middleware';
 import { seedAuditOnce } from '@/core/audit';
 import { DEMO_MODE } from '@/core/auth/seed';
 import { seedLedgerOnce, useLedger } from '@/core/ledger';
-import { persistConfig, syncAcrossTabs } from '@/core/lib/persist';
+import { persistConfig, storageProblem, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence } from '@/core/numbering';
 import { buildSeedHistory } from './history';
 import { baseRestaurantData, BRANCH1_ID, buildRestaurantSeed, emptyRestaurantData, restaurantBaselineLedger } from './seed';
@@ -52,6 +53,77 @@ export const useRestaurant = create<RestaurantData>()(
 
 // A ticket sent from the POS window appears on the kitchen display window without a reload.
 syncAcrossTabs(useRestaurant);
+
+/* -------------------------------------------------------------------------- */
+/*  Two windows, one store                                                    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * The POS and the kitchen display are two windows writing the same stored
+ * state. The storage event that brings one window's change to the other
+ * arrives a moment later, so an action taken in that moment would be computed
+ * on stale data and overwrite what the other window just saved (a bump
+ * undoing a payment). To close that gap every committed action stamps a small
+ * revision marker next to the stored state; before an action runs, the window
+ * reads the marker and, when another window has committed since it last
+ * looked, loads the stored state first.
+ *
+ * The marker goes through the store's own storage adapter. While the storage
+ * is unavailable or full (`storageProblem()`), or with an asynchronous
+ * storage, nothing is stamped or reloaded: the window keeps working on its
+ * in-memory state, which is then the only complete copy.
+ */
+interface MarkerStorage {
+  getItem(name: string): unknown;
+  setItem(name: string, value: { state: string; version: number }): unknown;
+}
+const markerStorage = (): MarkerStorage | undefined => useRestaurant.persist.getOptions().storage as unknown as MarkerStorage | undefined;
+const markerKey = (): string => `${useRestaurant.persist.getOptions().name ?? 'restaurant'}:rev`;
+const windowId = `${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 6).toString(36)}`;
+let commits = 0;
+
+function readMarker(): string | null {
+  try {
+    const stored = markerStorage()?.getItem(markerKey());
+    if (stored && typeof stored === 'object' && 'state' in stored && typeof stored.state === 'string') return stored.state;
+  } catch {
+    /* storage unavailable: no marker */
+  }
+  return null;
+}
+
+let seenMarker: string | null = readMarker();
+
+/**
+ * Before an action: if another window has committed since this one last
+ * looked, load what it saved. Returns whether the state was refreshed.
+ */
+export function refreshFromOtherWindows(): boolean {
+  if (storageProblem() !== null) return false;
+  const marker = readMarker();
+  if (marker === null || marker === seenMarker) return false;
+  seenMarker = marker;
+  try {
+    void useRestaurant.persist.rehydrate();
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** After an action has saved its state: stamp the marker so other windows know. */
+export function markCommitted(): void {
+  // The state did not reach the storage: other windows must not be told to load a copy that lacks it.
+  if (storageProblem() !== null) return;
+  const marker = `${windowId}:${++commits}`;
+  try {
+    markerStorage()?.setItem(markerKey(), { state: marker, version: 0 });
+  } catch {
+    return;
+  }
+  // Only count the stamp as seen when it really reached the storage (a full storage refuses it).
+  if (readMarker() === marker) seenMarker = marker;
+}
 
 /**
  * First load on this device: nothing was restored from storage, so set the

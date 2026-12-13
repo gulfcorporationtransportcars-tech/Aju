@@ -23,6 +23,8 @@ export function PeriodControls({ period, allowCustom = false, children, classNam
   const { selection, range, years, update } = period;
   const modes: PeriodMode[] = allowCustom ? ['fy', 'ytd', 'month', 'custom'] : ['fy', 'ytd', 'month'];
   const custom = selection.mode === 'custom';
+  // A custom range starts from the dates currently on screen.
+  const changeMode = (mode: PeriodMode) => update(mode === 'custom' ? { mode, from: range.from, to: range.to } : { mode });
 
   return (
     <div className={cn('no-print flex flex-wrap items-end gap-x-4 gap-y-3 rounded-lg border border-line bg-surface p-3', className)}>
@@ -35,13 +37,18 @@ export function PeriodControls({ period, allowCustom = false, children, classNam
         />
       </Field>
       <Field label={tr(fm.periodSwitch)} className="w-full sm:w-auto">
-        <SegmentedControl<PeriodMode>
-          label={tr(fm.periodSwitch)}
-          value={selection.mode}
-          block={narrow}
-          onChange={(mode) => update(mode === 'custom' ? { mode, from: range.from, to: range.to } : { mode })}
-          options={modes.map((mode) => ({ value: mode, label: tr(MODE_LABEL[mode]), testId: `period-${mode}` }))}
-        />
+        {narrow && modes.length > 3 ? (
+          // Four choices do not fit a phone's width as segments; the native picker does.
+          <Select value={selection.mode} onChange={(value) => changeMode(value as PeriodMode)} options={modes.map((mode) => ({ value: mode, label: tr(MODE_LABEL[mode]) }))} />
+        ) : (
+          <SegmentedControl<PeriodMode>
+            label={tr(fm.periodSwitch)}
+            value={selection.mode}
+            block={narrow}
+            onChange={changeMode}
+            options={modes.map((mode) => ({ value: mode, label: tr(MODE_LABEL[mode]), testId: `period-${mode}` }))}
+          />
+        )}
       </Field>
       {selection.mode === 'month' ? (
         <Field label={tr(fm.monthSelect)} className="w-full sm:w-48">

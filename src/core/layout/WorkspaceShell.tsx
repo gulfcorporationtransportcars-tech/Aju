@@ -4,7 +4,7 @@
  * bar; and the page area with its Suspense and error boundaries.
  */
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { canAccessWorkspace, hasRole, logout, switchWorkspace, useCurrentUser, useSession, type User } from '../auth';
 import { COMPANY } from '../company';
@@ -32,6 +32,7 @@ export function WorkspaceShell({ workspace, nav, routes, homeByRole }: Workspace
   const user = useCurrentUser();
   const session = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
   /** Set by "Sign out", so the next person to sign in is not sent to this user's last page. */
   const signedOutHere = useRef(false);
 
@@ -47,6 +48,10 @@ export function WorkspaceShell({ workspace, nav, routes, homeByRole }: Workspace
     logout();
   }, []);
 
+  // Another person takes over this window; nobody is signed out anywhere else.
+  const loginPath = meta.loginPath;
+  const switchUser = useCallback(() => navigate(`${loginPath}?switch=1`), [navigate, loginPath]);
+
   if (!user || !session) {
     // The whole address is remembered, so a link to a filtered list or a section of a page survives the sign-in.
     const from = `${location.pathname}${location.search}${location.hash}`;
@@ -55,16 +60,17 @@ export function WorkspaceShell({ workspace, nav, routes, homeByRole }: Workspace
   if (!mayEnter) {
     return <Redirect to={WORKSPACES[user.workspace].basePath} />;
   }
-  return <ShellFrame meta={meta} nav={nav} routes={routes} homeByRole={homeByRole} user={user} onSignOut={signOut} />;
+  return <ShellFrame meta={meta} nav={nav} routes={routes} homeByRole={homeByRole} user={user} onSignOut={signOut} onSwitchUser={switchUser} />;
 }
 
 interface ShellFrameProps extends Omit<WorkspaceShellProps, 'workspace'> {
   meta: WorkspaceMeta;
   user: User;
   onSignOut: () => void;
+  onSwitchUser: () => void;
 }
 
-function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFrameProps) {
+function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUser }: ShellFrameProps) {
   const { tr, lang } = useI18n();
   const { pathname } = useLocation();
   const desktop = useMediaQuery('(min-width: 1024px)');
@@ -190,6 +196,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut }: ShellFra
               onToggleRail={toggleRail}
               onOpenDrawer={openDrawer}
               onSignOut={onSignOut}
+              onSwitchUser={onSwitchUser}
             />
             <DocumentTitle title={pageTitle} />
             <main

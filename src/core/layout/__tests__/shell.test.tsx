@@ -304,11 +304,21 @@ describe('WorkspaceShell — chrome', () => {
     expect(identity).toHaveTextContent('Nasser bin Ali Al Alawi');
     expect(identity).toHaveTextContent('Dispatcher');
     expect(identity).toHaveTextContent('LG-1002');
-    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Reset demo data', 'Sign out']);
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Switch user', 'Reset demo data', 'Sign out']);
     expect(within(menu).getByRole('menuitem', { name: 'Sign out' })).toHaveAttribute('data-testid', 'user-menu-sign-out');
     await user.click(within(menu).getByRole('menuitem', { name: 'Sign out' }));
     expect(screen.getByTestId('probe')).toHaveTextContent('login /login/logistics from=none');
     expect(useAuth.getState().session).toBeNull();
+  });
+
+  it('opens the department sign-in for another person without signing anyone out', async () => {
+    const user = userEvent.setup();
+    asDispatcher();
+    renderApp('/logistics/trips');
+    await user.click(screen.getByTestId('user-menu'));
+    await user.click(screen.getByTestId('user-menu-switch-user'));
+    expect(screen.getByTestId('probe')).toHaveTextContent('login /login/logistics');
+    expect(useAuth.getState().session?.userId).toBe('usr_lg-1002');
   });
 
   it('collapses the rail to icons and remembers the choice', async () => {

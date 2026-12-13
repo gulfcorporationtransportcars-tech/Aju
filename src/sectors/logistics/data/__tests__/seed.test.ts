@@ -151,17 +151,21 @@ describe('buildLogisticsSeed', () => {
     expect(inWorkshop).toHaveLength(1);
     const openJobs = data.maintenanceJobs.filter((j) => j.status === 'open');
     expect(openJobs.map((j) => j.vehicleId)).toEqual([inWorkshop[0].id]);
-    expect(data.maintenanceJobs.length).toBeGreaterThanOrEqual(16);
-    expect(data.maintenanceJobs.length).toBeLessThanOrEqual(20);
+    // A month of job cards for a fleet covering more than 100,000 km in it.
+    expect(data.maintenanceJobs.length).toBeGreaterThanOrEqual(22);
+    expect(data.maintenanceJobs.length).toBeLessThanOrEqual(30);
     expect(data.maintenanceJobs.filter((j) => j.type === 'tires').length).toBeGreaterThanOrEqual(3);
     expect(new Set(data.maintenanceJobs.map((j) => j.type)).size).toBe(5);
   });
 
-  it('has 55–70 trips over about two months on the corridors of the brief', () => {
-    expect(data.trips.length).toBeGreaterThanOrEqual(55);
-    expect(data.trips.length).toBeLessThanOrEqual(70);
-    const recent = data.trips.filter((t) => Date.parse(t.createdAt) >= now - 63 * DAY);
-    expect(recent.length).toBeGreaterThanOrEqual(55);
+  it('has a month of trips at the scale of the ledger baseline (180–215 waybills) on the corridors of the brief', () => {
+    expect(data.trips.length).toBeGreaterThanOrEqual(180);
+    expect(data.trips.length).toBeLessThanOrEqual(215);
+    // All but the waybills behind the invoices carried over were booked within the last five weeks.
+    const recent = data.trips.filter((t) => Date.parse(t.createdAt) >= now - 34 * DAY);
+    expect(recent.length).toBeGreaterThanOrEqual(170);
+    expect(data.trips.length - recent.length).toBeGreaterThanOrEqual(8);
+    expect(data.trips.length - recent.length).toBeLessThanOrEqual(14);
     for (const trip of data.trips) {
       expect(Date.parse(trip.createdAt)).toBeLessThanOrEqual(now);
       expect(Date.parse(trip.createdAt)).toBeGreaterThan(now - 160 * DAY);
@@ -185,7 +189,7 @@ describe('buildLogisticsSeed', () => {
 
   it('is mostly delivered on time with proof of delivery, a few late', () => {
     const delivered = data.trips.filter((t) => t.status === 'delivered');
-    expect(delivered.length).toBeGreaterThanOrEqual(45);
+    expect(delivered.length).toBeGreaterThanOrEqual(170);
     const rate = onTimeDeliveryRate(data, ALL_TIME);
     expect(rate.ratePct!).toBeGreaterThanOrEqual(85);
     expect(rate.ratePct!).toBeLessThanOrEqual(92);
@@ -193,9 +197,17 @@ describe('buildLogisticsSeed', () => {
     for (const trip of delivered) {
       expect(trip.pod!.receiverName_en.length).toBeGreaterThan(3);
       expect(trip.pod!.receivedAt).toBe(trip.deliveredAt);
-      expect(trip.pod!.signature!.startsWith('data:image/')).toBe(true);
-      expect(trip.pod!.signature!.length).toBeLessThan(700); // a tiny placeholder stroke
+      // The PODs of the last few days carry the receiver's signature; older ones are stored without the image.
+      if (trip.pod!.signature !== null) {
+        expect(trip.pod!.signature.startsWith('data:image/')).toBe(true);
+        expect(trip.pod!.signature.length).toBeLessThan(700); // a tiny placeholder stroke
+      }
     }
+    const signed = delivered.filter((t) => t.pod!.signature);
+    expect(signed.length).toBeGreaterThanOrEqual(8);
+    expect(signed.length).toBeLessThanOrEqual(30);
+    const latestSigned = [...delivered].sort((a, b) => b.deliveredAt!.localeCompare(a.deliveredAt!)).slice(0, 8);
+    expect(latestSigned.every((t) => t.pod!.signature)).toBe(true);
     expect(delivered.some((t) => t.pod!.condition !== 'good')).toBe(true);
   });
 
@@ -266,9 +278,9 @@ describe('buildLogisticsSeed', () => {
     expect(data.drivers.filter((d) => d.status === 'on_leave')).toHaveLength(1);
   });
 
-  it('has about 90 fuel logs at realistic prices and consumption, with one truck raising an alert', () => {
-    expect(data.fuelLogs.length).toBeGreaterThanOrEqual(80);
-    expect(data.fuelLogs.length).toBeLessThanOrEqual(100);
+  it('has about 120 fuel logs at realistic prices and consumption, with one truck raising an alert', () => {
+    expect(data.fuelLogs.length).toBeGreaterThanOrEqual(100);
+    expect(data.fuelLogs.length).toBeLessThanOrEqual(140);
     for (const log of data.fuelLogs) {
       const perLitre = log.cost / log.litres;
       expect(perLitre).toBeGreaterThanOrEqual(250);
@@ -309,10 +321,10 @@ describe('buildLogisticsSeed', () => {
     expect(a.monthlyRate + b.monthlyRate).toBe(omr(6500));
   });
 
-  it('has 14–18 invoices over three months with a meaningful receivables spread', () => {
+  it('has 45–62 invoices over three months with a meaningful receivables spread', () => {
     const recent = data.invoices.filter((i) => i.date >= toOmanDate(now - 92 * DAY));
-    expect(recent.length).toBeGreaterThanOrEqual(14);
-    expect(recent.length).toBeLessThanOrEqual(18);
+    expect(recent.length).toBeGreaterThanOrEqual(45);
+    expect(recent.length).toBeLessThanOrEqual(62);
     expect(new Set(data.invoices.map((i) => i.status))).toEqual(new Set(['unpaid', 'partially_paid', 'paid']));
     expect(new Set(data.invoices.map((i) => i.source))).toEqual(new Set(['waybills', 'contract']));
     for (const invoice of data.invoices) {
@@ -340,7 +352,7 @@ describe('buildLogisticsSeed', () => {
   });
 
   it('keeps the persisted state small and the tracking codes unguessable', () => {
-    expect(JSON.stringify(data).length).toBeLessThan(500_000);
+    expect(JSON.stringify(data).length).toBeLessThan(650_000);
     expect(JSON.parse(JSON.stringify(data))).toEqual(data); // nothing that JSON would drop or change
     const codes = data.trips.map((t) => t.trackingCode);
     expect(new Set(codes).size).toBe(codes.length);
@@ -447,8 +459,8 @@ describe('the seed on any date', () => {
 describe('the store as it boots', () => {
   it('starts from the seed and passes validation', () => {
     expect(validateLogisticsData(bootData)).toEqual([]);
-    expect(bootData.trips.length).toBeGreaterThanOrEqual(55);
-    expect(bootData.invoices.length).toBeGreaterThanOrEqual(14);
+    expect(bootData.trips.length).toBeGreaterThanOrEqual(180);
+    expect(bootData.invoices.length).toBeGreaterThanOrEqual(45);
     expect(Object.keys(bootData).sort()).toEqual(['clients', 'contracts', 'drivers', 'fuelLogs', 'invoices', 'maintenanceJobs', 'trips', 'vehicles']);
   });
 
@@ -668,7 +680,7 @@ describe('persistence', () => {
     must(dispatchTrip(ready.id));
 
     const raw = window.localStorage.getItem('darwas:v1:logistics')!;
-    expect(raw.length).toBeLessThan(600_000);
+    expect(raw.length).toBeLessThan(650_000);
     const persisted = JSON.parse(raw) as { state: LogisticsData; version: number };
     expect(persisted.version).toBe(1);
     expect(persisted.state).toEqual(getLogistics());

@@ -5,7 +5,7 @@
  * tab live in the address bar (`users?department=logistics&user=LG-1002`).
  */
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Ellipsis,
   FolderOpen,
@@ -28,7 +28,6 @@ import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import type { WorkspaceId } from '@/core/types';
 import {
-  Avatar,
   Badge,
   Button,
   cn,
@@ -47,6 +46,7 @@ import {
   type MenuItem,
 } from '@/core/ui';
 import { DepartmentChip } from '../shared/DepartmentChip';
+import { useQueryParams } from '../shared/useQueryParams';
 import { departmentIcon, departmentLabel, DEPARTMENTS, isWorkspaceId, workspaceName } from '../shared/departments';
 import { AccessMatrix } from './AccessMatrix';
 import {
@@ -88,7 +88,7 @@ export default function UsersPage() {
   const { path } = useWorkspace();
   const navigate = useNavigate();
   const toast = useToast();
-  const [params, setParams] = useSearchParams();
+  const [params, setParam] = useQueryParams();
   const users = useAuth((state) => state.users);
   const me = useCurrentUser();
   useDocumentTitle(tr(m.title));
@@ -100,21 +100,6 @@ export default function UsersPage() {
   const filters = useMemo(() => readFilters(params), [params]);
   const fileId = params.get('user');
 
-  const setParam = useCallback(
-    (patch: Record<string, string>) =>
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          for (const [key, value] of Object.entries(patch)) {
-            if (value) next.set(key, value);
-            else next.delete(key);
-          }
-          return next;
-        },
-        { replace: true },
-      ),
-    [setParams],
-  );
 
   const sorted = useMemo(() => sortUsers(users), [users]);
   const rows = useMemo(() => filterUsers(sorted, filters), [sorted, filters]);
@@ -199,32 +184,35 @@ export default function UsersPage() {
     [me?.id, users, tr, openFile, navigate, path],
   );
 
+  // Seven two-line columns keep every fact on screen at desktop width without a sideways scroll.
   const columns = useMemo<Column<User>[]>(
     () => [
       {
         key: 'employeeId',
-        header: tr(m.employeeId),
-        cell: (user) => <span className="num font-medium text-accent-ink">{user.employeeId}</span>,
+        header: tr(m.idAndEmail),
+        cell: (user) => (
+          <span className="flex flex-col">
+            <span className="num font-medium text-accent-ink">{user.employeeId}</span>
+            <span className="num text-[13px] text-ink-2">{user.email}</span>
+          </span>
+        ),
         sortValue: (user) => user.employeeId,
       },
       {
         key: 'name',
         header: tr(common.name),
         cell: (user) => (
-          <span className="flex min-w-48 items-center gap-2.5">
-            <Avatar name={L(user)} size="sm" />
-            <span className="flex min-w-0 flex-col">
-              <span className="flex items-center gap-1.5">
-                <span className="truncate font-medium text-ink">{L(user)}</span>
-                {user.id === me?.id ? (
-                  <Badge tone="info" size="sm" icon={false}>
-                    {tr(m.you)}
-                  </Badge>
-                ) : null}
-              </span>
-              <span className="truncate text-[13px] text-ink-2" dir="auto" lang={lang === 'ar' ? 'en' : 'ar'}>
-                {lang === 'ar' ? user.name_en : user.name_ar}
-              </span>
+          <span className="flex max-w-64 min-w-40 flex-col">
+            <span className="flex items-center gap-1.5">
+              <span className="truncate font-medium text-ink">{L(user)}</span>
+              {user.id === me?.id ? (
+                <Badge tone="info" size="sm" icon={false}>
+                  {tr(m.you)}
+                </Badge>
+              ) : null}
+            </span>
+            <span className="truncate text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'}>
+              <bdi>{lang === 'ar' ? user.name_en : user.name_ar}</bdi>
             </span>
           </span>
         ),
@@ -232,72 +220,59 @@ export default function UsersPage() {
       },
       {
         key: 'role',
-        header: tr(common.role),
+        header: tr(m.roleAndDepartment),
         cell: (user) => (
-          <span className="flex flex-col gap-1">
+          <span className="flex flex-col items-start gap-1">
             <span className="whitespace-nowrap text-ink" title={ROLES[user.role].label[lang === 'ar' ? 'en' : 'ar']}>
               {tr(ROLES[user.role].label)}
             </span>
+            <DepartmentChip department={user.workspace} size="sm" />
           </span>
         ),
-        sortValue: (user) => tr(ROLES[user.role].label),
-      },
-      {
-        key: 'department',
-        header: tr(m.department),
-        cell: (user) => <DepartmentChip department={user.workspace} />,
-        sortValue: (user) => DEPARTMENTS.indexOf(user.workspace),
-      },
-      {
-        key: 'email',
-        header: tr(common.email),
-        cell: (user) => <span className="num text-ink-2">{user.email}</span>,
-        sortValue: (user) => user.email,
+        sortValue: (user) => `${DEPARTMENTS.indexOf(user.workspace)} ${tr(ROLES[user.role].label)}`,
       },
       {
         key: 'branch',
         header: tr(common.branch),
         cell: (user) => {
           const branch = getBranch(user.branchId);
-          return <span className="whitespace-nowrap text-ink-2">{branch ? (branch.isHeadOffice ? tr(m.headOffice) : L(branch).split(' — ')[0]) : '—'}</span>;
+          // The part of a branch name before the dash is its short name: "Muscat Branch (Branch 1)".
+          return <span className="inline-block max-w-32 text-ink-2">{branch ? (branch.isHeadOffice ? tr(m.headOffice) : L(branch).split(' — ')[0]) : '—'}</span>;
         },
         sortValue: (user) => user.branchId,
       },
       {
         key: 'status',
-        header: tr(common.status),
+        header: tr(m.statusAndPin),
         cell: (user) => (
-          <Badge tone={user.active ? 'good' : 'neutral'} icon={user.active ? undefined : UserX}>
-            {tr(user.active ? common.active : common.inactive)}
-          </Badge>
-        ),
-        sortValue: (user) => (user.active ? 0 : 1),
-      },
-      {
-        key: 'pin',
-        header: tr(m.fastPin),
-        cell: (user) =>
-          user.pinHash ? (
-            <Badge tone="accent" icon={KeyRound}>
-              {tr(m.pinSet)}
+          <span className="flex flex-col items-start gap-1">
+            <Badge tone={user.active ? 'good' : 'neutral'} icon={user.active ? undefined : UserX}>
+              {tr(user.active ? common.active : common.inactive)}
             </Badge>
-          ) : (
-            <span className="text-ink-3">{tr(m.pinNotSet)}</span>
-          ),
-        sortValue: (user) => (user.pinHash ? 0 : 1),
+            {user.pinHash ? (
+              <span className="inline-flex items-center gap-1 text-[13px] whitespace-nowrap text-ink-2">
+                <KeyRound className="size-3.5 shrink-0" aria-hidden="true" />
+                {tr(m.pinSet)}
+              </span>
+            ) : (
+              <span className="text-[13px] whitespace-nowrap text-ink-3">{tr(m.pinNotSet)}</span>
+            )}
+          </span>
+        ),
+        sortValue: (user) => `${user.active ? 0 : 1}${user.pinHash ? 0 : 1}`,
       },
       {
         key: 'lastLogin',
         header: tr(m.lastSignIn),
-        cell: (user) =>
-          user.lastLoginAt ? <span className="num text-ink-2">{dateTime(user.lastLoginAt)}</span> : <span className="text-ink-3">{tr(m.neverSignedIn)}</span>,
+        cell: (user) => (
+          <span className="flex flex-col whitespace-nowrap">
+            {user.lastLoginAt ? <span className="tabular text-ink">{dateTime(user.lastLoginAt)}</span> : <span className="text-ink-3">{tr(m.neverSignedIn)}</span>}
+            <span className="text-[13px] text-ink-2">
+              {tr(m.createdOn)} <span className="num">{date(user.createdAt, 'short')}</span>
+            </span>
+          </span>
+        ),
         sortValue: (user) => user.lastLoginAt ?? '',
-      },
-      {
-        key: 'created',
-        header: tr(common.createdAt),
-        cell: (user) => <span className="num text-ink-2">{date(user.createdAt)}</span>,
-        sortValue: (user) => user.createdAt,
       },
       {
         key: 'actions',

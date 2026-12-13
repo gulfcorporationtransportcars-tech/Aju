@@ -26,9 +26,10 @@ export interface TopBarProps {
   onToggleRail: () => void;
   onOpenDrawer: () => void;
   onSignOut: () => void;
+  onSwitchUser: () => void;
 }
 
-export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOpen, slim, onToggleRail, onOpenDrawer, onSignOut }: TopBarProps) {
+export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOpen, slim, onToggleRail, onOpenDrawer, onSignOut, onSwitchUser }: TopBarProps) {
   const { tr, L, lang } = useI18n();
   const roomy = useMediaQuery('(min-width: 1280px)');
   const phone = !useMediaQuery('(min-width: 640px)');
@@ -67,7 +68,7 @@ export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOp
       <LanguageToggle className="max-sm:hidden" />
       <ThemeToggle className="max-sm:hidden" />
       {/* The expanded rail already names the user at its foot. */}
-      <UserMenu user={user} onSignOut={onSignOut} showIdentity={!railDocked || railCollapsed} />
+      <UserMenu user={user} onSignOut={onSignOut} onSwitchUser={onSwitchUser} showIdentity={!railDocked || railCollapsed} />
     </header>
   );
 }

@@ -44,8 +44,12 @@ export const COMPANY = {
 
 export interface Branch {
   id: string;
+  /** Name of the premises as printed on documents. */
   name_ar: string;
   name_en: string;
+  /** Town or district, for lists that show where a branch is without its full address. */
+  place_ar: string;
+  place_en: string;
   address_ar: string;
   address_en: string;
   /** Municipal license number, when the branch holds one. */
@@ -60,16 +64,20 @@ export interface Branch {
 export const BRANCHES: readonly Branch[] = [
   {
     id: 'HQ-SUR',
-    name_ar: 'المقر الرئيسي — صور',
-    name_en: 'Head Office — Sur',
+    name_ar: 'المقر الرئيسي',
+    name_en: 'Head Office',
+    place_ar: 'صور',
+    place_en: 'Sur',
     address_ar: 'صور، محافظة جنوب الشرقية، ص.ب: 60، الرمز البريدي: 111',
     address_en: 'Sur, South Al Sharqiyah Governorate, P.O. Box 60, P.C. 111',
     isHeadOffice: true,
   },
   {
     id: 'BR1-MAWALEH',
-    name_ar: 'فرع مسقط (الفرع 1) — الموالح الجنوبية',
-    name_en: 'Muscat Branch (Branch 1) — South Al Mawaleh',
+    name_ar: 'فرع مسقط (الفرع 1)',
+    name_en: 'Muscat Branch (Branch 1)',
+    place_ar: 'الموالح الجنوبية، السيب',
+    place_en: 'South Al Mawaleh, Al Seeb',
     address_ar: 'الموالح الجنوبية، ولاية السيب، محافظة مسقط',
     address_en: 'South Al Mawaleh, Al Seeb, Muscat Governorate',
     license: 'L3326069',

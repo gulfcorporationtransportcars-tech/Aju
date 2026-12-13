@@ -6,6 +6,7 @@ import {
   createUser,
   getCurrentUser,
   hasRole,
+  lockSecondsRemaining,
   login,
   loginWithPin,
   logout,
@@ -164,5 +165,104 @@ describe('auth — approval PIN cannot be guessed', () => {
     vi.advanceTimersByTime(61_000);
     expect(approvalPinLockSecondsRemaining('construction')).toBe(0);
     expect(verifyManagerPin('construction', '4263')?.role).toBe('construction_manager');
+  });
+});
+
+describe('auth — sessions belong to a window, users to the device', () => {
+  const KEYS = {
+    tab: 'darwas:v1:session',
+    last: 'darwas:v1:last-session',
+    signedOut: 'darwas:v1:signed-out',
+    auth: 'darwas:v1:auth',
+    throttle: 'darwas:v1:auth-throttle',
+  };
+
+  beforeEach(() => {
+    useAuth.setState({ ...initial, session: null }, true);
+    localStorage.removeItem(KEYS.last);
+    localStorage.removeItem(KEYS.signedOut);
+    localStorage.removeItem(KEYS.throttle);
+  });
+
+  it('keeps the session in this window and remembers the latest sign-in for new windows', () => {
+    expect(login('restaurant', 'RC-3002', 'Cashier@2026').ok).toBe(true);
+    const userId = useAuth.getState().session!.userId;
+    expect(JSON.parse(sessionStorage.getItem(KEYS.tab)!).userId).toBe(userId);
+    expect(JSON.parse(localStorage.getItem(KEYS.last)!).userId).toBe(userId);
+    // The saved user list never carries a session.
+    expect(JSON.parse(localStorage.getItem(KEYS.auth)!).state.session).toBeUndefined();
+
+    logout();
+    expect(sessionStorage.getItem(KEYS.tab)).toBeNull();
+    expect(localStorage.getItem(KEYS.last)).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEYS.signedOut)!).userId).toBe(userId);
+  });
+
+  it('signs this window out when the same person signs out in another window, and leaves other people alone', () => {
+    login('restaurant', 'RC-3004', 'Chef@2026');
+    const chef = useAuth.getState().session!.userId;
+
+    const signOutElsewhere = (userId: string) =>
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: KEYS.signedOut, newValue: JSON.stringify({ userId, at: Date.now() }) }),
+      );
+    signOutElsewhere('usr_rc-3002');
+    expect(getCurrentUser()?.employeeId).toBe('RC-3004');
+    signOutElsewhere(chef);
+    expect(getCurrentUser()).toBeNull();
+  });
+
+  it('follows user administration done in another window without losing its own session', () => {
+    login('logistics', 'LG-1002', 'Dispatch@2026');
+    const saved = JSON.parse(localStorage.getItem(KEYS.auth)!);
+    saved.state.users = saved.state.users.map((u: { employeeId: string; active: boolean }) =>
+      u.employeeId === 'LG-1003' ? { ...u, active: false } : u,
+    );
+    localStorage.setItem(KEYS.auth, JSON.stringify(saved));
+    window.dispatchEvent(new StorageEvent('storage', { key: KEYS.auth }));
+    expect(useAuth.getState().users.find((u) => u.employeeId === 'LG-1003')?.active).toBe(false);
+    expect(getCurrentUser()?.employeeId).toBe('LG-1002');
+
+    // …and a deactivation of the signed-in person ends their session here too.
+    saved.state.users = saved.state.users.map((u: { employeeId: string; active: boolean }) =>
+      u.employeeId === 'LG-1002' ? { ...u, active: false } : u,
+    );
+    localStorage.setItem(KEYS.auth, JSON.stringify(saved));
+    window.dispatchEvent(new StorageEvent('storage', { key: KEYS.auth }));
+    expect(getCurrentUser()).toBeNull();
+  });
+
+  it('writes a sign-out for the person replaced by another sign-in on the same window', () => {
+    login('restaurant', 'RC-3002', 'Cashier@2026');
+    const before = useAudit.getState().entries.length;
+    loginWithPin('restaurant', '3333');
+    const added = useAudit.getState().entries.slice(before);
+    expect(added.map((e) => [e.action, e.actorId])).toEqual([
+      ['logout', 'RC-3002'],
+      ['login', 'RC-3004'],
+    ]);
+  });
+
+  it('keeps a lock on the device and forgets old failures', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-12T08:00:00Z'));
+    try {
+      for (let i = 0; i < 4; i++) login('logistics', 'LG-1004', 'wrong');
+      // Fifteen quiet minutes later the earlier mistakes no longer count.
+      vi.advanceTimersByTime(16 * 60_000);
+      expect(login('logistics', 'LG-1004', 'wrong').ok).toBe(false);
+      expect(lockSecondsRemaining('logistics', 'LG-1004')).toBe(0);
+
+      for (let i = 0; i < 4; i++) login('logistics', 'LG-1004', 'wrong');
+      expect(lockSecondsRemaining('logistics', 'LG-1004')).toBe(60);
+      // The lock is on the device, not in page memory.
+      expect(Object.keys(JSON.parse(localStorage.getItem(KEYS.throttle)!))).toContain('logistics:lg-1004');
+      const refused = login('logistics', 'LG-1004', 'Accounts@2026');
+      expect(refused.ok).toBe(false);
+      vi.advanceTimersByTime(61_000);
+      expect(login('logistics', 'LG-1004', 'Accounts@2026').ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

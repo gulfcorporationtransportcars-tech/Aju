@@ -3,6 +3,7 @@
  * letterhead, English line names on the left, Arabic on the right and the
  * figures between them.
  */
+import type { ReactNode } from 'react';
 import { formatDate, formatMonth, formatNumber } from '@/core/date';
 import { formatAmount } from '@/core/money';
 import { Bi, DocSection, DocTable, DocumentSheet, type BiText, type DocTableColumn } from '@/core/print';
@@ -11,7 +12,7 @@ import type { ISODate } from '@/core/types';
 import type { PeriodSelection, DateRange } from './lib/period';
 import { periodTag, rangeLabel, statementPeriod } from './lib/period';
 import type { MonthPoint } from './lib/pnl';
-import { pctChange, ratioOrNull } from './lib/pnl';
+import { ratioOrNull } from './lib/pnl';
 import type { Statement, StatementRow } from './lib/statement';
 import { rowChange } from './lib/statement';
 import { fm } from './messages';
@@ -46,7 +47,7 @@ const BASIS: BiText = {
 };
 
 const num = (text: string) => <span className="doc-num">{text}</span>;
-const strong = (node: React.ReactNode, on: boolean) => (on ? <strong>{node}</strong> : node);
+const strong = (node: ReactNode, on: boolean) => (on ? <strong>{node}</strong> : node);
 
 function figure(row: StatementRow, value: number | null) {
   if (row.type === 'section' || value === null) return '';
@@ -78,7 +79,7 @@ export function PnlStatementDoc({ statement, selection, range, compare, hasCompa
 
   // A consolidated statement prints the three sectors and the group; a single sector prints its total (months follow in their own table).
   const detail = sector ? [] : layout.columns;
-  const figureWidth = detail.length > 0 ? '22mm' : '30mm';
+  const figureWidth = detail.length > 0 ? '21mm' : '30mm';
   const columns: DocTableColumn<StatementRow>[] = [
     { key: 'en', header: DESCRIPTION_EN, cell: (row) => label(row, 'en') },
     ...detail.map((column, index): DocTableColumn<StatementRow> => ({
@@ -117,7 +118,7 @@ export function PnlStatementDoc({ statement, selection, range, compare, hasCompa
             key: 'pct',
             header: fm.changePct,
             align: 'end',
-            width: '13mm',
+            width: '12mm',
             cell: (row) => (row.type === 'section' || row.type === 'margin' ? '' : signedPct(rowChange(row).pct)),
           },
         ] satisfies DocTableColumn<StatementRow>[])
@@ -197,6 +198,3 @@ export function PnlStatementDoc({ statement, selection, range, compare, hasCompa
     </DocumentSheet>
   );
 }
-
-/** Kept for callers that only need the change of two totals in a document. */
-export const docPctChange = pctChange;

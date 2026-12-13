@@ -467,8 +467,8 @@ describe('DocumentSheet', () => {
   it('prints the branch name, address and municipal licence for a branch document', () => {
     const { container } = renderSheet(MUSCAT_BRANCH_ID);
     const head = within(container.querySelector('.doc-letterhead') as HTMLElement);
-    expect(head.getByText('Muscat Branch (Branch 1) — South Al Mawaleh')).toBeInTheDocument();
-    expect(head.getByText('فرع مسقط (الفرع 1) — الموالح الجنوبية')).toBeInTheDocument();
+    expect(head.getByText('Muscat Branch (Branch 1)')).toBeInTheDocument();
+    expect(head.getByText('فرع مسقط (الفرع 1)')).toBeInTheDocument();
     expect(head.getByText('South Al Mawaleh, Al Seeb, Muscat Governorate, Sultanate of Oman')).toBeInTheDocument();
     expect(head.getByText('Municipal licence')).toBeInTheDocument();
     expect(head.getByText('ترخيص البلدية')).toBeInTheDocument();
@@ -535,7 +535,7 @@ describe('ThermalReceipt and ThermalReport', () => {
     expect(head.getByText('1367238')).toBeInTheDocument();
     expect(head.getByText('L3326069')).toBeInTheDocument();
     expect(head.getByText('+968 71209583')).toBeInTheDocument();
-    expect(head.getByText('Muscat Branch (Branch 1) — South Al Mawaleh')).toBeInTheDocument();
+    expect(head.getByText('Muscat Branch (Branch 1)')).toBeInTheDocument();
     expect(head.getByText('الموالح الجنوبية، ولاية السيب، محافظة مسقط')).toBeInTheDocument();
   });
 
@@ -597,7 +597,7 @@ describe('ThermalReceipt and ThermalReport', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('المبيعات');
     expect(screen.getByText('1248706')).toBeInTheDocument();
     expect(screen.getByText('1367238')).toBeInTheDocument();
-    expect(screen.getByText('Head Office — Sur')).toBeInTheDocument();
+    expect(screen.getByText('Head Office')).toBeInTheDocument();
     expect(screen.getByText('Total collected').closest('.rcpt-row')).toHaveClass('rcpt-row--strong');
     expect(screen.getByText('End of report')).toBeInTheDocument();
     expect(container.querySelectorAll('.rcpt-row')).toHaveLength(2);

@@ -11,7 +11,7 @@ import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import type { Msg } from '@/core/types';
 import { ADORNMENT_BUTTON, Alert, BilingualInput, Button, cn, Combobox, Field, Input, Modal, Select, useToast } from '@/core/ui';
-import { DepartmentChip } from '../shared/DepartmentChip';
+import { WorkspaceName } from '../shared/DepartmentChip';
 import { departmentLabel, workspaceName } from '../shared/departments';
 import { CredentialsCard } from './CredentialsCard';
 import {
@@ -164,9 +164,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
       ...(pin ? { pin } : {}),
     });
     if (!result.ok) return setRefused(result.error);
-    toast.success(tr(m.userAdded), {
-      description: tr(m.userAddedDetail, { name: L(result.value), department: tr(workspaceName(result.value.workspace)) }),
-    });
+    toast.success(tr(m.userAdded));
     setCreated({ user: result.value, password: values.password, ...(pin ? { pin } : {}) });
   };
 
@@ -261,10 +259,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
           <p className="text-sm font-medium text-ink">{tr(m.signsInTo)}</p>
           <div className="flex min-h-9 flex-wrap items-center gap-2 text-sm text-ink-2" data-testid="user-form-department">
             {role ? (
-              <>
-                <DepartmentChip department={ROLES[role].workspace} />
-                <span>{tr(workspaceName(ROLES[role].workspace))}</span>
-              </>
+              <WorkspaceName workspace={ROLES[role].workspace} />
             ) : (
               <span className="text-ink-3">—</span>
             )}

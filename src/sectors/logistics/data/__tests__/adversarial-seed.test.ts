@@ -109,7 +109,7 @@ describe('first run and later visits', () => {
     const app = await boot({ clear: true });
     const raw = window.localStorage.getItem(LOGISTICS_KEY);
     expect(raw, 'the seed must be on disk before any action runs').not.toBeNull();
-    expect(raw!.length).toBeLessThan(500_000); // the brief: well under 1 MB
+    expect(raw!.length).toBeLessThan(650_000); // the storage budget of the seeded logistics store
     expect(stored().version).toBe(1);
     expect(stored().state).toEqual(app.api.getLogistics());
     expect(app.api.validateLogisticsData(stored().state)).toEqual([]);
@@ -464,9 +464,9 @@ describe('seed integrity, checked independently of the selectors', () => {
     expect(inWorkshop).toHaveLength(1);
     expect(data.maintenanceJobs.filter((j) => j.status === 'open').map((j) => j.vehicleId)).toEqual([inWorkshop[0].id]);
 
-    // Trips: 55–70 over about two months; today 2 booked, 2 dispatched, 3–4 in transit, 1–2 at a checkpoint, a couple cancelled.
-    expect(data.trips.length).toBeGreaterThanOrEqual(55);
-    expect(data.trips.length).toBeLessThanOrEqual(70);
+    // Trips: a month at the scale of the ledger baseline (180–215 waybills); today 2 booked, 2 dispatched, 3–4 in transit, 1–2 at a checkpoint, a couple cancelled.
+    expect(data.trips.length).toBeGreaterThanOrEqual(180);
+    expect(data.trips.length).toBeLessThanOrEqual(215);
     const count = (status: string) => data.trips.filter((t) => t.status === status).length;
     expect(count('booked')).toBe(2);
     expect(count('dispatched')).toBe(2);
@@ -480,9 +480,13 @@ describe('seed integrity, checked independently of the selectors', () => {
     for (const vehicle of data.vehicles) expect(vehicle.status === 'on_trip', vehicle.code).toBe(busy.has(vehicle.id));
     for (const driver of data.drivers) expect(driver.status === 'on_trip', driver.code).toBe(busy.has(driver.id));
 
-    // Delivered trips: proof of delivery on each, about 85–90% on time.
+    // Delivered trips: proof of delivery on each (the signature image on the latest ones only), about 85–90% on time.
     const delivered = data.trips.filter((t) => t.status === 'delivered');
-    expect(delivered.every((t) => t.pod && t.pod.receiverName_ar && t.pod.signature && t.deliveredAt === t.pod.receivedAt)).toBe(true);
+    expect(delivered.every((t) => t.pod && t.pod.receiverName_ar && t.pod.receiverName_en && t.pod.receiverId && t.deliveredAt === t.pod.receivedAt)).toBe(true);
+    expect(delivered.every((t) => t.pod!.signature === null || t.pod!.signature.startsWith('data:image/'))).toBe(true);
+    const lastWeek = delivered.filter((t) => Date.parse(t.pickupAt) >= now - 3 * DAY);
+    expect(lastWeek.length).toBeGreaterThanOrEqual(5);
+    expect(lastWeek.every((t) => t.pod!.signature)).toBe(true);
     const onTime = delivered.filter((t) => Date.parse(t.deliveredAt!) <= Date.parse(t.promisedDeliveryAt)).length;
     expect(onTime / delivered.length).toBeGreaterThanOrEqual(0.85);
     expect(onTime / delivered.length).toBeLessThanOrEqual(0.92);
@@ -494,22 +498,22 @@ describe('seed integrity, checked independently of the selectors', () => {
     const borders = new Set(api.LOCATIONS.filter((l) => l.kind === 'border').map((l) => l.id));
     expect(data.trips.some((t) => t.originId === 'sohar' && borders.has(t.destinationId))).toBe(true);
 
-    // Fuel: about 90 logs at 0.250–0.270 per litre; maintenance: about 18 jobs including tyres.
-    expect(data.fuelLogs.length).toBeGreaterThanOrEqual(80);
-    expect(data.fuelLogs.length).toBeLessThanOrEqual(100);
+    // Fuel: about 120 logs at 0.250–0.270 per litre; maintenance: about 26 jobs including tyres.
+    expect(data.fuelLogs.length).toBeGreaterThanOrEqual(100);
+    expect(data.fuelLogs.length).toBeLessThanOrEqual(140);
     for (const log of data.fuelLogs) {
       expect(log.cost / log.litres).toBeGreaterThanOrEqual(250);
       expect(log.cost / log.litres).toBeLessThanOrEqual(270);
     }
-    expect(data.maintenanceJobs.length).toBeGreaterThanOrEqual(16);
-    expect(data.maintenanceJobs.length).toBeLessThanOrEqual(20);
+    expect(data.maintenanceJobs.length).toBeGreaterThanOrEqual(22);
+    expect(data.maintenanceJobs.length).toBeLessThanOrEqual(30);
     expect(data.maintenanceJobs.some((j) => j.type === 'tires')).toBe(true);
     expect(api.fleetFuelEfficiency(data).alertVehicleIds).toHaveLength(1); // one truck with a clear efficiency drop
 
-    // Invoices: 14–18 in the last three months; receivables current, 1–30, 31–60 and exactly one invoice beyond 90 days.
+    // Invoices: 45–62 in the last three months; receivables current, 1–30, 31–60 and exactly one invoice beyond 90 days.
     const recent = data.invoices.filter((i) => daysLeft(i.date) >= -92);
-    expect(recent.length).toBeGreaterThanOrEqual(14);
-    expect(recent.length).toBeLessThanOrEqual(18);
+    expect(recent.length).toBeGreaterThanOrEqual(45);
+    expect(recent.length).toBeLessThanOrEqual(62);
     const open = data.invoices
       .map((i) => ({ pastDue: -daysLeft(i.dueDate), balance: i.totals.total - i.payments.reduce((s, p) => s + p.amount, 0) }))
       .filter((i) => i.balance > 0);

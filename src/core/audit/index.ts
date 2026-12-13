@@ -13,10 +13,19 @@
  *   meta: { total: req.total },
  * });
  * ```
+ *
+ * Nothing is ever dropped. The store holds the live trail (the most recent
+ * entries, in memory); once it passes {@link AUDIT_LIVE_LIMIT} entries the
+ * oldest {@link AUDIT_ARCHIVE_SIZE} move into an archive segment kept on the
+ * device (`darwas:v1:archive:audit-<n>`), and the store keeps a one-line
+ * record of each segment. The hash chain runs unbroken from the first
+ * segment through the live trail: `verifyAuditHistory()` checks all of it,
+ * `verifyAuditChain()` the live trail alone.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { nowISO } from '../date';
+import { COLD_PREFIX, getCold, putCold } from '../lib/deviceStore';
 import { persistConfig, syncAcrossTabs } from '../lib/persist';
 import { sha256 } from '../lib/sha256';
 import type { ISODateTime, Msg, WorkspaceId } from '../types';
@@ -87,26 +96,58 @@ export interface AuditEvent {
   at?: ISODateTime;
 }
 
-interface AuditState {
+/** What the store remembers about one archive segment (the entries themselves are on the device, not in memory). */
+export interface AuditArchiveInfo {
+  /** 1 for the oldest segment. */
+  index: number;
+  fromSeq: number;
+  toSeq: number;
+  fromAt: ISODateTime;
+  toAt: ISODateTime;
+  count: number;
+  /** Hash that precedes the segment's first entry. */
+  anchorHash: string;
+  /** Hash of the segment's last entry — the anchor of whatever follows it. */
+  lastHash: string;
+}
+
+/** An archive segment as stored on the device: its record plus its entries. */
+interface AuditArchiveSegment extends AuditArchiveInfo {
   entries: AuditEntry[];
-  /** Hash that precedes the first retained entry (non-genesis after archival trimming). */
+}
+
+interface AuditState {
+  /** The live trail, oldest first. */
+  entries: AuditEntry[];
+  /** Hash that precedes the first live entry: the genesis hash, or the last hash of the newest archive segment. */
   anchorHash: string;
   seededKeys: string[];
+  /** One record per archive segment, oldest first. */
+  archives: AuditArchiveInfo[];
 }
 
 export const GENESIS_HASH = '0'.repeat(64);
-const MAX_ENTRIES = 4000;
-const TRIM_TO = 3200;
+/** The live trail is archived once it holds more than this many entries … */
+export const AUDIT_LIVE_LIMIT = 4000;
+/** … this many of the oldest entries at a time. */
+export const AUDIT_ARCHIVE_SIZE = 800;
+/** After the device refused a segment, wait this long before trying again. */
+const ARCHIVE_RETRY_MS = 30_000;
 
 const SYSTEM_ACTOR: AuditActor = { id: 'system', name_en: 'System', name_ar: 'النظام', role: 'system' };
+const NO_ARCHIVES: AuditArchiveInfo[] = [];
 
 export const useAudit = create<AuditState>()(
   persist(
-    (): AuditState => ({ entries: [], anchorHash: GENESIS_HASH, seededKeys: [] }),
+    (): AuditState => ({ entries: [], anchorHash: GENESIS_HASH, seededKeys: [], archives: [] }),
     persistConfig<AuditState>('audit', { version: 1 }),
   ),
 );
 syncAcrossTabs(useAudit);
+
+/** Trails saved before archiving existed have no `archives` field. */
+const archivesOf = (state: AuditState): AuditArchiveInfo[] => state.archives ?? NO_ARCHIVES;
+const archiveKey = (index: number) => `${COLD_PREFIX}audit-${index}`;
 
 type ContextResolver = () => { actor?: AuditActor; workspace?: WorkspaceId };
 let resolveContext: ContextResolver = () => ({});
@@ -160,25 +201,21 @@ function buildEntry(event: AuditEvent, prev: { seq: number; hash: string }): Aud
 function appendAll(events: readonly AuditEvent[], extra?: Partial<AuditState>): AuditEntry[] {
   const created: AuditEntry[] = [];
   useAudit.setState((state) => {
-    let entries = state.entries;
-    let anchorHash = state.anchorHash;
-    const last = entries[entries.length - 1];
-    let prev = last ? { seq: last.seq, hash: last.hash } : { seq: 0, hash: anchorHash };
-    const appended = [...entries];
+    const last = state.entries[state.entries.length - 1];
+    const archived = archivesOf(state);
+    let prev = last
+      ? { seq: last.seq, hash: last.hash }
+      : { seq: archived.length ? archived[archived.length - 1]!.toSeq : 0, hash: state.anchorHash };
+    const entries = [...state.entries];
     for (const event of events) {
       const entry = buildEntry(event, prev);
-      appended.push(entry);
+      entries.push(entry);
       created.push(entry);
       prev = { seq: entry.seq, hash: entry.hash };
     }
-    entries = appended;
-    if (entries.length > MAX_ENTRIES) {
-      const cut = entries.length - TRIM_TO;
-      anchorHash = entries[cut - 1]!.hash;
-      entries = entries.slice(cut);
-    }
-    return { ...state, ...extra, entries, anchorHash };
+    return { ...state, ...extra, entries };
   });
+  if (useAudit.getState().entries.length > AUDIT_LIVE_LIMIT) void archiveOverflow();
   return created;
 }
 
@@ -195,6 +232,104 @@ export function seedAuditOnce(key: string, events: readonly AuditEvent[]): void 
   appendAll(ordered, { seededKeys: [...state.seededKeys, key] });
 }
 
+/* -------------------------------- archiving ------------------------------- */
+
+let archiving: Promise<void> | null = null;
+let archiveRetryAt = 0;
+
+/**
+ * Move the oldest live entries into one archive segment.
+ *
+ * Crash-safe by order: the segment is written to the device first, and only
+ * then does the live trail let go of its entries. If the page dies in
+ * between, the next run finds the same oldest entries and the same segment
+ * number (it is derived from the stored index) and writes the same segment
+ * again, so nothing is lost and nothing is counted twice.
+ */
+async function archiveOldest(): Promise<void> {
+  const state = useAudit.getState();
+  const chunk = state.entries.slice(0, AUDIT_ARCHIVE_SIZE);
+  const first = chunk[0]!;
+  const last = chunk[chunk.length - 1]!;
+  const info: AuditArchiveInfo = {
+    index: archivesOf(state).length + 1,
+    fromSeq: first.seq,
+    toSeq: last.seq,
+    fromAt: first.at,
+    toAt: last.at,
+    count: chunk.length,
+    anchorHash: state.anchorHash,
+    lastHash: last.hash,
+  };
+  const segment: AuditArchiveSegment = { ...info, entries: chunk };
+  await putCold(archiveKey(info.index), JSON.stringify(segment));
+  useAudit.setState((current) => {
+    const known = archivesOf(current);
+    // The trail changed while the segment was being written (another window archived it first, or the store was
+    // replaced): leave it alone. The loop looks again and, if needed, writes the segment that matches.
+    const head = current.entries[0];
+    if (known.length !== info.index - 1 || current.anchorHash !== info.anchorHash || !head || head.hash !== first.hash) return current;
+    return {
+      ...current,
+      archives: [...known, info],
+      anchorHash: info.lastHash,
+      entries: current.entries.filter((entry) => entry.seq > info.toSeq),
+    };
+  });
+}
+
+function archiveOverflow(): Promise<void> {
+  if (archiving) return archiving;
+  if (Date.now() < archiveRetryAt) return Promise.resolve();
+  const run = async (): Promise<void> => {
+    try {
+      while (useAudit.getState().entries.length > AUDIT_LIVE_LIMIT) await archiveOldest();
+    } catch {
+      // The device refused the segment. Nothing was dropped: the entries stay in the live trail until it takes one.
+      archiveRetryAt = Date.now() + ARCHIVE_RETRY_MS;
+    }
+  };
+  archiving = run().finally(() => {
+    archiving = null;
+  });
+  return archiving;
+}
+
+/** Resolves once any archiving in progress has finished (segments written, live trail shortened). Never rejects. */
+export function auditArchiveSettled(): Promise<void> {
+  return archiving ?? Promise.resolve();
+}
+
+/** The archive segments of this device, oldest first. Synchronous: read from the index the store keeps. */
+export function listAuditArchives(): AuditArchiveInfo[] {
+  return [...archivesOf(useAudit.getState())];
+}
+
+/** Reactive {@link listAuditArchives}. */
+export function useAuditArchives(): AuditArchiveInfo[] {
+  return useAudit(archivesOf);
+}
+
+/**
+ * The entries of one archive segment, oldest first. Rejects when the device
+ * no longer has the segment or cannot read it — an archived segment never
+ * goes missing in normal operation, so treat that as an integrity failure.
+ */
+export async function loadAuditArchive(index: number): Promise<AuditEntry[]> {
+  const raw = await getCold(archiveKey(index));
+  if (raw === null) throw new Error(`Audit archive ${index} is not on this device`);
+  let segment: Partial<AuditArchiveSegment> | null;
+  try {
+    segment = JSON.parse(raw) as Partial<AuditArchiveSegment> | null;
+  } catch {
+    segment = null;
+  }
+  if (!segment || !Array.isArray(segment.entries)) throw new Error(`Audit archive ${index} cannot be read`);
+  return segment.entries;
+}
+
+/* ------------------------------- verification ----------------------------- */
+
 export interface ChainVerification {
   valid: boolean;
   checked: number;
@@ -202,7 +337,7 @@ export interface ChainVerification {
   brokenAtSeq?: number;
 }
 
-/** Recompute the whole hash chain and report the first inconsistency, if any. */
+/** Recompute the hash chain of the live trail and report the first inconsistency, if any. */
 export function verifyAuditChain(
   entries: readonly AuditEntry[] = useAudit.getState().entries,
   anchorHash: string = useAudit.getState().anchorHash,
@@ -221,7 +356,83 @@ export function verifyAuditChain(
   return { valid: true, checked: entries.length };
 }
 
-/** Reactive list of audit entries, oldest first. */
+/** A segment is intact when its chain recomputes from its anchor and it is exactly the range the index recorded. */
+function verifySegment(info: AuditArchiveInfo, entries: readonly AuditEntry[]): ChainVerification {
+  const chain = verifyAuditChain(entries, info.anchorHash);
+  if (!chain.valid) return chain;
+  const first = entries[0];
+  const last = entries[entries.length - 1];
+  if (!first || !last || first.seq !== info.fromSeq) return { valid: false, checked: entries.length, brokenAtSeq: info.fromSeq };
+  // Entries cut off the end, or added after it.
+  if (last.seq !== info.toSeq || entries.length !== info.count) {
+    return { valid: false, checked: entries.length, brokenAtSeq: Math.min(last.seq, info.toSeq) + 1 };
+  }
+  if (last.hash !== info.lastHash) return { valid: false, checked: entries.length, brokenAtSeq: info.toSeq };
+  return { valid: true, checked: entries.length };
+}
+
+async function verifyArchive(info: AuditArchiveInfo): Promise<ChainVerification> {
+  let entries: AuditEntry[];
+  try {
+    entries = await loadAuditArchive(info.index);
+  } catch {
+    return { valid: false, checked: 0, brokenAtSeq: info.fromSeq };
+  }
+  return verifySegment(info, entries);
+}
+
+/**
+ * Verify one archive segment: recompute its hash chain from its anchor and
+ * check that it ends on the hash the index recorded. A segment that is
+ * missing, unreadable or unknown to the index is reported as invalid.
+ */
+export async function verifyAuditArchive(index: number): Promise<ChainVerification> {
+  const info = archivesOf(useAudit.getState()).find((archive) => archive.index === index);
+  if (!info) return { valid: false, checked: 0 };
+  return verifyArchive(info);
+}
+
+/**
+ * Verify the whole history: every archive segment in order, then the live
+ * trail, each one linked to the last hash of the one before it.
+ * `checked` counts every entry examined; `segments` is the number of
+ * archive segments on record.
+ */
+export async function verifyAuditHistory(): Promise<ChainVerification & { segments: number }> {
+  await auditArchiveSettled();
+  const state = useAudit.getState();
+  const archives = archivesOf(state);
+  const segments = archives.length;
+  let checked = 0;
+  let previous: AuditArchiveInfo | null = null;
+  for (const info of archives) {
+    const linked = previous
+      ? info.index === previous.index + 1 && info.fromSeq === previous.toSeq + 1 && info.anchorHash === previous.lastHash
+      : // A history that starts at entry 1 starts at the genesis hash. (A trail trimmed by an earlier version starts later.)
+        info.index === 1 && (info.fromSeq !== 1 || info.anchorHash === GENESIS_HASH);
+    if (!linked) return { valid: false, checked, brokenAtSeq: info.fromSeq, segments };
+    const result = await verifyArchive(info);
+    checked += result.checked;
+    if (!result.valid) return { valid: false, checked, brokenAtSeq: result.brokenAtSeq ?? info.fromSeq, segments };
+    previous = info;
+  }
+  const head = state.entries[0];
+  if (previous && (state.anchorHash !== previous.lastHash || (head !== undefined && head.seq !== previous.toSeq + 1))) {
+    return { valid: false, checked: checked + state.entries.length, brokenAtSeq: head?.seq ?? previous.toSeq + 1, segments };
+  }
+  const live = verifyAuditChain(state.entries, state.anchorHash);
+  return {
+    valid: live.valid,
+    checked: checked + live.checked,
+    ...(live.brokenAtSeq !== undefined ? { brokenAtSeq: live.brokenAtSeq } : {}),
+    segments,
+  };
+}
+
+/** Reactive list of audit entries (the live trail), oldest first. */
 export function useAuditEntries(): AuditEntry[] {
   return useAudit((s) => s.entries);
 }
+
+// A trail left over the limit (the page closed before a segment was written) is archived on the next start.
+if (useAudit.getState().entries.length > AUDIT_LIVE_LIMIT) void archiveOverflow();

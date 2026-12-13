@@ -1,12 +1,21 @@
 /**
  * Deterministic demo data for the logistics sector.
  *
- * `buildLogisticsSeed()` simulates the last two months of a ten-truck fleet:
- * each truck works through its lanes with idle days in between, burns fuel
- * against its odometer, visits the workshop and leaves a trail of waybills,
- * fuel logs, job cards and invoices that all agree with one another. Dates
- * are relative to today, so expiry alerts, receivables aging and the live trip
- * board are always meaningful.
+ * `buildLogisticsSeed()` simulates the last 30 days of a ten-truck fleet at the
+ * scale of the ledger baseline (about 45,000 OMR of revenue a month): each
+ * truck works through its lanes day after day, runs empty to its next load,
+ * rests when the driver's hours are used up, burns fuel against its odometer,
+ * visits the workshop and leaves a trail of waybills, fuel logs, job cards
+ * and invoices that all agree with one another. Earlier months exist as the
+ * monthly ledger summaries plus the open items carried over from them (the
+ * older invoices and the waybills behind them). Dates are relative to today,
+ * so expiry alerts, receivables aging and the live trip board are always
+ * meaningful.
+ *
+ * The volume is bounded by the storage budget of the persisted store: a month
+ * of waybills at this scale is about 630,000 characters, so trips older than a
+ * few days are stored compactly (no signature image, only the status steps
+ * that matter).
  *
  * Today's scenario (see the API reference for the full list):
  *  - TR-01 … TR-07 are on the road (2 dispatched, 4 in transit — one delayed,
@@ -49,10 +58,20 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 /** Seeded documents were issued under the standard Oman VAT rate. */
 const SEED_VAT_PCT = COMPANY.defaultVatPct;
-/** Simulated history window in days. */
-const WINDOW_DAYS = 60;
-/** A run at least this long ends with a fill at the destination, linked to the trip. */
-const LINKED_FILL_KM = 200;
+const OMAN_OFFSET = 4 * HOUR;
+/** Simulated history window in days: the fleet's documents at full scale (the trailing 30 days every KPI looks at). */
+const WINDOW_DAYS = 30;
+/** Waybills picked up within this many days keep their checkpoint log and the receiver's signature; older ones are stored compactly. */
+const DETAIL_DAYS = 4;
+/** A run at least this long starts on a full tank and ends with a fill at the destination, linked to the trip. */
+const LINKED_FILL_KM = 500;
+/** Before such a run the tank is topped up once the truck has covered this many km since its last fill. */
+const TOP_UP_KM = 520;
+/** Hours a driver spends at the wheel in one day before he stops for the night. */
+const MAX_DUTY_HOURS = 10.5;
+
+/** Seed of the pseudo-random generator behind every drawn value. */
+const SEED = 0x13529bb;
 
 const STAFF = { manager: 'LG-1001', dispatcher: 'LG-1002', fleet: 'LG-1003', accountant: 'LG-1004' } as const;
 
@@ -114,6 +133,10 @@ interface TruckRun {
   kmSinceFull: number;
   litresSinceFull: number;
   fills: number;
+  /** Oman date the driving hours below belong to. */
+  dutyDate: ISODate;
+  /** Hours at the wheel on `dutyDate`. */
+  dutyHours: number;
 }
 
 /**
@@ -121,8 +144,9 @@ interface TruckRun {
  * The same `now` always yields the same data.
  */
 export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
-  // Fixed generator seed: the demo is identical on every machine.
-  const tools = seededTools(0x13529bb);
+  // Fixed generator seed: the demo is identical on every machine. Each truck's history is drawn from a stream
+  // of its own (see the fleet history below), so one truck's duty can change without disturbing the others.
+  let tools = seededTools(SEED);
   const today = toOmanDate(now);
   /** Today 00:00 Oman time — the history is laid out against it so it does not depend on the time of day. */
   const anchor = Date.parse(atOmanTime(today, 0));
@@ -252,7 +276,6 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
   const trips: Trip[] = [];
   const fuelDrafts: FuelDraft[] = [];
   const jobDrafts: JobDraft[] = [];
-  let deliveredCount = 0;
   let receiverCursor = 0;
 
   const trackingCode = (): string => {
@@ -265,8 +288,8 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
   const signature = (): string => {
     let x = 6;
     let path = `M${x} ${tools.int(18, 30)}`;
-    for (let i = 0; i < 6; i++) {
-      x += tools.int(12, 18);
+    for (let i = 0; i < 5; i++) {
+      x += tools.int(14, 21);
       path += `Q${x - tools.int(4, 9)} ${tools.int(4, 36)} ${x} ${tools.int(14, 30)}`;
     }
     return `data:image/svg+xml,${encodeURIComponent(
@@ -310,7 +333,7 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     const volume = round1(weightTons * cargo.cbmPerTon);
     const pickupDate = toOmanDate(plan.pickupAt);
     const contract = contractFor(lane, pickupDate);
-    const tariff = truck ?? { baseCharge: omr(35), ratePerKm: 520 };
+    const tariff = truck ?? { baseCharge: omr(45), ratePerKm: 600 };
     const charge = tariff.baseCharge + route.km * tariff.ratePerKm * (0.8 + 0.2 * Math.min(1, weightTons / capacity)) + (lane.surcharge ?? 0);
     const driver = plan.driverIndex === null ? null : drivers[plan.driverIndex];
     const promisedAt = plan.promisedAt ?? ceilHour(plan.pickupAt + (route.hours * 1.3 + 6 + (route.hours > 9 ? 9 : 0)) * HOUR);
@@ -351,7 +374,7 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
       freightCharge: contract ? 0 : Math.round(charge / 500) * 500,
       costs: {
         driverAllowance: driver ? driver.allowance.perTrip + roundBaisa(driver.allowance.perKm * route.km) : 0,
-        gateFees: defaultGateFees(lane.from, lane.to),
+        gateFees: defaultGateFees(lane.from, lane.to) + (lane.fees ?? 0),
         otherCosts: 0,
       },
       costsPosted: null,
@@ -372,8 +395,15 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     pushEvent(trip, 'dispatched', atMs, trip.originId, note, by);
   };
 
-  /** Run a dispatched trip through to its proof of delivery. Returns the delivery instant. */
-  const deliver = (trip: Trip, late: boolean): number => {
+  /**
+   * Run a dispatched trip through to its proof of delivery. Returns the delivery instant.
+   * `serial` (the trip's number in its truck's history) decides the exceptions: every eighth load arrives late,
+   * every fifth costs something extra on the way, and now and then a receiver notes damage or a shortage.
+   * A `compact` trip keeps the timing but logs only the stops that matter (the driver's rest on a long haul,
+   * the cause of a late delivery) and stores no signature image.
+   */
+  const deliver = (trip: Trip, serial: number, compact: boolean, onTime = false): number => {
+    const late = !onTime && serial % 8 === 5;
     const route = routeBetween(trip.originId, trip.destinationId)!;
     const pickupAt = Date.parse(trip.pickupAt);
     const promisedAt = Date.parse(trip.promisedDeliveryAt);
@@ -387,16 +417,18 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
       fraction: number;
       dwell: number;
       note: { ar: string; en: string };
+      /** Recorded in the status history. */
+      log: boolean;
     }
     const stops: Stop[] = [];
     const inner = route.path.slice(1, -1);
     const fractionOf = (id: string) => (routeDistance(trip.originId, id) ?? 0) / route.km;
     if (route.hours > 9 && inner.length) {
       const rest = inner.reduce((best, id) => (Math.abs(fractionOf(id) - 0.55) < Math.abs(fractionOf(best) - 0.55) ? id : best));
-      stops.push({ locationId: rest, fraction: fractionOf(rest), dwell: tools.int(450, 540) * MIN, note: NOTES.rest });
-    } else if (inner.length && route.hours >= 2.5 && tools.chance(0.5)) {
+      stops.push({ locationId: rest, fraction: fractionOf(rest), dwell: tools.int(450, 540) * MIN, note: NOTES.rest, log: true });
+    } else if (!compact && inner.length && route.hours >= 2.5 && tools.chance(0.5)) {
       const mid = inner[Math.floor(inner.length / 2)];
-      stops.push({ locationId: mid, fraction: fractionOf(mid), dwell: tools.int(15, 35) * MIN, note: NOTES.weighbridge });
+      stops.push({ locationId: mid, fraction: fractionOf(mid), dwell: tools.int(15, 35) * MIN, note: NOTES.weighbridge, log: true });
     }
     if (destination.kind !== 'city') {
       stops.push({
@@ -404,6 +436,7 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
         fraction: 1,
         dwell: tools.int(25, 70) * MIN,
         note: destination.kind === 'border' ? NOTES.customs : NOTES.gate,
+        log: !compact,
       });
     }
     if (late) {
@@ -414,8 +447,9 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
       if (last) {
         last.dwell += extra;
         last.note = reason;
+        last.log = true;
       } else {
-        stops.push({ locationId: null, fraction: 0.6, dwell: extra, note: reason });
+        stops.push({ locationId: null, fraction: 0.6, dwell: extra, note: reason, log: true });
       }
     }
 
@@ -423,22 +457,22 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     let waited = 0;
     for (const stop of stops) {
       const arriveAt = departAt + driveMs * stop.fraction + waited;
-      pushEvent(trip, 'at_checkpoint', arriveAt, stop.locationId, stop.note);
+      if (stop.log) pushEvent(trip, 'at_checkpoint', arriveAt, stop.locationId, stop.note);
       waited += stop.dwell;
-      if (stop.fraction < 1) pushEvent(trip, 'in_transit', arriveAt + stop.dwell, stop.locationId);
+      if (stop.log && stop.fraction < 1) pushEvent(trip, 'in_transit', arriveAt + stop.dwell, stop.locationId);
     }
     const deliveredAt = departAt + driveMs + waited + unloadMs;
 
     const receiver = RECEIVERS[receiverCursor++ % RECEIVERS.length];
-    const damaged = deliveredCount % 31 === 11;
-    const shortage = deliveredCount % 41 === 17;
+    const damaged = serial % 31 === 11;
+    const shortage = serial % 41 === 17;
     trip.deliveredAt = iso(deliveredAt);
     trip.pod = {
       receiverName_ar: receiver.ar,
       receiverName_en: receiver.en,
       receiverId: String(tools.int(10_000_000, 99_999_999)),
       receiverPhone: `+968 9${tools.int(100, 999)} ${tools.int(1000, 9999)}`,
-      signature: signature(),
+      signature: compact ? null : signature(),
       receivedAt: iso(deliveredAt),
       condition: damaged ? 'damaged' : shortage ? 'shortage' : 'good',
       remarks_ar: damaged ? 'طبلية واحدة متضررة عند التفريغ، تم التوثيق بالصور' : shortage ? 'نقص عبوتين عن الكمية المدونة في البوليصة' : '',
@@ -446,18 +480,64 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
       recordedBy: STAFF.dispatcher,
       recordedAt: iso(deliveredAt + tools.int(5, 40) * MIN),
     };
-    if (deliveredCount % 7 === 3) trip.costs.otherCosts = tools.int(12, 36) * 500;
+    // Now and then a run costs extra on the way: loading labour, a weighbridge ticket, parking at the port.
+    if (serial % 5 === 3) trip.costs.otherCosts = tools.int(16, 40) * 500;
     trip.costsPosted = { ...trip.costs };
     pushEvent(trip, 'delivered', deliveredAt, trip.destinationId);
-    deliveredCount += 1;
     return deliveredAt;
   };
 
-  /* --------------------------- fleet history (60 days) ----------------------- */
+  /* --------------------------- fleet history (the last 30 days) ----------------------- */
 
-  /** Days before today at which each truck's simulated history must have ended. */
-  const HISTORY_END: Record<string, number> = { 'TR-04': 3, 'TR-08': 3, 'TR-09': 8 };
-  const runs: TruckRun[] = TRUCK_SPECS.map((spec) => ({ spec, km: 0, kmSinceFull: 0, litresSinceFull: 0, fills: 0 }));
+  /**
+   * Hours before today's midnight by which a truck made its last delivery. Today's board is laid out against
+   * the clock, so each truck on it is free (and back at its loading point) well before the earliest moment its
+   * current trip could have started: by noon yesterday as a rule, earlier for the trucks with a long way back
+   * (TR-04 returns from Salalah, TR-03 from Duqm). TR-10's relief driver went on leave yesterday morning,
+   * TR-08 went into the workshop two days ago and TR-09 has been standing since its Mulkiya ran out.
+   */
+  const HISTORY_END_HOURS: Record<string, number> = { 'TR-02': 16, 'TR-03': 24, 'TR-04': 36, 'TR-05': 14, 'TR-08': 48, 'TR-09': 8 * 24, 'TR-10': 24 };
+  /** TR-05's Duqm gate pass lapsed 12 days ago: from the day before, its Duqm loads went to other lanes. */
+  const DUQM_SUBSTITUTE: Record<string, string> = { 'muscat-duqm-pipes': 'sohar-sur-steel', 'duqm-muscat-pipes': 'sur-muscat-cement' };
+  const runs: TruckRun[] = TRUCK_SPECS.map((spec) => ({ spec, km: 0, kmSinceFull: 0, litresSinceFull: 0, fills: 0, dutyDate: '', dutyHours: 0 }));
+
+  /** Oman clock time of an instant in hours (13.5 = 13:30). */
+  const clockOf = (ms: number) => ((((ms + OMAN_OFFSET) % DAY) + DAY) % DAY) / HOUR;
+  /** A loading slot on the morning of `date`. */
+  const morningOf = (date: ISODate) => Date.parse(atOmanTime(date, tools.int(5, 8), tools.pick([0, 15, 30, 45])));
+  const ceilQuarter = (ms: number) => Math.ceil(ms / (15 * MIN)) * 15 * MIN;
+  const dutyOn = (run: TruckRun, date: ISODate) => (run.dutyDate === date ? run.dutyHours : 0);
+  const addDuty = (run: TruckRun, date: ISODate, hours: number) => {
+    run.dutyHours = dutyOn(run, date) + hours;
+    run.dutyDate = date;
+  };
+
+  /**
+   * Drive `hours` empty from `fromMs`: between 05:00 and 21:00 and within the driver's daily hours, resting
+   * overnight when the day is used up. Returns the arrival instant.
+   */
+  const driveEmpty = (run: TruckRun, fromMs: number, hours: number): number => {
+    let at = fromMs;
+    let left = hours;
+    while (left > 0.01) {
+      const date = toOmanDate(at);
+      const clock = clockOf(at);
+      if (clock < 5) {
+        at = Date.parse(atOmanTime(date, 5));
+        continue;
+      }
+      const room = Math.min(MAX_DUTY_HOURS - dutyOn(run, date), 21 - clock);
+      if (room < Math.min(left, 0.5)) {
+        at = Date.parse(atOmanTime(addDays(date, 1), 5));
+        continue;
+      }
+      const leg = Math.min(left, room);
+      addDuty(run, date, leg);
+      at += leg * HOUR;
+      left -= leg;
+    }
+    return at;
+  };
 
   const fill = (run: TruckRun, atMs: number, locationId: string, driverIndex: number, trip: Trip | null, partial = false) => {
     const consumed = run.kmSinceFull / (run.spec.kmPerLitre * tools.float(0.97, 1.03));
@@ -478,17 +558,21 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
 
   const lastLocation = new Map<string, string>();
   TRUCK_SPECS.forEach((spec, index) => {
+    tools = seededTools(SEED + (index + 1) * 7919);
     const run = runs[index];
-    const limit = anchor - (HISTORY_END[spec.code] ?? 2) * DAY;
-    let cursor = anchor - WINDOW_DAYS * DAY + index * 13 * HOUR;
+    const limit = anchor - (HISTORY_END_HOURS[spec.code] ?? 12) * HOUR;
+    // The trucks do not all start on the same morning.
+    let cursor = anchor - (WINDOW_DAYS - (index % 2)) * DAY;
     let location = spec.home;
     let tripIndex = 0;
+    let lastDeliveryDate: ISODate | null = null;
+    let calledOffDone = false;
     const pendingJobs = JOB_SPECS.filter((job) => job.scheduleWith === spec.code && !job.open).sort((a, b) => b.daysAgo - a.daysAgo);
-    const scheduleJobs = (before: ISODate | null): ISODate | null => {
+    /** Put the job cards that fall before `before` on the truck's next free day (from `earliest`). Returns the last job date. */
+    const scheduleJobs = (before: ISODate | null, earliest: ISODate): ISODate | null => {
       let latest: ISODate | null = null;
       while (pendingJobs.length && (before === null || day(-pendingJobs[0].daysAgo) < before)) {
         const job = pendingJobs.shift()!;
-        const earliest = addDays(toOmanDate(cursor), 1);
         const nominal = day(-job.daysAgo);
         const date = nominal < earliest ? earliest : nominal;
         jobDrafts.push({ spec: job, date, km: run.km });
@@ -502,63 +586,88 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     run.fills += 1;
 
     for (;;) {
-      let pickupDate = addDays(toOmanDate(cursor), tools.int(spec.gap[0], spec.gap[1]));
-      const jobDate = scheduleJobs(pickupDate);
-      if (jobDate && jobDate >= pickupDate) pickupDate = addDays(jobDate, 1);
-      const pickupAt = Date.parse(atOmanTime(pickupDate, tools.int(5, 9), tools.pick([0, 15, 30, 45])));
-
       let laneKey = spec.pattern[tripIndex % spec.pattern.length];
-      // TR-05's Duqm gate pass lapsed 12 days ago: no Duqm run after that until today's override.
-      if (spec.code === 'TR-05' && LANES[laneKey].to === 'duqm' && pickupDate >= day(-13)) laneKey = 'nizwa-muscat-marble';
+      if (spec.code === 'TR-05' && DUQM_SUBSTITUTE[laneKey] && addDays(toOmanDate(cursor), 1) >= day(-13)) laneKey = DUQM_SUBSTITUTE[laneKey];
       const lane = LANES[laneKey];
+      const route = routeBetween(lane.from, lane.to);
+      const approach = routeBetween(location, lane.from);
+      if (!route || !approach) throw new Error(`seed: no route for lane ${laneKey} from ${location}`);
+
+      // Run empty to the loading point, then load the same day while the clock and the driver's hours allow it,
+      // otherwise the next morning. A long haul is driven in two days with a night's rest on the way.
+      const ready = approach.km > 0 ? driveEmpty(run, cursor + 30 * MIN, approach.hours * 1.05) : cursor + (tripIndex ? 30 * MIN : 0);
+      const readyDate = toOmanDate(ready);
+      const clock = clockOf(ready);
+      const firstDayHours = route.hours > 9 ? route.hours * 0.55 : route.hours;
+      const latestStart = route.hours > 9 ? 13 : Math.min(15, 18.5 - route.hours * 1.15);
+      let pickupAt: number;
+      if (clock <= 5) pickupAt = morningOf(readyDate);
+      else if (clock <= latestStart && dutyOn(run, readyDate) + firstDayHours <= MAX_DUTY_HOURS && (spec.sameDay || lastDeliveryDate !== readyDate)) {
+        pickupAt = ceilQuarter(ready + tools.int(20, 50) * MIN);
+      } else pickupAt = morningOf(addDays(readyDate, 1));
+      const restDays = spec.rest[tripIndex % spec.rest.length];
+      if (restDays > 0) pickupAt = morningOf(addDays(toOmanDate(pickupAt), restDays));
+      // Workshop visits take the truck's next free day and push the load to the morning after.
+      const freeFrom = clock > 12 || (tripIndex > 0 && readyDate === toOmanDate(cursor)) ? addDays(readyDate, 1) : readyDate;
+      const jobDate = scheduleJobs(toOmanDate(pickupAt), freeFrom);
+      if (jobDate && jobDate >= toOmanDate(pickupAt)) pickupAt = morningOf(addDays(jobDate, 1));
+      let pickupDate = toOmanDate(pickupAt);
       // TR-10's regular driver stopped driving when his licence lapsed; the relief driver took over.
       const driverIndex = spec.code === 'TR-10' && pickupDate >= day(-11) ? 10 : spec.driver;
 
-      const plan: TripPlan = { lane, truck: spec, driverIndex, pickupAt, bookedAt: pickupAt - tools.int(20, 70) * HOUR };
-      const trip = bookTrip(plan);
-      dispatch(trip, pickupAt - tools.int(15, 50) * MIN);
-      const late = deliveredCount % 8 === 5;
-      const before = deliveredCount;
-      const deliveredAt = deliver(trip, late);
-      if (deliveredAt > limit) {
-        deliveredCount = before;
-        break;
-      }
-
       // One shipment was called off at the loading gate and re-booked for the next day.
-      if (spec.code === 'TR-01' && tripIndex === 3 && !jobDate) {
-        const calledOff = bookTrip({ ...plan, pickupAt: pickupAt - DAY, bookedAt: pickupAt - DAY - 30 * HOUR });
-        dispatch(calledOff, pickupAt - DAY - 35 * MIN);
-        const cancelledAt = pickupAt - DAY + 95 * MIN;
+      if (spec.code === 'TR-01' && tripIndex === 3 && !calledOffDone && pickupAt + 2 * DAY < limit) {
+        const calledOff = bookTrip({ lane, truck: spec, driverIndex, pickupAt, bookedAt: pickupAt - 30 * HOUR });
+        dispatch(calledOff, pickupAt - 35 * MIN);
+        const cancelledAt = pickupAt + 95 * MIN;
         calledOff.cancelledAt = iso(cancelledAt);
         calledOff.cancelReason_ar = 'ألغى الشاحن التحميل لعدم جاهزية البضاعة، وأعيد الحجز لليوم التالي';
         calledOff.cancelReason_en = 'The shipper cancelled loading because the cargo was not ready; re-booked for the next day';
         pushEvent(calledOff, 'cancelled', cancelledAt, calledOff.originId, { ar: calledOff.cancelReason_ar, en: calledOff.cancelReason_en });
         trips.push(calledOff);
+        calledOffDone = true;
+        pickupAt = morningOf(addDays(pickupDate, 1));
+        pickupDate = toOmanDate(pickupAt);
       }
 
-      drive(run, routeDistance(location, lane.from) ?? 0);
-      // Top up before loading, then again at the destination of a longer run: that second fill
-      // measures the fuel burnt on the loaded leg and is linked to the trip.
+      const trip = bookTrip({ lane, truck: spec, driverIndex, pickupAt, bookedAt: pickupAt - tools.int(20, 70) * HOUR });
+      dispatch(trip, pickupAt - tools.int(15, 50) * MIN);
+      const deliveredAt = deliver(trip, index * 17 + tripIndex, pickupAt < anchor - DETAIL_DAYS * DAY);
+      if (deliveredAt > limit) break;
+
+      // The truck refuels where it stands when the tank will not take it to the loading point …
+      if (approach.km > 0 && run.kmSinceFull + approach.km > spec.rangeKm) fill(run, cursor + 20 * MIN, location, driverIndex, null);
+      drive(run, approach.km);
+      // … and before loading when it will not last the run. The longest runs end with a fill at the destination,
+      // linked to the trip: it measures the fuel the trip burnt (with the empty approach, unless the tank was
+      // topped up before loading).
       const linkedFill = trip.distanceKm >= LINKED_FILL_KM;
-      const partial = !linkedFill && spec.code !== 'TR-02' && run.fills % 6 === 4;
-      if (run.kmSinceFull >= 150 || (linkedFill && run.kmSinceFull >= 60)) {
+      if (linkedFill ? run.kmSinceFull >= TOP_UP_KM : run.kmSinceFull + trip.distanceKm > spec.rangeKm) {
+        const partial = !linkedFill && !spec.trailer && run.fills % 7 === 3;
         fill(run, pickupAt - 40 * MIN, lane.from, driverIndex, null, partial);
       }
       trips.push(trip);
       drive(run, trip.distanceKm);
       if (linkedFill) fill(run, deliveredAt + 30 * MIN, lane.to, driverIndex, trip);
 
+      const deliveryDate = toOmanDate(deliveredAt);
+      if (deliveryDate === pickupDate) addDuty(run, pickupDate, route.hours);
+      else {
+        run.dutyDate = deliveryDate;
+        run.dutyHours = route.hours * 0.45;
+      }
       cursor = deliveredAt;
+      lastDeliveryDate = deliveryDate;
       location = lane.to;
       tripIndex += 1;
     }
-    scheduleJobs(null);
+    scheduleJobs(null, addDays(toOmanDate(cursor), 1));
     lastLocation.set(spec.code, location);
   });
 
-  /* ------------------------- older trips behind old invoices ----------------- */
+  /* ---------------------- waybills behind the invoices carried over ------------------ */
 
+  /** Deliveries from before the window whose invoices were still open when it began. */
   const OLD_TRIPS: readonly { daysAgo: number; lane: string; truck: string }[] = [
     { daysAgo: 149, lane: 'sohar-buraimi-equipment', truck: 'TR-03' },
     { daysAgo: 144, lane: 'buraimi-hafeet-equipment', truck: 'TR-03' },
@@ -568,13 +677,18 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     { daysAgo: 85, lane: 'sohar-wajajah-equipment', truck: 'TR-03' },
     { daysAgo: 77, lane: 'muscat-sohar-tiles', truck: 'TR-04' },
     { daysAgo: 69, lane: 'muscat-sur-building', truck: 'TR-10' },
+    { daysAgo: 52, lane: 'sur-sohar-fish', truck: 'TR-02' },
+    { daysAgo: 45, lane: 'muscat-sur-building', truck: 'TR-10' },
+    { daysAgo: 38, lane: 'nizwa-muscat-marble', truck: 'TR-05' },
   ];
+  // From here on (the carried-over waybills, today's board, payments) one more stream of its own.
+  tools = seededTools(SEED ^ 0x5eed);
   for (const old of OLD_TRIPS) {
     const truck = truckSpecByCode.get(old.truck)!;
     const pickupAt = at(-old.daysAgo, tools.int(5, 8), tools.pick([0, 30]));
     const trip = bookTrip({ lane: LANES[old.lane], truck, driverIndex: truck.driver, pickupAt, bookedAt: pickupAt - tools.int(24, 60) * HOUR });
     dispatch(trip, pickupAt - tools.int(15, 50) * MIN);
-    deliver(trip, false);
+    deliver(trip, 0, true, true);
     trips.push(trip);
   }
 
@@ -684,12 +798,12 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
   });
   trips.push(bookedReady, bookedOpen);
 
-  // A clear efficiency drop on TR-02: its last three full fills burn about a third more diesel.
+  // A clear and worsening efficiency drop on TR-02: its last three full fills burn a quarter to a half more diesel.
   const tr02Fills = fuelDrafts
     .filter((draft) => draft.truck.code === 'TR-02' && draft.fullTank)
     .sort((x, y) => x.at - y.at)
     .slice(-3);
-  for (const draft of tr02Fills) draft.litres = round1(draft.litres / 0.74);
+  tr02Fills.forEach((draft, index) => (draft.litres = round1(draft.litres / [0.8, 0.74, 0.66][index])));
 
   /* --------------------------- statuses and odometers ------------------------ */
 
@@ -709,25 +823,30 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
   /* --------------------------------- numbering ------------------------------- */
 
   const sequences: LogisticsSeed['sequences'] = [];
-  /** Number documents in date order, continuing a plausible sequence for the time of year. */
+  const windowStart = day(-WINDOW_DAYS);
+  /**
+   * Number documents in date order without gaps. A fiscal year that began inside the simulated window starts
+   * at 1; otherwise the numbers end where a year at `perDay` documents a day would have reached by the last one.
+   */
   const numberDocuments = <T>(items: T[], dateOf: (item: T) => ISODate, prefix: string, perDay: number, assign: (item: T, number: string) => void) => {
-    const ordered = [...items].sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
-    const nextByYear = new Map<number, number>();
-    for (const item of ordered) {
-      const date = dateOf(item);
-      const year = fiscalYearOf(date);
-      let seq = nextByYear.get(year);
-      if (seq === undefined) seq = Math.floor(daysBetween(`${year}-01-01`, date) * perDay);
-      seq += 1;
-      nextByYear.set(year, seq);
-      assign(item, formatDocNumber(prefix, year, seq));
+    const byYear = new Map<number, T[]>();
+    for (const item of [...items].sort((a, b) => dateOf(a).localeCompare(dateOf(b)))) {
+      const year = fiscalYearOf(dateOf(item));
+      const list = byYear.get(year);
+      if (list) list.push(item);
+      else byYear.set(year, [item]);
     }
-    for (const [year, seq] of nextByYear) sequences.push({ prefix, year, seq });
+    for (const [year, list] of byYear) {
+      const reached = Math.floor((daysBetween(`${year}-01-01`, dateOf(list[list.length - 1])) + 1) * perDay);
+      const first = `${year}-01-01` >= windowStart ? 1 : Math.max(1, reached - list.length + 1);
+      list.forEach((item, index) => assign(item, formatDocNumber(prefix, year, first + index)));
+      sequences.push({ prefix, year, seq: first + list.length - 1 });
+    }
   };
 
   trips.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   trips.forEach((trip, index) => (trip.id = `trip_${pad(index + 1, 4)}`));
-  numberDocuments(trips, (trip) => toOmanDate(trip.createdAt), 'WB', 1.1, (trip, number) => (trip.waybillNo = number));
+  numberDocuments(trips, (trip) => toOmanDate(trip.createdAt), 'WB', 6, (trip, number) => (trip.waybillNo = number));
   numberDocuments(contracts, (contract) => toOmanDate(contract.createdAt), 'CTR', 0.02, (contract, number) => (contract.number = number));
 
   /* --------------------------------- fuel logs ------------------------------- */
@@ -757,7 +876,7 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
       createdBy: STAFF.fleet,
     };
   });
-  numberDocuments(fuelLogs, (log) => log.date, 'FL', 1.5, (log, number) => (log.number = number));
+  numberDocuments(fuelLogs, (log) => log.date, 'FL', 3.9, (log, number) => (log.number = number));
 
   /* ------------------------------ maintenance jobs --------------------------- */
 
@@ -767,10 +886,15 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
   const maintenanceJobs: MaintenanceJob[] = jobDrafts.map((draft, index) => {
     const { spec } = draft;
     const vehicle = vehicleByCode.get(spec.vehicle)!;
-    const odometerKm = vehicle.kind === 'truck' ? (openingOdometer.get(spec.vehicle) ?? 0) + draft.km : vehicle.odometerKm - 1200;
+    // A trailer's odometer moves with the loads it carries: its reading on the job date is today's minus what it has hauled since.
+    const odometerKm =
+      vehicle.kind === 'truck'
+        ? (openingOdometer.get(spec.vehicle) ?? 0) + draft.km
+        : vehicle.odometerKm -
+          trips.reduce((km, trip) => (trip.trailerId === vehicle.id && trip.deliveredAt && toOmanDate(trip.deliveredAt) >= draft.date ? km + trip.distanceKm : km), 0);
     const completed = !spec.open;
-    if (completed && spec.type === 'service' && vehicle.kind === 'truck') {
-      vehicle.lastServiceOdometerKm = odometerKm;
+    if (completed && spec.type === 'service') {
+      if (vehicle.kind === 'truck') vehicle.lastServiceOdometerKm = odometerKm;
       vehicle.lastServiceDate = draft.date;
     }
     return {
@@ -795,7 +919,7 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
       completedBy: completed ? STAFF.fleet : null,
     };
   });
-  numberDocuments(maintenanceJobs, (job) => job.date, 'MJ', 0.3, (job, number) => (job.number = number));
+  numberDocuments(maintenanceJobs, (job) => job.date, 'MJ', 0.85, (job, number) => (job.number = number));
 
   /* ---------------------------------- invoices ------------------------------- */
 
@@ -849,22 +973,42 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     return invoice;
   };
 
-  /** Waybill invoices: [client, invoice age in days, payment]. Each bills the client's deliveries up to that date. */
-  const WAYBILL_INVOICES: readonly [string, number, PaymentPlan | null][] = [
+  /** Invoices carried over from before the window: [client, invoice age in days, payment]. Each bills the client's deliveries up to that date. */
+  const CARRIED_INVOICES: readonly [string, number, PaymentPlan | null][] = [
     ['C09', 140, { share: 0.3, after: 52, method: 'cheque' }],
     ['C07', 86, { share: 0.4, after: 47, method: 'bank_transfer' }],
     ['C09', 80, null],
-    ['C06', 66, { share: 1, after: 26, method: 'bank_transfer' }],
+    ['C06', 66, { share: 1, after: 38, method: 'bank_transfer' }],
     ['C01', 47, { share: 1, after: 27, method: 'bank_transfer' }],
     ['C06', 41, null],
     ['C08', 34, { share: 0.6, after: 20, method: 'cheque' }],
-    ['C02', 24, null],
-    ['C07', 20, null],
-    ['C03', 12, { share: 0.5, after: 7, method: 'bank_transfer' }],
-    ['C01', 8, null],
-    ['C05', 5, null],
-    ['C04', 3, null],
   ];
+  /**
+   * Billing rhythm inside the window: the accountant bills the large accounts in a run every five or six days
+   * and the smaller ones once a week, each invoice covering the client's deliveries since the previous one.
+   * `phase` is the age in days of the latest invoice. `pay` settles an invoice in full that many days after its
+   * date (clients on 30-day terms pay within them); `part` is a payment on account against the invoice `cycle`
+   * rounds back.
+   */
+  const BILLING: readonly { client: string; every: number; phase: number; pay: PaymentPlan | null; part?: { cycle: number; plan: PaymentPlan } }[] = [
+    { client: 'C01', every: 5, phase: 3, pay: { share: 1, after: 24, method: 'bank_transfer' } },
+    { client: 'C02', every: 7, phase: 1, pay: null },
+    { client: 'C03', every: 5, phase: 4, pay: null, part: { cycle: 2, plan: { share: 0.5, after: 7, method: 'bank_transfer' } } },
+    { client: 'C04', every: 7, phase: 2, pay: { share: 1, after: 22, method: 'bank_transfer' } },
+    { client: 'C05', every: 6, phase: 3, pay: null },
+    { client: 'C06', every: 7, phase: 0, pay: { share: 1, after: 26, method: 'cheque' } },
+    { client: 'C07', every: 5, phase: 3, pay: null, part: { cycle: 3, plan: { share: 0.4, after: 12, method: 'cheque' } } },
+    { client: 'C08', every: 7, phase: 6, pay: { share: 1, after: 25, method: 'bank_transfer' } },
+    { client: 'C09', every: 7, phase: 5, pay: null },
+  ];
+  const WAYBILL_INVOICES: [string, number, PaymentPlan | null][] = [...CARRIED_INVOICES];
+  for (const { client, every, phase, pay, part } of BILLING) {
+    for (let age = phase, cycle = 0; age < WINDOW_DAYS; age += every, cycle += 1) {
+      WAYBILL_INVOICES.push([client, age, part && part.cycle === cycle ? part.plan : pay]);
+    }
+  }
+  // Oldest first, so each invoice takes the deliveries the earlier ones left.
+  WAYBILL_INVOICES.sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
   for (const [key, age, pay] of WAYBILL_INVOICES) {
     const client = clientByKey.get(key)!;
     const date = day(-age);
@@ -899,7 +1043,7 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     }
   }
   invoices.forEach((invoice, index) => (invoice.id = `inv_${pad(index + 1, 4)}`));
-  numberDocuments(invoices, (invoice) => invoice.date, 'FINV', 0.19, (invoice, number) => (invoice.number = number));
+  numberDocuments(invoices, (invoice) => invoice.date, 'FINV', 1.7, (invoice, number) => (invoice.number = number));
   for (const trip of trips) {
     const invoice = pendingKey.get(trip.id);
     trip.invoiceId = invoice ? invoice.id : null;
@@ -933,7 +1077,7 @@ export function buildLogisticsSeed(now: number = Date.now()): LogisticsSeed {
     draft.invoice.payments.push(payment);
     return { invoice: draft.invoice, payment };
   });
-  numberDocuments(payments, (entry) => entry.payment.date, 'RCPT', 0.12, (entry, number) => (entry.payment.receiptNo = number));
+  numberDocuments(payments, (entry) => entry.payment.date, 'RCPT', 0.4, (entry, number) => (entry.payment.receiptNo = number));
   for (const invoice of invoices) {
     const paid = invoice.payments.reduce((sum, payment) => sum + payment.amount, 0);
     invoice.status = paid >= invoice.totals.total ? 'paid' : paid > 0 ? 'partially_paid' : 'unpaid';

@@ -1,7 +1,7 @@
 /**
  * Seed reference data for trips, fuel and workshop history: the shipper and
  * consignee sites, the cargo each lane carries, the lanes themselves, fuel
- * stations, POD receivers and the job cards of the last two months.
+ * stations, POD receivers and the job cards of the simulated weeks.
  */
 import type { Baisa } from '@/core/types';
 import { omr } from '@/core/money';
@@ -57,6 +57,13 @@ export const SITES = {
     '+968 2445 9021',
     'المعبيلة الصناعية، السيب، مسقط',
     'Al Maabilah Industrial Area, Seeb, Muscat',
+  ),
+  cementDepotSohar: party(
+    'مستودع الشرقية للإسمنت، صحار',
+    'Al Sharqiyah Cement depot, Sohar',
+    '+968 2684 3310',
+    'المنطقة الصناعية بصحار، شمال الباطنة',
+    'Sohar Industrial Estate, North Al Batinah',
   ),
   cementDepotIbra: party(
     'مستودع الشرقية للإسمنت، إبراء',
@@ -337,6 +344,15 @@ export const CARGO = {
     cbmPerTon: 2.8,
     load: [0.75, 0.93],
   },
+  freeZoneGoods: {
+    description_ar: 'بضائع معبأة من المنطقة الحرة بصلالة على طبليات',
+    description_en: 'Packaged goods from Salalah Free Zone, pallets',
+    type: 'general',
+    unit: 'pallets',
+    perTon: 1.2,
+    cbmPerTon: 2.6,
+    load: [0.7, 0.9],
+  },
   pipes: {
     description_ar: 'أنابيب فولاذية قطر 8 بوصات',
     description_en: 'Steel line pipes, 8 inch',
@@ -345,6 +361,15 @@ export const CARGO = {
     perTon: 2.2,
     cbmPerTon: 0,
     load: [0.78, 0.95],
+  },
+  usedPipes: {
+    description_ar: 'أنابيب حفر مستعملة معادة للفحص',
+    description_en: 'Used drill pipe returned for inspection',
+    type: 'pipes',
+    unit: 'pieces',
+    perTon: 2.4,
+    cbmPerTon: 0,
+    load: [0.7, 0.9],
   },
   generators: {
     description_ar: 'مولدات كهربائية ومعدات موقع',
@@ -392,33 +417,38 @@ export interface LaneSpec {
   contract?: 'A' | 'B';
   /** Extra charge for border runs (customs coordination). */
   surcharge?: Baisa;
+  /** What the run costs on top of the gate fees of its two ends: weighbridge tickets, terminal handling, the customs agent. */
+  fees?: Baisa;
 }
 
 export const LANES: Readonly<Record<string, LaneSpec>> = {
   'sur-muscat-fish': { client: 'C01', from: 'sur', to: 'muscat', shipper: SITES.surFisheries, consignee: SITES.muscatFishMarket, cargo: [CARGO.frozenFish] },
-  'sur-sohar-fish': { client: 'C01', from: 'sur', to: 'sohar', shipper: SITES.surFisheries, consignee: SITES.soharColdExport, cargo: [CARGO.frozenSardines] },
+  'sur-sohar-fish': { client: 'C01', from: 'sur', to: 'sohar', shipper: SITES.surFisheries, consignee: SITES.soharColdExport, cargo: [CARGO.frozenSardines], fees: omr(3) },
   'sur-ibra-fish': { client: 'C01', from: 'sur', to: 'ibra', shipper: SITES.surFisheries, consignee: SITES.ibraFishMarket, cargo: [CARGO.frozenFish] },
   'sur-muscat-cement': { client: 'C02', from: 'sur', to: 'muscat', shipper: SITES.sharqiyahCement, consignee: SITES.cementDepotMuscat, cargo: [CARGO.cementBags] },
+  'sur-sohar-cement': { client: 'C02', from: 'sur', to: 'sohar', shipper: SITES.sharqiyahCement, consignee: SITES.cementDepotSohar, cargo: [CARGO.cementBags], fees: omr(3) },
   'sur-ibra-cement': { client: 'C02', from: 'sur', to: 'ibra', shipper: SITES.sharqiyahCement, consignee: SITES.cementDepotIbra, cargo: [CARGO.cementBags], contract: 'A' },
   'sur-ibra-clinker': { client: 'C02', from: 'sur', to: 'ibra', shipper: SITES.sharqiyahCement, consignee: SITES.cementDepotIbra, cargo: [CARGO.clinker], contract: 'A' },
   'sur-muscat-clinker': { client: 'C02', from: 'sur', to: 'muscat', shipper: SITES.sharqiyahCement, consignee: SITES.cementDepotMuscat, cargo: [CARGO.clinker] },
-  'sohar-muscat-steel': { client: 'C03', from: 'sohar', to: 'muscat', shipper: SITES.batinahSteel, consignee: SITES.khuwairContracting, cargo: [CARGO.rebar] },
-  'sohar-sur-steel': { client: 'C03', from: 'sohar', to: 'sur', shipper: SITES.batinahSteel, consignee: SITES.rasAlHaddContracting, cargo: [CARGO.rebar] },
-  'sohar-wajajah-steel': { client: 'C03', from: 'sohar', to: 'al_wajajah', shipper: SITES.batinahSteel, consignee: SITES.hattaBuilding, cargo: [CARGO.rebar], surcharge: omr(35) },
-  'sohar-khatmat-steel': { client: 'C03', from: 'sohar', to: 'khatmat_malaha', shipper: SITES.batinahSteel, consignee: SITES.fujairahSteel, cargo: [CARGO.rebar], surcharge: omr(35) },
-  'sohar-rubalkhali-steel': { client: 'C03', from: 'sohar', to: 'rub_al_khali', shipper: SITES.batinahSteel, consignee: SITES.ahsaBuilding, cargo: [CARGO.rebar], surcharge: omr(45) },
+  'sohar-muscat-steel': { client: 'C03', from: 'sohar', to: 'muscat', shipper: SITES.batinahSteel, consignee: SITES.khuwairContracting, cargo: [CARGO.rebar], fees: omr(3) },
+  'sohar-sur-steel': { client: 'C03', from: 'sohar', to: 'sur', shipper: SITES.batinahSteel, consignee: SITES.rasAlHaddContracting, cargo: [CARGO.rebar], fees: omr(3) },
+  'sohar-wajajah-steel': { client: 'C03', from: 'sohar', to: 'al_wajajah', shipper: SITES.batinahSteel, consignee: SITES.hattaBuilding, cargo: [CARGO.rebar], surcharge: omr(35), fees: omr(8) },
+  'sohar-khatmat-steel': { client: 'C03', from: 'sohar', to: 'khatmat_malaha', shipper: SITES.batinahSteel, consignee: SITES.fujairahSteel, cargo: [CARGO.rebar], surcharge: omr(35), fees: omr(8) },
+  'sohar-rubalkhali-steel': { client: 'C03', from: 'sohar', to: 'rub_al_khali', shipper: SITES.batinahSteel, consignee: SITES.ahsaBuilding, cargo: [CARGO.rebar], surcharge: omr(45), fees: omr(8) },
   'muscat-nizwa-food': { client: 'C04', from: 'muscat', to: 'nizwa', shipper: SITES.nakheelFood, consignee: SITES.nizwaHypermarket, cargo: [CARGO.foodstuff], contract: 'B' },
   'muscat-sur-food': { client: 'C04', from: 'muscat', to: 'sur', shipper: SITES.nakheelFood, consignee: SITES.surShoppingCentre, cargo: [CARGO.foodstuff] },
-  'muscat-duqm-pipes': { client: 'C05', from: 'muscat', to: 'duqm', shipper: SITES.muscatPipes, consignee: SITES.wustaOilfield, cargo: [CARGO.pipes] },
-  'muscat-duqm-machinery': { client: 'C05', from: 'muscat', to: 'duqm', shipper: SITES.muscatPipes, consignee: SITES.duqmPetroleum, cargo: [CARGO.generators] },
-  'muscat-sohar-tiles': { client: 'C06', from: 'muscat', to: 'sohar', shipper: SITES.darAlEmara, consignee: SITES.darAlEmaraSohar, cargo: [CARGO.tiles] },
+  'muscat-duqm-pipes': { client: 'C05', from: 'muscat', to: 'duqm', shipper: SITES.muscatPipes, consignee: SITES.wustaOilfield, cargo: [CARGO.pipes], fees: omr(5) },
+  'muscat-duqm-machinery': { client: 'C05', from: 'muscat', to: 'duqm', shipper: SITES.muscatPipes, consignee: SITES.duqmPetroleum, cargo: [CARGO.generators], fees: omr(5) },
+  'duqm-muscat-pipes': { client: 'C05', from: 'duqm', to: 'muscat', shipper: SITES.wustaOilfield, consignee: SITES.muscatPipes, cargo: [CARGO.usedPipes], fees: omr(5) },
+  'muscat-sohar-tiles': { client: 'C06', from: 'muscat', to: 'sohar', shipper: SITES.darAlEmara, consignee: SITES.darAlEmaraSohar, cargo: [CARGO.tiles], fees: omr(3) },
   'muscat-sur-building': { client: 'C06', from: 'muscat', to: 'sur', shipper: SITES.darAlEmara, consignee: SITES.binAlawiBuilding, cargo: [CARGO.buildingMix] },
-  'muscat-salalah-general': { client: 'C07', from: 'muscat', to: 'salalah', shipper: SITES.rusaylConsumerGoods, consignee: SITES.dhofarTrading, cargo: [CARGO.consumerGoods] },
+  'muscat-salalah-general': { client: 'C07', from: 'muscat', to: 'salalah', shipper: SITES.rusaylConsumerGoods, consignee: SITES.dhofarTrading, cargo: [CARGO.consumerGoods], fees: omr(6) },
+  'salalah-muscat-general': { client: 'C07', from: 'salalah', to: 'muscat', shipper: SITES.dhofarTrading, consignee: SITES.rusaylConsumerGoods, cargo: [CARGO.freeZoneGoods], fees: omr(6) },
   'nizwa-muscat-marble': { client: 'C08', from: 'nizwa', to: 'muscat', shipper: SITES.nizwaTiles, consignee: SITES.wahaCeramics, cargo: [CARGO.marble] },
   'nizwa-sur-tiles': { client: 'C08', from: 'nizwa', to: 'sur', shipper: SITES.nizwaTiles, consignee: SITES.binAlawiBuilding, cargo: [CARGO.marble] },
-  'sohar-buraimi-equipment': { client: 'C09', from: 'sohar', to: 'buraimi', shipper: SITES.soharHandling, consignee: SITES.buraimiEquipment, cargo: [CARGO.excavator, CARGO.wheelLoader] },
-  'buraimi-hafeet-equipment': { client: 'C09', from: 'buraimi', to: 'hafeet', shipper: SITES.buraimiEquipment, consignee: SITES.alAinMachinery, cargo: [CARGO.wheelLoader], surcharge: omr(35) },
-  'sohar-wajajah-equipment': { client: 'C09', from: 'sohar', to: 'al_wajajah', shipper: SITES.soharHandling, consignee: SITES.dubaiHeavyEquipment, cargo: [CARGO.excavator], surcharge: omr(35) },
+  'sohar-buraimi-equipment': { client: 'C09', from: 'sohar', to: 'buraimi', shipper: SITES.soharHandling, consignee: SITES.buraimiEquipment, cargo: [CARGO.excavator, CARGO.wheelLoader], fees: omr(3) },
+  'buraimi-hafeet-equipment': { client: 'C09', from: 'buraimi', to: 'hafeet', shipper: SITES.buraimiEquipment, consignee: SITES.alAinMachinery, cargo: [CARGO.wheelLoader], surcharge: omr(35), fees: omr(8) },
+  'sohar-wajajah-equipment': { client: 'C09', from: 'sohar', to: 'al_wajajah', shipper: SITES.soharHandling, consignee: SITES.dubaiHeavyEquipment, cargo: [CARGO.excavator], surcharge: omr(35), fees: omr(8) },
 };
 
 /** Fuel station nearest to each corridor node. */
@@ -493,6 +523,7 @@ export interface JobSpec {
 
 const DARWAS_WORKSHOP = { vendor_ar: 'ورشة درواس، صور', vendor_en: 'Darwas workshop, Sur' };
 const RUSAYL_TRUCKS = { vendor_ar: 'ورشة الرسيل للشاحنات، مسقط', vendor_en: 'Rusayl Truck Workshop, Muscat' };
+const SOHAR_TRUCKS = { vendor_ar: 'مركز صحار لخدمة الشاحنات، صحار', vendor_en: 'Sohar Truck Service Centre, Sohar' };
 const GULF_TYRES = { vendor_ar: 'مركز الخليج للإطارات، الرسيل', vendor_en: 'Gulf Tyre Centre, Rusayl' };
 const THERMO = { vendor_ar: 'مركز خدمة وحدات التبريد، مسقط', vendor_en: 'Reefer unit service centre, Muscat' };
 
@@ -500,7 +531,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-01',
     scheduleWith: 'TR-01',
-    daysAgo: 38,
+    daysAgo: 25,
     type: 'tires',
     description_ar: 'تبديل الإطارين الأماميين مقاس 315/80R22.5',
     description_en: 'Two steer tyres replaced, 315/80R22.5',
@@ -510,9 +541,21 @@ export const JOB_SPECS: readonly JobSpec[] = [
     vatable: true,
   },
   {
+    vehicle: 'TL-01',
+    scheduleWith: 'TR-01',
+    daysAgo: 13,
+    type: 'repair',
+    description_ar: 'تبديل غرف الفرامل وضابطات الارتخاء للمقطورة',
+    description_en: 'Trailer brake chambers and slack adjusters replaced',
+    ...SOHAR_TRUCKS,
+    labourCost: omr(28),
+    partsCost: omr(146),
+    vatable: true,
+  },
+  {
     vehicle: 'TR-02',
     scheduleWith: 'TR-02',
-    daysAgo: 44,
+    daysAgo: 21,
     type: 'service',
     description_ar: 'صيانة دورية: زيت المحرك والفلاتر',
     description_en: 'Periodic service: engine oil and filters',
@@ -524,7 +567,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-02',
     scheduleWith: 'TR-02',
-    daysAgo: 15,
+    daysAgo: 10,
     type: 'repair',
     description_ar: 'إصلاح ضاغط المكيف وتعبئة الغاز',
     description_en: 'AC compressor repaired and regassed',
@@ -537,7 +580,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TL-05',
     scheduleWith: 'TR-02',
-    daysAgo: 41,
+    daysAgo: 19,
     type: 'service',
     description_ar: 'صيانة وحدة تبريد المقطورة',
     description_en: 'Trailer reefer unit serviced',
@@ -549,7 +592,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-03',
     scheduleWith: 'TR-03',
-    daysAgo: 52,
+    daysAgo: 27,
     type: 'tires',
     description_ar: 'تبديل إطارين للمحور الخلفي',
     description_en: 'Two drive-axle tyres replaced',
@@ -561,7 +604,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-03',
     scheduleWith: 'TR-03',
-    daysAgo: 30,
+    daysAgo: 22,
     type: 'service',
     description_ar: 'صيانة دورية: زيت المحرك والفلاتر وفحص الفرامل',
     description_en: 'Periodic service: engine oil, filters and brake check',
@@ -573,7 +616,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TL-03',
     scheduleWith: 'TR-03',
-    daysAgo: 29,
+    daysAgo: 16,
     type: 'repair',
     description_ar: 'إصلاح الأسطوانة الهيدروليكية لمنحدر التحميل',
     description_en: 'Hydraulic cylinder of the loading ramp repaired',
@@ -583,9 +626,33 @@ export const JOB_SPECS: readonly JobSpec[] = [
     vatable: true,
   },
   {
+    vehicle: 'TR-03',
+    scheduleWith: 'TR-03',
+    daysAgo: 12,
+    type: 'repair',
+    description_ar: 'صيانة قرص الاقتران وتبديل صفيحة التآكل',
+    description_en: 'Fifth-wheel coupling serviced and wear plate replaced',
+    ...RUSAYL_TRUCKS,
+    labourCost: omr(24),
+    partsCost: omr(88),
+    vatable: true,
+  },
+  {
     vehicle: 'TR-04',
     scheduleWith: 'TR-04',
-    daysAgo: 21,
+    daysAgo: 26,
+    type: 'tires',
+    description_ar: 'تبديل أربعة إطارات للمحور الخلفي مقاس 315/80R22.5',
+    description_en: 'Four drive-axle tyres replaced, 315/80R22.5',
+    ...GULF_TYRES,
+    labourCost: omr(12),
+    partsCost: omr(392),
+    vatable: true,
+  },
+  {
+    vehicle: 'TR-04',
+    scheduleWith: 'TR-04',
+    daysAgo: 20,
     type: 'service',
     description_ar: 'صيانة دورية لدى الوكالة: زيت المحرك والفلاتر',
     description_en: 'Periodic dealer service: engine oil and filters',
@@ -609,9 +676,21 @@ export const JOB_SPECS: readonly JobSpec[] = [
     vatable: false,
   },
   {
+    vehicle: 'TL-04',
+    scheduleWith: 'TR-04',
+    daysAgo: 5,
+    type: 'tires',
+    description_ar: 'تبديل إطارين للمقطورة مقاس 385/65R22.5',
+    description_en: 'Two trailer tyres replaced, 385/65R22.5',
+    ...GULF_TYRES,
+    labourCost: omr(6),
+    partsCost: omr(176),
+    vatable: true,
+  },
+  {
     vehicle: 'TR-05',
     scheduleWith: 'TR-05',
-    daysAgo: 55,
+    daysAgo: 24,
     type: 'tires',
     description_ar: 'تبديل إطارين للمحور الخلفي',
     description_en: 'Two drive-axle tyres replaced',
@@ -623,7 +702,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-05',
     scheduleWith: 'TR-05',
-    daysAgo: 27,
+    daysAgo: 9,
     type: 'repair',
     description_ar: 'تبديل بطانات الفرامل الخلفية',
     description_en: 'Rear brake linings replaced',
@@ -633,9 +712,21 @@ export const JOB_SPECS: readonly JobSpec[] = [
     vatable: true,
   },
   {
+    vehicle: 'TL-02',
+    scheduleWith: 'TR-05',
+    daysAgo: 4,
+    type: 'tires',
+    description_ar: 'تبديل إطارين للمقطورة مقاس 385/65R22.5',
+    description_en: 'Two trailer tyres replaced, 385/65R22.5',
+    ...GULF_TYRES,
+    labourCost: omr(6),
+    partsCost: omr(172),
+    vatable: true,
+  },
+  {
     vehicle: 'TR-06',
     scheduleWith: 'TR-06',
-    daysAgo: 47,
+    daysAgo: 23,
     type: 'repair',
     description_ar: 'تبديل الدينامو',
     description_en: 'Alternator replaced',
@@ -648,7 +739,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-06',
     scheduleWith: 'TR-06',
-    daysAgo: 12,
+    daysAgo: 11,
     type: 'service',
     description_ar: 'صيانة دورية: زيت المحرك والفلاتر',
     description_en: 'Periodic service: engine oil and filters',
@@ -660,7 +751,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-07',
     scheduleWith: 'TR-07',
-    daysAgo: 35,
+    daysAgo: 21,
     type: 'service',
     description_ar: 'صيانة دورية: زيت المحرك والفلاتر',
     description_en: 'Periodic service: engine oil and filters',
@@ -684,7 +775,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-08',
     scheduleWith: 'TR-08',
-    daysAgo: 33,
+    daysAgo: 22,
     type: 'tires',
     description_ar: 'تبديل إطارين خلفيين مقاس 11R22.5',
     description_en: 'Two rear tyres replaced, 11R22.5',
@@ -710,7 +801,7 @@ export const JOB_SPECS: readonly JobSpec[] = [
   {
     vehicle: 'TR-09',
     scheduleWith: 'TR-09',
-    daysAgo: 24,
+    daysAgo: 20,
     type: 'accident',
     description_ar: 'إصلاح الصدام الخلفي والأضواء بعد حادث بسيط',
     description_en: 'Rear bumper and tail lights repaired after a minor collision',
@@ -721,9 +812,21 @@ export const JOB_SPECS: readonly JobSpec[] = [
     vatable: true,
   },
   {
+    vehicle: 'TR-09',
+    scheduleWith: 'TR-09',
+    daysAgo: 11,
+    type: 'repair',
+    description_ar: 'تبديل حزمة النوابض الورقية للمحور الخلفي',
+    description_en: 'Rear-axle leaf spring pack replaced',
+    ...DARWAS_WORKSHOP,
+    labourCost: omr(26),
+    partsCost: omr(124),
+    vatable: false,
+  },
+  {
     vehicle: 'TR-10',
     scheduleWith: 'TR-10',
-    daysAgo: 18,
+    daysAgo: 17,
     type: 'service',
     description_ar: 'صيانة دورية: زيت المحرك والفلاتر',
     description_en: 'Periodic service: engine oil and filters',
@@ -731,5 +834,17 @@ export const JOB_SPECS: readonly JobSpec[] = [
     labourCost: omr(10),
     partsCost: omr(44),
     vatable: false,
+  },
+  {
+    vehicle: 'TR-10',
+    scheduleWith: 'TR-10',
+    daysAgo: 7,
+    type: 'tires',
+    description_ar: 'تبديل الإطارين الأماميين مقاس 11R22.5',
+    description_en: 'Two front tyres replaced, 11R22.5',
+    ...GULF_TYRES,
+    labourCost: omr(6),
+    partsCost: omr(158),
+    vatable: true,
   },
 ];

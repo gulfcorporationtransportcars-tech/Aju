@@ -20,14 +20,20 @@ export interface AccessMatrixProps {
   onShowRole: (role: Role) => void;
 }
 
+/**
+ * A tick or a dash, named for screen readers on the icon itself: a visually
+ * hidden label would be positioned outside the table's scrolling area.
+ */
 function Mark({ allowed }: { allowed: boolean }) {
   const { tr } = useI18n();
   const Icon = allowed ? Check : Minus;
   return (
-    <span className="inline-flex items-center justify-center">
-      <Icon className={allowed ? 'size-4 text-good' : 'size-4 text-ink-3'} strokeWidth={allowed ? 2.5 : 2} aria-hidden="true" />
-      <span className="sr-only">{tr(allowed ? m.allowed : m.notAllowed)}</span>
-    </span>
+    <Icon
+      role="img"
+      aria-label={tr(allowed ? m.allowed : m.notAllowed)}
+      className={allowed ? 'inline-block size-4 text-good' : 'inline-block size-4 text-ink-3'}
+      strokeWidth={allowed ? 2.5 : 2}
+    />
   );
 }
 

@@ -108,7 +108,8 @@ export const WORKSPACE_IDS: readonly WorkspaceId[] = ['logistics', 'construction
 
 export function workspaceFromSlug(slug: string | undefined): WorkspaceMeta | undefined {
   if (!slug) return undefined;
-  return WORKSPACE_IDS.map((id) => WORKSPACES[id]).find((w) => w.slug === slug);
+  const wanted = slug.trim().toLowerCase();
+  return WORKSPACE_IDS.map((id) => WORKSPACES[id]).find((w) => w.slug === wanted);
 }
 
 export function isSector(id: WorkspaceId): id is SectorId {

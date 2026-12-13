@@ -422,7 +422,9 @@ describe('seeded live state', () => {
     const soon = expiringBatches(d, 3, undefined, today);
     expect(soon.length).toBeGreaterThanOrEqual(3);
     expect(soon.length).toBeLessThanOrEqual(9);
-    expect(soon.map((a) => a.ingredient.id)).toEqual(expect.arrayContaining(['ing_kingfish', 'ing_mint', 'ing_labneh']));
+    // Which lots are still on the shelf depends on what the morning sold (they are used first-expiry-first-out).
+    expect(soon.map((a) => a.ingredient.id)).toEqual(expect.arrayContaining(['ing_kingfish', 'ing_mint', 'ing_chicken']));
+    expect(new Set(soon.map((a) => a.ingredient.id)).size).toBeGreaterThanOrEqual(4);
     expect(expiredBatches(d, undefined, today).map((a) => [a.ingredient.id, a.daysLeft])).toEqual([['ing_laban', -1]]);
   });
 

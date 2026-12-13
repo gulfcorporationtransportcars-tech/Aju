@@ -6,15 +6,19 @@ import { getBranch } from '@/core/company';
 import { listLedgerCategories, type LedgerEntry, type LedgerKind } from '@/core/ledger';
 import { SECTOR_IDS } from '@/core/sectors';
 import type { Baisa, ISODate, Lang, Msg, SectorId } from '@/core/types';
-import { matchesSearch } from '@/core/ui';
+import { normalizeSearchText } from '@/core/ui';
+import { isISODate } from './period';
 import { categoryLabel, LEDGER_KINDS } from './pnl';
 
 export type LedgerSource = LedgerEntry['source'];
 export const LEDGER_SOURCES: readonly LedgerSource[] = ['baseline', 'seed', 'live'];
 
+/** A ledger kind, or `cost` for both cost kinds together (direct costs and overheads). */
+export type KindFilter = LedgerKind | 'cost';
+
 export interface LedgerFilters {
   sector: SectorId | '';
-  kind: LedgerKind | '';
+  kind: KindFilter | '';
   /** Category code. */
   category: string;
   source: LedgerSource | '';
@@ -26,26 +30,77 @@ export interface LedgerFilters {
 }
 
 export const isSectorId = (value: string | null | undefined): value is SectorId => SECTOR_IDS.some((id) => id === value);
-export const isLedgerKind = (value: string | null | undefined): value is LedgerKind => LEDGER_KINDS.some((kind) => kind === value);
+export const isKindFilter = (value: string | null | undefined): value is KindFilter =>
+  value === 'cost' || LEDGER_KINDS.some((kind) => kind === value);
+
+const matchesKind = (kind: LedgerKind, filter: KindFilter | '') => !filter || (filter === 'cost' ? kind !== 'revenue' : kind === filter);
 export const isLedgerSource = (value: string | null | undefined): value is LedgerSource => LEDGER_SOURCES.some((source) => source === value);
+
+export const LEDGER_FILTER_KEYS = ['sector', 'kind', 'category', 'source', 'from', 'to', 'ref'] as const;
+
+/**
+ * Filters named by a link. Without dates the explorer opens on the current
+ * month — unless a document reference is looked up, which may be of any date.
+ * An empty `from=` / `to=` means "no bound".
+ */
+export function parseLedgerFilters(params: URLSearchParams, monthRange: { from: ISODate; to: ISODate }): LedgerFilters {
+  const sector = params.get('sector');
+  const kind = params.get('kind');
+  const source = params.get('source');
+  const ref = params.get('ref') ?? '';
+  const from = params.get('from');
+  const to = params.get('to');
+  const hasDates = params.has('from') || params.has('to');
+  const defaults = ref ? { from: '', to: '' } : monthRange;
+  return {
+    sector: isSectorId(sector) ? sector : '',
+    kind: isKindFilter(kind) ? kind : '',
+    category: params.get('category') ?? '',
+    source: isLedgerSource(source) ? source : '',
+    from: hasDates ? (isISODate(from) ? from : '') : defaults.from,
+    to: hasDates ? (isISODate(to) ? to : '') : defaults.to,
+    ref,
+  };
+}
+
+/** Write filters into a query string. Dates are always written, so an emptied bound stays empty. */
+export function writeLedgerFilters(params: URLSearchParams, filters: LedgerFilters): void {
+  for (const key of LEDGER_FILTER_KEYS) params.delete(key);
+  if (filters.sector) params.set('sector', filters.sector);
+  if (filters.kind) params.set('kind', filters.kind);
+  if (filters.category) params.set('category', filters.category);
+  if (filters.source) params.set('source', filters.source);
+  params.set('from', filters.from);
+  params.set('to', filters.to);
+  if (filters.ref) params.set('ref', filters.ref);
+}
 
 /** Text the reference search looks in. */
 export function ledgerSearchText(entry: LedgerEntry): string {
   return [entry.ref, entry.dimension, entry.memo_en, entry.memo_ar, entry.category].filter(Boolean).join(' ');
 }
 
-export function applyLedgerFilters(entries: readonly LedgerEntry[], filters: LedgerFilters): LedgerEntry[] {
-  const query = filters.ref.trim();
-  return entries.filter(
-    (entry) =>
-      (!filters.sector || entry.sector === filters.sector) &&
-      (!filters.kind || entry.kind === filters.kind) &&
-      (!filters.category || entry.category === filters.category) &&
-      (!filters.source || entry.source === filters.source) &&
-      (!filters.from || entry.date >= filters.from) &&
-      (!filters.to || entry.date <= filters.to) &&
-      (!query || matchesSearch(ledgerSearchText(entry), query)),
-  );
+/**
+ * Filter the ledger. `searchText` returns an entry's text already folded with
+ * `normalizeSearchText` — pass a cached version when filtering on every keystroke.
+ */
+export function applyLedgerFilters(
+  entries: readonly LedgerEntry[],
+  filters: LedgerFilters,
+  searchText: (entry: LedgerEntry) => string = (entry) => normalizeSearchText(ledgerSearchText(entry)),
+): LedgerEntry[] {
+  const terms = normalizeSearchText(filters.ref).split(' ').filter(Boolean);
+  return entries.filter((entry) => {
+    if (filters.sector && entry.sector !== filters.sector) return false;
+    if (!matchesKind(entry.kind, filters.kind)) return false;
+    if (filters.category && entry.category !== filters.category) return false;
+    if (filters.source && entry.source !== filters.source) return false;
+    if (filters.from && entry.date < filters.from) return false;
+    if (filters.to && entry.date > filters.to) return false;
+    if (terms.length === 0) return true;
+    const text = searchText(entry);
+    return terms.every((term) => text.includes(term));
+  });
 }
 
 export interface LedgerTotals {
@@ -88,7 +143,7 @@ export interface CategoryOption {
 export function categoryOptions(
   entries: readonly LedgerEntry[],
   lang: Lang,
-  scope: { sector: SectorId | ''; kind: LedgerKind | '' },
+  scope: { sector: SectorId | ''; kind: KindFilter | '' },
 ): CategoryOption[] {
   const found = new Map<string, { kind: LedgerKind; sectors: SectorId[] }>();
   const note = (code: string, kind: LedgerKind, sector: SectorId) => {
@@ -105,7 +160,7 @@ export function categoryOptions(
   const order: Record<LedgerKind, number> = { revenue: 0, direct_cost: 1, overhead: 2 };
   const collator = new Intl.Collator(lang, { sensitivity: 'base' });
   return Array.from(found, ([code, info]) => ({ code, kind: info.kind, label: categoryLabel(code, lang, info.sectors) }))
-    .filter((option) => !scope.kind || option.kind === scope.kind)
+    .filter((option) => matchesKind(option.kind, scope.kind))
     .sort((a, b) => order[a.kind] - order[b.kind] || collator.compare(a.label, b.label));
 }
 
@@ -159,10 +214,10 @@ export type DimensionKind = 'project' | 'truck' | 'branch' | 'client' | 'other';
 
 export interface DimensionInfo {
   kind: DimensionKind;
-  /** The value to show: a branch name in the current language, otherwise the code as posted. */
-  text: string;
-  /** True when `text` is a code, plate or number that reads left to right. */
-  code: boolean;
+  /** The code as posted: project code, plate, client code or branch id. */
+  code: string;
+  /** A readable name when the code alone says little (a branch); otherwise the code again. */
+  name: string;
 }
 
 /** What a posting's analysis dimension refers to. */
@@ -170,13 +225,13 @@ export function dimensionInfo(entry: Pick<LedgerEntry, 'dimension' | 'sector' | 
   const value = entry.dimension;
   if (!value) return null;
   const branch = getBranch(value);
-  if (branch) return { kind: 'branch', text: lang === 'ar' ? branch.name_ar : branch.name_en, code: false };
-  if (/^PRJ[-/]/i.test(value) || entry.sector === 'construction') return { kind: 'project', text: value, code: true };
+  if (branch) return { kind: 'branch', code: value, name: lang === 'ar' ? branch.name_ar : branch.name_en };
+  if (/^PRJ[-/]/i.test(value) || entry.sector === 'construction') return { kind: 'project', code: value, name: value };
   if (entry.sector === 'logistics') {
-    if (entry.refType === 'freight_invoice' || /^CL-/i.test(value)) return { kind: 'client', text: value, code: true };
-    return { kind: 'truck', text: value, code: true };
+    if (entry.refType === 'freight_invoice' || /^CL-/i.test(value)) return { kind: 'client', code: value, name: value };
+    return { kind: 'truck', code: value, name: value };
   }
-  return { kind: 'other', text: value, code: true };
+  return { kind: 'other', code: value, name: value };
 }
 
 /* --------------------------------- reversals ------------------------------ */

@@ -8,13 +8,16 @@
  *
  *  - `store`       `useRestaurant` / `useRestaurantQuery` (the data set) and every business action — the only
  *                  writers. Actions return `Result<T, ErrorCode>`, enforce roles and manager approval, post to the
- *                  group ledger and write the audit trail.
+ *                  group ledger and write the audit trail. An action either happens completely or not at all,
+ *                  and never overwrites what another window (the kitchen display, a second till) just saved.
  *  - `selectors`   pure derived data: floor map, KDS tickets, recipe costing, inventory alerts, shift totals and
  *                  Z-report, sales analytics, peak-hour heatmap, compliance alerts.
  *  - `pricing`     pure arithmetic: line prices, `orderTotals`, tenders and change, quick-cash buttons, even
- *                  split, ingredient cost rates (`costMilliFromPack`, `ingredientCost`).
+ *                  split, ingredient cost rates (`costMilliFromPack`, `ingredientCost`), and whether voiding an
+ *                  order needs a manager (`orderNeedsVoidApproval`).
  *  - `sales`       period helpers (`lastDays`, `todayPeriod`, `monthToDate`) and the sales-fact types.
- *  - `stock`       recipe explosion and first-expiry-first-out stock arithmetic.
+ *  - `stock`       recipe explosion and first-expiry-first-out stock arithmetic (the shelf never goes negative;
+ *                  a sale beyond the records is carried as `shortQty`).
  *  - `messages`    bilingual labels of every enumeration, the sector vocabulary (`rc`) and `errorMessage(code)`.
  *  - `permissions` which roles may do what (`RESTAURANT_ROLES`, `canDo`).
  *  - `ledger`      the sector's group-ledger categories (`LEDGER`) and document prefixes.

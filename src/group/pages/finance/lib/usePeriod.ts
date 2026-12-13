@@ -14,6 +14,28 @@ import {
 
 const PERIOD_KEYS = ['fy', 'period', 'month', 'from', 'to'] as const;
 
+/**
+ * The query string as the address bar has it right now. The router publishes a
+ * change to components a moment after writing it to the address bar, so an
+ * update built from the last render could drop a change made just before it.
+ */
+export function liveSearchParams(): URLSearchParams {
+  return new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+}
+
+/** Change query parameters in place (replacing the history entry), starting from the live address bar. */
+export function useQueryUpdate(): (mutate: (params: URLSearchParams) => void) => void {
+  const [, setParams] = useSearchParams();
+  return useCallback(
+    (mutate) => {
+      const next = liveSearchParams();
+      mutate(next);
+      setParams(next, { replace: true });
+    },
+    [setParams],
+  );
+}
+
 export interface PeriodState {
   entries: LedgerEntry[];
   /** Today's date in Oman. */
@@ -67,23 +89,26 @@ export function usePeriod(options: { allowCustom?: boolean } = {}): PeriodState 
 
   const update = useCallback(
     (patch: Partial<PeriodSelection>) => {
-      setParams(
-        (previous) => {
-          const next = new URLSearchParams(previous);
-          // A period nobody chose keeps following the fiscal year: year to date for the year in progress, the full year for a closed one.
-          const explicitMode = previous.has('period') || patch.mode !== undefined;
-          const merged = { ...selection, ...patch };
-          for (const key of PERIOD_KEYS) next.delete(key);
-          for (const [key, value] of Object.entries(periodParams(merged))) {
-            if (key === 'period' && !explicitMode) continue;
-            next.set(key, value);
-          }
-          return next;
-        },
-        { replace: true },
+      // Start from the address bar, not from the last render: two changes made in quick succession
+      // (a date typed right after a switch) must both survive.
+      const next = liveSearchParams();
+      const current = parsePeriod(
+        { fy: next.get('fy'), period: next.get('period'), month: next.get('month'), from: next.get('from'), to: next.get('to') },
+        years,
+        today,
+        allowCustom,
       );
+      // A period nobody chose keeps following the fiscal year: year to date for the year in progress, the full year for a closed one.
+      const explicitMode = next.has('period') || patch.mode !== undefined;
+      const merged = { ...current, ...patch };
+      for (const key of PERIOD_KEYS) next.delete(key);
+      for (const [key, value] of Object.entries(periodParams(merged))) {
+        if (key === 'period' && !explicitMode) continue;
+        next.set(key, value);
+      }
+      setParams(next, { replace: true });
     },
-    [setParams, selection],
+    [setParams, years, today, allowCustom],
   );
 
   return { entries, today, years, selection, range, compare, hasComparison, query, update };

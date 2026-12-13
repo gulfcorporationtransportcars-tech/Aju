@@ -421,7 +421,11 @@ test.describe('PIN sign-in', () => {
     await signInWithPin(page, '1111');
     expect(await readSession(page)).toMatchObject({ userId: userIdOf(cashier), workspace: 'restaurant', method: 'pin' });
 
-    await page.evaluate(() => localStorage.clear());
+    // Forget this window's session and the device's data, then sign in as someone else.
+    await page.evaluate(() => {
+      sessionStorage.clear();
+      localStorage.clear();
+    });
     await signInWithPin(page, OWNER.pin ?? '');
     expect(await readSession(page)).toMatchObject({ userId: userIdOf(OWNER), workspace: 'restaurant', method: 'pin' });
   });
@@ -596,4 +600,47 @@ test('the address of a workspace is distinct from the address of its login page'
   expect(workspaceUrl('logistics').test('http://localhost:4317/logistics-archive')).toBe(false);
   expect(loginUrl('group').test('http://localhost:4317/login/group')).toBe(true);
   expect(loginUrl('group').test('http://localhost:4317/group')).toBe(false);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Several windows on one device                                               */
+/* -------------------------------------------------------------------------- */
+
+test.describe('several windows on one device', () => {
+  test('a new window starts with the latest sign-in, and switching user there leaves the first window alone', async ({ page, context }) => {
+    const cashier = STAFF['restaurants-cafe'][1];
+    const chef = STAFF['restaurants-cafe'][3];
+    await signInWithPin(page, cashier.pin ?? '');
+
+    const second = await context.newPage();
+    await second.goto('/restaurants-cafe');
+    await expectInWorkspace(second, 'restaurants-cafe');
+    expect(await readSession(second)).toMatchObject({ userId: userIdOf(cashier) });
+
+    // The kitchen takes over the second window: nobody is signed out.
+    await second.getByTestId('user-menu').click();
+    await second.getByTestId('user-menu-switch-user').click();
+    await expect(second.getByTestId('login-switch-hint')).toBeVisible();
+    await enterPin(second, chef.pin ?? '');
+    await expectInWorkspace(second, 'restaurants-cafe');
+    expect(await readSession(second)).toMatchObject({ userId: userIdOf(chef), method: 'pin' });
+
+    // The till is still the cashier's, also after a reload.
+    await page.reload();
+    await expectInWorkspace(page, 'restaurants-cafe');
+    expect(await readSession(page)).toMatchObject({ userId: userIdOf(cashier) });
+  });
+
+  test('signing out reaches every window of the same person', async ({ page, context }) => {
+    const dispatcher = STAFF.logistics[1];
+    await signIn(page, 'logistics', dispatcher.employeeId, dispatcher.password);
+    const second = await context.newPage();
+    await second.goto('/logistics');
+    await expectInWorkspace(second, 'logistics');
+
+    await signOut(page);
+    await expect(page).toHaveURL(loginUrl('logistics'));
+    await expect(second).toHaveURL(loginUrl('logistics'));
+    expect(await readSession(second)).toBeNull();
+  });
 });

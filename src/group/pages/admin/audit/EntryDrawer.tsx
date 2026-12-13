@@ -144,7 +144,7 @@ export function EntryDrawer({ seq, open, onClose, onOpen, onFilterActor }: Entry
               {
                 label: tr(m.recordedAt),
                 value: (
-                  <span className="num">
+                  <span className="tabular">
                     {date(entry.at, 'long')} {time(entry.at)}
                   </span>
                 ),
