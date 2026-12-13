@@ -13,7 +13,7 @@ Read it fully before touching the codebase.
 | UI | React 19 + TypeScript (strict) + Vite |
 | Styling | Tailwind CSS v4 (tokens in `src/index.css`), logical (RTL-safe) utilities |
 | Routing | `react-router-dom` v7 (declarative `<Routes>`), one lazy chunk per workspace |
-| State / data layer | Zustand stores persisted to `localStorage` through `core/lib/persist.ts` |
+| State / data layer | Zustand stores persisted through `core/lib/persist.ts` onto the device database (IndexedDB, behind a synchronous facade); small stores in `localStorage` |
 | Icons | `lucide-react` |
 | Charts | In-house SVG chart kit `src/core/charts` (no chart library) |
 | Tests | Vitest + Testing Library (unit), Playwright (e2e in `e2e/`) |
@@ -144,6 +144,11 @@ postLedger({ sector: 'logistics', category: LEDGER.FREIGHT, amount: net, vat, re
   `overhead`) decides the P&L side. `vat` = output VAT on revenue, input VAT on costs.
 - Revenue is recognised when the tax invoice / receipt is issued; costs when incurred.
 - Corrections: `reverseLedgerByRef(ref)` (void / cancel) — never edit history.
+- Volume: a sector that posts per receipt (the café) folds settled days into daily summaries with
+  `compactLedger({ sector, refTypes, before })`. Every report total stays identical; the summaries carry
+  `refType: 'daily_summary'`, `source: 'compaction'`. A document folded this way can no longer be reversed by
+  reference, so only list `refTypes` whose corrections post mirror entries.
+- Seed and baseline postings are attributed to `postedBy: 'system'`; live postings to the signed-in user.
 - Seed: `seedLedgerOnce('<sector>-baseline', buildMonthlyBaseline({...}))` for
   past months + `seedLedgerOnce('<sector>-current', [...])` for the seeded
   documents of the current month. Financial KPIs on dashboards read the ledger
@@ -154,10 +159,19 @@ postLedger({ sector: 'logistics', category: LEDGER.FREIGHT, amount: net, vat, re
 Every state-changing business action calls `audit({ action, entity, entityId, summary: { en, ar }, meta })`
 (create / update / approve / reject / post / payment / status / void / discount / stock / shift …).
 The trail is append-only and hash-chained; there is no edit or delete.
+Past 4,000 live entries the oldest 800 move to an archive segment on the device (written before the live trail
+lets go of them, so a crash loses nothing). `verifyAuditChain()` checks the live trail; `verifyAuditHistory()`
+checks every segment and the live trail end to end, and the group portal's audit log can bring archived entries
+back into view (`useAuditArchives`, `loadAuditArchive`).
 
 ### 3.6 Stores
 
-- Zustand + `persist(…, persistConfig('<sector>-<name>', { version }))`.
+- Zustand + `persist(…, persistConfig('<sector>-<name>', { version }))`. Stores hydrate synchronously: `main.tsx`
+  opens the device store (`openDeviceStore()`) before the app is imported, so every store reads its saved state
+  from memory at once. `settings`, `auth` and `numbering` live in `localStorage`; every other store lives in the
+  device database (IndexedDB `darwas`), with writes of one tick saved in one transaction. Without IndexedDB the
+  same API falls back to `localStorage`. A refused write is reported through `useStorageProblem()` and shown by the
+  workspace shell. Store names must not start with `archive:`.
   Components never mutate state directly: all writes go through named store
   actions that validate, update state, post to the ledger and write the audit entry.
 - Actions that can fail return `Result<T, ErrorCode>` (`ok(value)` / `err('code')`);
@@ -165,7 +179,13 @@ The trail is append-only and hash-chained; there is no edit or delete.
 - Document numbers come from `nextDocNumber('WB')` (→ `WB-2026-00042`); after
   seeding call `ensureDocSequence(prefix, lastSeededSeq)`.
 - Stores that must stay live between windows on the same device (POS ↔ KDS)
-  call `syncAcrossTabs(store)`.
+  call `syncAcrossTabs(store)`. Another window's change arrives within milliseconds; before every user action
+  (pointer, key, submit) the device store also takes over any newer value another window has just written
+  (`refreshFromOtherWindows()`), so two windows never act on stale state. A data layer with a single commit
+  point may call it at the start of each transaction too.
+- Testing in a browser: `localStorage.clear()` does not reset a device; use a fresh browser context or "Reset demo
+  data". On the dev server `window.__darwasDeviceStore` reads the stores (`.get('ledger')`, `.keys()`, `.sizes()`,
+  `await .flush()`).
 - IDs: `uid('trip')`. Deterministic seed randomness: `seededTools(seed)`.
 
 ### 3.7 Access control
@@ -271,8 +291,9 @@ export function useTripsBadge(): number { /* live count for the sidebar */ }
 
 ## 5. Production notes
 
-The data layer is local-first (browser storage) so the platform runs with no
+The data layer is local-first (the device's browser database) so the platform runs with no
 server and is ready to wrap as a desktop app. To move to a hosted multi-device
-deployment, replace the storage adapter in `core/lib/persist.ts` and the
-credential check in `core/auth` with your API — store actions are the only
-writers, so they are the natural seam for server calls.
+deployment, replace the storage backend (`core/lib/deviceBackend.ts`, behind the facade in
+`core/lib/deviceStore.ts`) and the credential check in `core/auth` with your API — store actions are the only
+writers, so they are the natural seam for server calls. Sign-in, roles and the audit trail's hash chain are
+enforced in the browser today; a live deployment must enforce them on the server (see README.md).
