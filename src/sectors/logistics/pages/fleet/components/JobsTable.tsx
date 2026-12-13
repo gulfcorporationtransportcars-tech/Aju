@@ -150,7 +150,9 @@ export function JobsTable({ rows, actions, canManage, showVehicle = false, toolb
           return (
             <span className={STACK_END}>
               <Money value={spent(shown, (job) => job.labourCost + job.partsCost)} plain />
-              {estimates > 0 ? <span className="text-xs font-normal text-ink-2">{tr(m.openEstimatesNote, { amount: money(estimates) })}</span> : null}
+              {estimates > 0 ? (
+                <span className="max-w-36 text-xs font-normal whitespace-normal text-ink-2 ltr:text-end rtl:text-start">{tr(m.openEstimatesNote, { amount: money(estimates) })}</span>
+              ) : null}
             </span>
           );
         },

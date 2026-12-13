@@ -625,22 +625,74 @@ describe('createDeviceStore on IndexedDB', () => {
     await Promise.all([a.open(), b.open()]);
     const heard: string[] = [];
     b.subscribe((key) => heard.push(key));
-    b.storage.getItem(K('restaurant')); // B's café store has loaded the key
+    expect(b.storage.getItem(K('restaurant'))).toBeNull(); // B's café store has loaded the key
 
+    // B does nothing — no read, no refresh (those would take A's write from the hand-over copy): the broadcast that
+    // follows A's save brings the value, and B's listeners hear of it. (The inspector reads memory only.)
     a.storage.setItem(K('restaurant'), envelope({ orders: ['ORD-1'] }));
     await a.flush();
-    await until(() => b.storage.getItem(K('restaurant')) === envelope({ orders: ['ORD-1'] }));
-    expect(heard).toContain(K('restaurant'));
+    await until(() => heard.includes(K('restaurant')));
+    expect(b.inspector.get('restaurant')).toBe(envelope({ orders: ['ORD-1'] }));
     expect(b.inspector.revision('restaurant')).toBe(a.inspector.revision('restaurant'));
 
     // Before anything is saved or broadcast, B takes A's write from the hand-over copy, synchronously.
+    heard.length = 0;
     a.storage.setItem(K('restaurant'), envelope({ orders: ['ORD-1', 'ORD-2'] }));
-    await Promise.resolve(); // the end of A's tick
+    await Promise.resolve(); // the end of A's tick; A's save has not even started
+    expect(b.inspector.get('restaurant')).toBe(envelope({ orders: ['ORD-1'] }));
     expect(b.refresh(['restaurant'])).toBe(true);
-    expect(b.storage.getItem(K('restaurant'))).toBe(envelope({ orders: ['ORD-1', 'ORD-2'] }));
+    expect(heard).toEqual([K('restaurant')]);
+    expect(b.inspector.get('restaurant')).toBe(envelope({ orders: ['ORD-1', 'ORD-2'] }));
+    expect(b.inspector.revision('restaurant')).toBe(a.inspector.revision('restaurant'));
     await a.flush();
     await b.flush();
     expect((await onDisk()).get(K('restaurant'))).toBe(envelope({ orders: ['ORD-1', 'ORD-2'] }));
+  });
+
+  it('a write whose window went away before saving it is saved by the next window to start', async () => {
+    const first = windowOn('winA').store;
+    await first.open();
+    first.storage.setItem(K('ledger'), envelope({ entries: ['opening balance'] }));
+    await first.flush();
+
+    // One action (a posting and its audit entry), then the page dies before its write-behind save runs.
+    first.storage.setItem(K('ledger'), envelope({ entries: ['opening balance', 'sale'] }));
+    first.storage.setItem(K('audit'), envelope({ entries: ['sale'] }));
+    await Promise.resolve(); // the end of the tick
+    first.dispose();
+    let disk = await onDisk();
+    expect(disk.get(K('ledger'))).toBe(envelope({ entries: ['opening balance'] }));
+    expect(disk.has(K('audit'))).toBe(false);
+
+    // The next window saves it while it opens — before any of its stores has asked for those keys.
+    const next = windowOn('winB').store;
+    await next.open();
+    await next.flush();
+    disk = await onDisk();
+    expect(disk.get(K('ledger'))).toBe(envelope({ entries: ['opening balance', 'sale'] }));
+    expect(disk.get(K('audit'))).toBe(envelope({ entries: ['sale'] }));
+    expect(next.storage.getItem(K('ledger'))).toBe(envelope({ entries: ['opening balance', 'sale'] }));
+  });
+
+  it('starts saving in the same task when the page is hidden or unloaded, without waiting for the write-behind timer', async () => {
+    let hide: () => void = () => {
+      throw new Error('the device store did not ask to hear when the page is hidden');
+    };
+    const { store } = windowOn('winA', {
+      onHide: (flush) => {
+        hide = flush;
+        return () => {};
+      },
+    });
+    await store.open();
+    const transactions = countTransactions();
+    store.storage.setItem(K('ledger'), envelope({ entries: ['sale'] }));
+    expect(transactions.readwrite()).toBe(0); // write-behind: nothing has started yet
+    hide();
+    expect(transactions.readwrite()).toBe(1); // the transaction exists before the page can go
+    await store.flush();
+    expect(transactions.readwrite()).toBe(1);
+    expect((await onDisk()).get(K('ledger'))).toBe(envelope({ entries: ['sale'] }));
   });
 
   it('reset wipes the database (warm and cold) and localStorage, and restarts the other window', async () => {

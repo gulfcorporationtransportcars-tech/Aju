@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Map as MapIcon, PanelLeftOpen } from 'lucide-react';
 import { ltr, useI18n } from '@/core/i18n';
 import { useDocumentTitle, useMediaQuery } from '@/core/lib/hooks';
+import { subscribeWriteConflicts } from '@/core/lib/persist';
 import { useQueryParams } from '@/core/lib/query';
 import { useVat } from '@/core/settings';
 import { cn, ConfirmDialog, IconButton, Money, Tabs, useToast } from '@/core/ui';
@@ -41,6 +42,7 @@ import {
   type RestaurantError,
   type TableState,
 } from '@/sectors/restaurant/data';
+import { PAID_TOAST_ID } from './checkout/parts';
 import { MODE_ICON } from './components/bits';
 import { Cart } from './components/Cart';
 import { GuestsModal } from './components/GuestsModal';
@@ -78,6 +80,9 @@ export default function PosPage() {
   const { tr, lang } = i18n;
   useDocumentTitle(tr(m.pageTitle));
   const toast = useToast();
+  // A payment that another window's change in the same instant took back must not stay announced as complete
+  // (the shell says it was not saved, and the checkout shows the bill still to pay).
+  useEffect(() => subscribeWriteConflicts((stores) => stores.includes('restaurant') && toast.dismiss(PAID_TOAST_ID)), [toast]);
   const vat = useVat();
   const wide = useMediaQuery('(min-width: 1024px)');
   /** A large touch monitor: the floor map, the menu and the cart all fit side by side. */

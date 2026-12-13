@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   DataTable,
+  DocText,
   EmptyState,
   IconButton,
   KeyValue,
@@ -178,7 +179,15 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
     { key: 'no', header: tr(t.lineNo), hideBelow: 'sm', cell: (_line, index) => <span className="num text-ink-2">{index + 1}</span>, className: 'w-10' },
     ...(isContract
       ? ([
-          { key: 'description', header: tr(common.description), cell: (line) => <span className="block min-w-40">{L(line, 'description')}</span> },
+          {
+            key: 'description',
+            header: tr(common.description),
+            cell: (line) => (
+              <span className="block min-w-40">
+                <DocText text={L(line, 'description')} />
+              </span>
+            ),
+          },
           {
             key: 'contract',
             header: tr(terms.contract),
@@ -230,7 +239,9 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
               return (
                 <span className="flex min-w-48 flex-col gap-0.5">
                   {trip ? <RouteLabel originId={trip.originId} destinationId={trip.destinationId} className="font-medium" /> : null}
-                  <span className="text-[13px] text-ink-2">{L(line, 'description')}</span>
+                  <span className="text-[13px] text-ink-2">
+                    <DocText text={L(line, 'description')} />
+                  </span>
                 </span>
               );
             },

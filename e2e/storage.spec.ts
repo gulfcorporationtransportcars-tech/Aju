@@ -88,16 +88,19 @@ interface OnDisk {
   sizes: Record<string, number>;
   /** For each needle, the keys whose value contains it. */
   containing: Record<string, string[]>;
+  /** The values of the keys asked for (absent: not on disk). */
+  values: Record<string, string>;
 }
 
 /**
  * What the device database holds, read with plain IndexedDB calls (not
  * through the app). `null` when the page has no IndexedDB. Only call it once
- * the app has created the database.
+ * the app has created the database. `read` names keys whose whole value is
+ * wanted.
  */
-function onDisk(page: Page, needles: string[] = []): Promise<OnDisk | null> {
+function onDisk(page: Page, needles: string[] = [], read: string[] = []): Promise<OnDisk | null> {
   return page.evaluate(
-    (needles) =>
+    ({ needles, read }) =>
       new Promise<OnDisk | null>((resolve, reject) => {
         if (typeof indexedDB === 'undefined' || !indexedDB) {
           resolve(null);
@@ -107,7 +110,7 @@ function onDisk(page: Page, needles: string[] = []): Promise<OnDisk | null> {
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const db = open.result;
-          const result: OnDisk = { sizes: {}, containing: Object.fromEntries(needles.map((needle) => [needle, [] as string[]])) };
+          const result: OnDisk = { sizes: {}, containing: Object.fromEntries(needles.map((needle) => [needle, [] as string[]])), values: {} };
           if (!db.objectStoreNames.contains('kv')) {
             db.close();
             resolve(result);
@@ -122,13 +125,14 @@ function onDisk(page: Page, needles: string[] = []): Promise<OnDisk | null> {
               const value = String(values.result[i]);
               result.sizes[String(key)] = value.length;
               for (const needle of needles) if (value.includes(needle)) result.containing[needle]!.push(String(key));
+              if (read.includes(String(key))) result.values[String(key)] = value;
             });
             resolve(result);
           };
           tx.onabort = () => reject(tx.error);
         };
       }),
-    needles,
+    { needles, read },
   );
 }
 
@@ -137,10 +141,10 @@ function onDisk(page: Page, needles: string[] = []): Promise<OnDisk | null> {
  * (the favicon): nothing can be taken over from a hand-over copy or saved
  * again on the way.
  */
-async function onDiskWithoutTheApp(context: BrowserContext, needles: string[] = []): Promise<OnDisk> {
+async function onDiskWithoutTheApp(context: BrowserContext, needles: string[] = [], read: string[] = []): Promise<OnDisk> {
   const probe = await context.newPage();
   await probe.goto('/favicon.svg');
-  const disk = await onDisk(probe, needles);
+  const disk = await onDisk(probe, needles, read);
   await probe.close();
   return disk!;
 }
@@ -203,21 +207,21 @@ const holding = (page: Page, refs: string[]): Promise<Holding> =>
     };
   }, refs);
 
-/** Wait until this window's stores hold every ref exactly once (a change from another window arrives by itself). */
+/**
+ * Wait until this window's stores hold every ref exactly once (a change from another window arrives by itself).
+ * Polled from the test, not with `waitForFunction`: the check imports modules, and `waitForFunction` takes the
+ * promise an async check returns as a truthy answer and stops waiting at once.
+ */
 async function waitUntilHolding(page: Page, refs: string[]): Promise<void> {
-  await page.waitForFunction(
-    async (refs) => {
-      const load = (path: string) => import(/* @vite-ignore */ path);
-      const [ledger, trail] = await Promise.all([load('/src/core/ledger/index.ts'), load('/src/core/audit/index.ts')]);
-      const postings = ledger.useLedger.getState().entries as Array<{ ref?: string }>;
-      const entries = trail.useAudit.getState().entries as Array<{ entityId?: string }>;
-      return refs.every(
-        (ref) => postings.filter((entry) => entry.ref === ref).length === 1 && entries.filter((entry) => entry.entityId === ref).length === 1,
-      );
-    },
-    refs,
-    POLL,
-  );
+  await expect
+    .poll(
+      async () => {
+        const held = await holding(page, refs);
+        return { ledger: held.ledger, audit: held.audit };
+      },
+      { intervals: [POLL.polling], timeout: POLL.timeout, message: `every ref held exactly once by ${page.url()}` },
+    )
+    .toEqual({ ledger: refs.map(() => 1), audit: refs.map(() => 1) });
 }
 
 /** Tag the document a page shows, to tell later whether it was reloaded. */
@@ -496,12 +500,16 @@ test.describe('device storage', () => {
     expect(moved.counters).toEqual(legacy(KEY('numbering')).counters);
     expect(await holding(page, [LEGACY_REF])).toMatchObject({ ledger: [1], audit: [1], chainValid: true });
 
-    // In the database now, the sector stores exactly as they were; and gone from localStorage.
-    const disk = (await onDisk(page, [LEGACY_REF]))!;
+    // In the database now (on disk, not only in this window's memory), the sector stores exactly as they were; and
+    // gone from localStorage.
+    const sectorStores = ['logistics', 'construction', 'restaurant'].map(KEY);
+    const disk = (await onDisk(page, [LEGACY_REF], [KEY('ledger'), ...sectorStores]))!;
     expect(disk.containing[LEGACY_REF]!.sort()).toEqual([KEY('audit'), KEY('ledger')]);
     for (const key of DATABASE_STORES) expect(disk.sizes[key], `${key} in the database`).toBeGreaterThan(1000);
-    for (const key of ['logistics', 'construction', 'restaurant'].map(KEY)) {
-      expect(await page.evaluate((key) => window.__darwasDeviceStore!.get(key), key), `${key} intact`).toBe(image[key]);
+    expect((JSON.parse(disk.values[KEY('ledger')]!).state.entries as Array<{ id: string }>).map((entry) => entry.id), 'ledger on disk').toEqual(moved.ledgerIds);
+    for (const key of sectorStores) {
+      expect(disk.values[key] === image[key], `${key} intact on disk`).toBe(true);
+      expect(await page.evaluate((key) => window.__darwasDeviceStore!.get(key), key) === image[key], `${key} intact in memory`).toBe(true);
     }
     const local = await localStores(page);
     for (const key of DATABASE_STORES) expect(local, `${key} left localStorage`).not.toContain(key);

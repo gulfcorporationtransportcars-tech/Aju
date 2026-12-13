@@ -30,7 +30,7 @@ import {
 import { countLabel, ITEM_FORMS } from '../lib';
 import { amountText, previewTenders, readAmount, tenderMethods } from './lib';
 import { m } from './messages';
-import { BillTotals, NoShiftAlert, OrderHeading, TENDER_ICON, ticketText } from './parts';
+import { BillTotals, NoShiftAlert, OrderHeading, PAID_TOAST_ID, TENDER_ICON, ticketText } from './parts';
 import { usePaymentDone } from './PaymentDone';
 import { TenderEntry, type TenderMessage } from './TenderEntry';
 import type { CheckoutDialogProps } from './types';
@@ -158,7 +158,7 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
       setFailure(result.error);
       return;
     }
-    toast.success(tr(m.paidToast), { description: tr(m.paidToastBody, { receipt: result.value.receiptNo ?? '' }) });
+    toast.success(tr(m.paidToast), { id: PAID_TOAST_ID, description: tr(m.paidToastBody, { receipt: result.value.receiptNo ?? '' }) });
     setPaidId(result.value.id);
   };
 

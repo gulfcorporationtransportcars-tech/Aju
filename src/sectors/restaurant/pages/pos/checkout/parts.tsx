@@ -41,6 +41,9 @@ export const GUEST_FORMS_GEN: CountForms = {
 };
 
 /** `#12`, kept whole and left to right inside an Arabic sentence. */
+/** Id of the "Payment complete" toast: taken back when another window's simultaneous change undid the payment. */
+export const PAID_TOAST_ID = 'pos-paid';
+
 export const ticketText = (order: Pick<Order, 'ticketNo'>): string => ltr(`#${order.ticketNo}`);
 
 /** A percentage as printed in a sentence: `10%`, `12.5%`, kept whole in Arabic. */

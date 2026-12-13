@@ -28,7 +28,7 @@ import {
 import { countLabel } from '../lib';
 import { billUnits, checkSplit, shareTenders, sharesStale, splitGroups, splittableLines, type ShareTender, type SplitPlan } from './lib';
 import { m } from './messages';
-import { BILL_FORMS, GUEST_FORMS_GEN, NoShiftAlert, OrderHeading, ticketText } from './parts';
+import { BILL_FORMS, GUEST_FORMS_GEN, NoShiftAlert, OrderHeading, PAID_TOAST_ID, ticketText } from './parts';
 import { usePaymentDone } from './PaymentDone';
 import { SplitByItems } from './SplitByItems';
 import { EMPTY_SHARE_ENTRY, MAX_SPLIT_GUESTS, shareEntryTender, SplitEvenly, type ShareEntryState } from './SplitEvenly';
@@ -155,7 +155,7 @@ export function SplitBillModal({ orderId, open, onClose, onShowOrder }: Checkout
       setRefusal(result.error);
       return;
     }
-    toast.success(tr(m.paidToast), { description: tr(m.paidToastBody, { receipt: result.value.receiptNo ?? '' }) });
+    toast.success(tr(m.paidToast), { id: PAID_TOAST_ID, description: tr(m.paidToastBody, { receipt: result.value.receiptNo ?? '' }) });
     setPaidId(result.value.id);
   };
 
