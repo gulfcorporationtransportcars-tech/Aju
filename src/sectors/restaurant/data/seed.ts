@@ -336,6 +336,8 @@ const SEED_RESTOCKS: readonly SeedRestock[] = [
       ['tomato_sauce', 6],
       ['pasta', 20],
       ['fava', 30],
+      ['saffron', 2],
+      ['mango_pulp', 6],
     ],
     paid: 'bank_transfer',
   },
@@ -350,6 +352,8 @@ const SEED_RESTOCKS: readonly SeedRestock[] = [
       ['laban', 12],
       ['eggs', 12],
       ['cream_cheese', 6],
+      ['oat_milk', 6],
+      ['halloumi', 3],
     ],
     paid: 'cash',
   },
@@ -361,6 +365,7 @@ const SEED_RESTOCKS: readonly SeedRestock[] = [
       ['espresso_beans', 10],
       ['qahwa', 6],
       ['turkish_coffee', 4],
+      ['filter_beans', 4],
     ],
     paid: 'bank_transfer',
   },
@@ -732,8 +737,20 @@ export function buildRestaurantSeed(now: number = Date.now()): RestaurantSeed {
       );
     }
   }
-  // The shelves as they stand this morning (the scripted history above only produced documents).
-  tx.set('stock', designedStock);
+  // The shelves as they stand this morning (the scripted history above only produced documents). A lot received
+  // on the day a seeded invoice delivered that ingredient is that invoice's lot: it names it as its source.
+  const deliveredBy = new Map<string, string>();
+  for (const invoice of tx.data.restocks) for (const line of invoice.lines) deliveredBy.set(`${invoice.date}|${line.ingredientId}`, invoice.number);
+  tx.set(
+    'stock',
+    designedStock.map((row) => ({
+      ...row,
+      batches: row.batches.map((lot) => {
+        const invoiceNo = lot.invoiceNo ?? deliveredBy.get(`${lot.receivedAt}|${row.ingredientId}`);
+        return invoiceNo ? { ...lot, invoiceNo } : lot;
+      }),
+    })),
+  );
 
   /* ----------------------------- compliance ---------------------------- */
 

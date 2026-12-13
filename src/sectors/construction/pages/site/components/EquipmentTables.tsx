@@ -315,7 +315,7 @@ export function AllocationHistory({ rows, boqItems, onOpenMachine }: AllocationH
         .filter((row) => !status || row.allocation.status === status)
         .filter(({ allocation, equipment, project }) =>
           matchesSearch(
-            `${allocation.number} ${equipment?.code ?? ''} ${equipment?.name_ar ?? ''} ${equipment?.name_en ?? ''} ${project?.code ?? ''} ${project?.name_ar ?? ''} ${project?.name_en ?? ''} ${allocation.note ?? ''}`,
+            `${allocation.number} ${equipment?.code ?? ''} ${equipment?.name_ar ?? ''} ${equipment?.name_en ?? ''} ${project?.code ?? ''} ${project?.name_ar ?? ''} ${project?.name_en ?? ''} ${allocation.note ?? ''} ${allocation.note_en ?? ''}`,
             query,
           ),
         ),

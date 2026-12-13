@@ -1144,7 +1144,7 @@ function draftAllocation(
       cost: 0,
       requestedBy: tx.userId,
       requestedAt: tx.now,
-      ...(clean(input.note) ? { note: clean(input.note) } : {}),
+      ...freeTextFields('note', input.note, input.note_ar, input.note_en),
     },
   });
 }

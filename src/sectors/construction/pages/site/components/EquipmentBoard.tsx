@@ -12,6 +12,7 @@ import { common } from '@/core/i18n/common';
 import { formatAmount } from '@/core/money';
 import { Badge, Button, DataTable, EmptyState, Money, Panel, type Column } from '@/core/ui';
 import {
+  bilingualText,
   equipmentTypeLabels,
   vocab,
   type AllocationRow,
@@ -62,7 +63,7 @@ function MachineName({ equipment, onOpen }: { equipment: Equipment | undefined; 
 }
 
 export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, actions }: EquipmentBoardProps) {
-  const { tr, L, date, money } = useI18n();
+  const { tr, L, date, money, lang } = useI18n();
   const permissions = usePermissions();
   const userName = useUserName();
   const dayCount = useDayCount();
@@ -213,7 +214,7 @@ export function EquipmentBoard({ onSite, requests, idle, utilisation, boqItems, 
           <span className="whitespace-nowrap">{userName(allocation.requestedBy)}</span>
           {allocation.note ? (
             <span className="text-xs text-ink-2" dir="auto">
-              {allocation.note}
+              {bilingualText(allocation, 'note', lang)}
             </span>
           ) : null}
         </span>

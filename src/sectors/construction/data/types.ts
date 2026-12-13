@@ -1054,6 +1054,9 @@ export interface EquipmentAllocation {
   approvedBy?: string;
   releasedBy?: string;
   note?: string;
+  /** The note in each language, when it was given in both (read with `bilingualText(allocation, 'note', lang)`). */
+  note_ar?: string;
+  note_en?: string;
   rejectionReason?: string;
 }
 
@@ -1070,6 +1073,9 @@ export interface AllocationInput {
   /** Defaults to the equipment's daily rate. */
   dailyRate?: Baisa;
   note?: string;
+  /** The note in each language (seeded requests); a typed note goes in `note`. */
+  note_ar?: string;
+  note_en?: string;
 }
 
 /* -------------------------------------------------------------------------- */

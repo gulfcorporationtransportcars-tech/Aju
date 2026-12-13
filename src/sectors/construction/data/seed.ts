@@ -1088,7 +1088,8 @@ function replay(openings: Map<string, number> | null, today: ISODate, realNow: n
         boqItemId: boq('villa', 'F.2'),
         from: date(1),
         plannedTo: date(6),
-        note: 'صبّ مسائي لقواعد السور الخارجي',
+        note_ar: 'صبّ مسائي لقواعد السور الخارجي',
+        note_en: 'Evening pour of the boundary wall footings',
       }),
     );
   });
