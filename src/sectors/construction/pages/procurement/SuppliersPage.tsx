@@ -80,8 +80,8 @@ export default function SuppliersPage() {
       cell: (row) => (
         <div className="min-w-48">
           <p className="font-medium text-ink">{L(row.supplier)}</p>
-          <p className="text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir="auto">
-            {lang === 'ar' ? row.supplier.name_en : row.supplier.name_ar}
+          <p className="text-[13px] text-ink-2">
+            <bdi lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? row.supplier.name_en : row.supplier.name_ar}</bdi>
           </p>
           {row.supplier.active ? null : (
             <Badge tone="neutral" icon={CircleOff} size="sm" className="mt-1">

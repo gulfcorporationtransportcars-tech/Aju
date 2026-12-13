@@ -405,7 +405,7 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
     <>
       <PageHeader
         title={L(supplier)}
-        subtitle={<span lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? supplier.name_en : supplier.name_ar}</span>}
+        subtitle={<bdi lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? supplier.name_en : supplier.name_ar}</bdi>}
         back={{ to: path('suppliers'), label: tr(t.back) }}
         meta={
           <>

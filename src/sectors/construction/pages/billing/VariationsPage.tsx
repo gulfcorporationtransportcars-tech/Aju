@@ -121,7 +121,15 @@ export default function VariationsPage() {
     {
       key: 'project',
       header: tr(vocab.project),
-      cell: (summary) => <ProjectCell project={summary.project} />,
+      cell: (summary) => (
+        <span className="flex flex-col">
+          <ProjectCell project={summary.project} />
+          {/* On a phone the original-value column is hidden, so the figure rides along with the project. */}
+          <span className="mt-0.5 text-xs text-ink-2 sm:hidden">
+            {tr(m.originalContract)} <Money value={summary.contractValue} plain />
+          </span>
+        </span>
+      ),
       sortValue: (summary) => summary.project.code,
       footer: contracts.length > 1 ? tr(common.total) : undefined,
     },
@@ -185,6 +193,7 @@ export default function VariationsPage() {
           </span>
         ),
         sortValue: ({ variation }) => variation.number,
+        footer: tr(m.approvedNet),
       },
       {
         key: 'description',
@@ -194,7 +203,6 @@ export default function VariationsPage() {
             {L(variation, 'description')}
           </span>
         ),
-        footer: tr(m.approvedNet),
         hideBelow: 'sm',
       },
       {
