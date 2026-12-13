@@ -141,6 +141,10 @@ The application is complete as a single-device system, but several things belong
 - **Two windows on one device** share data, but if two people act on the same records at the very same
   instant (within the fraction of a second one action takes), one of the two actions is undone whole and that
   person is told to repeat it. Nothing is ever saved in part. A server would settle such collisions instead.
+- **Saving as a window closes.** A change made in the very moment a page is closed is written to the device
+  database in that same instant. In measurements it always landed when a window was closed, and landed 59 times in 60
+  when the page navigated away in the same instant with the browser's storage completely full: a browser can still
+  drop that last write. A server-side store removes this edge.
 - **The audit trail is tamper-evident, not tamper-proof.** Its hash chain shows any edit, but an attacker with
   device access could rewrite the whole chain. Anchor it on a server for real assurance.
 - **Tax documents.** Have the invoice and receipt layouts and the VAT treatment confirmed by your tax adviser against
