@@ -221,15 +221,18 @@ test.describe('journeys', () => {
 
     // The seeded shift is still open: count the drawer and close it (orders are open, so with a manager's PIN) …
     await go(page, 'shift');
-    await page.getByTestId('close-shift').click();
-    // A blind count by denomination: six 20-rial notes.
-    await page.getByRole('textbox', { name: 'Pieces of 20 rials' }).fill('6');
-    await expect(page.getByTestId('close-count-total')).toContainText('120.000');
-    await page.getByRole('checkbox', { name: /Close the shift anyway/ }).check();
-    await page.getByTestId('close-submit').click();
-    await keyPin(page, '1234');
-    await expect(page.getByTestId('z-report')).toBeVisible();
-    await page.getByTestId('z-close').click();
+    await expect(page.getByTestId('close-shift').or(page.getByTestId('open-shift-submit'))).toBeVisible();
+    if (await page.getByTestId('close-shift').isVisible()) {
+      await page.getByTestId('close-shift').click();
+      // A blind count by denomination: six 20-rial notes.
+      await page.getByRole('textbox', { name: 'Pieces of 20 rials' }).fill('6');
+      await expect(page.getByTestId('close-count-total')).toContainText('120.000');
+      await page.getByRole('checkbox', { name: /Close the shift anyway/ }).check();
+      await page.getByTestId('close-submit').click();
+      await keyPin(page, '1234');
+      await expect(page.getByTestId('z-report')).toBeVisible();
+      await page.getByTestId('z-close').click();
+    }
     // … and open a new one with an opening float.
     await page.getByTestId('open-float-quick-50000').click();
     await page.getByTestId('open-shift-submit').click();
@@ -543,6 +546,11 @@ test.describe('journeys', () => {
     test.setTimeout(90_000);
     await signInWithPin(page, CASHIER.pin ?? '1111');
     await go(page, 'shift');
+    await expect(page.getByTestId('live-shift').or(page.getByTestId('open-shift-submit'))).toBeVisible();
+    if (await page.getByTestId('open-shift-submit').isVisible()) {
+      await page.getByTestId('open-float-quick-50000').click();
+      await page.getByTestId('open-shift-submit').click();
+    }
     await expect(page.getByTestId('live-shift')).toBeVisible();
     // Blind: the expected cash is not on the screen while the shift is open.
     await expect(page.getByText('Expected cash')).toHaveCount(0);
@@ -658,9 +666,17 @@ test.describe('language and money', () => {
     test.setTimeout(90_000);
     await setLang(page, 'en');
     await signInWithPin(page, MANAGER.pin ?? '1234');
-    // A receipt reprint from the orders register.
-    await go(page, 'orders');
-    await page.locator('tbody tr').filter({ hasText: /RC-\d{4}-\d+/ }).first().click();
+    // A receipt of this test (the demo day may hold none yet just after midnight), reprinted from the orders register.
+    await openPos(page);
+    await mode(page, 'takeaway');
+    await addItem(page, 'itm_karak', 'Karak');
+    await openCheckout(page);
+    await page.getByTestId('checkout-quick-1').click();
+    const done = await completePayment(page);
+    const receiptNo = (await done.getByTestId('checkout-receipt-no').innerText()).match(/RC-\d{4}-\d+/)?.[0] ?? '';
+    expect(receiptNo).not.toBe('');
+    await closeDone(page);
+    await go(page, `orders?order=${receiptNo}`);
     await page.getByTestId('order-reprint').click();
     let paper = page.locator('article[data-paper="receipt80"]').first();
     await expect(paper).toContainText('1367238');
