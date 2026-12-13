@@ -144,7 +144,8 @@ export const useLedger = create<LedgerState>()(
 syncAcrossTabs(useLedger);
 
 /** `postedBy` of entries no user posted: seed, baseline and summary entries. */
-const SYSTEM_POSTER = 'system';
+/** `postedBy` of seeded, baseline and compaction postings (live postings carry the signed-in user's Employee ID). */
+export const SYSTEM_POSTER = 'system';
 
 let actorResolver: () => string | undefined = () => undefined;
 /** Registered by the auth module so postings record who made them. */
