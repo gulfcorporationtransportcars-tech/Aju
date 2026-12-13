@@ -361,7 +361,8 @@ export function recentSkuSales(data: Pick<ConstructionData, 'invoices' | 'custom
     const customer = data.customers.find((candidate) => candidate.id === invoice.customerId);
     rows.push({ invoice, ...(customer ? { customer } : {}), baseQty: roundQty(baseQty), amount });
   }
-  return rows.sort((a, b) => b.invoice.issuedAt.localeCompare(a.invoice.issuedAt)).slice(0, limit);
+  // Documents issued in the same instant keep their numbering order.
+  return rows.sort((a, b) => b.invoice.issuedAt.localeCompare(a.invoice.issuedAt) || b.invoice.number.localeCompare(a.invoice.number)).slice(0, limit);
 }
 
 export interface SkuRequisitionRow {
@@ -379,7 +380,9 @@ export function recentSkuRequisitions(data: Pick<ConstructionData, 'requisitions
     const project = data.projects.find((candidate) => candidate.id === requisition.projectId);
     rows.push({ requisition, ...(project ? { project } : {}), line });
   }
-  return rows.sort((a, b) => b.requisition.requestedAt.localeCompare(a.requisition.requestedAt)).slice(0, limit);
+  return rows
+    .sort((a, b) => b.requisition.requestedAt.localeCompare(a.requisition.requestedAt) || b.requisition.number.localeCompare(a.requisition.number))
+    .slice(0, limit);
 }
 
 /* --------------------------------- SKU form -------------------------------- */

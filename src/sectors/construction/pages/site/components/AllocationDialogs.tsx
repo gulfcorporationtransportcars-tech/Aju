@@ -53,7 +53,9 @@ export function AllocateDialog({ onClose, defaultEquipmentId, defaultProjectId, 
   const [equipmentId, setEquipmentId] = useState<string | null>(() => (defaultEquipmentId && machines.some((machine) => machine.id === defaultEquipmentId) ? defaultEquipmentId : null));
   const [projectId, setProjectId] = useState(() => {
     if (defaultProjectId && liveProjects.some((project) => project.id === defaultProjectId)) return defaultProjectId;
-    return liveProjects.length === 1 ? liveProjects[0]!.id : '';
+    // A site engineer asks for their own site; otherwise the project is preselected only when there is no choice.
+    const own = liveProjects.filter((project) => project.siteEngineerId === permissions.employeeId);
+    return own.length === 1 ? own[0]!.id : liveProjects.length === 1 ? liveProjects[0]!.id : '';
   });
   const [boqItemId, setBoqItemId] = useState<string | null>(null);
   const [from, setFrom] = useState<ISODate | ''>(today);

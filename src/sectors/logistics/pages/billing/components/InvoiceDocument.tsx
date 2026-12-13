@@ -101,6 +101,8 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
     { key: 'amount', header: doc.amountOmr, cell: (line) => num(formatAmount(line.amount)), align: 'end', width: '24mm' },
   ];
 
+  /** The invoice number with word joiners after its hyphens, so a line of the notes never breaks inside it. */
+  const wholeNumber = invoice.number.replace(/-/g, '-\u2060');
   const extraRows: DocTotalsExtraRow[] =
     invoice.status !== 'void' && paid > 0
       ? [
@@ -146,8 +148,8 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
       totals={<DocTotals totals={invoice.totals} extraRows={extraRows} />}
       amountInWords={invoice.totals.total}
       notes={{
-        en: `Payment by bank transfer or cheque payable to ${COMPANY.name_en}. Please quote invoice ${invoice.number} with your payment.\nFreight is carried under the company’s standard conditions of carriage.`,
-        ar: `السداد بتحويل بنكي أو بشيك باسم ${COMPANY.name_ar}، مع ذكر رقم الفاتورة ${invoice.number} عند السداد.\nتُنقل البضائع وفق شروط النقل المعتمدة لدى الشركة.`,
+        en: `Payment by bank transfer or cheque payable to ${COMPANY.name_en}. Please quote invoice ${wholeNumber} with your payment.\nFreight is carried under the company’s standard conditions of carriage.`,
+        ar: `السداد بتحويل بنكي أو بشيك باسم ${COMPANY.name_ar}، مع ذكر رقم الفاتورة \u2066${wholeNumber}\u2069 عند السداد.\nتُنقل البضائع وفق شروط النقل المعتمدة لدى الشركة.`,
       }}
       qr={{
         value: `${COMPANY.name_en}|TIN ${COMPANY.tin}|${invoice.number}|${invoice.date}|Total OMR ${formatAmount(invoice.totals.total)}|VAT OMR ${formatAmount(invoice.totals.vat)}`,

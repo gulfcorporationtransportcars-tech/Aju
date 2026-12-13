@@ -61,6 +61,7 @@ import {
   type CrewDraft,
   type ProgressDraft,
 } from '../lib';
+import { usePermissions } from '../hooks';
 import { m } from '../messages';
 
 export interface SiteLogFormModalProps {
@@ -81,6 +82,7 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
   const toast = useToast();
   const formId = useId();
   const data = useConstruction();
+  const { employeeId } = usePermissions();
   const today = todayISO();
 
   const editing = logId ? data.siteLogs.find((log) => log.id === logId) : undefined;
@@ -89,7 +91,9 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
   const [projectId, setProjectId] = useState(() => {
     if (editing) return editing.projectId;
     if (defaultProjectId && liveProjects.some((project) => project.id === defaultProjectId)) return defaultProjectId;
-    return liveProjects.length === 1 ? liveProjects[0]!.id : '';
+    // A site engineer reports on their own site; otherwise the project is preselected only when there is no choice.
+    const own = liveProjects.filter((project) => project.siteEngineerId === employeeId);
+    return own.length === 1 ? own[0]!.id : liveProjects.length === 1 ? liveProjects[0]!.id : '';
   });
   const [date, setDate] = useState<ISODate | ''>(editing?.date ?? defaultDate ?? today);
   const [weather, setWeather] = useState<Weather>(editing?.weather ?? 'clear');

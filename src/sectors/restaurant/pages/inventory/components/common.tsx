@@ -30,7 +30,7 @@ import {
   type WastageReason,
 } from '@/sectors/restaurant/data';
 import { fromDisplay, smartQty, toDisplay, unitChoices, unitRate, type DisplayUnit } from '../lib';
-import { m, UNIT_LABELS, UNIT_NAMES, type CountForms } from '../messages';
+import { m, UNIT_LABELS, type CountForms } from '../messages';
 
 /* ---------------------------------- counts --------------------------------- */
 
@@ -278,11 +278,6 @@ export function QtyInput({
       ) : null}
     </div>
   );
-}
-
-/** The unit names written out, for a caption under a unit picker. */
-export function unitName(display: DisplayUnit, lang: Lang): string {
-  return translate(UNIT_NAMES[display], lang);
 }
 
 /* ---------------------------------- layout --------------------------------- */

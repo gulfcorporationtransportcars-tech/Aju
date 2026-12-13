@@ -5,7 +5,7 @@
  * boxes. Once the proof of delivery is recorded, the receiver's box carries
  * the captured signature.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { findUser } from '@/core/auth';
 import { formatDate, formatDateTime } from '@/core/date';
 import { useI18n } from '@/core/i18n';
@@ -56,23 +56,6 @@ function partyLines(party: Party): ReactNode[] {
     ...(party.address_en || party.address_ar ? [biOrPlain(party.address_en, party.address_ar)] : []),
     ...(party.phone ? [num(party.phone)] : []),
   ];
-}
-
-function SignatureBox({ caption, name, image }: { caption: BiText; name?: ReactNode; image?: string | null }) {
-  return (
-    <div className="doc-signature" style={{ position: 'relative' }}>
-      {image ? (
-        // Paper is fixed left-to-right, so the signature sits on the left of its box in both languages.
-        <img
-          src={image}
-          alt=""
-          style={{ position: 'absolute', top: '0.5mm', left: 0, height: '11mm', maxWidth: '100%', objectFit: 'contain', objectPosition: 'left bottom' }}
-        />
-      ) : null}
-      <Bi className="doc-signature__caption" en={caption.en} ar={caption.ar} />
-      {name ? <div style={{ fontSize: '7.5pt', lineHeight: 1.4, marginTop: '0.5mm' }}>{name}</div> : null}
-    </div>
-  );
 }
 
 export interface WaybillSheetProps {
@@ -157,6 +140,12 @@ export function WaybillSheet({ trip, client, truck, trailer, driver }: WaybillSh
       ]}
       notes={doc.conditions}
       qr={{ value: trackingUrl(trip), caption: doc.qrCaption }}
+      // The receiver's box carries the signature captured with the proof of delivery, when there is one.
+      signatures={[
+        { caption: doc.signDispatcher, name: dispatchedBy ? <Bi en={dispatchedBy.name_en} ar={dispatchedBy.name_ar} /> : undefined },
+        { caption: doc.signDriver, name: driver ? <Bi en={driver.name_en} ar={driver.name_ar} /> : undefined },
+        { caption: doc.signReceiver, name: pod ? biOrPlain(pod.receiverName_en, pod.receiverName_ar) : undefined, image: pod?.signature },
+      ]}
     >
       <DocTable columns={cargoColumns} rows={lines} rowKey={(_line, index) => String(index)} />
 
@@ -196,17 +185,6 @@ export function WaybillSheet({ trip, client, truck, trailer, driver }: WaybillSh
           />
         </DocSection>
       ) : null}
-
-      {/* Signature boxes are laid out here rather than through the sheet's `signatures` prop so the receiver's box can carry the captured signature. */}
-      <div className="doc-signatures" style={{ '--doc-cols': 3, breakInside: 'avoid', pageBreakInside: 'avoid' } as CSSProperties}>
-        <SignatureBox caption={doc.signDispatcher} name={dispatchedBy ? <Bi en={dispatchedBy.name_en} ar={dispatchedBy.name_ar} /> : undefined} />
-        <SignatureBox caption={doc.signDriver} name={driver ? <Bi en={driver.name_en} ar={driver.name_ar} /> : undefined} />
-        <SignatureBox
-          caption={doc.signReceiver}
-          image={pod?.signature}
-          name={pod ? biOrPlain(pod.receiverName_en, pod.receiverName_ar) : undefined}
-        />
-      </div>
     </DocumentSheet>
   );
 }
