@@ -29,7 +29,7 @@ import {
   type ModifierOption,
   type RecipeLine,
 } from '@/sectors/restaurant/data';
-import { costingOf, draftChanged, draftLines, draftProblems, portionsFromStock, priceForFoodCost, toDraft, type DraftLine } from '../lib';
+import { costingOf, draftChanged, draftLines, draftProblems, pctText, portionsFromStock, priceForFoodCost, rateText, toDraft, type DraftLine } from '../lib';
 import { COUNTS, m } from '../messages';
 import { AddonRecipeModal } from './AddonRecipeModal';
 import { countText, Qty, qtyString, Section } from './common';
@@ -292,13 +292,13 @@ function RecipeBody({ item, sizeId, canEdit, onDirtyChange, onCancel, footerSlot
             <div className="flex items-start gap-2 text-[13px] text-ink-2" data-testid="recipe-price-hint">
               <Tag className="mt-0.5 size-4 shrink-0 text-ink-3" aria-hidden="true" />
               <p>
-                <span className="font-medium text-ink">{tr(m.priceHintTitle, { pct: HINT_TARGET_PCT })}</span>
+                <span className="font-medium text-ink">{tr(m.priceHintTitle, { pct: rateText(HINT_TARGET_PCT) })}</span>
                 <br />
                 {!hint
-                  ? tr(m.priceHintNoCost, { pct: HINT_TARGET_PCT })
+                  ? tr(m.priceHintNoCost, { pct: rateText(HINT_TARGET_PCT) })
                   : hint.price <= price
-                    ? tr(m.priceHintAlready, { pct: HINT_TARGET_PCT })
-                    : tr(m.priceHintBody, { price: money(hint.price), pct: pct(hint.foodCostPct, 1).replace('%', '') })}
+                    ? tr(m.priceHintAlready, { pct: rateText(HINT_TARGET_PCT) })
+                    : tr(m.priceHintBody, { price: money(hint.price), pct: pctText(hint.foodCostPct, 1) })}
               </p>
             </div>
           </div>

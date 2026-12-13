@@ -425,6 +425,13 @@ describe('DocumentSheet', () => {
     expect(heading).toHaveTextContent('مدفوعة');
   });
 
+  it('DocTotals can leave out the subtotal row', () => {
+    const totals = computeTotals([{ amount: omr(10) }], { vatEnabled: false, ratePct: 0 });
+    const { container } = render(<DocTotals totals={totals} hideSubtotal />);
+    expect(container.textContent).not.toMatch(/Subtotal/);
+    expect(container.textContent).toMatch(/Total/);
+  });
+
   it('prints a signer name and a captured signature in a signature box', () => {
     const { container } = render(
       <DocumentSheet

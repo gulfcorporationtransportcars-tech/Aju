@@ -340,11 +340,12 @@ describe('ledger', () => {
           const ids = new Set(now.map((e) => e.id));
           const left = now.filter((e) => e.sector === sector && e.source !== 'compaction' && refTypes.includes(e.refType!) && e.date < cutoff);
           expect(left.every((e) => e.reversalOf !== undefined && ids.has(e.reversalOf))).toBe(true);
-          // Other sectors, other types and later days are untouched.
-          for (const entry of snapshot) {
-            if (entry.source === 'compaction') continue;
-            if (entry.sector !== sector || !refTypes.includes(entry.refType!) || entry.date >= cutoff) expect(now).toContain(entry);
-          }
+          // Other sectors, other types and later days are untouched (the very same objects are still there).
+          const kept = new Set(now);
+          const untouched = snapshot.filter(
+            (entry) => entry.source !== 'compaction' && (entry.sector !== sector || !refTypes.includes(entry.refType!) || entry.date >= cutoff),
+          );
+          expect(untouched.filter((entry) => !kept.has(entry))).toEqual([]);
           // One summary per day, category, kind and dimension, and the same call again changes nothing.
           const keys = now.filter((e) => e.source === 'compaction').map((e) => JSON.stringify([e.sector, e.date, e.category, e.kind, e.dimension ?? null]));
           expect(new Set(keys).size).toBe(keys.length);
@@ -355,6 +356,7 @@ describe('ledger', () => {
         expect(summaries().reduce((sum, e) => sum + e.summaryOf!, 0)).toBe(removed);
         expect(entries().every((e) => Number.isSafeInteger(e.amount) && Number.isSafeInteger(e.vat))).toBe(true);
       }
-    });
+      // 25 ledgers × 6 passes: about a second on its own, several times that while the whole suite runs in parallel.
+    }, 30_000);
   });
 });

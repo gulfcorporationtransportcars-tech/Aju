@@ -74,7 +74,12 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
           hint={tr(m.kpiUtilisationHint, { on: kpis.fleet.onTrip, total: kpis.fleet.inService })}
           footer={
             <div className="flex flex-col gap-2">
-              <ProgressBar value={kpis.fleet.onTrip} max={Math.max(1, kpis.fleet.inService)} size="sm" />
+              <ProgressBar
+                value={kpis.fleet.onTrip}
+                max={Math.max(1, kpis.fleet.inService)}
+                size="sm"
+                aria-label={tr(m.kpiUtilisationHint, { on: kpis.fleet.onTrip, total: kpis.fleet.inService })}
+              />
               <span>{tr(m.kpiUtilisationTrailing, { pct: ltr(pct(kpis.utilizationTrailing30Pct, 0)) })}</span>
             </div>
           }

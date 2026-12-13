@@ -11,7 +11,7 @@ import { COMPANY } from '../company';
 import { useI18n } from '../i18n';
 import { useMediaQuery } from '../lib/hooks';
 import { WORKSPACES, type WorkspaceMeta } from '../sectors';
-import { cn, LanguageToggle, OverlaySectorContext, Spinner, ThemeToggle } from '../ui';
+import { cn, LanguageToggle, OverlaySectorContext, Spinner, ThemeToggle, useTouchUi } from '../ui';
 import { activeNavItem, findRoute, resolveHome, toRouteObjects } from './access';
 import { AccessDenied, ShellNotFound } from './AccessDenied';
 import { joinPath, normalizeRelative, ShellContext, type ShellContextValue } from './context';
@@ -107,6 +107,8 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUs
   // A fullscreen route the user may not open shows "access denied" inside the normal chrome.
   const fullscreen = Boolean(currentRoute?.fullscreen) && hasRole(user, currentRoute?.roles);
   const railDocked = desktop && !fullscreen;
+  // Fullscreen routes are the touch screens (POS, kitchen display): the kit grows to the touch floor there.
+  useTouchUi(fullscreen);
 
   // The drawer closes when the rail docks beside the content …
   useEffect(() => setDrawerOpen(false), [railDocked]);

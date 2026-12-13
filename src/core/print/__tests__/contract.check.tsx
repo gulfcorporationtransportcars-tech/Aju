@@ -85,6 +85,7 @@ namespace Contract {
     children: ReactNode;
     fileName?: string;
     onPrinted?: () => void;
+    toolbar?: ReactNode;
   }
 
   export type Print = (opts?: { paper?: 'a4' | 'receipt80'; fileName?: string }) => void;
@@ -123,6 +124,7 @@ namespace Contract {
     totals: DocumentTotals;
     extraRows?: readonly { label: BiText; value: Baisa; emphasis?: boolean; negative?: boolean }[];
     totalLabel?: BiText;
+    hideSubtotal?: boolean;
   }
 
   export interface DocSection {

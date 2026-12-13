@@ -33,7 +33,7 @@ export function Alert({ tone = 'info', title, children, icon, action, className 
   return (
     <div
       role={tone === 'bad' ? 'alert' : 'status'}
-      className={cn('flex items-start gap-3 rounded-lg border px-3.5 py-3 text-sm text-ink', ALERT_SURFACE[tone], className)}
+      className={cn('flex items-start gap-3 rounded-lg border px-3.5 py-3 text-sm text-ink touch-ui:text-[15px]', ALERT_SURFACE[tone], className)}
     >
       <Icon className={cn('mt-0.5 size-[18px] shrink-0', TONE_TEXT[tone])} aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -64,7 +64,7 @@ export function EmptyState({ icon: Icon = Inbox, title, description, action, cla
         <Icon className="size-6" aria-hidden="true" />
       </span>
       <p className="mt-4 text-base font-semibold text-ink">{title}</p>
-      {description != null ? <p className="mt-1 max-w-sm text-sm text-ink-2">{description}</p> : null}
+      {description != null ? <p className="mt-1 max-w-sm text-sm text-ink-2 touch-ui:text-[15px]">{description}</p> : null}
       {action != null ? <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
     </div>
   );

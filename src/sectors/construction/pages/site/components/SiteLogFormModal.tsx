@@ -53,7 +53,6 @@ import {
   isBlankProgressRow,
   isCompleteCrewRow,
   isCompleteProgressRow,
-  ltr,
   previousLog,
   progressRows,
   sortProjects,
@@ -235,7 +234,7 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
     toast.success(tr(editing ? m.logAmended : m.logSaved, { number: result.value.number }), {
       description: editing
         ? costDelta !== 0
-          ? tr(m.logAmendedDelta, { amount: ltr(`${costDelta > 0 ? '+' : '−'}${money(Math.abs(costDelta))}`), code })
+          ? tr(costDelta > 0 ? m.logAmendedUp : m.logAmendedDown, { amount: money(Math.abs(costDelta)), code })
           : undefined
         : tr(m.logSavedPosted, { amount: money(result.value.laborCost), code }),
     });
@@ -598,7 +597,7 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
             {editing
               ? costDelta === 0
                 ? tr(m.amendNoDelta)
-                : tr(m.amendDelta, { amount: ltr(`${costDelta > 0 ? '+' : '−'}${money(Math.abs(costDelta))}`), code: project?.code ?? '' })
+                : tr(costDelta > 0 ? m.amendUp : m.amendDown, { amount: money(Math.abs(costDelta)), code: project?.code ?? '' })
               : rows.length === 0
                 ? tr(m.noAttendanceNote)
                 : tr(m.postNote, { code: project?.code ?? '—' })}

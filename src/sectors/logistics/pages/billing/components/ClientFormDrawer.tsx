@@ -121,7 +121,7 @@ export function ClientFormDrawer({ client, open, onClose }: { client: Client | n
             setName(value);
             touch('name');
           }}
-          required
+          required="either"
           hint={tr(t.nameHint)}
           error={touched('name') ? nameError : undefined}
         />

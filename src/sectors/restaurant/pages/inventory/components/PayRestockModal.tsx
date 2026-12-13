@@ -71,7 +71,7 @@ export function PayRestockModal({ invoice, onClose }: { invoice: RestockInvoice;
       }
     >
       <form id={formId} onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        {error && error !== 'invalid_amount' && error !== 'exceeds_balance' ? <Alert tone="bad">{tr(errorMessage(error))}</Alert> : null}
+        {error && error !== 'invalid_amount' && error !== 'exceeds_balance' && error !== 'invalid_date' ? <Alert tone="bad">{tr(errorMessage(error))}</Alert> : null}
         <KeyValue
           columns={1}
           dense
@@ -107,8 +107,17 @@ export function PayRestockModal({ invoice, onClose }: { invoice: RestockInvoice;
               name="pay-method"
             />
           </Field>
-          <Field label={tr(m.payDate)} required>
-            <DateInput value={date} onChange={setDate} min={invoice.date} max={today} name="pay-date" />
+          <Field label={tr(m.payDate)} required error={date === '' ? tr(m.payDateRequired) : error === 'invalid_date' ? tr(errorMessage(error)) : undefined}>
+            <DateInput
+              value={date}
+              onChange={(value) => {
+                setDate(value);
+                setError(null);
+              }}
+              min={invoice.date}
+              max={today}
+              name="pay-date"
+            />
           </Field>
         </div>
         <Field label={tr(m.payReference)} hint={tr(m.payReferenceHint)}>

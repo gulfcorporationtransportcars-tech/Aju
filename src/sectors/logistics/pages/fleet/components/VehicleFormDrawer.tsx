@@ -226,7 +226,7 @@ export function VehicleFormDrawer({ open, onClose, vehicle, onSaved }: VehicleFo
               <Input ltr value={draft.code} onChange={(event) => set('code', event.target.value)} maxLength={12} placeholder={kind === 'truck' ? 'TR-11' : 'TL-06'} />
             </Field>
           </div>
-          <BilingualInput label={tr(m.fPlate)} required value={draft.plate} onChange={(value) => set('plate', value)} hint={tr(m.fPlateHint)} error={errorOf('plate')} />
+          <BilingualInput label={tr(m.fPlate)} required="either" value={draft.plate} onChange={(value) => set('plate', value)} hint={tr(m.fPlateHint)} error={errorOf('plate')} />
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={tr(m.fMake)}>
               <Input value={draft.make} onChange={(event) => set('make', event.target.value)} maxLength={40} dir="auto" />

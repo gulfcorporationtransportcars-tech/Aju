@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { hasRole, isManager, useAuth, useCurrentUser, type Role } from '@/core/auth';
 import { arabicDays } from '@/core/date';
 import { useI18n, type Msg } from '@/core/i18n';
+import { liveSearchParams } from '@/core/lib/query';
 import { CAN } from '@/sectors/construction/data';
 
 /** What the signed-in role may do on these screens — the same role lists the store actions enforce. */
@@ -60,14 +61,16 @@ export function useUserName(): (employeeId: string | null | undefined) => string
 
 /**
  * Address-bar state: `set({ tab: 'history', q: '' })` merges into the query string (empty values are removed)
- * and replaces the history entry, so filters are shareable without filling the back button.
+ * and replaces the history entry, so filters are shareable without filling the back button. Like the core's
+ * `useQueryParams`, every change starts from the live address bar; `{ push: true }` adds a history entry instead
+ * (opening a record, so Back closes it).
  */
 export function useUrlState(): [URLSearchParams, (patch: Record<string, string | null | undefined>, opts?: { push?: boolean }) => void] {
   const [params, setParams] = useSearchParams();
   const set = useCallback(
     (patch: Record<string, string | null | undefined>, opts: { push?: boolean } = {}) => {
       // Built from the live address so two changes made before the next render both survive.
-      const next = new URLSearchParams(window.location.search);
+      const next = liveSearchParams();
       for (const [key, value] of Object.entries(patch)) {
         if (value) next.set(key, value);
         else next.delete(key);

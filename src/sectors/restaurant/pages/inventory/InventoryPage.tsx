@@ -6,13 +6,13 @@
  * Deep links: `?ingredient=<id>` opens that ingredient; `?filter=low|expiring|count` presets a filter.
  */
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { CalendarClock, CalendarX, ClipboardList, FilterX, Package, PackageMinus, Plus, SearchX, Wallet } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { daysUntil } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { formatAmount } from '@/core/money';
 import { Alert, Badge, Button, Checkbox, DataTable, EmptyState, ExpiryBadge, Money, PageHeader, Panel, Select, StatTile, type Column } from '@/core/ui';
 import {
@@ -47,7 +47,7 @@ export default function InventoryPage() {
   const canManage = useHasRole(RESTAURANT_ROLES.inventory);
   const canWaste = useHasRole(RESTAURANT_ROLES.wastage);
   const canOpenKitchenLead = useHasRole(KITCHEN_LEADS);
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
 
   const preset = params.get('filter');
   const [category, setCategory] = useState<IngredientCategory | 'all'>('all');
@@ -59,14 +59,9 @@ export default function InventoryPage() {
   const [countingId, setCountingId] = useState<string | null>(null);
 
   const ingredientId = params.get('ingredient');
-  const patchParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    setParams(next, { replace: true });
-  };
+  /** Set address parameters; `null` removes one. Starts from the live address, so quick successive changes all land. */
+  const patchParams = (patch: Record<string, string | null>) =>
+    patchQuery(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])));
 
   const rows = useMemo(() => inventoryRows(data), [data]);
   const expiring = useMemo(() => expiringBatches(data, EXPIRY_ALERT_DAYS), [data]);
@@ -89,7 +84,6 @@ export default function InventoryPage() {
       (!expiringOnly || isExpiring(row)) &&
       (!countOnly || row.shortQty > 0),
   );
-  const visibleValue = visible.reduce((sum, row) => sum + row.value, 0);
   const filtersActive = category !== 'all' || lowOnly || expiringOnly || countOnly || showRetired;
   const clearFilters = () => {
     setCategory('all');
@@ -162,7 +156,7 @@ export default function InventoryPage() {
       align: 'end',
       cell: (row) => <Money value={row.value} plain />,
       sortValue: (row) => row.value,
-      footer: <Money value={visibleValue} plain />,
+      footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.value, 0)} plain />,
       hideBelow: 'sm',
     },
     {

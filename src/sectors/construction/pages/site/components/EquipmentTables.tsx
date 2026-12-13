@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Ellipsis, Pencil, Tractor, Truck, Undo2, Wrench } from 'lucide-react';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { formatAmount } from '@/core/money';
 import {
@@ -36,7 +36,7 @@ import {
   type EquipmentUtilisationRow,
 } from '@/sectors/construction/data';
 import { usePermissions, useUserName } from '../hooks';
-import { ALLOCATION_STATUSES, equipmentTotalsByProject, formatPct, ltr, type ProjectEquipmentTotals } from '../lib';
+import { ALLOCATION_STATUSES, equipmentTotalsByProject, formatPct, type ProjectEquipmentTotals } from '../lib';
 import { m } from '../messages';
 import { AllocationStatusBadge, EquipmentStatusBadge, ProjectCell } from './bits';
 import type { EquipmentActions } from './EquipmentBoard';

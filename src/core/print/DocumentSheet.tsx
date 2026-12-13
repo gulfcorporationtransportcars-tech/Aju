@@ -156,6 +156,11 @@ export interface DocTotalsProps {
   extraRows?: readonly DocTotalsExtraRow[];
   /** Defaults to "Total (OMR) / الإجمالي (ر.ع.)". */
   totalLabel?: BiText;
+  /**
+   * Leave out the "Subtotal" row when it would only repeat the total (no discount and no VAT) or when the
+   * document's own lines already end in it (an IPC). Default false.
+   */
+  hideSubtotal?: boolean;
 }
 
 interface TotalsRow {
@@ -165,8 +170,8 @@ interface TotalsRow {
   kind: 'plain' | 'total' | 'emphasis';
 }
 
-function totalsRows({ totals, extraRows = [], totalLabel = LABELS.total }: DocTotalsProps): TotalsRow[] {
-  const rows: TotalsRow[] = [{ key: 'subtotal', label: common.subtotal, amount: totals.subtotal, kind: 'plain' }];
+function totalsRows({ totals, extraRows = [], totalLabel = LABELS.total, hideSubtotal = false }: DocTotalsProps): TotalsRow[] {
+  const rows: TotalsRow[] = hideSubtotal ? [] : [{ key: 'subtotal', label: common.subtotal, amount: totals.subtotal, kind: 'plain' }];
   if (totals.discount > 0) rows.push({ key: 'discount', label: common.discount, amount: -totals.discount, kind: 'plain' });
   if (totals.ratePct > 0) {
     rows.push({ key: 'taxable', label: LABELS.taxable, amount: totals.taxable, kind: 'plain' });

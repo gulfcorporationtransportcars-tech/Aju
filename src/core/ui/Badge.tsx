@@ -4,11 +4,15 @@
  */
 import type { ReactNode } from 'react';
 import { CircleCheck, CircleX, Info, TriangleAlert, type LucideIcon } from 'lucide-react';
-import { expiryStatus, type ExpiryStatus } from '../date';
-import { useI18n } from '../i18n';
+import { expiryStatus, formatDueIn, type ExpiryStatus } from '../date';
+import { defineMessages, useI18n } from '../i18n';
 import { common } from '../i18n/common';
 import type { ISODate } from '../types';
 import { cn } from './cn';
+
+const m = defineMessages({
+  notDue: { en: 'Not due yet', ar: 'غير مستحق بعد' },
+});
 
 export type Tone = 'neutral' | 'accent' | 'good' | 'warn' | 'bad' | 'info';
 
@@ -65,6 +69,7 @@ export function Badge({ tone = 'neutral', icon, size = 'md', className, children
       className={cn(
         'inline-flex max-w-full items-center rounded-md align-middle font-medium whitespace-nowrap',
         size === 'sm' ? 'h-5 gap-1 px-1.5 text-xs' : 'h-6 gap-1.5 px-2 text-[13px]',
+        'touch-ui:h-7 touch-ui:px-2.5 touch-ui:text-[15px]',
         TONE_SOFT[tone],
         className,
       )}
@@ -94,6 +99,11 @@ export interface ExpiryBadgeProps {
   criticalDays?: number;
   /** Also print the date before the badge. */
   showDate?: boolean;
+  /**
+   * `expiry` (default) words it for a document ("Expired 3 days ago", "In 5 days", "Valid");
+   * `due` for a payment or a task ("3 days overdue", "Due in 5 days", "Due today", "Not due yet").
+   */
+  kind?: 'expiry' | 'due';
   size?: 'sm' | 'md';
   className?: string;
 }
@@ -102,11 +112,18 @@ export interface ExpiryBadgeProps {
  * Document expiry at a glance: "Expired 3 days ago" (bad), "In 5 days" (bad, critical),
  * "In 20 days" (warn), "Valid" (good). Renders "—" when there is no date.
  */
-export function ExpiryBadge({ date, warnDays, criticalDays, showDate = false, size = 'md', className }: ExpiryBadgeProps) {
+export function ExpiryBadge({ date, warnDays, criticalDays, showDate = false, kind = 'expiry', size = 'md', className }: ExpiryBadgeProps) {
   const i18n = useI18n();
   if (!date) return <span className={cn('text-ink-3', className)}>—</span>;
   const status = expiryStatus(date, { warnDays, criticalDays });
-  const label = status === 'ok' ? i18n.tr(common.valid) : sentenceCase(i18n.daysLeft(date));
+  const label =
+    kind === 'due'
+      ? status === 'ok'
+        ? i18n.tr(m.notDue)
+        : formatDueIn(date, i18n.lang)
+      : status === 'ok'
+        ? i18n.tr(common.valid)
+        : sentenceCase(i18n.daysLeft(date));
   const badge = (
     <Badge
       tone={EXPIRY_TONE[status]}

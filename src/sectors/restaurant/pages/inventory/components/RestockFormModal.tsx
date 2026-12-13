@@ -48,6 +48,7 @@ import {
   draftKey,
   knownSuppliers,
   lastPurchase,
+  rateText,
   restockLineCost,
   restockLineProblems,
   restockLineQty,
@@ -76,7 +77,7 @@ export interface RestockFormModalProps {
 }
 
 export function RestockFormModal({ initialLines, onClose, onView }: RestockFormModalProps) {
-  const { tr, L, lang, pct, date: formatDay } = useI18n();
+  const { tr, L, lang, date: formatDay } = useI18n();
   const toast = useToast();
   const formId = useId();
   const vat = useVat();
@@ -244,7 +245,7 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
             className="rounded-lg border border-line bg-canvas px-4 py-1"
             items={[
               { label: tr(m.formNet), value: <Money value={received.invoice.net} /> },
-              { label: tr(m.formInputVat, { rate: vat.ratePct }), value: <Money value={received.invoice.vat} /> },
+              { label: tr(m.formInputVat, { rate: rateText(vat.ratePct) }), value: <Money value={received.invoice.vat} /> },
               { label: tr(m.formTotal), value: <Money value={received.invoice.total} strong /> },
             ]}
           />
@@ -422,7 +423,7 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="flex flex-col gap-4">
-            {vat.vatEnabled ? <Checkbox checked={vatable} onChange={setVatable} label={tr(m.formVatable, { rate: pct(vat.ratePct, 0).replace('%', '') })} /> : null}
+            {vat.vatEnabled ? <Checkbox checked={vatable} onChange={setVatable} label={tr(m.formVatable, { rate: rateText(vat.ratePct) })} /> : null}
             <Field label={tr(m.formPayment)}>
               <Select
                 value={paid}
@@ -441,7 +442,7 @@ export function RestockFormModal({ initialLines, onClose, onView }: RestockFormM
             className="self-start rounded-lg border border-line bg-canvas px-4 py-1"
             items={[
               { label: tr(m.formNet), value: <Money value={net} /> },
-              ...(vat.vatEnabled ? [{ label: tr(m.formInputVat, { rate: pct(vat.ratePct, 0).replace('%', '') }), value: <Money value={inputVat} /> }] : []),
+              ...(vat.vatEnabled ? [{ label: tr(m.formInputVat, { rate: rateText(vat.ratePct) }), value: <Money value={inputVat} /> }] : []),
               { label: tr(m.formTotal), value: <Money value={net + inputVat} strong /> },
             ]}
           />

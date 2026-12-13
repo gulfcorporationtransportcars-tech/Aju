@@ -7,7 +7,7 @@
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import { Alert, Button, cn, Modal, useToast } from '@/core/ui';
+import { Alert, Button, Field, Modal, RadioGroup, useToast } from '@/core/ui';
 import { errorMessage, setVehicleStatus, useLogistics, vehicleStatus, type LogisticsErrorCode, type Vehicle, type VehicleStatus } from '@/sectors/logistics/data';
 import { m, vehicleStatusHint } from '../messages';
 import { Plate, VehicleStatusBadge } from './bits';
@@ -68,44 +68,32 @@ export function VehicleStatusDialog({ vehicle, open, onClose }: { vehicle: Vehic
           <span>{tr(m.statusCurrent)}</span>
           <VehicleStatusBadge status={vehicle.status} />
         </div>
-        <fieldset className="flex flex-col gap-2" disabled={onTrip}>
-          <legend className="mb-2 text-sm font-medium text-ink">{tr(m.statusNew)}</legend>
-          {MANUAL.map((status) => {
-            const block = onTrip ? null : blockOf(status);
-            const current = status === vehicle.status;
-            const selected = choice === status;
-            return (
-              <label
-                key={status}
-                className={cn(
-                  'flex items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
-                  selected ? 'border-accent bg-accent-soft/50' : 'border-line bg-surface',
-                  current || block || onTrip ? 'cursor-not-allowed opacity-70' : 'cursor-pointer hover:border-line-strong',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="vehicle-status"
-                  value={status}
-                  checked={selected}
-                  disabled={current || Boolean(block) || onTrip}
-                  onChange={() => {
-                    setChoice(status);
-                    setRefusal(null);
-                  }}
-                  className="mt-1 size-4 shrink-0 accent-accent"
-                />
-                <span className="min-w-0">
-                  <span className="flex flex-wrap items-center gap-2 font-medium text-ink">
+        <Field label={tr(m.statusNew)}>
+          <RadioGroup<ManualStatus>
+            value={choice}
+            disabled={onTrip}
+            onChange={(status) => {
+              setChoice(status);
+              setRefusal(null);
+            }}
+            options={MANUAL.map((status) => {
+              const block = onTrip ? null : blockOf(status);
+              const current = status === vehicle.status;
+              return {
+                value: status,
+                disabled: current || Boolean(block),
+                testId: `vehicle-status-${status}`,
+                label: (
+                  <span className="flex flex-wrap items-center gap-2">
                     {tr(vehicleStatus[status])}
                     {current ? <span className="text-[13px] font-normal text-ink-2">({tr(m.statusCurrent)})</span> : null}
                   </span>
-                  <span className="mt-0.5 block text-[13px] text-ink-2">{block ? tr(errorMessage(block)) : tr(vehicleStatusHint[status])}</span>
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
+                ),
+                hint: block ? tr(errorMessage(block)) : tr(vehicleStatusHint[status]),
+              };
+            })}
+          />
+        </Field>
       </form>
     </Modal>
   );

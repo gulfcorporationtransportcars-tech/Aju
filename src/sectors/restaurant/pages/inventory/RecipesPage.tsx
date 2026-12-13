@@ -6,11 +6,11 @@
  * `?view=engineering` opens the menu-engineering summary.
  */
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { ChefHat, CookingPot, FilterX, Percent, SearchX, TriangleAlert } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { formatAmount, ratioPct } from '@/core/money';
 import { useVat } from '@/core/settings';
 import { Badge, Button, Checkbox, cn, DataTable, EmptyState, Money, PageHeader, Panel, Select, StatTile, Tabs, type Column } from '@/core/ui';
@@ -25,6 +25,7 @@ import {
 } from '@/sectors/restaurant/data';
 import { MenuEngineering } from './components/MenuEngineering';
 import { RecipeEditor } from './components/RecipeEditor';
+import { rateText } from './lib';
 import { m } from './messages';
 
 type View = 'costing' | 'engineering';
@@ -36,7 +37,7 @@ export default function RecipesPage() {
   const data = useRestaurant();
   const canEdit = useHasRole(RESTAURANT_ROLES.menu);
   const canExport = useHasRole(RESTAURANT_ROLES.reports);
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const [category, setCategory] = useState('all');
   const [overOnly, setOverOnly] = useState(false);
 
@@ -44,14 +45,9 @@ export default function RecipesPage() {
   const itemId = params.get('item');
   const sizeId = params.get('size');
 
-  const patchParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    setParams(next, { replace: true });
-  };
+  /** Set address parameters; `null` removes one. Starts from the live address, so quick successive changes all land. */
+  const patchParams = (patch: Record<string, string | null>) =>
+    patchQuery(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])));
 
   const categories = useMemo(() => [...data.categories].sort((a, b) => a.sortOrder - b.sortOrder), [data.categories]);
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -150,7 +146,7 @@ export default function RecipesPage() {
 
   return (
     <>
-      <PageHeader title={tr(m.recipesTitle)} subtitle={tr(m.recipesSubtitle, { target: FOOD_COST_TARGET_PCT })} />
+      <PageHeader title={tr(m.recipesTitle)} subtitle={tr(m.recipesSubtitle, { target: rateText(FOOD_COST_TARGET_PCT) })} />
 
       <section className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4" data-testid="recipes-tiles">
         <StatTile
@@ -162,7 +158,7 @@ export default function RecipesPage() {
           }
         />
         <StatTile
-          label={tr(m.tileOverTarget, { target: FOOD_COST_TARGET_PCT })}
+          label={tr(m.tileOverTarget, { target: rateText(FOOD_COST_TARGET_PCT) })}
           value={num(over.length)}
           tone={over.length > 0 ? 'bad' : 'good'}
           icon={over.length > 0 ? TriangleAlert : undefined}

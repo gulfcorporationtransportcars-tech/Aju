@@ -39,6 +39,8 @@ export interface PrintPreviewProps {
   fileName?: string;
   /** Called when the browser's print dialog closes (browsers do not say whether it was printed or cancelled). */
   onPrinted?: () => void;
+  /** Controls shown in the toolbar before the print button, e.g. a `SegmentedControl` choosing A4 or 80 mm. */
+  toolbar?: ReactNode;
 }
 
 /**
@@ -46,7 +48,7 @@ export interface PrintPreviewProps {
  * prints only the document: the app, the toolbar and the backdrop never reach
  * the paper, whether printing starts from the button or from Ctrl+P.
  */
-export function PrintPreview({ open, onClose, title, paper = 'a4', children, fileName, onPrinted }: PrintPreviewProps) {
+export function PrintPreview({ open, onClose, title, paper = 'a4', children, fileName, onPrinted, toolbar }: PrintPreviewProps) {
   const { tr } = useI18n();
   const hostRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<HTMLSpanElement>(null);
@@ -175,6 +177,7 @@ export function PrintPreview({ open, onClose, title, paper = 'a4', children, fil
         >
           <header className="print-host__bar flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2 sm:gap-3 sm:px-4">
             <h2 className="min-w-0 flex-1 truncate text-base font-semibold text-ink">{title}</h2>
+            {toolbar != null && toolbar !== false ? <div className="flex shrink-0 items-center gap-2">{toolbar}</div> : null}
             <button
               ref={printButtonRef}
               type="button"

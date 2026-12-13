@@ -6,7 +6,6 @@
  * ingredient filter; `?entry=<WST number>` opens an entry.
  */
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { CookingPot, FilterX, Package, Percent, SearchX, Trash2 } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { BarChart, ChartCard, ShareBar, chartTable, formatAxisOMR } from '@/core/charts';
@@ -14,6 +13,7 @@ import { daysBetween, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { formatAmount, ratioPct } from '@/core/money';
 import type { ISODate } from '@/core/types';
 import { Button, Combobox, DataTable, DateInput, Drawer, EmptyState, KeyValue, Money, PageHeader, Panel, Select, StatTile, type Column } from '@/core/ui';
@@ -29,17 +29,17 @@ import {
 } from '@/sectors/restaurant/data';
 import { countText, Qty, qtyString, ReasonBadge, Section, staffName, wastedThing, WASTAGE_REASON_ICON } from './components/common';
 import { LogWastageModal } from './components/LogWastageModal';
-import { PERIOD_PRESETS, dayLabel, presetPeriod, qtyText, wastageByDay, wastageByReason, wastageRows, type PeriodPreset, type WastageRow } from './lib';
+import { PERIOD_PRESETS, dayLabel, pctText, presetPeriod, qtyText, wastageByDay, wastageByReason, wastageRows, type PeriodPreset, type WastageRow } from './lib';
 import { COUNTS, m, UNIT_LABELS } from './messages';
 
 export default function WastagePage() {
-  const { tr, L, lang, date, time, money, pct, num } = useI18n();
+  const { tr, L, lang, date, time, money, pct } = useI18n();
   useDocumentTitle(tr(m.wastageTitle));
   const { path } = useWorkspace();
   const data = useRestaurant();
   const canLog = useHasRole(RESTAURANT_ROLES.wastage);
   const canExport = useHasRole(RESTAURANT_ROLES.reports);
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const today = todayISO();
 
   const [preset, setPreset] = useState<PeriodPreset>('14');
@@ -54,14 +54,9 @@ export default function WastagePage() {
 
   const logParam = params.get('log');
   const entryParam = params.get('entry');
-  const patchParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    setParams(next, { replace: true });
-  };
+  /** Set address parameters; `null` removes one. Starts from the live address, so quick successive changes all land. */
+  const patchParams = (patch: Record<string, string | null>) =>
+    patchQuery(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])));
 
   const period = useMemo(() => presetPeriod(preset, today, { from, to }), [preset, today, from, to]);
   const rows = useMemo(() => wastageRows(data, { period, reason, ingredientId }), [data, period, reason, ingredientId]);
@@ -165,7 +160,7 @@ export default function WastagePage() {
         </>
       ),
       sortValue: (row) => row.cost,
-      footer: <Money value={total} plain />,
+      footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.cost, 0)} plain />,
     },
   ];
 
@@ -200,7 +195,7 @@ export default function WastagePage() {
           label={tr(m.tileTopReason)}
           value={topReason ? tr(WASTAGE_REASON_LABELS[topReason.reason]) : '—'}
           icon={topReason ? WASTAGE_REASON_ICON[topReason.reason] : undefined}
-          hint={topReason ? tr(m.tileTopReasonHint, { cost: money(topReason.cost), pct: num(ratioPct(topReason.cost, total), 0) }) : tr(m.tileTopReasonNone)}
+          hint={topReason ? tr(m.tileTopReasonHint, { cost: money(topReason.cost), pct: pctText(ratioPct(topReason.cost, total), 0) }) : tr(m.tileTopReasonNone)}
         />
       </section>
 

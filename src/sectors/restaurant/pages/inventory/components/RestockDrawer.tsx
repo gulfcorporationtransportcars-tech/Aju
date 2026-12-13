@@ -11,6 +11,7 @@ import {
   type RestockInvoice,
   type RestockPaymentStatus,
 } from '@/sectors/restaurant/data';
+import { rateText } from '../lib';
 import { m } from '../messages';
 import { Qty, Section, staffName, UnitCost } from './common';
 
@@ -44,7 +45,7 @@ export interface RestockDrawerProps {
 }
 
 export function RestockDrawer({ open, invoice, ingredients, canManage, inventoryPath, onClose, onPay, onPrint }: RestockDrawerProps) {
-  const { tr, L, lang, date, pct } = useI18n();
+  const { tr, L, lang, date } = useI18n();
   const byId = new Map(ingredients.map((ingredient) => [ingredient.id, ingredient]));
   const balance = invoice ? restockBalance(invoice) : 0;
   const ratePct = invoice && invoice.net > 0 ? (invoice.vat * 100) / invoice.net : 0;
@@ -144,7 +145,7 @@ export function RestockDrawer({ open, invoice, ingredients, canManage, inventory
                   </tr>
                   <tr>
                     <td colSpan={4} className="text-end text-ink-2">
-                      {tr(m.formInputVat, { rate: pct(ratePct, 1).replace('%', '').replace(/\.0$/, '') })}
+                      {tr(m.formInputVat, { rate: rateText(Math.round(ratePct * 100) / 100) })}
                     </td>
                     <td className="tabular ltr:text-end rtl:text-start">
                       <Money value={invoice.vat} plain />

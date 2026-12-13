@@ -21,3 +21,4 @@ export * from './Stepper';
 export * from './PinPad';
 export * from './SignaturePad';
 export * from './DocText';
+export * from './touch';

@@ -251,6 +251,21 @@ export function arabicDays(count: number): string {
   return `${count} يوم`;
 }
 
+/** Human text for a due date: "Due in 12 days" / "Due today" / "3 days overdue". */
+export function formatDueIn(date: ISODate, lang: Lang): string {
+  const left = daysUntil(date);
+  if (lang === 'ar') {
+    if (left === 0) return 'مستحق اليوم';
+    if (left === 1) return 'مستحق غداً';
+    if (left > 1) return `مستحق بعد ${arabicDays(left)}`;
+    return `متأخر ${arabicDays(Math.abs(left))}`;
+  }
+  if (left === 0) return 'Due today';
+  if (left === 1) return 'Due tomorrow';
+  if (left > 1) return `Due in ${left} days`;
+  return Math.abs(left) === 1 ? '1 day overdue' : `${Math.abs(left)} days overdue`;
+}
+
 /** Human text for days remaining: "in 12 days" / "expired 3 days ago" / "today". */
 export function formatDaysLeft(date: ISODate, lang: Lang): string {
   const left = daysUntil(date);

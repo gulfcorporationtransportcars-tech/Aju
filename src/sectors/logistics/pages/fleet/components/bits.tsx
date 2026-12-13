@@ -72,7 +72,7 @@ export function ServiceProgress({ vehicle, service, className }: { vehicle: Pick
   const tone = SERVICE_TONE[service.status];
   return (
     <div className={cn('min-w-28', className)}>
-      <ProgressBar value={serviceProgressPct(service, vehicle.serviceIntervalKm)} tone={tone} size="sm" />
+      <ProgressBar value={serviceProgressPct(service, vehicle.serviceIntervalKm)} tone={tone} size="sm" aria-label={text(service)} />
       <p className={cn('mt-1 text-[13px] whitespace-nowrap', service.status === 'overdue' ? 'font-medium text-bad' : service.status === 'due_soon' ? 'text-warn' : 'text-ink-2')}>
         {text(service)}
       </p>

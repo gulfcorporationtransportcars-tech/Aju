@@ -24,6 +24,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { addDays, daysBetween, endOfMonth, formatNumber, omanWeekday, startOfMonth } from '@/core/date';
+import { ltr } from '@/core/i18n';
 import type { Baisa, ISODate } from '@/core/types';
 import type { Tone } from '@/core/ui';
 import type {
@@ -47,12 +48,6 @@ import type {
 
 /** A quantity or a day count: grouped, at most 2 decimals, no trailing zeros. */
 export const formatQty = (value: number, maxDecimals = 2): string => formatNumber(value, { maxDecimals });
-
-/**
- * Keep a figure in reading order inside an Arabic sentence (a leading sign or a trailing `%` would otherwise
- * jump to the other side of the digits): wraps it in a left-to-right isolate.
- */
-export const ltr = (text: string): string => `⁦${text}⁩`;
 
 /** A percentage with at most one decimal — `55.7%`, `100%` — safe to place inside text of either direction. */
 export const formatPct = (value: number): string => ltr(`${formatNumber(value, { maxDecimals: 1 })}%`);

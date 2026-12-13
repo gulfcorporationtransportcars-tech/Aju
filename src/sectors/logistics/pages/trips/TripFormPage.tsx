@@ -120,7 +120,9 @@ interface FormState {
   notes: BilingualValue;
 }
 
-type FieldKey = 'client' | 'shipperName' | 'consigneeName' | 'origin' | 'destination' | 'distance' | 'description' | 'weight' | 'pickup' | 'promised' | 'assignment';
+type FieldKey = 'client' | 'shipperName' | 'consigneeName' | 'origin' | 'destination' | 'distance' | 'description' | 'weight' | 'pickup' | 'promised' | 'charges' | 'assignment';
+/** The optional amounts of the charges panel, whose text may not read as an amount. */
+type ChargeKey = 'freight' | 'gateFees' | 'otherCosts';
 
 const EMPTY_PARTY: PartyState = { name: { ar: '', en: '' }, phone: '', address: { ar: '', en: '' } };
 const partyState = (party: Party): PartyState => ({
@@ -267,6 +269,9 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
   const [state, setState] = useState<FormState>(() => (trip ? stateOfTrip(trip) : newState()));
   const [touched, setTouched] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [failure, setFailure] = useState<LogisticsErrorCode | null>(null);
+  /** Charges whose text cannot be read as an amount: they would otherwise be saved as "no amount". */
+  const [unreadable, setUnreadable] = useState<Partial<Record<ChargeKey, boolean>>>({});
+  const flagUnreadable = (key: ChargeKey) => (bad: boolean) => setUnreadable((current) => ({ ...current, [key]: bad }));
 
   const editing = trip !== undefined;
   /** After dispatch the store freezes the client, the route, the weight and the pickup time. */
@@ -358,6 +363,7 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
   if (!pickupAt) errors.pickup = tr(m.enterPickupError);
   if (!promisedAt) errors.promised = tr(m.enterPromisedError);
   else if (pickupAt && Date.parse(promisedAt) < Date.parse(pickupAt)) errors.promised = tr(errorMessage('invalid_schedule'));
+  if (unreadable.freight || unreadable.gateFees || unreadable.otherCosts) errors.charges = tr(common.invalidAmount);
   if (state.assignNow && (!assignmentCheck?.complete || (assignmentCheck.driver && state.assignment.allowance === null))) {
     errors.assignment = tr(m.completeAssignmentError);
   }
@@ -374,6 +380,7 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
     weight: tr(terms.weight),
     pickup: tr(terms.pickup),
     promised: tr(terms.promisedDelivery),
+    charges: tr(m.chargesPanel),
     assignment: tr(m.assignmentPanel),
   };
   const missing = (Object.keys(errors) as FieldKey[]).map((key) => MISSING_LABEL[key]);
@@ -424,7 +431,7 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (invalid || !state.clientId || !state.originId || !state.destinationId || !pickupAt || !promisedAt || state.distanceKm === null || state.weightTons === null) {
-      setTouched({ client: true, shipperName: true, consigneeName: true, origin: true, destination: true, distance: true, description: true, weight: true, pickup: true, promised: true, assignment: true });
+      setTouched({ client: true, shipperName: true, consigneeName: true, origin: true, destination: true, distance: true, description: true, weight: true, pickup: true, promised: true, charges: true, assignment: true });
       return;
     }
     const cargoInput = {
@@ -551,7 +558,7 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
           </Button>
         </div>
         <div onBlur={() => touch(errorKey)}>
-          <BilingualInput label={nameLabel} required value={party.name} onChange={(name) => setParty({ name })} error={shown(errorKey)} />
+          <BilingualInput label={nameLabel} required="either" value={party.name} onChange={(name) => setParty({ name })} error={shown(errorKey)} />
         </div>
         <div className="grid gap-x-3 sm:grid-cols-2">
           <Field label={tr(common.phone)}>
@@ -692,7 +699,7 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
               <div onBlur={() => touch('description')}>
                 <BilingualInput
                   label={tr(m.cargoDescription)}
-                  required
+                  required="either"
                   value={state.description}
                   onChange={(description) => patch({ description })}
                   error={shown('description')}
@@ -811,14 +818,24 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
               <Field
                 label={tr(m.freightChargeNet)}
                 hint={underContract ? tr(errorMessage('trip_under_contract')) : invoiced ? tr(errorMessage('trip_invoiced')) : tr(m.freightHint)}
+                error={unreadable.freight ? tr(common.invalidAmount) : undefined}
               >
-                <MoneyInput value={underContract ? 0 : state.freight} onChange={(value) => patch({ freight: value })} disabled={underContract || invoiced} />
+                <MoneyInput
+                  value={underContract ? 0 : state.freight}
+                  onChange={(value) => patch({ freight: value })}
+                  onUnreadableChange={flagUnreadable('freight')}
+                  disabled={underContract || invoiced}
+                />
               </Field>
-              <Field label={tr(terms.gateFees)} hint={tr(m.gateFeesHint)}>
-                <MoneyInput value={state.gateFees} onChange={(value) => patch({ gateFees: value, gateFeesEdited: true })} />
+              <Field label={tr(terms.gateFees)} hint={tr(m.gateFeesHint)} error={unreadable.gateFees ? tr(common.invalidAmount) : undefined}>
+                <MoneyInput
+                  value={state.gateFees}
+                  onChange={(value) => patch({ gateFees: value, gateFeesEdited: true })}
+                  onUnreadableChange={flagUnreadable('gateFees')}
+                />
               </Field>
-              <Field label={tr(terms.otherCosts)} hint={tr(m.otherCostsHint)}>
-                <MoneyInput value={state.otherCosts} onChange={(otherCosts) => patch({ otherCosts })} />
+              <Field label={tr(terms.otherCosts)} hint={tr(m.otherCostsHint)} error={unreadable.otherCosts ? tr(common.invalidAmount) : undefined}>
+                <MoneyInput value={state.otherCosts} onChange={(otherCosts) => patch({ otherCosts })} onUnreadableChange={flagUnreadable('otherCosts')} />
               </Field>
             </div>
           </Panel>

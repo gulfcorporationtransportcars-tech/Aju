@@ -21,6 +21,7 @@ import {
   type MenuEngineeringRow,
 } from '@/sectors/restaurant/data';
 import { COUNTS, m } from '../messages';
+import { pctText } from '../lib';
 import { countText } from './common';
 
 const CLASSES: readonly MenuClass[] = ['star', 'plowhorse', 'puzzle', 'dog'];
@@ -56,7 +57,6 @@ export function MenuEngineering({ onOpenItem }: { onOpenItem: (itemId: string) =
 
   const sold = result.rows.reduce((sum, row) => sum + row.qty, 0);
   const visible = classFilter === 'all' ? result.rows : result.rows.filter((row) => row.class === classFilter);
-  const totals = visible.reduce((sum, row) => ({ qty: sum.qty + row.qty, margin: sum.margin + row.totalMargin, net: sum.net + row.net }), { qty: 0, margin: 0, net: 0 });
 
   const columns: Column<MenuEngineeringRow>[] = [
     {
@@ -87,7 +87,7 @@ export function MenuEngineering({ onOpenItem }: { onOpenItem: (itemId: string) =
       ),
       sortValue: (row) => CLASSES.indexOf(row.class),
     },
-    { key: 'qty', header: tr(m.colSold), align: 'end', cell: (row) => num(row.qty), sortValue: (row) => row.qty, footer: num(totals.qty) },
+    { key: 'qty', header: tr(m.colSold), align: 'end', cell: (row) => num(row.qty), sortValue: (row) => row.qty, footer: (shown) => num(shown.reduce((sum, row) => sum + row.qty, 0)) },
     { key: 'mix', header: tr(m.colMix), align: 'end', cell: (row) => pct(row.mixPct, 1), sortValue: (row) => row.mixPct, hideBelow: 'sm' },
     { key: 'unitMargin', header: tr(m.colUnitMargin), align: 'end', cell: (row) => <Money value={row.unitMargin} plain />, sortValue: (row) => row.unitMargin },
     {
@@ -96,7 +96,7 @@ export function MenuEngineering({ onOpenItem }: { onOpenItem: (itemId: string) =
       align: 'end',
       cell: (row) => <Money value={row.totalMargin} plain className="font-medium" />,
       sortValue: (row) => row.totalMargin,
-      footer: <Money value={totals.margin} plain />,
+      footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.totalMargin, 0)} plain />,
     },
     {
       key: 'net',
@@ -104,7 +104,7 @@ export function MenuEngineering({ onOpenItem }: { onOpenItem: (itemId: string) =
       align: 'end',
       cell: (row) => <Money value={row.net} plain />,
       sortValue: (row) => row.net,
-      footer: <Money value={totals.net} plain />,
+      footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.net, 0)} plain />,
       hideBelow: 'lg',
     },
   ];
@@ -113,7 +113,7 @@ export function MenuEngineering({ onOpenItem }: { onOpenItem: (itemId: string) =
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-3xl min-w-0 flex-1 basis-72 text-sm text-ink-2">
-          {tr(m.engineeringIntro, { popular: pct(result.popularityThresholdPct, 1).replace('%', ''), margin: money(result.averageMargin) })}
+          {tr(m.engineeringIntro, { popular: pctText(result.popularityThresholdPct, 1), margin: money(result.averageMargin) })}
         </p>
         <SegmentedControl<EngineeringPeriod>
           label={tr(m.engineeringPeriod)}
@@ -151,7 +151,7 @@ export function MenuEngineering({ onOpenItem }: { onOpenItem: (itemId: string) =
                 </span>
               </span>
               <span className="mt-1 text-lg font-semibold text-ink">{countText(count, COUNTS.dishes, lang)}</span>
-              <span className="text-[13px] text-ink-2">{tr(m.classMarginShare, { pct: num(sharePct, 0) })}</span>
+              <span className="text-[13px] text-ink-2">{tr(m.classMarginShare, { pct: pctText(sharePct, 0) })}</span>
               <span className="mt-2 hidden text-[13px] text-ink-2 sm:block">{tr(MENU_CLASS_HINTS[cls])}</span>
             </button>
           );

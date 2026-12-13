@@ -98,7 +98,6 @@ export default function CatalogPage() {
       value: skus.reduce((sum, sku) => sum + skuStockValue(sku), 0),
     };
   }, [skus]);
-  const rowsValue = useMemo(() => rows.reduce((sum, sku) => sum + skuStockValue(sku), 0), [rows]);
 
   const open = (sku: Sku) => navigate(path(`catalog/${sku.id}`));
 
@@ -249,7 +248,7 @@ export default function CatalogPage() {
         align: 'end',
         cell: (sku) => <Money value={skuStockValue(sku)} plain />,
         sortValue: (sku) => skuStockValue(sku),
-        footer: <Money value={rowsValue} plain />,
+        footer: (shown) => <Money value={shown.reduce((sum, sku) => sum + skuStockValue(sku), 0)} plain />,
       });
     }
     if (canManageCatalog || canAdjustStock) {
@@ -275,7 +274,7 @@ export default function CatalogPage() {
       });
     }
     return list;
-  }, [tr, L, lang, canSeeCost, canManageCatalog, canAdjustStock, rowsValue, navigate, path]);
+  }, [tr, L, lang, canSeeCost, canManageCatalog, canAdjustStock, navigate, path]);
 
   const csvHeaders = [
     tr(vocab.skuCode),

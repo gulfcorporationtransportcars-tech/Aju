@@ -158,7 +158,7 @@ export function ContractFormDrawer({ contract, open, onClose }: { contract: Cont
             setTitle(value);
             touch('title');
           }}
-          required
+          required="either"
           hint={tr(t.titleHint)}
           error={touched('title') ? titleError : undefined}
         />

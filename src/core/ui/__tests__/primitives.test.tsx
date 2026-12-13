@@ -32,6 +32,7 @@ import { Avatar, initialsOf, KeyValue, LanguageToggle, LiveClock, ThemeToggle } 
 import { Money } from '../Money';
 import { PageHeader, Panel } from '../Panel';
 import { ProgressBar, StatTile } from '../StatTile';
+import { useTouchUi } from '../touch';
 
 const setLang = (lang: 'ar' | 'en') => act(() => useSettings.setState({ lang }));
 
@@ -1022,5 +1023,81 @@ describe('kit additions after the workspace builds', () => {
   it('short dates carry no direction marks in Arabic', () => {
     expect(formatDate('2026-12-13', 'ar', 'short')).toBe('13/12/2026');
     expect(formatDate('2026-12-13', 'en', 'short')).toBe('13/12/2026');
+  });
+});
+
+describe('touch screens and the remaining kit options', () => {
+  it('useTouchUi marks the document while a touch screen is mounted, and only then', () => {
+    function Screen() {
+      useTouchUi();
+      return <Badge tone="good">Ready</Badge>;
+    }
+    const first = render(<Screen />);
+    const second = render(<Screen />);
+    expect(document.documentElement).toHaveAttribute('data-touch-ui');
+    first.unmount();
+    // Still held by the second screen.
+    expect(document.documentElement).toHaveAttribute('data-touch-ui');
+    second.unmount();
+    expect(document.documentElement).not.toHaveAttribute('data-touch-ui');
+    expect(screen.queryByText('Ready')).not.toBeInTheDocument();
+  });
+
+  it('SegmentedControl: a disabled option cannot be chosen and arrow keys skip it', async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    function Harness() {
+      const [value, setValue] = useState<'cash' | 'credit' | 'card'>('cash');
+      return (
+        <SegmentedControl
+          label="Payment"
+          value={value}
+          onChange={(next) => {
+            seen.push(next);
+            setValue(next);
+          }}
+          options={[
+            { value: 'cash', label: 'Cash' },
+            { value: 'credit', label: 'Credit', disabled: true },
+            { value: 'card', label: 'Card' },
+          ]}
+        />
+      );
+    }
+    render(<Harness />);
+    const credit = screen.getByRole('radio', { name: 'Credit' });
+    expect(credit).toBeDisabled();
+    await user.click(credit);
+    expect(seen).toEqual([]);
+    screen.getByRole('radio', { name: 'Cash' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(seen).toEqual(['card']);
+    expect(screen.getByRole('radio', { name: 'Card' })).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(seen).toEqual(['card', 'cash']);
+  });
+
+  it('QtyStepper has a 48px size for till cart lines', () => {
+    render(<QtyStepper value={2} onChange={() => {}} label="Karak tea" size="lg" />);
+    expect(screen.getByRole('group', { name: 'Karak tea' })).toHaveClass('h-12');
+    expect(screen.getAllByRole('button', { name: /Karak tea: / })).toHaveLength(2);
+  });
+
+  it('ExpiryBadge words a due date for payments', () => {
+    render(
+      <>
+        <ExpiryBadge date={daysFromToday(-3)} kind="due" />
+        <ExpiryBadge date={daysFromToday(0)} kind="due" />
+        <ExpiryBadge date={daysFromToday(5)} kind="due" />
+        <ExpiryBadge date={daysFromToday(90)} kind="due" />
+      </>,
+    );
+    expect(screen.getByText('3 days overdue')).toBeInTheDocument();
+    expect(screen.getByText('Due today')).toBeInTheDocument();
+    expect(screen.getByText('Due in 5 days')).toBeInTheDocument();
+    expect(screen.getByText('Not due yet')).toBeInTheDocument();
+    setLang('ar');
+    expect(screen.getByText('متأخر 3 أيام')).toBeInTheDocument();
+    expect(screen.getByText('مستحق بعد 5 أيام')).toBeInTheDocument();
   });
 });

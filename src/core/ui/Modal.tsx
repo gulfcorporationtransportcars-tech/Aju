@@ -355,11 +355,11 @@ function DialogShell({
           <header className={cn('flex items-start gap-3 px-5 pt-4', hasBody ? 'border-b border-line pb-3.5' : 'pb-2')}>
             {icon}
             <div className="min-w-0 flex-1 pt-0.5">
-              <h2 id={titleId} className="text-base font-semibold text-ink">
+              <h2 id={titleId} className="text-base font-semibold text-ink touch-ui:text-lg">
                 {title}
               </h2>
               {hasDescription ? (
-                <p id={descriptionId} className="mt-1 text-sm text-ink-2">
+                <p id={descriptionId} className="mt-1 text-sm text-ink-2 touch-ui:text-[15px]">
                   {description}
                 </p>
               ) : null}
@@ -370,7 +370,7 @@ function DialogShell({
               size="sm"
               onClick={onClose}
               disabled={closeDisabled}
-              className="-me-1.5 shrink-0"
+              className="-me-1.5 shrink-0 touch-ui:size-12"
             />
           </header>
           {hasBody ? (
@@ -549,6 +549,9 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
+/** On touch screens the confirm and cancel buttons meet the 48px floor. */
+const TOUCH_DIALOG_BUTTON = 'touch-ui:h-12 touch-ui:px-5 touch-ui:text-base';
+
 export function ConfirmDialog({
   open,
   title,
@@ -586,10 +589,10 @@ export function ConfirmDialog({
       closingClassName="translate-y-2"
       footer={
         <>
-          <Button ref={cancelRef} onClick={onCancel} disabled={busy}>
+          <Button ref={cancelRef} onClick={onCancel} disabled={busy} className={TOUCH_DIALOG_BUTTON}>
             {cancelLabel ?? tr(common.cancel)}
           </Button>
-          <Button ref={confirmRef} variant={danger ? 'danger' : 'primary'} loading={busy} onClick={onConfirm}>
+          <Button ref={confirmRef} variant={danger ? 'danger' : 'primary'} loading={busy} onClick={onConfirm} className={TOUCH_DIALOG_BUTTON}>
             {confirmLabel ?? tr(common.confirm)}
           </Button>
         </>

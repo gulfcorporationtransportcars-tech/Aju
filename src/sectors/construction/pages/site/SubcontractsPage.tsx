@@ -329,7 +329,8 @@ export default function SubcontractsPage() {
           </span>
         ),
         sortValue: ({ orders }) => orders,
-        footer: <span className="num">{all.length}</span>,
+        // Directory totals follow the search box.
+        footer: (shown) => <span className="num">{shown.reduce((sum, row) => sum + row.orders, 0)}</span>,
       },
       {
         key: 'value',
@@ -337,7 +338,7 @@ export default function SubcontractsPage() {
         align: 'end',
         cell: ({ value }) => <Money value={value} plain />,
         sortValue: ({ value }) => value,
-        footer: <Money value={rollups.reduce((sum, row) => sum + row.value, 0)} plain />,
+        footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.value, 0)} plain />,
         hideBelow: 'md',
       },
       {
@@ -346,7 +347,7 @@ export default function SubcontractsPage() {
         align: 'end',
         cell: ({ retentionBalance }) => <Money value={retentionBalance} plain />,
         sortValue: ({ retentionBalance }) => retentionBalance,
-        footer: <Money value={rollups.reduce((sum, row) => sum + row.retentionBalance, 0)} plain />,
+        footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.retentionBalance, 0)} plain />,
         hideBelow: 'lg',
       },
       {
@@ -355,7 +356,7 @@ export default function SubcontractsPage() {
         align: 'end',
         cell: ({ balance }) => <Money value={balance} plain strong={balance > 0} />,
         sortValue: ({ balance }) => balance,
-        footer: <Money value={rollups.reduce((sum, row) => sum + row.balance, 0)} plain />,
+        footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.balance, 0)} plain />,
       },
       ...(permissions.canManageSubcontracts
         ? ([
@@ -374,7 +375,7 @@ export default function SubcontractsPage() {
           ] satisfies Column<SubcontractorRollup>[])
         : []),
     ],
-    [tr, L, lang, all.length, rollups, permissions.canManageSubcontracts],
+    [tr, L, lang, permissions.canManageSubcontracts],
   );
 
   /* ---------------------------------- page ---------------------------------- */

@@ -10,6 +10,8 @@
 
 /* Dark mode is driven by the `.dark` class on <html> (see core/settings.ts). */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Touch screens (POS, kitchen display): kit text and controls grow to the 15px / 48px floor. See `useTouchUi`. */
+@custom-variant touch-ui (&:where([data-touch-ui] *));
 
 /* ==========================================================================
    Design tokens

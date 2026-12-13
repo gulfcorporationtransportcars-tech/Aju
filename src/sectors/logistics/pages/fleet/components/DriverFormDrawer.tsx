@@ -136,7 +136,7 @@ export function DriverFormDrawer({ open, onClose, driver }: DriverFormDrawerProp
         <FormSection title={tr(m.secDriverIdentity)}>
           <BilingualInput
             label={tr(m.fDriverName)}
-            required
+            required="either"
             value={name}
             onChange={(value) => {
               setName(value);

@@ -165,7 +165,7 @@ export function JobDialog({ open, onClose, job, vehicleId: initialVehicleId, ini
         ) : null}
         <BilingualInput
           label={tr(m.fJobDescription)}
-          required
+          required="either"
           value={description}
           onChange={(value) => {
             setDescription(value);

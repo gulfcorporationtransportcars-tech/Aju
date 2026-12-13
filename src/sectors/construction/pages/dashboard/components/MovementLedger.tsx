@@ -23,6 +23,11 @@ import { MOVEMENT_TYPES, csvAmount, csvQty, isMovementType, movementLink, qtyTex
 import { m } from '../messages';
 import { MovementTypeBadge, ScreenLink } from './bits';
 
+/** Base units received by the movements (footer of the "In" column). */
+const quantityIn = (movements: readonly StockMovement[]): number => roundQty(movements.reduce((sum, movement) => sum + Math.max(movement.qty, 0), 0));
+/** Base units issued by the movements (footer of the "Out" column). */
+const quantityOut = (movements: readonly StockMovement[]): number => roundQty(movements.reduce((sum, movement) => sum + Math.max(-movement.qty, 0), 0));
+
 export interface MovementLedgerProps {
   sku: Sku;
   /** Every movement of the SKU, newest first. */
@@ -51,15 +56,6 @@ export function MovementLedger({ sku, movements, projects, canSeeCost, className
     () => movements.filter((movement) => (!type || movement.type === type) && matchesSearch(`${movement.ref} ${movement.note ?? ''}`, query)),
     [movements, type, query],
   );
-  const totals = useMemo(() => {
-    let qtyIn = 0;
-    let qtyOut = 0;
-    for (const movement of rows) {
-      if (movement.qty >= 0) qtyIn += movement.qty;
-      else qtyOut -= movement.qty;
-    }
-    return { qtyIn: roundQty(qtyIn), qtyOut: roundQty(qtyOut) };
-  }, [rows]);
 
   const columns = useMemo<Column<StockMovement>[]>(() => {
     const list: Column<StockMovement>[] = [
@@ -124,7 +120,7 @@ export function MovementLedger({ sku, movements, projects, canSeeCost, className
         align: 'end',
         cell: (movement) => (movement.qty > 0 ? <span className="num font-medium text-good">{qtyText(movement.qty)}</span> : <span className="text-ink-3">—</span>),
         sortValue: (movement) => (movement.qty > 0 ? movement.qty : null),
-        footer: <span className="num">{qtyText(totals.qtyIn)}</span>,
+        footer: (shown) => <span className="num">{qtyText(quantityIn(shown))}</span>,
       },
       {
         key: 'out',
@@ -132,7 +128,7 @@ export function MovementLedger({ sku, movements, projects, canSeeCost, className
         align: 'end',
         cell: (movement) => (movement.qty < 0 ? <span className="num font-medium text-ink">{qtyText(-movement.qty)}</span> : <span className="text-ink-3">—</span>),
         sortValue: (movement) => (movement.qty < 0 ? -movement.qty : null),
-        footer: <span className="num">{qtyText(totals.qtyOut)}</span>,
+        footer: (shown) => <span className="num">{qtyText(quantityOut(shown))}</span>,
       },
     ];
     if (canSeeCost) {
@@ -160,7 +156,7 @@ export function MovementLedger({ sku, movements, projects, canSeeCost, className
       },
     );
     return list;
-  }, [tr, L, date, time, userName, projectById, totals, canSeeCost, base]);
+  }, [tr, L, date, time, userName, projectById, canSeeCost, base]);
 
   const typeOptions = [
     { value: '', label: `${tr(m.allTypes)} (${movements.length})` },

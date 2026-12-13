@@ -151,7 +151,7 @@ export function GoodsReceiptDocument({ invoice, branch, ingredients }: GoodsRece
       }
       amountInWords={invoice.total}
       notes={LABELS.note}
-      signatures={[LABELS.receivedBy, LABELS.delivered]}
+      signatures={[{ caption: LABELS.receivedBy, name: <Bi en={receiver.en} ar={receiver.ar} /> }, LABELS.delivered]}
     >
       <DocTable columns={columns} rows={invoice.lines} rowKey={(line, index) => `${line.ingredientId}-${index}`} />
     </DocumentSheet>

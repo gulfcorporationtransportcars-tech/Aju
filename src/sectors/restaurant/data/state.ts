@@ -21,7 +21,7 @@ import { persist } from 'zustand/middleware';
 import { seedAuditOnce } from '@/core/audit';
 import { DEMO_MODE } from '@/core/auth/seed';
 import { seedLedgerOnce, useLedger } from '@/core/ledger';
-import { persistConfig, storageProblem, syncAcrossTabs } from '@/core/lib/persist';
+import { persistConfig, refreshFromOtherWindows as refreshStoresFromOtherWindows, storageProblem, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence } from '@/core/numbering';
 import { buildSeedHistory } from './history';
 import { baseRestaurantData, BRANCH1_ID, buildRestaurantSeed, emptyRestaurantData, restaurantBaselineLedger } from './seed';
@@ -108,20 +108,13 @@ useRestaurant.persist.onFinishHydration(() => {
 });
 
 /**
- * Before an action: if another window has committed since this one last
- * looked, load what it saved. Returns whether the state was refreshed.
+ * Before an action: take, synchronously, whatever another window of the
+ * device has written to the café store, the ledger, the audit trail or any
+ * other store this window holds — on either storage backend (the core's
+ * `refreshFromOtherWindows`). Returns whether anything was refreshed.
  */
 export function refreshFromOtherWindows(): boolean {
-  if (storageProblem() !== null) return false;
-  const marker = readMarker();
-  if (marker === null || marker === seenMarker) return false;
-  seenMarker = marker;
-  try {
-    void useRestaurant.persist.rehydrate();
-  } catch {
-    return false;
-  }
-  return true;
+  return refreshStoresFromOtherWindows();
 }
 
 /** After an action has saved its state: stamp the marker so other windows know. */

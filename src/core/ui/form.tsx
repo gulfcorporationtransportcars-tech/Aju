@@ -83,7 +83,7 @@ export function Field({ label, hint, error, required = false, className, childre
   );
   return (
     <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-      <label id={labelId} htmlFor={group ? undefined : controlId} className="text-sm font-medium text-ink">
+      <label id={labelId} htmlFor={group ? undefined : controlId} className="text-sm font-medium text-ink touch-ui:text-[15px]">
         {label}
         {required ? (
           <span className="ms-0.5 text-bad" aria-hidden="true">
@@ -93,12 +93,12 @@ export function Field({ label, hint, error, required = false, className, childre
       </label>
       <FieldContext.Provider value={context}>{children}</FieldContext.Provider>
       {hasHint ? (
-        <p id={hintId} className="text-[13px] text-ink-2">
+        <p id={hintId} className="text-[13px] text-ink-2 touch-ui:text-[15px]">
           {hint}
         </p>
       ) : null}
       {hasError ? (
-        <p id={errorId} className="flex items-start gap-1.5 text-[13px] font-medium text-bad">
+        <p id={errorId} className="flex items-start gap-1.5 text-[13px] font-medium text-bad touch-ui:text-[15px]">
           <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span className="min-w-0">{error}</span>
         </p>
@@ -488,6 +488,8 @@ export interface SegmentedOption<T extends string> {
   icon?: LucideIcon;
   /** Rendered as `data-testid` on the option. */
   testId?: string;
+  /** Shown but not selectable (say why nearby, e.g. "Credit needs a credit account"). Arrow keys skip it. */
+  disabled?: boolean;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -524,18 +526,26 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
   const control = useFieldControl({ group: true });
   const items = useRef<(HTMLButtonElement | null)[]>([]);
   const selectedIndex = options.findIndex((option) => option.value === value);
-  const tabbableIndex = selectedIndex >= 0 ? selectedIndex : 0;
+  const firstEnabled = Math.max(0, options.findIndex((option) => !option.disabled));
+  const tabbableIndex = selectedIndex >= 0 && !options[selectedIndex]?.disabled ? selectedIndex : firstEnabled;
 
   const select = (index: number) => {
     const option = options[index];
-    if (!option) return;
+    if (!option || option.disabled) return;
     if (option.value !== value) onChange(option.value);
     items.current[index]?.focus();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    const last = options.length - 1;
-    const step = (delta: number) => select((index + delta + options.length) % options.length);
+    const enabled = options.map((option, at) => (option.disabled ? -1 : at)).filter((at) => at >= 0);
+    const last = enabled[enabled.length - 1] ?? index;
+    const step = (delta: number) => {
+      // Next enabled option in that direction, wrapping round.
+      for (let move = 1; move <= options.length; move++) {
+        const at = (index + delta * move + options.length * move) % options.length;
+        if (!options[at]?.disabled) return select(at);
+      }
+    };
     switch (event.key) {
       case 'ArrowRight':
         step(isRTL ? -1 : 1);
@@ -550,7 +560,7 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
         step(-1);
         break;
       case 'Home':
-        select(0);
+        select(enabled[0] ?? index);
         break;
       case 'End':
         select(last);
@@ -584,15 +594,17 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
             role="radio"
             data-testid={option.testId}
             aria-checked={selected}
+            disabled={option.disabled}
             tabIndex={index === tabbableIndex ? 0 : -1}
             onClick={() => select(index)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
               'inline-flex h-full min-w-0 items-center justify-center rounded-[5px] border font-medium whitespace-nowrap transition-[color,background-color,border-color]',
+              'disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-60',
               SEGMENT_SPACER,
               SEGMENT_ITEM[size],
               block && 'flex-1',
-              selected ? 'border-line-strong bg-surface text-accent-ink' : 'border-transparent text-ink-2 hover:text-ink',
+              selected ? 'border-line-strong bg-surface text-accent-ink' : 'border-transparent text-ink-2 enabled:hover:text-ink',
             )}
           >
             {Icon ? <Icon className={cn('me-1.5 shrink-0', size === 'touch' ? 'size-5' : 'size-4')} aria-hidden="true" /> : null}
@@ -1105,8 +1117,8 @@ export interface QtyStepperProps {
   max?: number;
   /** Default 1. */
   step?: number;
-  /** `md` 36px, `touch` 56px (POS). */
-  size?: 'md' | 'touch';
+  /** `md` 36px, `lg` 48px (cart lines on a till), `touch` 56px. */
+  size?: 'md' | 'lg' | 'touch';
   /** Accessible name — what is being counted. */
   label: string;
   className?: string;
@@ -1120,12 +1132,13 @@ export function QtyStepper({ value, onChange, min = 0, max, step = 1, size = 'md
   const places = decimalsOfStep(step);
   const move = (delta: number) => onChange(clamp(Number((value + delta).toFixed(places)), min, max));
   const touch = size === 'touch';
+  const large = size === 'lg';
   const button = cn(
     'grid shrink-0 place-items-center text-ink-2 transition-[color,background-color,border-color] focus-visible:-outline-offset-2',
     'not-disabled:hover:bg-sunken not-disabled:hover:text-ink disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-50',
-    touch ? 'w-14' : 'w-9',
+    touch ? 'w-14' : large ? 'w-12' : 'w-9',
   );
-  const iconSize = touch ? 'size-6' : 'size-4';
+  const iconSize = touch ? 'size-6' : large ? 'size-5' : 'size-4';
   return (
     <div
       role="group"
@@ -1134,7 +1147,7 @@ export function QtyStepper({ value, onChange, min = 0, max, step = 1, size = 'md
       aria-describedby={control.describedBy}
       className={cn(
         'inline-flex items-stretch self-start overflow-hidden rounded-md border border-line-strong bg-surface',
-        touch ? 'h-14' : 'h-9',
+        touch ? 'h-14' : large ? 'h-12' : 'h-9',
         disabled && 'bg-sunken',
         className,
       )}
@@ -1144,7 +1157,10 @@ export function QtyStepper({ value, onChange, min = 0, max, step = 1, size = 'md
       </button>
       <output
         aria-live="polite"
-        className={cn('num grid place-items-center border-x border-line px-2 font-semibold text-ink', touch ? 'min-w-16 text-lg' : 'min-w-11 text-sm')}
+        className={cn(
+          'num grid place-items-center border-x border-line px-2 font-semibold text-ink',
+          touch ? 'min-w-16 text-lg' : large ? 'min-w-14 text-base' : 'min-w-11 text-sm',
+        )}
       >
         {num(value, places)}
       </output>

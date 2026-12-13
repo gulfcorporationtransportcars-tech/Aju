@@ -59,7 +59,7 @@ export function ProjectsStrip({ projects, alerts, className }: ProjectsStripProp
 }
 
 function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: boolean }) {
-  const { tr, L, lang, pct, money, amount } = useI18n();
+  const { tr, L, lang, pct, money, amount, num } = useI18n();
   const { path } = useWorkspace();
   const { project } = summary;
   const handover = handoverLook(summary.daysToHandover);
@@ -103,7 +103,7 @@ function ProjectRow({ summary, overrun }: { summary: ProjectSummary; overrun: bo
         </div>
         {summary.alertCount > 0 ? (
           <Link to={`${file}?tab=budget&alerts=1`} className="inline-flex w-fit rounded-md" data-testid="project-alerts">
-            <Badge tone={overrun ? 'bad' : 'warn'}>{tr(m.projectAlerts, { n: summary.alertCount })}</Badge>
+            <Badge tone={overrun ? 'bad' : 'warn'}>{tr(m.projectAlerts, { n: num(summary.alertCount) })}</Badge>
           </Link>
         ) : null}
       </div>

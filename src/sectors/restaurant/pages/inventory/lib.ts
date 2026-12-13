@@ -7,6 +7,7 @@
  */
 import type { AuditEntry } from '@/core/audit';
 import { addDays, startOfMonth, toOmanDate, todayISO } from '@/core/date';
+import { ltr } from '@/core/i18n';
 import { ratioPct } from '@/core/money';
 import type { Baisa, ISODate, ISODateTime } from '@/core/types';
 import {
@@ -109,6 +110,19 @@ export function unitRate(costMilli: MilliBaisa, unit: IngredientUnit): { per: Di
 
 function plainFixed(value: number, decimals: number): string {
   return new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+}
+
+/**
+ * A rate as the settings screen writes it: whole numbers without decimals, others with up to two
+ * (`5%`, `7.5%`), kept left to right so the sign stays after the number inside an Arabic sentence.
+ */
+export function rateText(ratePct: number): string {
+  return ltr(`${plain(ratePct, 2)}%`);
+}
+
+/** A percentage with a fixed number of decimals, kept left to right inside an Arabic sentence (`57.6%`). */
+export function pctText(value: number, decimals = 1): string {
+  return ltr(`${plainFixed(value, decimals)}%`);
 }
 
 /* -------------------------------------------------------------------------- */

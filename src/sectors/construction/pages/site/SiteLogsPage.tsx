@@ -166,15 +166,6 @@ export default function SiteLogsPage() {
   const trendMin = trend.length > 0 ? Math.max(0, Math.floor((Math.min(...trend.map((point) => point.progressPct)) - 2) / 5) * 5) : 0;
 
   /* --------------------------------- tables --------------------------------- */
-  const listTotals = useMemo(
-    () => ({
-      headcount: rows.reduce((sum, row) => sum + row.headcount, 0),
-      manDays: Math.round(rows.reduce((sum, row) => sum + row.manDays, 0) * 100) / 100,
-      cost: rows.reduce((sum, row) => sum + row.log.laborCost, 0),
-    }),
-    [rows],
-  );
-
   const listColumns = useMemo<Column<LogRow>[]>(
     () => [
       {
@@ -200,7 +191,8 @@ export default function SiteLogsPage() {
         align: 'end',
         cell: ({ headcount }) => <span className="num">{headcount}</span>,
         sortValue: ({ headcount }) => headcount,
-        footer: <span className="num">{listTotals.headcount}</span>,
+        // Totals follow the search box.
+        footer: (shown) => <span className="num">{shown.reduce((sum, row) => sum + row.headcount, 0)}</span>,
       },
       {
         key: 'manDays',
@@ -208,7 +200,7 @@ export default function SiteLogsPage() {
         align: 'end',
         cell: ({ manDays }) => <span className="num">{formatQty(manDays)}</span>,
         sortValue: ({ manDays }) => manDays,
-        footer: <span className="num">{formatQty(listTotals.manDays)}</span>,
+        footer: (shown) => <span className="num">{formatQty(shown.reduce((sum, row) => sum + row.manDays, 0))}</span>,
         hideBelow: 'sm',
       },
       {
@@ -217,7 +209,7 @@ export default function SiteLogsPage() {
         align: 'end',
         cell: ({ log }) => <Money value={log.laborCost} plain />,
         sortValue: ({ log }) => log.laborCost,
-        footer: <Money value={listTotals.cost} plain />,
+        footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.log.laborCost, 0)} plain />,
       },
       {
         key: 'updates',
@@ -242,7 +234,7 @@ export default function SiteLogsPage() {
         hideBelow: 'md',
       },
     ],
-    [tr, L, date, counted, listTotals],
+    [tr, L, date, counted],
   );
 
   const tradeColumns = useMemo<Column<TradeRow>[]>(

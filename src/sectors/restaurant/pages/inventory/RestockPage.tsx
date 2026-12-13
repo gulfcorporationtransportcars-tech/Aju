@@ -7,13 +7,13 @@
  * Deep links: `?invoice=<RST number>` opens an invoice; `?new=1` opens the form.
  */
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { FileInput, FilterX, PackagePlus, Plus, ReceiptText, SearchX, ShoppingCart, Wallet } from 'lucide-react';
 import { useHasRole } from '@/core/auth';
 import { startOfMonth, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { formatAmount } from '@/core/money';
 import { PrintPreview } from '@/core/print';
 import { Alert, Button, DataTable, EmptyState, Money, PageHeader, Panel, Select, StatTile, type Column } from '@/core/ui';
@@ -38,13 +38,15 @@ import { COUNTS, m } from './messages';
 
 const STATUSES: readonly RestockPaymentStatus[] = ['unpaid', 'partial', 'paid'];
 
+const sumOf = (invoices: readonly RestockInvoice[], key: 'net' | 'vat' | 'total') => invoices.reduce((sum, invoice) => sum + invoice[key], 0);
+
 export default function RestockPage() {
   const { tr, L, lang, date, money, num } = useI18n();
   useDocumentTitle(tr(m.restockTitle));
   const { path } = useWorkspace();
   const data = useRestaurant();
   const canManage = useHasRole(RESTAURANT_ROLES.inventory);
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const [status, setStatus] = useState<RestockPaymentStatus | 'all'>('all');
   const [formLines, setFormLines] = useState<{ ingredientId: string; packs: number }[] | null>(null);
   const [payingId, setPayingId] = useState<string | null>(null);
@@ -52,14 +54,9 @@ export default function RestockPage() {
 
   const invoiceParam = params.get('invoice');
   const newParam = params.get('new');
-  const patchParams = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    setParams(next, { replace: true });
-  };
+  /** Set address parameters; `null` removes one. Starts from the live address, so quick successive changes all land. */
+  const patchParams = (patch: Record<string, string | null>) =>
+    patchQuery(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value ?? ''])));
 
   const branchId = data.activeBranchId;
   const today = todayISO();
@@ -75,7 +72,6 @@ export default function RestockPage() {
   const reorderCost = suggestions.reduce((sum, suggestion) => sum + suggestion.estimatedCost, 0);
 
   const visible = status === 'all' ? invoices : invoices.filter((invoice) => invoice.paymentStatus === status);
-  const totals = visible.reduce((sum, invoice) => ({ net: sum.net + invoice.net, vat: sum.vat + invoice.vat, total: sum.total + invoice.total }), { net: 0, vat: 0, total: 0 });
 
   const selected = invoiceParam ? invoices.find((invoice) => invoice.number === invoiceParam) : undefined;
   const paying = payingId ? invoices.find((invoice) => invoice.id === payingId) : undefined;
@@ -125,15 +121,15 @@ export default function RestockPage() {
       sortValue: (invoice) => `${invoice.date}${invoice.createdAt}`,
       hideBelow: 'sm',
     },
-    { key: 'net', header: tr(m.colNet), align: 'end', cell: (invoice) => <Money value={invoice.net} plain />, sortValue: (invoice) => invoice.net, footer: <Money value={totals.net} plain />, hideBelow: 'md' },
-    { key: 'vat', header: tr(m.colVat), align: 'end', cell: (invoice) => <Money value={invoice.vat} plain />, sortValue: (invoice) => invoice.vat, footer: <Money value={totals.vat} plain />, hideBelow: 'md' },
+    { key: 'net', header: tr(m.colNet), align: 'end', cell: (invoice) => <Money value={invoice.net} plain />, sortValue: (invoice) => invoice.net, footer: (shown) => <Money value={sumOf(shown, 'net')} plain />, hideBelow: 'md' },
+    { key: 'vat', header: tr(m.colVat), align: 'end', cell: (invoice) => <Money value={invoice.vat} plain />, sortValue: (invoice) => invoice.vat, footer: (shown) => <Money value={sumOf(shown, 'vat')} plain />, hideBelow: 'md' },
     {
       key: 'total',
       header: tr(m.colTotal),
       align: 'end',
       cell: (invoice) => <Money value={invoice.total} plain className="font-medium" />,
       sortValue: (invoice) => invoice.total,
-      footer: <Money value={totals.total} plain />,
+      footer: (shown) => <Money value={sumOf(shown, 'total')} plain />,
     },
     {
       key: 'payment',
@@ -183,7 +179,7 @@ export default function RestockPage() {
       align: 'end',
       cell: (suggestion) => <Money value={suggestion.estimatedCost} plain />,
       sortValue: (suggestion) => suggestion.estimatedCost,
-      footer: <Money value={reorderCost} plain />,
+      footer: (shown) => <Money value={shown.reduce((sum, suggestion) => sum + suggestion.estimatedCost, 0)} plain />,
       hideBelow: 'sm',
     },
     {
