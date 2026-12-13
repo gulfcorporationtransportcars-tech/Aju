@@ -90,6 +90,8 @@ Options added after the kit review (they are not repeated in the sections below)
 - `TimeInput` (24-hour `"HH:MM"`, typed `1430` or Arabic-Indic digits) and `DateTimeInput` (date + time in Oman time,
   giving one ISO instant; `label` names both parts). Use them instead of a browser `type="time"` field, which shows a
   12-hour clock in some locales.
+- `Slider` (`@/core/ui`): a labelled range for percent complete and similar, in the accent colour, 44px tall, filling
+  from the inline start; pass `valueText` for what a screen reader says. Use it instead of a native `type="range"`.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

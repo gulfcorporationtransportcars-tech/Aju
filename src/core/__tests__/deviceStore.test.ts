@@ -1684,6 +1684,28 @@ describe('device store', () => {
       expect(second.storage.getItem(K('construction'))).toBe('seeded-by-the-first-window');
     });
 
+    it('tells every listener of a key it took while one reader was reading it', async () => {
+      const first = windowOf();
+      const second = windowOf();
+      await Promise.all([first.open(), second.open()]);
+      second.storage.getItem(K('restaurant')); // a store of the second window holds the key already
+      const heard: string[] = [];
+      second.subscribe((key) => heard.push(key));
+      first.storage.setItem(K('restaurant'), 'order-sent-to-the-kitchen');
+      await endOfTick();
+      // Before the broadcast arrives, a second reader of the same key loads it (a module evaluated under a second
+      // address, a screen that reads the store afresh): the store that already holds the key must hear of it too,
+      // or it would keep the old value — the broadcast that follows brings nothing newer.
+      expect(second.storage.getItem(K('restaurant'))).toBe('order-sent-to-the-kitchen');
+      expect(heard).toEqual([K('restaurant')]);
+      await tick();
+      await tick();
+      expect(heard).toEqual([K('restaurant')]);
+      // Reading it again is quiet.
+      expect(second.storage.getItem(K('restaurant'))).toBe('order-sent-to-the-kitchen');
+      expect(heard).toEqual([K('restaurant')]);
+    });
+
     it('refreshes the small stores in localStorage too', async () => {
       const first = windowOf();
       const second = windowOf();
@@ -1907,6 +1929,42 @@ describe('device store', () => {
       expect(till.storage.getItem(K('restaurant'))).toBe('restaurant-0+late');
       expect(till.storage.getItem(K('ledger'))).toBe('ledger-0+postings');
       expect(conflicts).toEqual([]);
+    });
+
+    it('still takes the whole action back when its refused write loses long after it was made', async () => {
+      const { till, kitchen, conflicts, kitchenConflicts } = await twoTills();
+      // The till takes a payment, but the device refuses the write (the disk is full) …
+      backend.control.failWrites = true;
+      const restore = unseen('restaurant', () => {
+        till.storage.setItem(K('restaurant'), 'restaurant-0+paid');
+        till.storage.setItem(K('ledger'), 'ledger-0+postings');
+      });
+      await tick();
+      expect(health.problem()).toBe('full');
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0');
+      // … and two seconds on, the device takes writes again: the kitchen, which never saw the payment, bumps a ticket.
+      await vi.advanceTimersByTimeAsync(2000);
+      backend.control.failWrites = false;
+      restore();
+      kitchen.storage.setItem(K('restaurant'), 'restaurant-0+bumped');
+      await tick();
+      await tick();
+      await tick();
+      // The kitchen's bump stands. The payment never reached the device, so it is taken back whole — not left as
+      // postings without a paid order.
+      for (const device of [till, kitchen]) {
+        expect(device.storage.getItem(K('restaurant'))).toBe('restaurant-0+bumped');
+        expect(device.storage.getItem(K('ledger'))).toBe('ledger-0');
+      }
+      expect(backend.data.get(K('restaurant'))).toBe('restaurant-0+bumped');
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0');
+      expect(conflicts).toEqual([[K('restaurant'), K('ledger')]]);
+      expect(kitchenConflicts).toEqual([]);
+      expect(health.problem()).toBeNull();
+      // Nothing of the payment is retried later.
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0');
+      expect(backend.data.get(K('restaurant'))).toBe('restaurant-0+bumped');
     });
 
     it('leaves a key alone once something has been written on top of it', async () => {

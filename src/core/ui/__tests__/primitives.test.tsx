@@ -26,6 +26,7 @@ import {
   SearchInput,
   SegmentedControl,
   Select,
+  Slider,
   Switch,
   Textarea,
   TimeInput,
@@ -1169,5 +1170,33 @@ describe('TimeInput and DateTimeInput', () => {
     expect(seen[seen.length - 1]).toBe('');
     await user.type(time, '1800');
     expect(seen[seen.length - 1]).toBe('2026-12-13T14:00:00.000Z');
+  });
+});
+
+describe('Slider', () => {
+  it('is a labelled range that reports numbers and its value text', () => {
+    const seen: number[] = [];
+    function Harness() {
+      const [value, setValue] = useState(40);
+      return (
+        <Field label="Work complete">
+          <Slider
+            value={value}
+            step={5}
+            valueText={(v) => `${v}%`}
+            onChange={(next) => {
+              seen.push(next);
+              setValue(next);
+            }}
+          />
+        </Field>
+      );
+    }
+    render(<Harness />);
+    const slider = screen.getByRole('slider', { name: 'Work complete' });
+    expect(slider).toHaveAttribute('aria-valuetext', '40%');
+    fireEvent.change(slider, { target: { value: '65' } });
+    expect(seen).toEqual([65]);
+    expect(slider).toHaveAttribute('aria-valuetext', '65%');
   });
 });

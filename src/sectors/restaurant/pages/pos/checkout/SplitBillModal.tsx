@@ -171,7 +171,7 @@ export function SplitBillModal({ orderId, open, onClose, onShowOrder }: Checkout
               <Button size="touch" variant="primary" icon={CircleCheck} disabled={!canComplete} onClick={payShares} className="px-5" data-testid="split-complete">
                 <span className="flex items-baseline gap-2">
                   <span>{tr(m.completePayment)}</span>
-                  <Money value={total} tone="none" className="font-semibold" />
+                  <Money value={total} tone="none" className="font-semibold max-sm:hidden" />
                 </span>
               </Button>
             )}

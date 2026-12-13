@@ -12,7 +12,7 @@ import { Ban, Trash2, Undo2 } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useVat } from '@/core/settings';
-import { Alert, Button, Checkbox, cn, KeyValue, Modal, Money, useToast } from '@/core/ui';
+import { Alert, Button, Checkbox, cn, Modal, Money, useToast } from '@/core/ui';
 import {
   currentShift,
   errorMessage,
@@ -31,7 +31,7 @@ import { ManagerApproval, ManagerNote, NoShiftAlert, OrderHeading, ReasonPicker,
 import type { CheckoutDialogProps } from './types';
 
 const CANCEL_REASONS = [m.reasonGuestLeft, m.reasonKeyedWrong, m.reasonWrongOrder, m.reasonTooLong] as const;
-const REFUND_REASONS = [m.reasonWrongOrder, m.reasonQuality, m.reasonComplaint, m.reasonChargedTwice, m.reasonWrongTender] as const;
+const REFUND_REASONS = [m.reasonWrongOrder, m.reasonQuality, m.reasonChargedTwice, m.reasonWrongTender] as const;
 
 export function VoidOrderModal({ orderId, open, onClose }: CheckoutDialogProps) {
   const { tr, money } = useI18n();
@@ -149,16 +149,12 @@ export function VoidOrderModal({ orderId, open, onClose }: CheckoutDialogProps) 
           {paid ? (
             <section className="flex flex-col gap-2">
               <h3 className="text-[15px] font-semibold text-ink">{tr(m.refundWhat)}</h3>
-              <KeyValue
-                columns={1}
-                dense
-                items={[
-                  ...(tenders.cash > 0 ? [{ label: tr(m.refundCash), value: <Money value={tenders.cash} tone="none" strong /> }] : []),
-                  ...(tenders.card > 0 ? [{ label: tr(m.refundCard), value: <Money value={tenders.card} tone="none" strong /> }] : []),
-                  ...(tenders.delivery_app > 0 ? [{ label: tr(m.refundApp), value: <Money value={tenders.delivery_app} tone="none" strong /> }] : []),
-                  { label: tr(m.refundTotal), value: <Money value={total} tone="none" strong className="text-lg" /> },
-                ]}
-              />
+              <dl className="divide-y divide-line rounded-lg border border-line text-[15px]" data-testid="refund-breakdown">
+                {tenders.cash > 0 ? <RefundRow label={tr(m.refundCash)} value={tenders.cash} /> : null}
+                {tenders.card > 0 ? <RefundRow label={tr(m.refundCard)} value={tenders.card} /> : null}
+                {tenders.delivery_app > 0 ? <RefundRow label={tr(m.refundApp)} value={tenders.delivery_app} /> : null}
+                <RefundRow label={tr(m.refundTotal)} value={total} strong />
+              </dl>
               <p className="text-[15px] leading-snug text-ink-2">{tr(m.refundLedger)}</p>
             </section>
           ) : (
@@ -180,5 +176,16 @@ export function VoidOrderModal({ orderId, open, onClose }: CheckoutDialogProps) 
         {isManager ? null : <ManagerApproval onSubmit={run} ready={ready} waiting={tr(m.needReason)} />}
       </div>
     </Modal>
+  );
+}
+
+function RefundRow({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className={cn('flex items-baseline justify-between gap-3 px-3 py-2', strong && 'bg-sunken/60')}>
+      <dt className={strong ? 'font-semibold text-ink' : 'text-ink-2'}>{label}</dt>
+      <dd>
+        <Money value={value} tone="none" strong className={cn('text-ink', strong && 'text-lg')} />
+      </dd>
+    </div>
   );
 }

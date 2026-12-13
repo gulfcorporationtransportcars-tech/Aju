@@ -17,6 +17,7 @@ import {
   findBranch,
   findOrder,
   orderTenders,
+  ORDER_MODE_LABELS,
   orderTotals,
   PAYMENT_METHOD_LABELS,
   RESTAURANT_ROLES,
@@ -24,7 +25,7 @@ import {
   useRestaurantQuery,
 } from '@/sectors/restaurant/data';
 import { m } from './messages';
-import { TENDER_ICON } from './parts';
+import { TENDER_ICON, ticketText } from './parts';
 import { OrderPaper, paperName } from './receipt';
 import { VoidOrderModal } from './VoidOrderModal';
 
@@ -72,19 +73,20 @@ export function usePaymentDone(orderId: string | null, { onClose, onShowOrder }:
             <CircleCheck className="size-7" aria-hidden="true" />
           </span>
           <div className="min-w-0 leading-snug">
-            <p className="text-xl font-semibold text-ink">{tr(m.paidTitle)}</p>
-            <p className="text-[15px] text-ink-2">
-              {tr(m.receiptNo)}{' '}
-              <span className="num font-semibold text-ink" data-testid="checkout-receipt-no">
-                {order.receiptNo}
-              </span>
+            <p className="text-[15px] text-ink-2">{tr(m.receiptNo)}</p>
+            <p className="num text-xl font-semibold text-ink" data-testid="checkout-receipt-no">
+              {order.receiptNo}
             </p>
           </div>
+          <span className="ms-auto shrink-0 text-end leading-snug">
+            <span className="block text-[15px] text-ink-2">{tr(m.ticket, { ticket: ticketText(order) })}</span>
+            <span className="block text-[15px] font-medium text-ink">{tr(ORDER_MODE_LABELS[order.mode])}{table ? ` ${table.table.label}` : ''}</span>
+          </span>
         </div>
 
         {refunded ? <Alert tone="warn">{tr(m.wasRefunded)}</Alert> : null}
 
-        <div className={cn('rounded-xl border-2 px-4 py-4 text-center', tenders.change > 0 ? 'border-accent bg-accent-soft' : 'border-line bg-sunken')}>
+        <div className={cn('rounded-xl border-2 px-4 py-4 text-center', tenders.change > 0 ? 'border-good/50 bg-good-soft' : 'border-line bg-sunken')}>
           <p className="text-lg font-medium text-ink-2">{tr(tenders.change > 0 ? m.changeDue : m.noChange)}</p>
           {tenders.change > 0 ? (
             <p className="mt-1 text-5xl leading-tight font-bold text-ink" data-testid="checkout-change">

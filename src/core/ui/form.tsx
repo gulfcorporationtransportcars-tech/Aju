@@ -968,6 +968,55 @@ export function DateInput({ value, onChange, min, max, disabled, invalid, id, cl
   );
 }
 
+/* --------------------------------- Slider --------------------------------- */
+
+export interface SliderProps {
+  value: number;
+  onChange: (value: number) => void;
+  /** Default 0. */
+  min?: number;
+  /** Default 100. */
+  max?: number;
+  /** Default 1. */
+  step?: number;
+  disabled?: boolean;
+  /** Accessible name when the slider is not inside a `Field`. */
+  'aria-label'?: string;
+  /** What a screen reader says for the value, e.g. "65%" (default: the number). */
+  valueText?: (value: number) => string;
+  className?: string;
+}
+
+/**
+ * A range, such as percent complete, set by dragging or with the arrow keys. Pair it with a
+ * `NumberInput` when an exact figure matters. It fills from the inline start (right in Arabic);
+ * the hit area is 44px tall so a finger can take it.
+ */
+export function Slider({ value, onChange, min = 0, max = 100, step = 1, disabled, 'aria-label': ariaLabel, valueText, className }: SliderProps) {
+  const control = useFieldControl({});
+  const clamped = Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
+  return (
+    <input
+      type="range"
+      id={control.id}
+      min={min}
+      max={max}
+      step={step}
+      value={clamped}
+      disabled={disabled}
+      aria-label={control.inField ? undefined : ariaLabel}
+      aria-describedby={control.describedBy}
+      aria-valuetext={valueText ? valueText(clamped) : undefined}
+      onChange={(event) => onChange(Number(event.target.value))}
+      className={cn(
+        // The browser's own range control, in the accent colour: it fills from the inline start in both directions.
+        'h-11 w-full min-w-24 cursor-pointer accent-(--accent) disabled:cursor-not-allowed disabled:opacity-50',
+        className,
+      )}
+    />
+  );
+}
+
 /* ------------------------- TimeInput / DateTimeInput ---------------------- */
 
 /** `"7:5"`, `"0705"`, `"٠٧:٠٥"`, `"7.05"` → `"07:05"`; `null` when it is not a time of day. */

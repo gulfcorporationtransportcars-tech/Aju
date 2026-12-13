@@ -251,7 +251,7 @@ export default function ClientsPage() {
               </span>
             ),
             sortValue: (row) => row.balance?.balance ?? 0,
-            footer: <Money value={visible.reduce((total, row) => total + (row.balance?.balance ?? 0), 0)} plain />,
+            footer: (rows) => <Money value={rows.reduce((total, row) => total + (row.balance?.balance ?? 0), 0)} plain />,
           },
         ] satisfies Column<ClientRow>[])
       : ([

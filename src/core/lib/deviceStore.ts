@@ -101,6 +101,8 @@ const HANDOVER_STALE_MS = 10_000;
 /**
  * For this long after a write, a revision of the same key that another window wrote without it (both acted in the
  * same instant) takes back everything this window wrote in the same tick: the action is lost whole, never in part.
+ * A write the database has not taken yet (its flush was refused, or has not run) stays open to that for as long as it
+ * is unsaved: nothing can have been built on it but through a hand-over copy, which is recognised.
  */
 const CONFLICT_WINDOW_MS = 1500;
 /** Hand-over copies written by one window may hold this many characters in all: `localStorage` is small and shared. */
@@ -674,7 +676,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     cancelForget = later(() => {
       cancelForget = null;
       const now = deps.now();
-      for (const [key, write] of ownWrites) if (now - write.at > CONFLICT_WINDOW_MS) ownWrites.delete(key);
+      for (const [key, write] of ownWrites) if (now - write.at > CONFLICT_WINDOW_MS && isSaved(key)) ownWrites.delete(key);
       // A chain this window read but does not look after is only of use to a write that follows at once.
       for (const key of Array.from(chains.keys())) if (!copies.has(key)) chains.delete(key);
       if (ownWrites.size) forgetOldWritesLater();
@@ -703,8 +705,10 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
   function accept(key: string, rev: string, value: string | null, confirmed: boolean, from: string | null | undefined): string[] {
     const own = ownWrites.get(key);
     ownWrites.delete(key);
-    // A later revision that was written without this window's own, recent write: the two acted in the same instant.
-    const clashed = own !== undefined && from !== undefined && own.rev === revs.get(key) && deps.now() - own.at <= CONFLICT_WINDOW_MS && !builtOn(from, own.rev);
+    // A later revision that was written without this window's own write — a recent one, or one the database has not
+    // taken yet: the two acted in the same instant, and this window's action lost.
+    const open = own !== undefined && (deps.now() - own.at <= CONFLICT_WINDOW_MS || !isSaved(key));
+    const clashed = open && from !== undefined && own.rev === revs.get(key) && !builtOn(from, own.rev);
     if (value === null) warm.delete(key);
     else warm.set(key, value);
     revs.set(key, rev);
@@ -1410,8 +1414,10 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       if (inDatabase(key)) {
         watched.add(key);
         // Another window may have written this key a moment ago (a store loaded for the first time, a reload on demand).
-        // The caller is reading this key; any other key that had to be taken back with it is announced.
-        if (!sealed) notify(pull(key).filter((changed) => changed !== key));
+        // Everything taken is announced — the key itself too: the caller is not necessarily its only reader (a store
+        // already holding it would otherwise keep the old value, and the broadcast that follows brings nothing newer).
+        // A listener that reloads the key from here finds nothing new the second time.
+        if (!sealed) notify(pull(key));
         return warm.get(key) ?? null;
       }
       const value = localGet(key);

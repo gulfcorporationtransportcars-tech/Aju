@@ -174,57 +174,59 @@ export function DiscountModal({ orderId, open, onClose }: CheckoutDialogProps) {
           />
 
           {kind === 'percent' ? (
-            <div className="flex flex-col gap-3">
-              <div role="group" aria-label={tr(m.quickPercents)} className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-                {PERCENTS.map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    aria-pressed={percent === pct}
-                    onClick={() => {
-                      setPercent(pct);
-                      setRefusal(null);
-                    }}
-                    data-testid={`discount-pct-${pct}`}
-                    className={cn(
-                      'num h-14 rounded-xl border-2 text-lg font-semibold transition-colors',
-                      percent === pct ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line bg-surface text-ink hover:border-line-strong active:bg-sunken',
-                    )}
-                  >
-                    {pct}%
-                  </button>
-                ))}
-              </div>
-              <Field label={tr(m.percentValue)} hint={tr(m.percentHint)} error={valueError ?? undefined}>
+            <div role="group" aria-label={tr(m.quickPercents)} className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+              {PERCENTS.map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  aria-pressed={percent === pct}
+                  onClick={() => {
+                    setPercent(pct);
+                    setRefusal(null);
+                  }}
+                  data-testid={`discount-pct-${pct}`}
+                  className={cn(
+                    'num h-14 rounded-xl border-2 text-lg font-semibold transition-colors',
+                    percent === pct ? 'border-accent bg-accent-soft text-accent-ink' : 'border-line bg-surface text-ink hover:border-line-strong active:bg-sunken',
+                  )}
+                >
+                  {pct}%
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {kind === 'percent' ? (
+              <Field label={tr(m.percentValue)} error={valueError ?? undefined}>
                 <NumberInput inputSize="touch" value={percent} onChange={setPercent} min={0} max={100} decimals={2} suffix="%" name="discount-percent" />
               </Field>
-            </div>
-          ) : (
-            <Field label={tr(m.amountValue)} hint={tr(m.amountHint, { amount: money(base.gross) })} error={valueError ?? undefined}>
-              <MoneyInput inputSize="touch" value={amountOff} onChange={setAmountOff} onUnreadableChange={setAmountUnreadable} name="discount-amount" />
-            </Field>
-          )}
+            ) : (
+              <Field label={tr(m.amountValue)} hint={tr(m.amountHint, { amount: money(base.gross) })} error={valueError ?? undefined}>
+                <MoneyInput inputSize="touch" value={amountOff} onChange={setAmountOff} onUnreadableChange={setAmountUnreadable} name="discount-amount" />
+              </Field>
+            )}
+            <dl className="flex flex-col justify-center gap-0.5 self-end rounded-lg border border-line bg-sunken/60 px-3 py-2 text-[15px]" data-testid="discount-preview">
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-2">{tr(m.bill)}</dt>
+                <dd className="text-ink">
+                  <Money value={base.total} plain tone="none" />
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-2">{tr(m.discountRow)}</dt>
+                <dd className="text-ink">{preview ? <Money value={preview.total - base.total} plain /> : <span className="text-ink-3">—</span>}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="font-semibold text-ink">{tr(m.newTotal)}</dt>
+                <dd className="text-lg font-bold text-ink" data-testid="discount-new-total">
+                  {preview ? <Money value={preview.total} plain tone="none" /> : <span className="text-ink-3">—</span>}
+                </dd>
+              </div>
+            </dl>
+          </div>
 
           <ReasonPicker value={reason} onChange={changeReason} presets={REASONS} />
-
-          <dl className="grid grid-cols-3 gap-2 rounded-lg border border-line bg-sunken/60 p-3" data-testid="discount-preview">
-            <div className="min-w-0">
-              <dt className="text-[15px] text-ink-2">{tr(m.bill)}</dt>
-              <dd className="text-lg font-semibold text-ink">
-                <Money value={base.total} plain tone="none" />
-              </dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[15px] text-ink-2">{tr(m.discountRow)}</dt>
-              <dd className="text-lg font-semibold text-ink">{preview ? <Money value={preview.total - base.total} plain /> : <span className="text-ink-3">—</span>}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-[15px] text-ink-2">{tr(m.newTotal)}</dt>
-              <dd className="text-xl font-bold text-ink" data-testid="discount-new-total">
-                {preview ? <Money value={preview.total} plain tone="none" /> : <span className="text-ink-3">—</span>}
-              </dd>
-            </div>
-          </dl>
 
           {isManager ? <ManagerNote /> : null}
         </div>

@@ -96,7 +96,7 @@ export const m = defineMessages({
   paperOrder: { en: 'Order', ar: 'الطلب' },
   paperTicket: { en: 'Ticket', ar: 'التذكرة' },
   paperGuest: { en: 'guest {n}', ar: 'الضيف {n}' },
-  paperDiscountBy: { en: 'Discount approved by', ar: 'اعتمد الخصم' },
+  paperDiscountBy: { en: 'Approved by', ar: 'اعتمده' },
   paperStatus: { en: 'Status', ar: 'الحالة' },
   paperRefunded: { en: 'Refunded', ar: 'مسترد' },
 
@@ -133,7 +133,6 @@ export const m = defineMessages({
   percentValue: { en: 'Percentage off', ar: 'نسبة الخصم' },
   amountValue: { en: 'Amount off', ar: 'قيمة الخصم' },
   quickPercents: { en: 'Common percentages', ar: 'نسب شائعة' },
-  percentHint: { en: 'Up to 100%.', ar: 'حتى ⁦100%⁩.' },
   amountHint: { en: 'Up to the bill at menu prices, {amount}.', ar: 'حتى قيمة الفاتورة بأسعار القائمة، {amount}.' },
   bill: { en: 'Bill', ar: 'الفاتورة' },
   discountRow: { en: 'Discount', ar: 'الخصم' },

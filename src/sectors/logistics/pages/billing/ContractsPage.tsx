@@ -201,7 +201,8 @@ export default function ContractsPage() {
       align: 'end',
       cell: (row) => <Money value={row.contract.monthlyRate} plain />,
       sortValue: (row) => row.contract.monthlyRate,
-      footer: <Money value={active.reduce((total, row) => total + row.contract.monthlyRate, 0)} plain />,
+      // Active contracts among the rows the search leaves: what is billed each month.
+      footer: (rows) => <Money value={rows.reduce((total, row) => total + (row.state === 'active' ? row.contract.monthlyRate : 0), 0)} plain />,
     },
     {
       key: 'period',

@@ -181,7 +181,7 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
           <Button size="touch" variant="primary" icon={CircleCheck} disabled={!canComplete} onClick={complete} className="px-5" data-testid="checkout-complete">
             <span className="flex items-baseline gap-2">
               <span>{tr(m.completePayment)}</span>
-              <Money value={total} tone="none" className="font-semibold" />
+              <Money value={total} tone="none" className="font-semibold max-sm:hidden" />
             </span>
           </Button>
         </div>
@@ -198,7 +198,7 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
           <dl className="grid grid-cols-3 gap-2" data-testid="checkout-progress">
             <Figure label={tr(m.paid)} value={shown.paid} testId="checkout-paid" />
             <Figure label={tr(m.remaining)} value={shown.balance} tone={shown.balance > 0 ? 'warn' : 'good'} testId="checkout-remaining" />
-            <Figure label={tr(m.changeDue)} value={shown.change} tone={shown.change > 0 ? 'accent' : 'plain'} testId="checkout-change-live" />
+            <Figure label={tr(m.changeDue)} value={shown.change} tone={shown.change > 0 ? 'good' : 'plain'} testId="checkout-change-live" />
           </dl>
 
           {added.length === 0 && total > 0 ? <p className="text-[15px] leading-snug text-ink-2">{tr(m.splitTenderHint)}</p> : null}
@@ -265,14 +265,13 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
   );
 }
 
-function Figure({ label, value, tone = 'plain', testId }: { label: string; value: Baisa; tone?: 'plain' | 'warn' | 'good' | 'accent'; testId: string }) {
+function Figure({ label, value, tone = 'plain', testId }: { label: string; value: Baisa; tone?: 'plain' | 'warn' | 'good'; testId: string }) {
   return (
     <div
       className={cn(
         'min-w-0 rounded-lg border px-2.5 py-2',
         tone === 'warn' && 'border-warn/40 bg-warn-soft',
         tone === 'good' && 'border-good/40 bg-good-soft',
-        tone === 'accent' && 'border-accent/50 bg-accent-soft',
         tone === 'plain' && 'border-line bg-sunken/60',
       )}
     >

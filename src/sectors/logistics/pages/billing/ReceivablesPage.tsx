@@ -194,7 +194,7 @@ export default function ReceivablesPage() {
         <span className="text-ink-3">—</span>
       ),
     sortValue: (row) => row[bucket],
-    footer: <Money value={aging.totals[bucket]} plain />,
+    footer: (rows) => <Money value={rows.reduce((total, row) => total + row[bucket], 0)} plain />,
   });
 
   const agingColumns: Column<AgingRow>[] = [
@@ -220,7 +220,7 @@ export default function ReceivablesPage() {
       align: 'end',
       cell: (row) => <Money value={row.total} plain strong />,
       sortValue: (row) => row.total,
-      footer: <Money value={aging.totals.total} plain />,
+      footer: (rows) => <Money value={rows.reduce((total, row) => total + row.total, 0)} plain />,
     },
     {
       key: 'invoices',
@@ -229,7 +229,7 @@ export default function ReceivablesPage() {
       hideBelow: 'lg',
       cell: (row) => <span className="num">{row.openInvoices}</span>,
       sortValue: (row) => row.openInvoices,
-      footer: <span className="num">{aging.totals.openInvoices}</span>,
+      footer: (rows) => <span className="num">{rows.reduce((total, row) => total + row.openInvoices, 0)}</span>,
     },
     {
       key: 'oldest',

@@ -529,11 +529,17 @@ test.describe('compliance', () => {
     await expect.poll(badge).toBe(badgeBefore - 1);
   });
 
-  test('a dispatcher reads the register but cannot renew', async ({ page }) => {
+  test('a dispatcher reads the register but cannot renew, and a row opens the holder\'s file', async ({ page }) => {
     await signInAs(page, DISPATCHER);
-    await open(page, 'compliance');
+    await open(page, 'compliance?holder=driver');
     await expect(tableRows(main(page)).first()).toBeVisible();
     await expect(main(page).getByRole('button', { name: /^Renew / })).toHaveCount(0);
+
+    // A driver's document leads to that driver's file.
+    const driverCode = (await tableRows(main(page)).first().innerText()).match(/DRV-\d+/)![0];
+    await tableRows(main(page)).first().click();
+    await expect(page).toHaveURL(/\/logistics\/drivers$/);
+    await expect(dialog(page)).toContainText(driverCode);
   });
 });
 
