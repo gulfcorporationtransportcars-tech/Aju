@@ -162,7 +162,8 @@ export default function KdsPage() {
   /* -------------------------------- layout ------------------------------- */
 
   const wide = useMediaQuery('(min-width: 1024px)');
-  const roomy = useMediaQuery('(min-width: 1280px)');
+  // Until the cook chooses, the totals panel is docked only where three columns of tickets still fit beside it.
+  const roomy = useMediaQuery('(min-width: 1536px)');
   const allDayChoice = useKdsPrefs((s) => s.allDayOpen);
   const setAllDayOpen = useKdsPrefs((s) => s.setAllDayOpen);
   const allDayOpen = allDayChoice ?? roomy;
@@ -203,7 +204,7 @@ export default function KdsPage() {
   const nothingAtAll = lanes.active.length === 0 && lanes.ready.length === 0;
   const activeLane =
     lanes.active.length > 0 ? (
-      <div data-testid="kds-active-lane" className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] items-start gap-3">
+      <div data-testid="kds-active-lane" className="grid grid-cols-[repeat(auto-fill,minmax(min(18rem,100%),1fr))] items-start gap-3">
         {lanes.active.map(card)}
       </div>
     ) : (
@@ -304,7 +305,7 @@ export default function KdsPage() {
           <Lane
             label={tr(m.readyLane)}
             heading={<LaneHeading icon={CircleCheckBig} title={tr(m.readyLane)} count={lanes.ready.length} />}
-            className="w-72 shrink-0 border-s border-line xl:w-80"
+            className="w-80 shrink-0 border-s border-line"
             testId="kds-ready-lane"
             stack
           >

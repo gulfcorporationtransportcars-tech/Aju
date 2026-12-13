@@ -4,13 +4,13 @@
  */
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Ban, CalendarCheck, CalendarOff, CircleCheck, FolderOpen, IdCard, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, Truck, UserPlus, Users } from 'lucide-react';
+import { Ban, CalendarCheck, CalendarOff, CircleCheck, FolderOpen, IdCard, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, ShieldAlert, Truck, UserPlus, Users } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
-import { Button, cn, DataTable, DropdownMenu, EmptyState, ExpiryBadge, IconButton, PageHeader, Select, StatTile, useToast, type Column } from '@/core/ui';
+import { Button, cn, DataTable, DropdownMenu, EmptyState, ExpiryBadge, IconButton, LinkButton, PageHeader, Select, StatTile, useToast, type Column } from '@/core/ui';
 import {
   DRIVER_STATUSES,
   driverStatus,
@@ -263,11 +263,16 @@ export default function DriversPage() {
         title={tr(m.driversTitle)}
         subtitle={tr(m.driversSubtitle)}
         actions={
-          canManage ? (
-            <Button variant="primary" icon={UserPlus} onClick={() => setActive({ kind: 'add' })}>
-              {tr(m.addDriver)}
-            </Button>
-          ) : undefined
+          <>
+            <LinkButton to={path('compliance')} icon={ShieldAlert}>
+              {tr(m.complianceLink)}
+            </LinkButton>
+            {canManage ? (
+              <Button variant="primary" icon={UserPlus} onClick={() => setActive({ kind: 'add' })}>
+                {tr(m.addDriver)}
+              </Button>
+            ) : null}
+          </>
         }
       />
 

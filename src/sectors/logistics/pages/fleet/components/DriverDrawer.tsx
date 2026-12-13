@@ -136,6 +136,11 @@ export function DriverDrawer({ row, canManage, onClose, onEdit, onRenew, onToggl
               { label: tr(m.recordDistance), value: tr(m.kmValue, { n: num(stats.distanceKm, stats.distanceKm % 1 ? 1 : 0) }) },
             ]}
           />
+          {stats.lastDeliveredAt ? (
+            <p className="mt-3 text-[13px] text-ink-2">
+              {tr(m.recordLastDelivery)}: <span className="tabular text-ink">{dateTime(stats.lastDeliveredAt)}</span>
+            </p>
+          ) : null}
         </section>
 
         <section>

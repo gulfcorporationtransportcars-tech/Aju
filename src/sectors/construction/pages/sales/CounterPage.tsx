@@ -92,7 +92,6 @@ const t = defineMessages({
   outOfStock: { en: 'Out of stock', ar: 'نفد المخزون' },
   perUnit: { en: 'per {unit}', ar: 'لكل {unit}' },
   stockOf: { en: '{qty} {unit} in stock', ar: 'المخزون {qty} {unit}' },
-  added: { en: '{name} added', ar: 'أُضيف {name}' },
   cart: { en: 'Cart', ar: 'سلة البيع' },
   emptyCart: { en: 'The cart is empty', ar: 'السلة فارغة' },
   emptyCartBody: { en: 'Scan a barcode or tap an item to start the sale.', ar: 'امسح باركوداً أو اختر صنفاً لبدء البيع.' },

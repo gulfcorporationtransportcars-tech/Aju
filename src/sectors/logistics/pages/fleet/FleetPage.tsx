@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Ban, FileWarning, FolderOpen, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, Truck, Wrench, type LucideIcon } from 'lucide-react';
+import { Ban, FileWarning, FolderOpen, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, ShieldAlert, Truck, Wrench, type LucideIcon } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -18,6 +18,7 @@ import {
   EmptyState,
   ExpiryBadge,
   IconButton,
+  LinkButton,
   PageHeader,
   Select,
   StatTile,
@@ -303,11 +304,16 @@ export default function FleetPage() {
         title={tr(m.fleetTitle)}
         subtitle={tr(m.fleetSubtitle)}
         actions={
-          canManage ? (
-            <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
-              {tr(m.addVehicle)}
-            </Button>
-          ) : undefined
+          <>
+            <LinkButton to={path('compliance')} icon={ShieldAlert}>
+              {tr(m.complianceLink)}
+            </LinkButton>
+            {canManage ? (
+              <Button variant="primary" icon={Plus} onClick={() => setAdding(true)}>
+                {tr(m.addVehicle)}
+              </Button>
+            ) : null}
+          </>
         }
       />
 

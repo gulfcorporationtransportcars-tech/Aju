@@ -76,7 +76,7 @@ export function TicketCard({ ticket, showStation, canWork, canServe, onStart, on
                 size="touch"
                 variant="primary"
                 icon={ticket.mode === 'dine_in' ? HandPlatter : PackageCheck}
-                className="min-w-0 flex-[2]"
+                className="min-w-fit flex-[2] px-3"
                 onClick={() => onServe(ticket)}
                 data-testid="kds-serve"
               >
@@ -84,7 +84,7 @@ export function TicketCard({ ticket, showStation, canWork, canServe, onStart, on
               </Button>
             ) : null}
             {canWork ? (
-              <Button size="touch" icon={Undo2} flipIcon className="min-w-0 flex-1" onClick={() => onRecall(ticket)} data-testid="kds-recall">
+              <Button size="touch" icon={Undo2} flipIcon className="min-w-fit flex-1 px-3" onClick={() => onRecall(ticket)} data-testid="kds-recall">
                 {tr(m.recall)}
               </Button>
             ) : null}
@@ -96,10 +96,10 @@ export function TicketCard({ ticket, showStation, canWork, canServe, onStart, on
             </Button>
           ) : (
             <>
-              <Button size="touch" variant="primary" icon={Play} className="min-w-0 flex-1" onClick={() => onStart(ticket)} data-testid="kds-start">
+              <Button size="touch" variant="primary" icon={Play} className="min-w-fit flex-[3] px-3" onClick={() => onStart(ticket)} data-testid="kds-start">
                 {tr(m.start)}
               </Button>
-              <Button size="touch" icon={CheckCheck} className="min-w-0 flex-1" onClick={() => onBump(ticket)} data-testid="kds-bump">
+              <Button size="touch" icon={CheckCheck} className="min-w-fit flex-[2] px-3" onClick={() => onBump(ticket)} data-testid="kds-bump">
                 {tr(m.bump)}
               </Button>
             </>

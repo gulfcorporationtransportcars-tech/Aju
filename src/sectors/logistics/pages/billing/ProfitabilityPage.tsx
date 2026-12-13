@@ -474,11 +474,15 @@ function Breakdowns({ period, onPeriod, today }: { period: PeriodChoice; onPerio
     [range.from, range.to, today],
   );
 
-  /** Display name of a row: trucks by fleet number and plate, the rest by name. */
+  /** Display name of a row: trucks by fleet number and plate, corridors by their two short place names, the rest by name. */
   const rowName = (kind: ProfitabilityDimension, row: ProfitabilityRow): string => {
     if (kind === 'vehicle') {
       const vehicle = vehicles.get(row.key);
       return vehicle ? `${vehicle.code} (${lang === 'ar' ? vehicle.plate_ar : vehicle.plate_en})` : tr(t.noTruck);
+    }
+    if (kind === 'corridor') {
+      const [a, b] = row.key.split('~');
+      if (a && b) return `${placeName(a, lang, true)} – ${placeName(b, lang, true)}`;
     }
     return L(row);
   };

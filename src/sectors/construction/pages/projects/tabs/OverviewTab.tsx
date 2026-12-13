@@ -224,7 +224,10 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
                 value: (
                   <span className="inline-flex flex-col items-end gap-1 rtl:items-start">
                     <span className="tabular">{date(project.handoverDate)}</span>
-                    <HandoverBadge project={project} daysToHandover={summary.daysToHandover} size="sm" />
+                    {/* Once the works are complete the next row carries the practical completion date. */}
+                    {project.status === 'completed' || project.status === 'closed' ? null : (
+                      <HandoverBadge project={project} daysToHandover={summary.daysToHandover} size="sm" />
+                    )}
                   </span>
                 ),
               },

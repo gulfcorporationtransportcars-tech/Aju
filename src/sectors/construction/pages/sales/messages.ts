@@ -13,8 +13,6 @@ export const m = defineMessages({
 
   // documents
   quotationNo: { en: 'Quotation {number}', ar: 'عرض السعر {number}' },
-  salesOrderNo: { en: 'Sales order {number}', ar: 'أمر البيع {number}' },
-  challanNo: { en: 'Delivery challan {number}', ar: 'إشعار التسليم {number}' },
   invoiceNo: { en: 'Tax invoice {number}', ar: 'الفاتورة الضريبية {number}' },
   receiptNo: { en: 'Receipt {number}', ar: 'الإيصال {number}' },
   notFoundTitle: { en: 'This document is not on file', ar: 'هذا المستند غير موجود' },
@@ -35,12 +33,9 @@ export const m = defineMessages({
   createInvoice: { en: 'Create invoice', ar: 'إصدار فاتورة ضريبية' },
   recordPayment: { en: 'Record payment', ar: 'تسجيل دفعة' },
   duplicate: { en: 'Duplicate', ar: 'نسخ' },
-  moreActions: { en: 'More actions', ar: 'إجراءات أخرى' },
   printA4: { en: 'Print A4 invoice', ar: 'طباعة الفاتورة A4' },
   printReceipt: { en: 'Print 80 mm receipt', ar: 'طباعة إيصال 80 مم' },
   openOrder: { en: 'Open order', ar: 'فتح أمر البيع' },
-  openInvoice: { en: 'Open invoice', ar: 'فتح الفاتورة' },
-  openCustomer: { en: 'Open customer account', ar: 'فتح حساب العميل' },
 
   // toasts
   quotationSaved: { en: 'Quotation {number} saved', ar: 'تم حفظ عرض السعر {number}' },
@@ -56,11 +51,9 @@ export const m = defineMessages({
   paymentRecorded: { en: 'Payment recorded against {number}', ar: 'تم تسجيل الدفعة على الفاتورة {number}' },
 
   // columns and fields
-  document: { en: 'Document', ar: 'المستند' },
   item: { en: 'Item', ar: 'الصنف' },
   lines: { en: 'Lines', ar: 'البنود' },
   lineCount: { en: 'Lines: {n}', ar: 'عدد البنود: {n}' },
-  value: { en: 'Value', ar: 'القيمة' },
   valueOmr: { en: 'Value (OMR)', ar: 'القيمة (ر.ع.)' },
   totalOmr: { en: 'Total (OMR)', ar: 'الإجمالي (ر.ع.)' },
   paidOmr: { en: 'Paid (OMR)', ar: 'المدفوع (ر.ع.)' },
@@ -69,7 +62,6 @@ export const m = defineMessages({
   discountPct: { en: 'Discount %', ar: 'الخصم %' },
   nextAction: { en: 'Next step', ar: 'الخطوة التالية' },
   orderDate: { en: 'Order date', ar: 'تاريخ الأمر' },
-  invoiceDate: { en: 'Invoice date', ar: 'تاريخ الفاتورة' },
   paymentType: { en: 'Payment type', ar: 'نوع السداد' },
   cashInvoice: { en: 'Cash', ar: 'نقدي' },
   creditInvoice: { en: 'Credit', ar: 'آجل' },
@@ -207,8 +199,4 @@ export const m = defineMessages({
   deliveryAddress: { en: 'Delivery address', ar: 'عنوان التسليم' },
   createOrder: { en: 'Create sales order', ar: 'إنشاء أمر البيع' },
 
-  // misc
-  walkInBuyer: { en: 'Walk-in: {name}', ar: 'عميل نقدي: {name}' },
-  by: { en: 'by {name}', ar: 'بواسطة {name}' },
-  counterSales: { en: 'Counter', ar: 'المعرض' },
 });

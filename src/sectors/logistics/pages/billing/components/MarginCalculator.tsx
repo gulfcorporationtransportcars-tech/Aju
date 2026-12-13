@@ -81,8 +81,12 @@ const t = defineMessages({
   costPerKm: { en: 'Cost per km', ar: 'التكلفة لكل كم' },
   chargePerKm: { en: 'Charge per km', ar: 'الأجور لكل كم' },
   chargePerTonne: { en: 'Charge per tonne', ar: 'الأجور لكل طن' },
-  costMix: { en: 'Where the cost goes', ar: 'توزيع التكلفة' },
+  costMix: { en: 'Where the cost goes (OMR)', ar: 'توزيع التكلفة (ر.ع.)' },
   costMixAria: { en: 'Share of each cost in the total trip cost', ar: 'حصة كل بند من إجمالي تكلفة الرحلة' },
+  mixAllowance: { en: 'Allowance', ar: 'البدل' },
+  mixGate: { en: 'Gate fees', ar: 'البوابات' },
+  mixMaintenance: { en: 'Maintenance', ar: 'الصيانة' },
+  mixOther: { en: 'Other', ar: 'أخرى' },
   liveSummary: { en: 'Total cost {cost}, margin {margin}, {pct} of the freight charge.', ar: 'إجمالي التكلفة {cost}، هامش الربح {margin}، أي {pct} من أجور الشحن.' },
   liveSummaryNoCharge: { en: 'Total cost and break-even charge {cost}.', ar: 'إجمالي التكلفة وأجور نقطة التعادل {cost}' },
 });
@@ -93,7 +97,7 @@ const DEFAULT_DESTINATION = 'sur';
 const DEFAULT_TARGET_PCT = 25;
 
 export function MarginCalculator() {
-  const { tr, L, lang, money, num, pct } = useI18n();
+  const { tr, L, lang, money, amount, num, pct } = useI18n();
   const vat = useVat();
   const data = useLogistics();
   const context = useMemo(() => createMarginContext(data), [data]);
@@ -337,7 +341,7 @@ export function MarginCalculator() {
 
               <AmountRows
                 rows={[
-                  { label: tr(terms.freightCharge), value: <Money value={estimate.revenue} /> },
+                  ...(hasCharge ? [{ label: tr(terms.freightCharge), value: <Money value={estimate.revenue} /> }] : []),
                   {
                     label: tr(t.fuelEstimate),
                     value: <Money value={estimate.fuel} />,
@@ -382,13 +386,13 @@ export function MarginCalculator() {
                   <h4 className="mb-2 text-[13px] font-semibold text-ink-2">{tr(t.costMix)}</h4>
                   <ShareBar
                     ariaLabel={tr(t.costMixAria)}
-                    valueFormat={money}
+                    valueFormat={amount}
                     segments={[
                       { id: 'fuel', label: tr(terms.fuelCost), value: estimate.fuel },
-                      { id: 'allowance', label: tr(terms.driverAllowance), value: estimate.driverAllowance },
-                      { id: 'gate', label: tr(terms.gateFees), value: estimate.gateFees },
-                      { id: 'maintenance', label: tr(terms.maintenanceAllocation), value: estimate.maintenanceAllocation },
-                      { id: 'other', label: tr(terms.otherCosts), value: estimate.otherCosts },
+                      { id: 'allowance', label: tr(t.mixAllowance), value: estimate.driverAllowance },
+                      { id: 'gate', label: tr(t.mixGate), value: estimate.gateFees },
+                      { id: 'maintenance', label: tr(t.mixMaintenance), value: estimate.maintenanceAllocation },
+                      { id: 'other', label: tr(t.mixOther), value: estimate.otherCosts },
                     ].filter((segment) => segment.value > 0)}
                   />
                 </div>

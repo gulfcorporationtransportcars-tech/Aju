@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { todayISO } from '@/core/date';
 import { omr } from '@/core/money';
 import { ALL_TIME, seedLogisticsData } from '@/sectors/logistics/data';
 import { buildInvoiceRows, csvAmount, formatQuantity, invoiceNet, isOpenPeriod, monthsBetween, placeName, resolvePeriod, shortPlaceName, waybillsText } from '../lib';
@@ -54,7 +55,7 @@ describe('billing presentation helpers', () => {
 
   it('builds register rows that agree with the invoices, newest first', () => {
     const data = seedLogisticsData();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayISO();
     const rows = buildInvoiceRows(data.invoices, data.clients, today);
     expect(rows).toHaveLength(data.invoices.length);
     for (let index = 1; index < rows.length; index += 1) {
