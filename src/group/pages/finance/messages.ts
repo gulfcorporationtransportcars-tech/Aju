@@ -275,6 +275,8 @@ export const fm = defineMessages({
   memoAr: { en: 'Memo (Arabic)', ar: 'البيان (عربي)' },
   total: { en: 'Total incl. VAT', ar: 'الإجمالي شامل الضريبة' },
   showDocumentPostings: { en: 'Show all postings of this document', ar: 'عرض كل قيود هذا المستند' },
+  documentInAudit: { en: 'This document in the audit log', ar: 'هذا المستند في سجل التدقيق' },
+  openUserFile: { en: 'Open user file', ar: 'فتح ملف المستخدم' },
   reversalExplained: {
     en: 'This posting cancels an earlier one: its amounts are the negative mirror of the original.',
     ar: 'هذا القيد يلغي قيداً سابقاً: مبالغه هي الصورة السالبة للقيد الأصلي.',

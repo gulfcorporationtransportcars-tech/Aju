@@ -325,7 +325,7 @@ function CartHeader({ order, tableLabel, onEditDetails, onCancelOrder }: { order
       </div>
       <div className="flex shrink-0 flex-col">
         <IconButton icon={UserRoundPen} label={tr(m.editDetails)} size="lg" onClick={onEditDetails} className="size-12" data-testid="pos-edit-details" />
-        <IconButton icon={Trash2} label={tr(m.cancelOrder)} size="lg" onClick={onCancelOrder} className="size-12 text-bad hover:text-bad" data-testid="pos-cancel-order" />
+        <IconButton icon={Trash2} label={tr(m.cancelOrder)} size="lg" onClick={onCancelOrder} className="size-12 text-bad not-disabled:hover:text-bad" data-testid="pos-cancel-order" />
       </div>
     </header>
   );
@@ -336,7 +336,7 @@ function CartHeader({ order, tableLabel, onEditDetails, onCancelOrder }: { order
 function SectionHeading({ icon: Icon, tone, label, count }: { icon: LucideIcon; tone: 'accent' | 'neutral'; label: string; count?: string }) {
   return (
     <h3 className={cn('flex items-center gap-1.5 px-3 py-1.5 text-[15px] font-semibold', tone === 'accent' ? 'bg-accent-soft text-accent-ink' : 'bg-sunken text-ink-2')}>
-      <Icon className="rtl-flip size-4 shrink-0" aria-hidden="true" />
+      <Icon className={cn('size-4 shrink-0', tone === 'neutral' && 'rtl-flip')} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {count ? <span className="shrink-0 font-medium">{count}</span> : null}
     </h3>
@@ -468,7 +468,7 @@ function CartTotals({ order, totals }: { order: Order; totals: OrderTotals }) {
   const discountLabel =
     order.discount?.kind === 'percent' ? tr(m.discountPct, { pct: num(order.discount.value, Number.isInteger(order.discount.value) ? 0 : 2) }) : tr(rc.discount);
   // Amounts are written left-to-right, so they sit flush right in both languages and line up on their decimals.
-  const value = 'num ltr:text-end rtl:text-start';
+  const value = 'ltr:text-end rtl:text-start';
   return (
     <dl className="grid grid-cols-[1fr_auto] items-baseline gap-x-4 border-t border-line px-3 pt-2 text-[15px] leading-6" data-testid="pos-cart-totals">
       <dt className="text-ink-2">{tr(inclusive ? m.subtotalNet : m.subtotal)}</dt>

@@ -292,6 +292,10 @@ export default function KdsPage() {
           ) : (
             <Tabs<StationView> label={tr(m.stationSwitch)} variant="pills" size="touch" tabs={stationTabs} value={view} onChange={selectView} />
           )}
+          <AveragePrep average={average} className="sm:ms-auto" />
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <StateCounters counts={shown} className="max-sm:w-full" />
           <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
             <SoundControl />
             {wide ? (
@@ -313,10 +317,6 @@ export default function KdsPage() {
             <LanguageToggle className="h-12 px-3 text-base sm:hidden" />
             <ThemeToggle className="size-12 sm:hidden" />
           </div>
-        </div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <StateCounters counts={shown} className="max-sm:w-full" />
-          <AveragePrep average={average} className="ms-auto" />
         </div>
       </header>
 

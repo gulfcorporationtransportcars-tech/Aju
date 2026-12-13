@@ -44,7 +44,7 @@ import { ClientCell, DateText } from './components/bits';
 import { ContractFormDrawer } from './components/ContractFormDrawer';
 import { ContractInvoiceDialog } from './components/ContractInvoiceDialog';
 import { useBillingPermissions, useToday, useVehiclesById } from './hooks';
-import { csvAmount } from './lib';
+import { csvAmount, invoiceNet } from './lib';
 import { m } from './messages';
 
 const t = defineMessages({
@@ -172,7 +172,7 @@ export default function ContractsPage() {
   const readyMonths = rows.reduce((count, row) => count + row.billable.length, 0);
   const readyValue = rows.reduce((total, row) => total + row.billable.length * row.contract.monthlyRate, 0);
   const contractInvoices = data.invoices.filter((invoice) => invoice.source === 'contract' && invoice.status !== 'void');
-  const invoicedNet = contractInvoices.reduce((total, invoice) => total + invoice.totals.taxable + invoice.totals.exempt, 0);
+  const invoicedNet = contractInvoices.reduce((total, invoice) => total + invoiceNet(invoice), 0);
   const viewing = rows.find((row) => row.contract.id === viewingId);
 
   const columns: Column<ContractRow>[] = [

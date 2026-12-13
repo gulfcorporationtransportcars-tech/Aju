@@ -1,9 +1,11 @@
 /** Everything recorded for one ledger posting, with the posting it reverses (or is reversed by). */
-import { Undo2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { History, Undo2 } from 'lucide-react';
 import type { User } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
+import { useWorkspace } from '@/core/layout';
 import { getLedgerCategory, type LedgerEntry } from '@/core/ledger';
-import { Alert, Badge, Button, Drawer, KeyValue, Money } from '@/core/ui';
+import { Alert, Badge, Button, Drawer, KeyValue, LinkButton, Money } from '@/core/ui';
 import { dimensionInfo, posterId, refTypeLabel, type ReversalIndex } from '../lib/ledgerView';
 import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from '../messages';
 import { SectorChip } from '@/group/shared/SectorChip';
@@ -22,6 +24,7 @@ export interface LedgerEntryDrawerProps {
 
 export function LedgerEntryDrawer({ entry, reversals, postedBy, onClose, onOpen, onShowDocument }: LedgerEntryDrawerProps) {
   const { tr, lang, L, date, dateTime, num } = useI18n();
+  const { path } = useWorkspace();
   if (!entry) return null;
   const category = getLedgerCategory(entry.sector, entry.category);
   const dimension = dimensionInfo(entry, lang);
@@ -40,7 +43,12 @@ export function LedgerEntryDrawer({ entry, reversals, postedBy, onClose, onOpen,
       description={entry.ref ? `${refTypeLabel(entry.refType, lang) || tr(fm.document)} ${entry.ref}` : refTypeLabel(entry.refType, lang) || undefined}
       footer={
         entry.ref ? (
-          <Button onClick={() => onShowDocument(entry.ref!)}>{tr(fm.showDocumentPostings)}</Button>
+          <>
+            <LinkButton to={path(`audit?q=${encodeURIComponent(entry.ref)}`)} icon={History}>
+              {tr(fm.documentInAudit)}
+            </LinkButton>
+            <Button onClick={() => onShowDocument(entry.ref!)}>{tr(fm.showDocumentPostings)}</Button>
+          </>
         ) : undefined
       }
     >
@@ -103,9 +111,13 @@ export function LedgerEntryDrawer({ entry, reversals, postedBy, onClose, onOpen,
             {
               label: tr(fm.postedBy),
               value: user ? (
-                <>
+                <Link
+                  to={path(`users?user=${encodeURIComponent(user.employeeId)}`)}
+                  title={tr(fm.openUserFile)}
+                  className="rounded-sm decoration-ink-3 underline-offset-[3px] hover:underline"
+                >
                   {L(user)} <span className="num font-normal text-ink-2">{user.employeeId}</span>
-                </>
+                </Link>
               ) : poster ? (
                 <span className="num">{poster}</span>
               ) : (
