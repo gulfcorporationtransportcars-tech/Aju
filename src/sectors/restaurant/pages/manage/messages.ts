@@ -30,6 +30,7 @@ export const COUNTS = {
   lots: { en: ['1 lot', '{n} lots'], ar: ['دفعة واحدة', 'دفعتان', '{n} دفعات', '{n} دفعة'] },
   renewals: { en: ['1 renewal', '{n} renewals'], ar: ['تجديد واحد', 'تجديدان', '{n} تجديدات', '{n} تجديداً'] },
   minutes: { en: ['1 minute', '{n} minutes'], ar: ['دقيقة واحدة', 'دقيقتان', '{n} دقائق', '{n} دقيقة'] },
+  times: { en: ['once', '{n} times'], ar: ['مرة واحدة', 'مرتان', '{n} مرات', '{n} مرة'] },
 } as const satisfies Record<string, CountForms>;
 
 /* -------------------------------------------------------------------------- */
@@ -194,6 +195,8 @@ export const an = defineMessages({
   foodCost: { en: 'Food cost', ar: 'تكلفة الطعام' },
   foodCostHint: { en: 'Cost of goods {cogs}, target {pct}', ar: 'تكلفة المواد {cogs}، والهدف {pct}' },
   noSalesHint: { en: 'No sales in this period', ar: 'لا مبيعات في هذه الفترة' },
+  margin: { en: 'Margin after food cost', ar: 'الهامش بعد تكلفة الطعام' },
+  marginHint: { en: '{pct} of net sales', ar: '{pct} من صافي المبيعات' },
   wastage: { en: 'Wastage against sales', ar: 'الهدر إلى المبيعات' },
   wastageHint: { en: '{amount} written off', ar: 'شُطب ما قيمته {amount}' },
   wastageNone: { en: 'Nothing written off', ar: 'لم يُشطب شيء' },
@@ -285,7 +288,6 @@ export const an = defineMessages({
   voidedLines: { en: 'Lines voided after firing', ar: 'أصناف أُلغيت بعد الإرسال للمطبخ' },
   refunds: { en: 'Receipts refunded', ar: 'إيصالات استُردّت' },
   onReceipts: { en: 'on {n}', ar: 'على {n}' },
-  times: { en: '{n} times', ar: '{n} مرة' },
   seeOrders: { en: 'Orders and receipts', ar: 'الطلبات والإيصالات' },
   wastageTitle: { en: 'Wastage', ar: 'الهدر' },
   wastageSubtitle: { en: 'Written off in the period, by reason', ar: 'المشطوب في الفترة حسب السبب' },

@@ -52,8 +52,6 @@ export const COUNTS = {
 
 export const m = defineMessages({
   /* ------------------------------- shared -------------------------------- */
-  perUnit: { en: 'per {unit}', ar: 'لكل {unit}' },
-  managerOnly: { en: 'Only the branch manager can change this.', ar: 'هذا الإجراء من صلاحية مدير الفرع فقط.' },
   readOnlyRecipes: {
     en: 'You can read the recipes. Only the branch manager can change them.',
     ar: 'يمكنك الاطلاع على الوصفات، أما تعديلها فمن صلاحية مدير الفرع.',
@@ -83,12 +81,10 @@ export const m = defineMessages({
   cost: { en: 'Cost', ar: 'التكلفة' },
   costOmr: { en: 'Cost (OMR)', ar: 'التكلفة (ر.ع.)' },
   valueOmr: { en: 'Value (OMR)', ar: 'القيمة (ر.ع.)' },
-  by: { en: 'By', ar: 'بواسطة' },
   unitPicker: { en: 'Unit', ar: 'الوحدة' },
   countNeeded: { en: 'Count needed', ar: 'يحتاج إلى جرد' },
   retired: { en: 'Retired', ar: 'موقوفة' },
   offMenu: { en: 'Off the menu', ar: 'خارج القائمة' },
-  open: { en: 'Open', ar: 'فتح' },
 
   /* ------------------------------- recipes ------------------------------- */
   recipesTitle: { en: 'Recipes & costing', ar: 'الوصفات والتكلفة' },
@@ -161,7 +157,6 @@ export const m = defineMessages({
   recipeCost: { en: 'Recipe cost', ar: 'تكلفة الوصفة' },
   grossMargin: { en: 'Gross margin', ar: 'هامش الربح' },
   foodCostMeter: { en: 'Food cost', ar: 'تكلفة الطعام' },
-  targetLabel: { en: '{pct}% target', ar: 'الهدف {pct}%' },
   priceHintTitle: { en: 'Price for a {pct}% food cost', ar: 'السعر المناسب لتكلفة طعام {pct}%' },
   priceHintBody: {
     en: 'At a menu price of {price} the food cost would be {pct}%.',
@@ -284,7 +279,6 @@ export const m = defineMessages({
   adviceDiscard: { en: 'Discard', ar: 'تُتلف' },
   adviceUseToday: { en: 'Use today', ar: 'تُستخدم اليوم' },
   adviceUseFirst: { en: 'Use first', ar: 'تُستخدم أولاً' },
-  lotOf: { en: '{qty} received {date}', ar: '{qty} استُلمت في {date}' },
   discardExpired: { en: 'Discard expired lots', ar: 'إتلاف الدفعات المنتهية' },
   discardTitleExpired: { en: 'Discard the expired lots?', ar: 'إتلاف الدفعات المنتهية الصلاحية؟' },
   discardBodyExpired: {
@@ -329,10 +323,7 @@ export const m = defineMessages({
   usageNote: { en: 'Sizes and add-ons are not told apart here; the movements below show what the receipts really took.', ar: 'لا يفرّق هذا الرسم بين الأحجام والإضافات؛ الحركات أدناه تبيّن ما خصمته الإيصالات فعلاً.' },
   movementsHeading: { en: 'Recent movements', ar: 'آخر الحركات' },
   movementsEmpty: { en: 'No movement recorded yet.', ar: 'لا توجد حركات مسجّلة بعد.' },
-  colMovement: { en: 'Movement', ar: 'الحركة' },
   colWhen: { en: 'When', ar: 'الوقت' },
-  colChange: { en: 'Change', ar: 'التغيّر' },
-  colDetail: { en: 'Detail', ar: 'التفاصيل' },
   movementInDish: { en: 'in {dish}', ar: 'ضمن {dish}' },
   movementCount: { en: 'Books {before}, counted {after}', ar: 'المسجّل {before}، المعدود {after}' },
   movementsMore: { en: 'Showing the latest {n} movements.', ar: 'تظهر آخر {n} حركة.' },
@@ -343,7 +334,6 @@ export const m = defineMessages({
   stockCount: { en: 'Stock count', ar: 'جرد المخزون' },
   logWastageOf: { en: 'Log wastage', ar: 'تسجيل هدر' },
   lastBought: { en: 'Last bought', ar: 'آخر شراء' },
-  lastBoughtValue: { en: '{supplier}, {date}', ar: '{supplier}، {date}' },
   neverBought: { en: 'No delivery recorded', ar: 'لا يوجد توريد مسجّل' },
 
   // ingredient form
@@ -480,15 +470,10 @@ export const m = defineMessages({
   logSubmit: { en: 'Log wastage', ar: 'تسجيل الهدر' },
   logAnother: { en: 'Log another', ar: 'تسجيل قيد آخر' },
   logDoneTitle: { en: 'Wastage logged', ar: 'تم تسجيل الهدر' },
-  logDoneBody: { en: '{number}: {what}', ar: '{number}: {what}' },
   logDoneCost: { en: 'Cost written off', ar: 'التكلفة المشطوبة' },
   logDoneStock: { en: 'Stock now', ar: 'المخزون الآن' },
   logToast: { en: 'Wastage {number} logged', ar: 'تم تسجيل قيد الهدر {number}' },
   logToastBody: { en: '{cost} written off.', ar: 'شُطب {cost}' },
-  chooseIngredientFirst: { en: 'Choose the ingredient.', ar: 'اختر المادة الخام.' },
-  chooseDishFirst: { en: 'Choose the dish.', ar: 'اختر الصنف.' },
-  enterQty: { en: 'Enter the quantity.', ar: 'أدخل الكمية.' },
-  chooseReason: { en: 'Choose a reason.', ar: 'اختر السبب.' },
   quickAmounts: { en: 'Quick quantities', ar: 'كميات سريعة' },
   quickAll: { en: 'All on hand', ar: 'كل المتوفر' },
 
@@ -537,9 +522,7 @@ export const m = defineMessages({
   colSuggested: { en: 'Suggested order', ar: 'الطلب المقترح' },
   colEstimate: { en: 'Estimate', ar: 'التكلفة التقديرية' },
   colLastSupplier: { en: 'Last supplier', ar: 'آخر مورّد' },
-  suggestedPacks: { en: '{packs} × {pack}', ar: '{packs} × {pack}' },
   startInvoice: { en: 'Start an invoice with these', ar: 'بدء فاتورة بهذه المواد' },
-  exportOrderList: { en: 'Export order list', ar: 'تصدير قائمة الطلب' },
   reorderCaption: { en: 'Ingredients to reorder with suggested quantities', ar: 'المواد المطلوب إعادة طلبها مع الكميات المقترحة' },
   csvPacks: { en: 'Packs', ar: 'عدد العبوات' },
   csvOrderQty: { en: 'Order quantity (base unit)', ar: 'كمية الطلب (بالوحدة الأساسية)' },
@@ -566,7 +549,6 @@ export const m = defineMessages({
   formAvgCost: { en: 'Average cost {before} to {after} per {unit}', ar: 'متوسط التكلفة من {before} إلى {after} لكل {unit}' },
   formAvgCostSame: { en: 'Average cost stays {cost} per {unit}', ar: 'متوسط التكلفة يبقى {cost} لكل {unit}' },
   formDefaultExpiry: { en: 'Left empty: {date} (shelf life)', ar: 'إن تُرك فارغاً: {date} (بحسب مدة الصلاحية)' },
-  formNoExpiry: { en: 'Does not expire', ar: 'لا تنتهي صلاحيتها' },
   formAddLine: { en: 'Add item', ar: 'إضافة مادة' },
   formRemoveLine: { en: 'Remove item {n}', ar: 'إزالة المادة {n}' },
   formLineN: { en: 'Item {n}', ar: 'المادة {n}' },
@@ -577,7 +559,6 @@ export const m = defineMessages({
   formSupplierRequired: { en: 'Choose the supplier or enter a new one.', ar: 'اختر المورّد أو أدخل مورّداً جديداً.' },
   formInvoiceNoRequired: { en: 'Enter the number printed on the supplier’s invoice.', ar: 'أدخل الرقم المطبوع على فاتورة المورّد.' },
   formDateRequired: { en: 'Enter the delivery date (today or earlier).', ar: 'أدخل تاريخ التوريد (اليوم أو قبله).' },
-  formLinesRequired: { en: 'Add at least one item.', ar: 'أضف مادة واحدة على الأقل.' },
   lineProblemIngredient: { en: 'Choose the ingredient.', ar: 'اختر المادة الخام.' },
   lineProblemQty: { en: 'Enter the packs and the pack size.', ar: 'أدخل عدد العبوات وحجم العبوة.' },
   lineProblemCost: { en: 'Enter the cost per pack.', ar: 'أدخل تكلفة العبوة.' },

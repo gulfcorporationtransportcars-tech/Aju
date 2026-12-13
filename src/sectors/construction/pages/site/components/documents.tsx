@@ -381,7 +381,7 @@ export function CertificateSheet({ certificate, summary, item }: CertificateShee
       totals={
         <DocTotals
           totals={totalsOf(certificate.gross, certificate.vat, ratePct)}
-          totalLabel={{ en: 'Certified incl. VAT (OMR)', ar: 'المعتمد شامل الضريبة (ر.ع.)' }}
+          totalLabel={{ en: 'Certified (OMR)', ar: 'المعتمد (ر.ع.)' }}
           extraRows={extraRows}
         />
       }

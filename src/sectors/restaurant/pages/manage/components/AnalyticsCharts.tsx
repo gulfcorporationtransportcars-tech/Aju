@@ -336,15 +336,15 @@ export function AdjustmentsPanel({ adjustments, className }: { adjustments: Adju
             },
             {
               label: tr(an.cancelledOrders),
-              value: row(adjustments.voidedOrders.amount, counted(adjustments.voidedOrders.count, tr(an.times, { n: adjustments.voidedOrders.count }))),
+              value: row(adjustments.voidedOrders.amount, counted(adjustments.voidedOrders.count, countText(adjustments.voidedOrders.count, COUNTS.times, lang))),
             },
             {
               label: tr(an.voidedLines),
-              value: row(adjustments.voidedLines.amount, counted(adjustments.voidedLines.count, tr(an.times, { n: adjustments.voidedLines.count }))),
+              value: row(adjustments.voidedLines.amount, counted(adjustments.voidedLines.count, countText(adjustments.voidedLines.count, COUNTS.times, lang))),
             },
             {
               label: tr(an.refunds),
-              value: row(adjustments.refunds.total, counted(adjustments.refunds.count, tr(an.times, { n: adjustments.refunds.count }))),
+              value: row(adjustments.refunds.total, counted(adjustments.refunds.count, countText(adjustments.refunds.count, COUNTS.times, lang))),
             },
           ]}
         />

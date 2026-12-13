@@ -267,7 +267,7 @@ export default function SubcontractsPage() {
         key: 'name',
         header: tr(vocab.subcontractor),
         cell: ({ subcontractor }) => (
-          <span className="flex max-w-64 min-w-44 flex-col">
+          <span className="flex max-w-56 min-w-40 flex-col">
             <span className="font-medium text-accent-ink">{L(subcontractor)}</span>
             <span className="text-xs text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'}>
               {lang === 'ar' ? subcontractor.name_en : subcontractor.name_ar}
@@ -280,7 +280,7 @@ export default function SubcontractsPage() {
       {
         key: 'trade',
         header: tr(m.specialty),
-        cell: ({ subcontractor }) => <span className="block max-w-52 min-w-32 text-[13px]">{L(subcontractor, 'trade')}</span>,
+        cell: ({ subcontractor }) => <span className="block max-w-44 min-w-28 text-[13px]">{L(subcontractor, 'trade')}</span>,
         sortValue: ({ subcontractor }) => L(subcontractor, 'trade'),
         hideBelow: 'md',
       },
@@ -295,22 +295,18 @@ export default function SubcontractsPage() {
         ),
       },
       {
-        key: 'cr',
-        header: tr(common.crNo),
-        cell: ({ subcontractor }) => (subcontractor.cr ? <span className="num">{subcontractor.cr}</span> : <span className="text-ink-3">—</span>),
-        hideBelow: 'lg',
-      },
-      {
-        key: 'vat',
-        header: tr(common.vat),
+        key: 'registration',
+        header: tr(m.registration),
+        // Commercial registration number and, under it, whether certificates carry VAT.
         cell: ({ subcontractor }) => (
           <span className="flex flex-col items-start gap-1">
+            {subcontractor.cr ? <span className="num text-[13px]">{subcontractor.cr}</span> : <span className="text-ink-3">—</span>}
             {subcontractor.vatRegistered ? (
               <Badge tone="info" size="sm">
                 {tr(m.vatRegisteredShort)}
               </Badge>
             ) : (
-              <span className="text-[13px] text-ink-2">{tr(m.notVatRegistered)}</span>
+              <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.notVatRegistered)}</span>
             )}
             {subcontractor.active ? null : (
               <Badge tone="neutral" icon={INACTIVE_ICON} size="sm">

@@ -46,7 +46,11 @@ export default function WastagePage() {
   const [from, setFrom] = useState<ISODate | ''>('');
   const [to, setTo] = useState<ISODate | ''>('');
   const [reason, setReason] = useState<WastageReason | 'all'>('all');
-  const [ingredientId, setIngredientId] = useState<string | null>(() => params.get('ingredient'));
+  // A link from the inventory screen presets the ingredient; an id the catalogue does not hold is ignored.
+  const [ingredientId, setIngredientId] = useState<string | null>(() => {
+    const linked = params.get('ingredient');
+    return linked && data.ingredients.some((ingredient) => ingredient.id === linked) ? linked : null;
+  });
 
   const logParam = params.get('log');
   const entryParam = params.get('entry');

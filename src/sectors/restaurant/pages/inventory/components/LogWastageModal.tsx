@@ -328,7 +328,7 @@ export function LogWastageModal({ initialIngredientId, onClose }: LogWastageModa
               *
             </span>
           </p>
-          <div role="radiogroup" aria-labelledby={reasonLabelId} aria-required="true" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div role="group" aria-labelledby={reasonLabelId} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {WASTAGE_REASONS.map((value) => {
               const Icon = WASTAGE_REASON_ICON[value];
               const selected = reason === value;
@@ -336,8 +336,7 @@ export function LogWastageModal({ initialIngredientId, onClose }: LogWastageModa
                 <button
                   key={value}
                   type="button"
-                  role="radio"
-                  aria-checked={selected}
+                  aria-pressed={selected}
                   onClick={() => setReason(value)}
                   data-testid={`wastage-reason-${value}`}
                   className={cn(

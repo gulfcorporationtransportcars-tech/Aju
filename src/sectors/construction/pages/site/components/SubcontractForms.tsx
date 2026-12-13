@@ -389,7 +389,9 @@ export function SubcontractFormModal({ onClose, defaultProjectId, defaultSubcont
                   { label: tr(m.subBudgetLeft), value: <Money value={item.budget.subcontract - committed - (value ?? 0)} strong /> },
                 ]}
               />
-              {item.budget.subcontract - committed - (value ?? 0) < 0 ? (
+              {item.budget.subcontract === 0 ? (
+                <p className="mt-2 text-[13px] font-medium text-warn">{tr(m.subBudgetNone, { code: item.code })}</p>
+              ) : item.budget.subcontract - committed - (value ?? 0) < 0 ? (
                 <p className="mt-2 text-[13px] font-medium text-warn">{tr(m.subBudgetOver, { code: item.code })}</p>
               ) : null}
             </div>

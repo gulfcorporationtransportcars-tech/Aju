@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BadgeCheck, Banknote, Gauge, Lock, Printer } from 'lucide-react';
+import { BadgeCheck, Gauge, Lock, Printer } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -89,24 +89,22 @@ export function SubcontractDrawer({ orderId, onClose, start }: SubcontractDrawer
     } else toast.error(tr(errorMessage(result.error)));
   };
 
+  const totalVat = summary.certificateList.reduce((sum, certificate) => sum + certificate.vat, 0);
   const certificateColumns: Column<SubcontractPayment>[] = [
     {
       key: 'number',
       header: tr(m.certificateNo),
       cell: (certificate) => (
-        <span className="flex flex-col items-start gap-1">
+        <span className="flex flex-col items-start gap-0.5">
           <span className="num font-medium whitespace-nowrap">{certificate.number}</span>
           <span className="tabular text-xs text-ink-2">{date(certificate.date, 'short')}</span>
-          <SettlementBadge status={certificate.status} size="sm" />
+          <span className="num text-xs whitespace-nowrap text-ink-2">{certificate.reference}</span>
+          <span className="mt-0.5">
+            <SettlementBadge status={certificate.status} size="sm" />
+          </span>
         </span>
       ),
       footer: tr(m.totalRow),
-    },
-    {
-      key: 'reference',
-      header: tr(common.reference),
-      cell: (certificate) => <span className="num text-[13px] whitespace-nowrap">{certificate.reference}</span>,
-      hideBelow: 'md',
     },
     { key: 'gross', header: tr(m.grossOmr), align: 'end', cell: (certificate) => <Money value={certificate.gross} plain />, footer: <Money value={summary.certified} plain /> },
     {
@@ -117,14 +115,19 @@ export function SubcontractDrawer({ orderId, onClose, start }: SubcontractDrawer
       footer: <Money value={summary.retentionHeld} plain />,
       hideBelow: 'sm',
     },
-    {
-      key: 'vat',
-      header: tr(common.vat),
-      align: 'end',
-      cell: (certificate) => <Money value={certificate.vat} plain />,
-      footer: <Money value={summary.certificateList.reduce((sum, certificate) => sum + certificate.vat, 0)} plain />,
-      hideBelow: 'md',
-    },
+    // The VAT column appears only when a certificate carries VAT (a VAT-registered subcontractor).
+    ...(totalVat > 0
+      ? ([
+          {
+            key: 'vat',
+            header: tr(common.vat),
+            align: 'end',
+            cell: (certificate) => <Money value={certificate.vat} plain />,
+            footer: <Money value={totalVat} plain />,
+            hideBelow: 'md',
+          },
+        ] satisfies Column<SubcontractPayment>[])
+      : []),
     { key: 'payable', header: tr(m.payableOmr), align: 'end', cell: (certificate) => <Money value={certificate.payable} plain strong />, footer: <Money value={summary.payable} plain /> },
     {
       key: 'balance',
@@ -139,7 +142,7 @@ export function SubcontractDrawer({ orderId, onClose, start }: SubcontractDrawer
       cell: (certificate) => (
         <span className="flex items-center gap-1">
           {permissions.canManageSubcontracts && certificate.status !== 'paid' ? (
-            <Button size="sm" icon={Banknote} onClick={() => setDialog({ pay: certificate.id })}>
+            <Button size="sm" onClick={() => setDialog({ pay: certificate.id })}>
               {tr(m.pay)}
             </Button>
           ) : null}

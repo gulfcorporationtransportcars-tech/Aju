@@ -259,7 +259,7 @@ export function CertifyDialog({
                   dense
                   items={[
                     { label: tr(m.grossCertified), value: <Money value={preview.gross} /> },
-                    { label: tr(m.lessRetention, { pct: formatPct(order.retentionPct) }), value: <Money value={-preview.retention} tone="none" /> },
+                    { label: tr(m.lessRetention, { pct: formatPct(order.retentionPct) }), value: <Money value={preview.retention} /> },
                     { label: tr(m.netAfterRetention), value: <Money value={preview.net} /> },
                     ...(preview.vat > 0 ? [{ label: tr(m.inputVat, { pct: formatPct(vat.ratePct) }), value: <Money value={preview.vat} /> }] : []),
                     { label: tr(m.payableNow), value: <Money value={preview.payable} strong className="text-base" /> },

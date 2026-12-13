@@ -6,7 +6,7 @@
  * metric and span (`?heat=revenue&weeks=4`) and the branch (`?branch=<id>`).
  */
 import { useMemo, type ReactNode } from 'react';
-import { Banknote, Percent, ReceiptText, Scale, Trash2 } from 'lucide-react';
+import { Banknote, HandCoins, Percent, ReceiptText, Scale, Trash2 } from 'lucide-react';
 import { addDays, omanWeekday, toOmanDate, todayISO } from '@/core/date';
 import { ltr, useI18n } from '@/core/i18n';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -258,14 +258,8 @@ export default function AnalyticsPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5" data-testid="analytics-tiles">
-          <StatTile
-            label={tr(an.netSales)}
-            icon={Banknote}
-            value={<Money value={totals.net} />}
-            hint={tr(an.inclVatHint, { total: money(totals.total) })}
-            className="col-span-2 lg:col-span-1"
-          />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-6" data-testid="analytics-tiles">
+          <StatTile label={tr(an.netSales)} icon={Banknote} value={<Money value={totals.net} />} hint={tr(an.inclVatHint, { total: money(totals.total) })} />
           <StatTile
             label={tr(an.receipts)}
             icon={ReceiptText}
@@ -279,6 +273,12 @@ export default function AnalyticsPage() {
             tone={hasSales ? foodCostTone(foodCost, FOOD_COST_TARGET_PCT) : undefined}
             value={hasSales ? pct(foodCost) : '—'}
             hint={hasSales ? tr(an.foodCostHint, { cogs: money(totals.cogs), pct: ltr(pct(FOOD_COST_TARGET_PCT, 0)) }) : tr(an.noSalesHint)}
+          />
+          <StatTile
+            label={tr(an.margin)}
+            icon={HandCoins}
+            value={<Money value={totals.net - totals.cogs} />}
+            hint={hasSales ? tr(an.marginHint, { pct: ltr(pct(ratioPct(totals.net - totals.cogs, totals.net))) }) : tr(an.noSalesHint)}
           />
           <StatTile
             label={tr(an.wastage)}

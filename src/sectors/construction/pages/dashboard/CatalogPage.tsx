@@ -457,8 +457,10 @@ function CategoryChip({ label, count, selected, onSelect, testId }: { label: str
   const { num } = useI18n();
   return (
     <Button size="sm" variant={selected ? 'primary' : 'secondary'} aria-pressed={selected} onClick={onSelect} data-testid={testId}>
-      {label}
-      <span className={selected ? 'num ms-1.5 opacity-90' : 'num ms-1.5 text-ink-2'}>{num(count)}</span>
+      <span className="inline-flex items-baseline gap-1.5">
+        {label}
+        <span className={selected ? 'num opacity-90' : 'num text-ink-2'}>{num(count)}</span>
+      </span>
     </Button>
   );
 }
