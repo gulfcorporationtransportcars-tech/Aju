@@ -92,6 +92,9 @@ Options added after the kit review (they are not repeated in the sections below)
   12-hour clock in some locales.
 - `Slider` (`@/core/ui`): a labelled range for percent complete and similar, in the accent colour, 44px tall, filling
   from the inline start; pass `valueText` for what a screen reader says. Use it instead of a native `type="range"`.
+- `NumberInput` with decimals reads a decimal comma (`7,5` → 7.5). `toPlainNumberText(text)` (`@/core/ui`) turns Arabic-Indic and
+  Persian digits into Latin ones and drops direction marks, for PIN, phone or code fields read from a plain `Input`.
+  `DocText` also keeps percentages (`5%`, `7.5%`) left to right inside Arabic text.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

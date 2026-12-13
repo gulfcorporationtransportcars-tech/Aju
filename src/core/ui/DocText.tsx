@@ -8,8 +8,12 @@
  */
 import type { ReactNode } from 'react';
 
-/** ISO dates (optionally with a time) and codes such as `WB-2026-02075`, `PRJ-2026-004`, `LG-1002`. */
-const TOKEN = /\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|[A-Z][A-Z0-9]{1,7}(?:-[A-Z0-9]+)+/g;
+/**
+ * ISO dates (optionally with a time), codes such as `WB-2026-02075`, `PRJ-2026-004`, `LG-1002`, and
+ * percentages (`5%`, `7.5%`, `-3,5%`), whose sign otherwise lands on the wrong side at the end of an
+ * Arabic clause ("%5").
+ */
+const TOKEN = /\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?|[A-Z][A-Z0-9]{1,7}(?:-[A-Z0-9]+)+|[-−+]?\d+(?:[.,]\d+)?%/g;
 
 /** The pieces of `text`, with each number-like token marked. Exported for tests. */
 export function splitDocText(text: string): { text: string; token: boolean }[] {

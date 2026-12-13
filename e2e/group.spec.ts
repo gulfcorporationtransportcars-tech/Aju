@@ -748,10 +748,13 @@ test.describe('audit trail', () => {
     const times = await tableRows(page).locator('time').evaluateAll((nodes) => nodes.map((node) => Date.parse(node.getAttribute('datetime') ?? '')));
     expect(times.every((time) => Number.isFinite(time))).toBe(true);
     expect(times).toEqual([...times].sort((a, b) => b - a));
-    // The owner's sign-in of a moment ago is the first row.
-    await expect(tableRows(page).first()).toContainText(OWNER.employeeId);
-    await expect(tableRows(page).first()).toContainText('Sign-in');
-    await expect(tableRows(page).first()).toContainText('Group management');
+    // The owner's sign-in of a moment ago is at the top. (A department seeded on first load may stamp
+    // its latest entries with the moment it was seeded, just after the sign-in, so it need not be row one.)
+    const signInRow = tableRows(page).filter({ hasText: OWNER.employeeId }).filter({ hasText: 'Sign-in' }).first();
+    await expect(signInRow).toBeVisible();
+    await expect(signInRow).toContainText('Group management');
+    const signInAt = Date.parse((await signInRow.locator('time').getAttribute('datetime'))!);
+    expect(Date.now() - signInAt, 'the sign-in is the one of a moment ago').toBeLessThan(5 * 60 * 1000);
 
     // Department: each one has entries, and together with the group they are the whole trail.
     const department = page.getByLabel('Filter by department');

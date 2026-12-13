@@ -629,7 +629,7 @@ const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
  * the typographic minus, and no invisible direction marks — what a keyboard set to
  * Arabic or Urdu types, and what comes along when a number is pasted from a document.
  */
-function toPlainNumberText(text: string): string {
+export function toPlainNumberText(text: string): string {
   return text
     .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String(PERSIAN_DIGITS.indexOf(d)))
@@ -639,11 +639,12 @@ function toPlainNumberText(text: string): string {
 }
 
 /** Parse typed text (`"1,250.5"`, `"١٢٫٥"`) to a number; `null` when it is not one. */
-function parseNumberText(text: string): number | null {
-  const s = toPlainNumberText(text)
-    .trim()
-    .replace(/٫/g, '.')
-    .replace(/[٬,\s]/g, '');
+function parseNumberText(text: string, opts: { decimalComma?: boolean } = {}): number | null {
+  let plain = toPlainNumberText(text).trim().replace(/٫/g, '.');
+  // In a field that takes decimals, "7,5" (one comma, one or two digits after it, no point) is a decimal
+  // comma as many keyboards type it, not a thousands separator: 7.5, never 75.
+  if (opts.decimalComma && !plain.includes('.') && /^-?\d+,\d{1,2}$/.test(plain)) plain = plain.replace(',', '.');
+  const s = plain.replace(/[٬,\s]/g, '');
   if (!/^-?\d*\.?\d*$/.test(s) || !/\d/.test(s)) return null;
   const value = Number(s);
   return Number.isFinite(value) ? value : null;
@@ -784,7 +785,13 @@ export function NumberInput({
 }: NumberInputProps) {
   const places = Math.max(0, decimals ?? decimalsOfStep(step));
   const fit = (n: number) => clamp(Number(n.toFixed(places)), min, max);
-  const numeric = useNumericDraft({ value, onChange, parse: parseNumberText, format: (n) => String(Number(n.toFixed(places))), fit });
+  const numeric = useNumericDraft({
+    value,
+    onChange,
+    parse: (text) => parseNumberText(text, { decimalComma: places > 0 }),
+    format: (n) => String(Number(n.toFixed(places))),
+    fit,
+  });
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Enter submits a form without a blur: show the rounded, clamped number that is being submitted.

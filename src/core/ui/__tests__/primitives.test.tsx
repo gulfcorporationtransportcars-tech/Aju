@@ -31,6 +31,7 @@ import {
   Textarea,
   TimeInput,
   parseTimeText,
+  toPlainNumberText,
 } from '../form';
 import { Avatar, initialsOf, KeyValue, LanguageToggle, LiveClock, ThemeToggle } from '../misc';
 import { Money } from '../Money';
@@ -1198,5 +1199,37 @@ describe('Slider', () => {
     fireEvent.change(slider, { target: { value: '65' } });
     expect(seen).toEqual([65]);
     expect(slider).toHaveAttribute('aria-valuetext', '65%');
+  });
+});
+
+describe('decimal commas and percentages in Arabic text', () => {
+  it('NumberInput with decimals reads "7,5" as 7.5; a whole-number field keeps the comma as a thousands separator', async () => {
+    const user = userEvent.setup();
+    const rate: (number | null)[] = [];
+    const count: (number | null)[] = [];
+    render(
+      <>
+        <NumberInput aria-label="VAT rate" value={null} decimals={2} onChange={(v) => rate.push(v)} />
+        <NumberInput aria-label="Bags" value={null} onChange={(v) => count.push(v)} />
+      </>,
+    );
+    await user.type(screen.getByRole('textbox', { name: 'VAT rate' }), '7,5');
+    expect(rate[rate.length - 1]).toBe(7.5);
+    await user.type(screen.getByRole('textbox', { name: 'Bags' }), '1,250');
+    expect(count[count.length - 1]).toBe(1250);
+  });
+
+  it('toPlainNumberText turns Arabic-Indic and Persian digits into Latin ones and drops direction marks', () => {
+    expect(toPlainNumberText('‏١٢٣٤')).toBe('1234');
+    expect(toPlainNumberText('۵۶')).toBe('56');
+  });
+});
+
+describe('DocText', () => {
+  it('keeps percentages whole and left to right along with codes and dates', async () => {
+    const { splitDocText } = await import('../DocText');
+    const tokens = (text: string) => splitDocText(text).filter((part) => part.token).map((part) => part.text);
+    expect(tokens('تغيير نسبة الضريبة من 5% إلى 7.5%')).toEqual(['5%', '7.5%']);
+    expect(tokens('هامش -3,5% للطلب ORD-2026-00012')).toEqual(['-3,5%', 'ORD-2026-00012']);
   });
 });
