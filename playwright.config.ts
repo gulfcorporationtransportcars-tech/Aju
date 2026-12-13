@@ -46,7 +46,7 @@ export default defineConfig({
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
-    env: { VITE_CACHE_DIR: PORT === 4317 ? 'node_modules/.vite-e2e' : `node_modules/.vite-e2e-${PORT}` },
+    env: { VITE_CACHE_DIR: PORT === 4317 ? 'node_modules/.vite-e2e' : `node_modules/.vite-e2e-${PORT}`, DARWAS_NO_HMR: '1' },
     reuseExistingServer: true,
     timeout: 120_000,
     // Let Vite close down by itself: it then removes its dev-process lock, so a run started right after this one can start its own server.

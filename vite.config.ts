@@ -47,7 +47,9 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
-  server: { host: true, port: 5173 },
+  // DARWAS_NO_HMR=1 (set for the end-to-end server): edits made while tests run never reload a page mid-test;
+  // a new navigation still gets the latest code.
+  server: { host: true, port: 5173, hmr: process.env.DARWAS_NO_HMR ? false : undefined },
   preview: { host: true, port: 4173 },
   build: { target: 'es2022', sourcemap: false, chunkSizeWarningLimit: 900 },
   test: {
