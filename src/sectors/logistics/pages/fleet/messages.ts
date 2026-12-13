@@ -10,8 +10,6 @@ import type { PeriodKey } from './lib';
 
 export const m = defineMessages({
   /* ---------------------------------- shared --------------------------------- */
-  cannotDispatchVehicle: { en: 'Cannot be dispatched', ar: 'لا يمكن إرسالها' },
-  cannotDispatchDriver: { en: 'Cannot be dispatched', ar: 'لا يمكن تكليفه برحلة' },
   kmValue: { en: '{n} km', ar: '{n} كم' },
   tonnesValue: { en: '{n} t', ar: '{n} طن' },
   cbmValue: { en: '{n} m³', ar: '{n} م³' },
@@ -35,13 +33,10 @@ export const m = defineMessages({
   allTrucks: { en: 'All trucks', ar: 'كل الشاحنات' },
   openVehicleFile: { en: 'Open vehicle file', ar: 'فتح ملف المركبة' },
   complianceLink: { en: 'Compliance alerts', ar: 'تنبيهات الوثائق' },
-  documentRenewed: { en: '{document} renewed until {date}', ar: 'تم تجديد {document} حتى {date}' },
   pastExpiryNote: {
     en: 'This date has already passed, so the document will still count as expired.',
     ar: 'هذا التاريخ مضى بالفعل، وستبقى الوثيقة منتهية.',
   },
-  currentExpiry: { en: 'Current expiry', ar: 'تاريخ الانتهاء الحالي' },
-  newExpiry: { en: 'New expiry date', ar: 'تاريخ الانتهاء الجديد' },
   renew: { en: 'Renew', ar: 'تجديد' },
 
   /* ----------------------------- vehicles & trailers ---------------------------- */
@@ -165,7 +160,6 @@ export const m = defineMessages({
   addDocumentTitle: { en: 'Add document', ar: 'إضافة وثيقة' },
   renewDocumentTitle: { en: 'Renew {document}', ar: 'تجديد {document}' },
   documentAdded: { en: '{document} added to {plate}', ar: 'تمت إضافة {document} للمركبة {plate}' },
-  docNumberKeepHint: { en: 'Change it only if the renewal carries a new number.', ar: 'غيّره فقط إذا صدر التجديد برقم جديد.' },
 
   /* --------------------------------- vehicle file ------------------------------ */
   vehicleNotFoundTitle: { en: 'Vehicle not found', ar: 'المركبة غير موجودة' },

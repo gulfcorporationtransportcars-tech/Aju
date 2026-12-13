@@ -220,10 +220,11 @@ describe('form validation', () => {
   });
 
   it('proposes a one-year validity', () => {
-    expect(oneYearFrom('2026-12-13')).toBe('2027-12-12');
-    expect(oneYearFrom('2026-01-01')).toBe('2026-12-31');
+    // The same day of the following year, as the seeded Mulkiyas and insurance policies run.
+    expect(oneYearFrom('2026-12-13')).toBe('2027-12-13');
+    expect(oneYearFrom('2026-01-01')).toBe('2027-01-01');
     // 29 February has no anniversary in a common year.
-    expect(oneYearFrom('2028-02-29')).toBe('2029-02-27');
+    expect(oneYearFrom('2028-02-29')).toBe('2029-02-28');
   });
 
   it('writes money for a CSV cell with three decimals and no grouping', () => {

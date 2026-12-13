@@ -38,7 +38,8 @@ import {
   useLogistics,
   type PublicTrackingView,
 } from '@/sectors/logistics/data';
-import { TRIP_STATUS_ICON } from '../pages/dashboard/components/bits';
+// The bits file alone, not the shared barrel: the public page stays a small download.
+import { TRIP_STATUS_ICON } from '../shared/bits';
 
 const m = defineMessages({
   title: { en: 'Shipment tracking', ar: 'تتبّع الشحنة' },

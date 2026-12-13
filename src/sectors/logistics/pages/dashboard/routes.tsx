@@ -12,8 +12,9 @@ const DashboardPage = lazy(() => import('./DashboardPage'));
 const CompliancePage = lazy(() => import('./CompliancePage'));
 
 export const routes: WorkspaceRoute[] = [
-  // The workspace home. The shell sends a role with its own landing page (dispatcher, fleet supervisor,
-  // accountant) from here to that page, so the same screen is also served at `dashboard` for every role.
+  // The dashboard lives at `dashboard`: the workspace root sends every role to its landing page
+  // (`homeByRole` in the sector entry — the dashboard itself for the manager and the owner).
+  // The root entry is what a role without a landing page of its own would see.
   { path: '', element: <DashboardPage /> },
   { path: 'dashboard', element: <DashboardPage /> },
   { path: 'compliance', element: <CompliancePage /> },

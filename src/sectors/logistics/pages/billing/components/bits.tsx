@@ -1,5 +1,4 @@
 /** Small display pieces shared by the finance screens: invoice status, route, client, period filter, amount rows. */
-import type { ReactNode } from 'react';
 import { useI18n } from '@/core/i18n';
 import type { DateVariant } from '@/core/date';
 import type { ISODate, ISODateTime } from '@/core/types';

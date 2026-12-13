@@ -108,12 +108,8 @@ export const m = defineMessages({
   boardNone: { en: 'None right now', ar: 'لا يوجد الآن' },
   boardDue: { en: 'Due {time}', ar: 'التسليم {time}' },
   boardUpdated: { en: 'Updated {ago}', ar: 'حُدّثت {ago}' },
-  delayedBy: { en: 'Delayed {delay}', ar: 'متأخرة {delay}' },
   ago: { en: '{t} ago', ar: 'منذ {t}' },
   justNow: { en: 'just now', ar: 'الآن' },
-  dayToday: { en: 'today', ar: 'اليوم' },
-  dayTomorrow: { en: 'tomorrow', ar: 'غداً' },
-  dayYesterday: { en: 'yesterday', ar: 'أمس' },
   tripCount: { en: '{n} trips', ar: 'عدد الرحلات: {n}' },
 
   /* --------------------------- expiring documents --------------------------- */
@@ -166,8 +162,6 @@ export const m = defineMessages({
   compTileHint: { en: 'Vehicles: {vehicles}. Drivers: {drivers}.', ar: 'مركبات: {vehicles}. سائقون: {drivers}.' },
   compFilterActive: { en: 'Showing only these', ar: 'تُعرض هذه فقط' },
   compBlockedTitle: { en: 'Cannot be dispatched until renewed', ar: 'لا يمكن الإرسال قبل التجديد' },
-  compBlockedVehicle: { en: 'Cannot be dispatched', ar: 'لا يمكن إرسالها' },
-  compBlockedDriver: { en: 'Cannot be dispatched', ar: 'لا يمكن إرساله' },
   compReasonMulkiya: { en: 'Mulkiya missing or expired', ar: 'الملكية غير مسجلة أو منتهية' },
   compReasonInsurance: { en: 'insurance missing or expired', ar: 'التأمين غير مسجل أو منتهٍ' },
   compReasonLicence: { en: 'driving licence expired', ar: 'رخصة السياقة منتهية' },
@@ -209,24 +203,7 @@ export const m = defineMessages({
 
   renew: { en: 'Renew', ar: 'تجديد' },
   renewAria: { en: 'Renew {document} of {holder}', ar: 'تجديد {document} لـ {holder}' },
-  renewTitle: { en: 'Renew {document}', ar: 'تجديد {document}' },
-  renewCurrent: { en: 'Current expiry', ar: 'الانتهاء الحالي' },
-  renewNumber: { en: 'New document number', ar: 'رقم الوثيقة الجديد' },
-  renewNumberHint: { en: 'Leave it as it is when the number did not change.', ar: 'اتركه كما هو إذا لم يتغيّر الرقم.' },
-  renewIssue: { en: 'Issue date', ar: 'تاريخ الإصدار' },
-  renewExpiry: { en: 'New expiry date', ar: 'تاريخ الانتهاء الجديد' },
-  renewExpiryRequired: { en: 'Enter the new expiry date.', ar: 'أدخل تاريخ الانتهاء الجديد.' },
-  renewIssueRequired: { en: 'Enter the issue date.', ar: 'أدخل تاريخ الإصدار.' },
-  renewPastNote: {
-    en: 'This date has already passed, so the document will still show as expired.',
-    ar: 'هذا التاريخ مضى بالفعل، وستبقى الوثيقة ظاهرة كمنتهية.',
-  },
-  renewNoIssueDate: {
-    en: 'Driver documents are recorded with their expiry date only.',
-    ar: 'تُسجَّل وثائق السائقين بتاريخ انتهائها فقط.',
-  },
   renewed: { en: '{document} renewed until {date}', ar: 'تم تجديد {document} حتى {date}' },
-  renewedDispatchable: { en: '{holder} can be dispatched again.', ar: 'أصبح إرسال {holder} ممكناً من جديد.' },
 
   listSeparator: { en: ', ', ar: '، ' },
   csvHolderVehicle: { en: 'Vehicle', ar: 'مركبة' },

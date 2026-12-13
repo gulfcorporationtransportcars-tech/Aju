@@ -57,16 +57,11 @@ export const m = defineMessages({
   receivedByAt: { en: 'Received {time} by {name}', ar: 'استُلمت {time}، المستلم {name}' },
   pickupAt: { en: 'Pickup: {time}', ar: 'التحميل: {time}' },
   dueAt: { en: 'Due: {time}', ar: 'التسليم: {time}' },
-  dayToday: { en: 'Today', ar: 'اليوم' },
-  dayTomorrow: { en: 'Tomorrow', ar: 'غداً' },
-  dayYesterday: { en: 'Yesterday', ar: 'أمس' },
   truckAndDriver: { en: 'Truck and driver', ar: 'الشاحنة والسائق' },
   schedule: { en: 'Pickup and delivery', ar: 'التحميل والتسليم' },
   overrideShort: { en: 'Manager override', ar: 'بموافقة المدير' },
   contractShort: { en: 'Contract', ar: 'عقد شهري' },
-  delayedBy: { en: 'Delayed {time}', ar: 'متأخرة {time}' },
   deliveredLateBy: { en: 'Late by {time}', ar: 'تأخرت {time}' },
-  routeFromTo: { en: '{from} to {to}', ar: 'من {from} إلى {to}' },
   to: { en: 'to', ar: 'إلى' },
 
   /* ------------------------------------ menu ---------------------------------- */

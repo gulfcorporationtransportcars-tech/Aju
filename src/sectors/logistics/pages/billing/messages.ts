@@ -33,7 +33,6 @@ export const m = defineMessages({
   chooseClient: { en: 'Choose a client', ar: 'اختر عميلاً' },
   noLimit: { en: 'No limit', ar: 'بلا حد' },
   to: { en: 'to', ar: 'إلى' },
-  routeFromTo: { en: '{from} to {to}', ar: 'من {from} إلى {to}' },
   openInvoice: { en: 'Open invoice {number}', ar: 'فتح الفاتورة {number}' },
   openTrip: { en: 'Open waybill {number}', ar: 'فتح البوليصة {number}' },
   reason: { en: 'Reason', ar: 'السبب' },
