@@ -145,22 +145,26 @@ export function monthWeeks(month: string): (ISODate | null)[][] {
 }
 
 /** What a day of the diary is for a project. */
-export type DiaryDayKind = 'logged' | 'missing' | 'rest' | 'before_start' | 'future' | 'idle';
+export type DiaryDayKind = 'logged' | 'missing' | 'due' | 'rest' | 'before_start' | 'future' | 'idle';
 
 /**
- * Classify a calendar day of a project's diary: a report exists; a working day on a live site with no report
- * (`missing`); a Friday; before the project started; in the future; or a day nobody is expected to report
- * (the project is not on site).
+ * Classify a calendar day of a project's diary: a report exists; a past working day on a live site with no
+ * report (`missing`); today, whose report is still to come (`due`); a Friday; before the project started; in the
+ * future; or a day nobody is expected to report (the project is not on site).
  */
 export function diaryDayKind(date: ISODate, project: Pick<Project, 'status' | 'startDate'>, hasLog: boolean, today: ISODate): DiaryDayKind {
   if (hasLog) return 'logged';
   if (date > today) return 'future';
   if (date < project.startDate) return 'before_start';
   if (isRestDay(date)) return 'rest';
-  return project.status === 'active' ? 'missing' : 'idle';
+  if (project.status !== 'active') return 'idle';
+  return date === today ? 'due' : 'missing';
 }
 
-/** Working days of a live project between two dates (inclusive) that have no site report, oldest first. */
+/**
+ * Past working days of a live project between two dates (inclusive) that have no site report, oldest first.
+ * Today is never missing: its report is written at the end of the shift.
+ */
 export function missingLogDays(
   project: Pick<Project, 'status' | 'startDate'>,
   loggedDates: ReadonlySet<ISODate>,

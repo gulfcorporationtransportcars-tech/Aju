@@ -4,13 +4,14 @@
  * costs to keep on the road over a period.
  */
 import { useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { CircleCheck, ClipboardList, Fuel, Gauge, Plus, Wallet, Wrench } from 'lucide-react';
 import { BarChart, ChartCard, chartTable, formatAxisOMR, type ChartDatum, type ChartSeries } from '@/core/charts';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { Badge, Button, Combobox, DataTable, EmptyState, Money, PageHeader, Panel, SegmentedControl, Select, StatTile, type Column } from '@/core/ui';
 import {
   fleetCostSummary,
@@ -54,7 +55,7 @@ interface ServiceRow {
 export default function WorkshopPage() {
   const { tr, L, num, money } = useI18n();
   const { path } = useWorkspace();
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const { canManage } = useFleetPermissions();
   const jobs = useJobActions(canManage);
   const filter = usePeriodFilter('last_90');
@@ -71,12 +72,12 @@ export default function WorkshopPage() {
   const requestedVehicle = params.get('vehicle');
   const vehicleId = vehicles.some((vehicle) => vehicle.id === requestedVehicle) ? requestedVehicle : null;
   const [type, setType] = useState<MaintenanceType | ''>('');
+  // Each change patches the live address, so two changes made in quick succession both survive.
   const setFilter = (patch: { status?: StatusFilter; vehicle?: string | null }) => {
-    const next = { status, vehicle: vehicleId, ...patch };
     const query: Record<string, string> = {};
-    if (next.status !== 'all') query.status = next.status;
-    if (next.vehicle) query.vehicle = next.vehicle;
-    setParams(query, { replace: true });
+    if (patch.status !== undefined) query.status = patch.status === 'all' ? '' : patch.status;
+    if (patch.vehicle !== undefined) query.vehicle = patch.vehicle ?? '';
+    patchQuery(query);
   };
 
   const allRows = useMemo(() => buildJobRows({ maintenanceJobs, vehicles }), [maintenanceJobs, vehicles]);
@@ -278,7 +279,7 @@ export default function WorkshopPage() {
                   size="sm"
                   onClick={() => {
                     setType('');
-                    setParams({}, { replace: true });
+                    setFilter({ status: 'all', vehicle: null });
                   }}
                 >
                   {tr(m.clearFilters)}

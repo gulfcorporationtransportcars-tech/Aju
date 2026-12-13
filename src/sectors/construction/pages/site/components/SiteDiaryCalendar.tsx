@@ -86,35 +86,39 @@ export function SiteDiaryCalendar({ project, month, entries, today, canLog, onOp
                           <Users className="size-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
                           <span className="num">{entry.headcount}</span>
                         </span>
-                        <Money value={entry.log.laborCost} plain className="hidden text-xs text-ink-2 sm:inline" />
+                        <Money value={entry.log.laborCost} plain className="hidden self-start text-xs text-ink-2 sm:inline" />
                       </button>
                     </td>
                   );
                 }
 
-                if (kind === 'missing') {
+                if (kind === 'missing' || kind === 'due') {
+                  // A past working day without a report is flagged; today's report is simply still to come.
+                  const late = kind === 'missing';
+                  const Icon = canLog ? Plus : CircleDashed;
                   const body = (
                     <>
                       <span className="flex w-full items-center justify-between gap-1">
                         {number}
-                        {canLog ? <Plus className="size-3.5 shrink-0 text-warn" aria-hidden="true" /> : <CircleDashed className="size-3.5 shrink-0 text-warn" aria-hidden="true" />}
+                        <Icon className={cn('size-3.5 shrink-0', late ? 'text-warn' : 'text-accent-ink')} aria-hidden="true" />
                       </span>
-                      <span className="hidden text-xs font-medium text-warn sm:inline">{tr(m.noReport)}</span>
+                      <span className={cn('hidden text-xs font-medium sm:inline', late ? 'text-warn' : 'text-ink-2')}>{late ? tr(m.noReport) : tr(m.dueToday)}</span>
                     </>
                   );
+                  const surface = late ? 'border-dashed border-warn/60 bg-warn-soft/40' : 'border-dashed border-accent/60 bg-surface';
                   return (
                     <td key={slot} className="p-0 align-top">
                       {canLog ? (
                         <button
                           type="button"
                           onClick={() => onNew(day)}
-                          aria-label={tr(m.dayMissingAddAria, { date: full })}
-                          className={cn(cellBase, 'border-dashed border-warn/60 bg-warn-soft/40 transition-colors hover:border-warn hover:bg-warn-soft')}
+                          aria-label={tr(late ? m.dayMissingAddAria : m.dayDueAddAria, { date: full })}
+                          className={cn(cellBase, surface, 'transition-colors', late ? 'hover:border-warn hover:bg-warn-soft' : 'hover:border-accent hover:bg-accent-soft/50')}
                         >
                           {body}
                         </button>
                       ) : (
-                        <div className={cn(cellBase, 'border-dashed border-warn/60 bg-warn-soft/40')} aria-label={tr(m.dayMissingAria, { date: full })} role="img">
+                        <div className={cn(cellBase, surface)} aria-label={tr(late ? m.dayMissingAria : m.dayDueAria, { date: full })} role="img">
                           {body}
                         </div>
                       )}

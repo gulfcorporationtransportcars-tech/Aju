@@ -255,9 +255,11 @@ export interface RecipeUse {
   id: string;
   name_ar: string;
   name_en: string;
-  /** Portion size (dishes) or modifier group (add-ons). */
+  /** Portion size or sizes the recipe serves (dishes), or the modifier group (add-ons). */
   detail_ar?: string;
   detail_en?: string;
+  /** Portion size to open the recipe editor on. */
+  sizeId?: string;
   /** Quantity per portion, in the ingredient's base unit (negative when an add-on takes the ingredient out). */
   qty: number;
   /** The dish is off the menu. */
@@ -279,6 +281,12 @@ export function recipesUsing(data: Pick<RestaurantData, 'recipes' | 'items' | 'm
       const size = recipe.sizeId ? item.sizes?.find((s) => s.id === recipe.sizeId) : undefined;
       // A recipe of a size the item is no longer sold in is dead weight, not a use.
       if (recipe.sizeId && !size) continue;
+      // The general recipe serves the sizes that have none of their own; with none left it is not used either.
+      const served =
+        recipe.sizeId === null && item.sizes?.length
+          ? item.sizes.filter((s) => !data.recipes.some((r) => r.itemId === item.id && r.sizeId === s.id))
+          : [];
+      if (recipe.sizeId === null && item.sizes?.length && served.length === 0) continue;
       const use: RecipeUse = {
         key: `${item.id}:${recipe.sizeId ?? ''}`,
         kind: 'item',
@@ -291,6 +299,11 @@ export function recipesUsing(data: Pick<RestaurantData, 'recipes' | 'items' | 'm
       if (size) {
         use.detail_ar = size.name_ar;
         use.detail_en = size.name_en;
+        use.sizeId = size.id;
+      } else if (served.length > 0) {
+        use.detail_ar = served.map((s) => s.name_ar).join(' / ');
+        use.detail_en = served.map((s) => s.name_en).join(' / ');
+        use.sizeId = served[0]!.id;
       }
       uses.push(use);
     }

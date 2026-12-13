@@ -3,13 +3,14 @@
  * trip and delivery record of the last 30 days.
  */
 import { useCallback, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Ban, CalendarCheck, CalendarOff, CircleCheck, FolderOpen, IdCard, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, ShieldAlert, Truck, UserPlus, Users } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import { Button, cn, DataTable, DropdownMenu, EmptyState, ExpiryBadge, IconButton, LinkButton, PageHeader, Select, StatTile, useToast, type Column } from '@/core/ui';
 import {
   DRIVER_STATUSES,
@@ -38,7 +39,7 @@ export default function DriversPage() {
   const { tr, L, lang, pct } = useI18n();
   const { path } = useWorkspace();
   const toast = useToast();
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const { canManage } = useFleetPermissions();
   useDocumentTitle(tr(m.driversTitle));
 
@@ -51,12 +52,12 @@ export default function DriversPage() {
   const statusParam = params.get('status');
   const status: DriverStatus | '' = DRIVER_STATUSES.includes(statusParam as DriverStatus) ? (statusParam as DriverStatus) : '';
   const attention: AttentionFilter = params.get('show') === 'attention' ? 'attention' : 'all';
+  // Each change patches the live address, so two changes made in quick succession both survive.
   const setFilter = (patch: { status?: DriverStatus | ''; show?: AttentionFilter }) => {
-    const next = { status, show: attention, ...patch };
     const query: Record<string, string> = {};
-    if (next.status) query.status = next.status;
-    if (next.show !== 'all') query.show = next.show;
-    setParams(query, { replace: true });
+    if (patch.status !== undefined) query.status = patch.status;
+    if (patch.show !== undefined) query.show = patch.show === 'all' ? '' : patch.show;
+    patchQuery(query);
   };
   const filtered = status !== '' || attention !== 'all';
   const visible = useMemo(
@@ -377,7 +378,7 @@ export default function DriversPage() {
               title={tr(m.noDriverMatchTitle)}
               description={tr(m.noDriverMatchBody)}
               action={
-                <Button size="sm" onClick={() => setParams({}, { replace: true })}>
+                <Button size="sm" onClick={() => setFilter({ status: '', show: 'all' })}>
                   {tr(m.clearFilters)}
                 </Button>
               }

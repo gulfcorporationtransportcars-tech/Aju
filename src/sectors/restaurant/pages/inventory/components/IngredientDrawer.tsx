@@ -367,7 +367,10 @@ function IngredientDetail({ row, path, canOpenKitchenLead }: { row: InventoryRow
                 <li key={use.key} className="flex items-baseline justify-between gap-3 border-b border-line py-2 text-sm">
                   <span className="min-w-0">
                     {use.kind === 'item' && canOpenKitchenLead ? (
-                      <Link to={`${path('recipes')}?item=${encodeURIComponent(use.id)}`} className="font-medium text-accent-ink underline-offset-2 hover:underline">
+                      <Link
+                        to={`${path('recipes')}?item=${encodeURIComponent(use.id)}${use.sizeId ? `&size=${encodeURIComponent(use.sizeId)}` : ''}`}
+                        className="font-medium text-accent-ink underline-offset-2 hover:underline"
+                      >
                         {name}
                       </Link>
                     ) : (

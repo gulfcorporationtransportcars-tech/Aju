@@ -3,13 +3,14 @@
  * assigned driver, service position by odometer and most urgent document.
  */
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Ban, FileWarning, FolderOpen, MoreHorizontal, Pencil, Plus, RefreshCw, SearchX, ShieldAlert, Truck, Wrench, type LucideIcon } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { useQueryParams } from '@/core/lib/query';
 import {
   Button,
   cn,
@@ -60,7 +61,7 @@ export default function FleetPage() {
   const { tr, L, lang, num, pct } = useI18n();
   const { path } = useWorkspace();
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [params, patchQuery] = useQueryParams();
   const { canManage } = useFleetPermissions();
   useDocumentTitle(tr(m.fleetTitle));
 
@@ -80,13 +81,13 @@ export default function FleetPage() {
   const kind: KindFilter = KINDS.includes(kindParam as KindFilter) ? (kindParam as KindFilter) : 'all';
   const status: VehicleStatus | '' = VEHICLE_STATUSES.includes(statusParam as VehicleStatus) ? (statusParam as VehicleStatus) : '';
   const attention: AttentionFilter = ATTENTION.includes(showParam as AttentionFilter) ? (showParam as AttentionFilter) : 'all';
+  // Each change patches the live address, so two changes made in quick succession both survive.
   const setFilter = (patch: { kind?: KindFilter; status?: VehicleStatus | ''; show?: AttentionFilter }) => {
-    const next = { kind, status, show: attention, ...patch };
     const query: Record<string, string> = {};
-    if (next.kind !== 'all') query.kind = next.kind;
-    if (next.status) query.status = next.status;
-    if (next.show !== 'all') query.show = next.show;
-    setParams(query, { replace: true });
+    if (patch.kind !== undefined) query.kind = patch.kind === 'all' ? '' : patch.kind;
+    if (patch.status !== undefined) query.status = patch.status;
+    if (patch.show !== undefined) query.show = patch.show === 'all' ? '' : patch.show;
+    patchQuery(query);
   };
   const filtered = status !== '' || attention !== 'all';
 
@@ -441,7 +442,7 @@ export default function FleetPage() {
               title={tr(m.noVehicleMatchTitle)}
               description={tr(m.noVehicleMatchBody)}
               action={
-                <Button size="sm" onClick={() => setParams({}, { replace: true })}>
+                <Button size="sm" onClick={() => setFilter({ kind: 'all', status: '', show: 'all' })}>
                   {tr(m.clearFilters)}
                 </Button>
               }
