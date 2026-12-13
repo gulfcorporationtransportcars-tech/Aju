@@ -3,6 +3,7 @@
  * the wording of a tax-settings change for the audit trail, the fiscal-year
  * position and the storage usage summary.
  */
+import { formatRate } from '@/group/shared/format';
 import type { AuditMeta } from '@/core/audit';
 import { daysBetween, fiscalYearOf, fiscalYearRange, formatNumber } from '@/core/date';
 import { computeTotals, omr, type DocumentTotals } from '@/core/money';
@@ -41,8 +42,7 @@ export function vatDraftChanged(saved: VatSettings, draft: VatDraft): boolean {
   );
 }
 
-/** `5` → "5", `7.5` → "7.5": a rate as it is written on documents. */
-export const formatRate = (rate: number): string => formatNumber(rate, { maxDecimals: 2 });
+export { formatRate };
 
 /** The net amount and the menu price the worked example is built on. */
 export const EXAMPLE_NET: Baisa = omr(100);

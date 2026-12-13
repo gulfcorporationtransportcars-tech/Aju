@@ -118,6 +118,7 @@ export const m = defineMessages({
   inOrder: { en: '{n} on this order, not sent yet', ar: '{n} في هذا الطلب ولم يُرسل بعد' },
   itemAria: { en: '{name}, {price}', ar: '{name}، {price}' },
   itemAriaSoldOut: { en: '{name}, sold out', ar: '{name}، غير متوفر' },
+  itemIsSoldOut: { en: '{name} is sold out', ar: '{name} غير متوفر حالياً' },
   availability: { en: 'Sold-out items', ar: 'الأصناف غير المتوفرة' },
   availabilityOn: { en: 'Tap an item to mark it sold out or available again. Nothing is added to the order.', ar: 'المس الصنف لتحديده غير متوفر أو لإعادته. لن يُضاف شيء إلى الطلب.' },
   availabilityDone: { en: 'Done', ar: 'تم' },

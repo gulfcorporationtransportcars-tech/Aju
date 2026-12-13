@@ -43,6 +43,7 @@ import { isSectorId, type KindFilter } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
 import { fiscalYearLabel, fiscalYearShort, type DateRange } from './lib/period';
 import { quarterStatus, VAT_RETURN_DUE_DAYS, VAT_SCOPES, vatYear, type QuarterStatus, type VatFigures, type VatScope } from './lib/vat';
+import { formatRatePct } from '@/group/shared/format';
 import { useQueryUpdate } from '@/group/shared/query';
 import { usePeriod } from './lib/usePeriod';
 import { fm, QUARTER_STATUS } from './messages';
@@ -86,7 +87,7 @@ interface SectorRow {
 }
 
 export default function VatPage() {
-  const { tr, lang, pct, date, month, num } = useI18n();
+  const { tr, lang, date, month, num } = useI18n();
   useDocumentTitle(tr(fm.vatTitle));
   const { path } = useWorkspace();
   const toast = useToast();
@@ -125,7 +126,7 @@ export default function VatPage() {
     });
 
   const total = year.total[scope];
-  const rateText = pct(ratePct, Number.isInteger(ratePct) ? 0 : 2);
+  const rateText = formatRatePct(ratePct);
   const fyShort = fiscalYearShort(fy, lang);
   const scopeName = scope === 'group' ? tr(fm.groupTotal) : tr(WORKSPACES[scope].shortName);
   const fyRange: DateRange = { from: `${fy}-01-01`, to: `${fy}-12-31` };

@@ -160,7 +160,7 @@ function ItemTile({ item, groups, inOrder, marking, onPick }: ItemTileProps) {
       aria-pressed={marking ? soldOut : undefined}
       aria-label={soldOut ? tr(m.itemAriaSoldOut, { name: L(item) }) : tr(m.itemAria, { name: L(item), price: sized ? tr(m.fromPrice, { price: money(price) }) : money(price) })}
       onClick={() => {
-        if (blocked) toast.warn(tr(m.itemAriaSoldOut, { name: L(item) }), { id: 'pos-sold-out' });
+        if (blocked) toast.warn(tr(m.itemIsSoldOut, { name: L(item) }), { id: 'pos-sold-out' });
         else onPick();
       }}
       data-testid={`pos-item-${item.id}`}

@@ -1,12 +1,13 @@
 /** The printed VAT summary: quarters with their months, then the sectors, on the company letterhead. */
 import type { ReactNode } from 'react';
-import { formatDate, formatMonth, formatNumber } from '@/core/date';
+import { formatDate, formatMonth } from '@/core/date';
 import { translate } from '@/core/i18n';
 import { formatAmount } from '@/core/money';
 import { Bi, DocSection, DocTable, DocumentSheet, type BiText, type DocTableColumn } from '@/core/print';
 import { COMPANY } from '@/core/company';
 import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
 import type { ISODate } from '@/core/types';
+import { formatRatePct } from '@/group/shared/format';
 import { rangeLabel } from './lib/period';
 import type { VatFigures, VatScope, VatYear } from './lib/vat';
 import { fm } from './messages';
@@ -96,7 +97,7 @@ export function VatSummaryDoc({ year, scope, vatEnabled, ratePct, today, prepare
   ];
 
   const scopeText: BiText = scope === 'group' ? SCOPE_GROUP : WORKSPACES[scope].name;
-  const rateText = `${formatNumber(ratePct, { maxDecimals: 2 })}%`;
+  const rateText = formatRatePct(ratePct);
   const hasDerived = year.total[scope].vatOnlyInput !== 0 || year.total.group.vatOnlyInput !== 0;
   const stockNote: BiText =
     ratePct > 0

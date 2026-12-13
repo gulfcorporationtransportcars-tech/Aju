@@ -43,6 +43,7 @@ import {
 import { Delta } from './components/Delta';
 import { PeriodControls } from './components/PeriodControls';
 import { WORKSPACE_CHART_COLOR } from '@/group/shared/chartColors';
+import { formatRatePct } from '@/group/shared/format';
 import { SectorChip } from '@/group/shared/SectorChip';
 import { ledgerQuery, withQuery } from './lib/links';
 import { comparisonLabel, fiscalYearShort, periodLabel } from './lib/period';
@@ -585,7 +586,7 @@ export default function OverviewPage() {
                   {
                     label: tr(fm.vatRate),
                     value: vat.vatEnabled ? (
-                      <Badge tone="good">{`${tr(fm.vatEnabled)}, ${pct(vat.ratePct, Number.isInteger(vat.ratePct) ? 0 : 2)}`}</Badge>
+                      <Badge tone="good">{`${tr(fm.vatEnabled)}, ${formatRatePct(vat.ratePct)}`}</Badge>
                     ) : (
                       <Badge tone="warn">{tr(fm.vatDisabled)}</Badge>
                     ),

@@ -15,6 +15,9 @@ import { m } from './messages';
 import { AppearancePanel, CurrencyPanel, FiscalYearPanel } from './ReferencePanels';
 import { TaxPanel } from './TaxPanel';
 
+/** What a reader does to move the page themselves; following a panel stops there. */
+const TAKE_OVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+
 export default function SettingsPage() {
   const { tr } = useI18n();
   useDocumentTitle(tr(m.title));
@@ -23,7 +26,24 @@ export default function SettingsPage() {
   const { hash } = useLocation();
   useEffect(() => {
     if (hash.length < 2) return;
-    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' });
+    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!target) return;
+    const show = () => target.scrollIntoView({ block: 'start' });
+    show();
+    // The panels above settle their height a moment after the first paint (the letterhead preview scales to
+    // fit): keep the panel in place until they have, or until the reader takes over.
+    const panels = target.parentElement;
+    if (!panels || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(show);
+    for (const panel of Array.from(panels.children)) observer.observe(panel);
+    const stop = () => {
+      observer.disconnect();
+      window.clearTimeout(timer);
+      for (const type of TAKE_OVER) window.removeEventListener(type, stop, true);
+    };
+    const timer = window.setTimeout(stop, 1500);
+    for (const type of TAKE_OVER) window.addEventListener(type, stop, true);
+    return stop;
   }, [hash]);
 
   return (

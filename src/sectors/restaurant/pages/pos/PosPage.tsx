@@ -397,7 +397,7 @@ export default function PosPage() {
       <GuestsModal table={guestsTable} open={guestsOpen} onClose={() => setGuestsOpen(false)} onConfirm={seatGuests} />
       {details ? (
         <OrderDetailsModal
-          key={details.opening}
+          key={`details-${details.opening}`}
           open={detailsOpen}
           onClose={() => {
             pendingItemId.current = null;
@@ -408,7 +408,7 @@ export default function PosPage() {
           onDone={detailsDone}
         />
       ) : null}
-      {sheet ? <ItemSheet key={sheet.opening} open={sheetOpen} onClose={() => setSheetOpen(false)} itemId={sheet.itemId} line={sheetLine} onSubmit={submitSheet} /> : null}
+      {sheet ? <ItemSheet key={`sheet-${sheet.opening}`} open={sheetOpen} onClose={() => setSheetOpen(false)} itemId={sheet.itemId} line={sheetLine} onSubmit={submitSheet} /> : null}
       <TouchConfirm
         open={discardOpen}
         title={tr(m.discardTitle)}
