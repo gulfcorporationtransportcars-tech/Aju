@@ -198,6 +198,8 @@ export default function KdsPage() {
     const search = new URLSearchParams(params);
     search.set('station', next);
     setParams(search, { replace: true });
+    // The "handed over" notice belongs to the board it happened on.
+    setServed(null);
   };
 
   const stationTabs: TabItem<StationView>[] = STATION_VIEWS.map((id) => ({
@@ -205,7 +207,7 @@ export default function KdsPage() {
     label: tr(STATION_SHORT_LABELS[id]),
     icon: STATION_ICONS[id],
     testId: `kds-station-${id}`,
-    badge: <OpenBadge counts={viewCounts(counts, id)} />,
+    badge: <OpenBadge counts={viewCounts(counts, id)} selected={id === view} />,
   }));
 
   const card = (ticket: KdsTicket) => (
@@ -248,7 +250,7 @@ export default function KdsPage() {
     );
 
   const undoBar = undoable ? (
-    <div role="status" data-testid="kds-undo-serve" className="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface py-1.5 ps-3 pe-1.5">
+    <div role="status" data-testid="kds-undo-serve" className="flex shrink-0 items-center justify-between gap-2 rounded-lg border border-line bg-surface py-1.5 ps-3 pe-1.5">
       <p className="min-w-0 text-[15px] font-medium text-ink">{tr(m.servedNotice, { no: `#${undoable.ticketNo}` })}</p>
       <Button size="lg" icon={Undo2} flipIcon onClick={undoServe} className="h-12 shrink-0 text-base">
         {tr(m.undo)}
@@ -290,7 +292,7 @@ export default function KdsPage() {
           ) : (
             <Tabs<StationView> label={tr(m.stationSwitch)} variant="pills" size="touch" tabs={stationTabs} value={view} onChange={selectView} />
           )}
-          <div className="ms-auto flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
             <SoundControl />
             {wide ? (
               <Button
@@ -398,7 +400,7 @@ function StationHeading({ view, title }: { view: StationView; title: string }) {
 }
 
 /** Open tickets of a station on its tab, flagged when some of them are delayed. */
-function OpenBadge({ counts }: { counts: KdsStationCounts }) {
+function OpenBadge({ counts, selected }: { counts: KdsStationCounts; selected: boolean }) {
   const { tr } = useI18n();
   const late = counts.delayed > 0;
   return (
@@ -407,7 +409,8 @@ function OpenBadge({ counts }: { counts: KdsStationCounts }) {
       className={cn(
         // `relative` keeps the screen-reader text inside the badge, so the tab strip can clip it when it scrolls.
         'relative inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-full px-2 text-[15px] font-semibold',
-        late ? 'bg-bad text-surface' : 'bg-sunken text-ink-2',
+        // The tab strip is sunken and the selected tab is a surface: the quiet badge takes the other of the two.
+        late ? 'bg-bad text-surface' : selected ? 'bg-sunken text-ink-2' : 'bg-surface text-ink-2',
       )}
     >
       {late ? <TriangleAlert className="size-4 shrink-0" aria-hidden="true" /> : null}

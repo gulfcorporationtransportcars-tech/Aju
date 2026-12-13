@@ -5,7 +5,7 @@
  * nothing here re-derives them.
  */
 import type { Role } from '@/core/auth';
-import { addDays, currentFiscalYear, endOfMonth, fiscalYearOf, monthKey, startOfMonth } from '@/core/date';
+import { addDays, addMonths, currentFiscalYear, endOfMonth, fiscalYearOf, monthKey, startOfMonth } from '@/core/date';
 import { formatAmount } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import {
@@ -500,9 +500,6 @@ export function vehicleProblems(draft: VehicleDraft): Partial<Record<VehicleFiel
 
 /** The date a renewed document would usually run to: one year after its issue date, less a day. */
 export function oneYearFrom(issueDate: ISODate): ISODate {
-  const year = Number(issueDate.slice(0, 4)) + 1;
-  const sameDayNextYear = `${year}${issueDate.slice(4)}`;
-  // 29 February has no anniversary in a common year: fall back to 365 days.
-  const valid = !Number.isNaN(Date.parse(`${sameDayNextYear}T00:00:00Z`)) && new Date(`${sameDayNextYear}T00:00:00Z`).toISOString().slice(0, 10) === sameDayNextYear;
-  return valid ? addDays(sameDayNextYear, -1) : addDays(issueDate, 364);
+  // `addMonths` clamps 29 February to the last day of February in a common year.
+  return addDays(addMonths(issueDate, 12), -1);
 }

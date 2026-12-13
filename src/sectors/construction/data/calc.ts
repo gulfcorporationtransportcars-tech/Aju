@@ -557,3 +557,14 @@ export function subcontractTotals(
 
 /** Due date from a document date and payment terms. */
 export const dueDateFrom = (date: ISODate, termsDays: number): ISODate => addDays(date, Math.max(0, Math.round(termsDays)));
+
+/**
+ * Moving-average cost of a SKU after a receipt of `inQty` base units worth `inValue`:
+ * `(oldQty × oldAvg + inValue) ÷ (oldQty + inQty)`, rounded to the baisa. With nothing on hand the receipt's own
+ * unit cost becomes the average. The same arithmetic `receiveGoods` applies to each line (`previewGoodsReceipt`
+ * uses it to show the new average before the receipt is posted).
+ */
+export function movingAverageCost(stockQty: number, avgCost: Baisa, inQty: number, inValue: Baisa): Baisa {
+  const after = roundQty(stockQty + inQty);
+  return stockQty > STOCK_EPSILON && after > 0 ? roundBaisa((stockQty * avgCost + inValue) / after) : roundBaisa(inValue / inQty);
+}

@@ -44,7 +44,8 @@ export function TicketCard({ ticket, showStation, canWork, canServe, onStart, on
       data-station={ticket.station}
       aria-label={tr(m.ticketLabel, { no: ticket.ticketNo, state: stateLabel })}
       className={cn(
-        'relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-surface',
+        // `shrink-0`: in the ready lane the cards are a flex column, and a card must never be squeezed shut.
+        'relative flex min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border-2 bg-surface',
         ticket.cancelled ? 'border-line-strong' : visual.frame,
       )}
     >
