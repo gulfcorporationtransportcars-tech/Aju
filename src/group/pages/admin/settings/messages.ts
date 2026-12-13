@@ -38,6 +38,14 @@ export const m = defineMessages({
     ar: 'نموذج بالنسب الحقيقية. المستندات ثنائية اللغة دائماً أياً كانت لغة الشاشة.',
   },
   fullSize: { en: 'Full size', ar: 'الحجم الكامل' },
+  previewAltInvoice: {
+    en: 'Scaled-down specimen of an A4 tax invoice on the company letterhead. Open it at full size to read it.',
+    ar: 'نموذج مصغّر لفاتورة ضريبية A4 على ترويسة الشركة. افتحه بالحجم الكامل لقراءته.',
+  },
+  previewAltReceipt: {
+    en: 'Scaled-down specimen of an 80 mm receipt with the company details. Open it at full size to read it.',
+    ar: 'نموذج مصغّر لإيصال 80 مم ببيانات الشركة. افتحه بالحجم الكامل لقراءته.',
+  },
   specimenInvoice: { en: 'Specimen tax invoice', ar: 'نموذج فاتورة ضريبية' },
   specimenReceipt: { en: 'Specimen receipt', ar: 'نموذج إيصال' },
   previewPaper: { en: 'Document type', ar: 'نوع المستند' },

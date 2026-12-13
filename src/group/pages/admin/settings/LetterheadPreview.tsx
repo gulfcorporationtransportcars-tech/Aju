@@ -114,7 +114,14 @@ export function LetterheadPreview() {
         />
         <SegmentedControl size="sm" label={tr(m.previewBranch)} value={branchId} onChange={setBranchId} options={branchOptions} />
       </div>
-      <div className="mt-3 rounded-lg border border-line bg-sunken p-3 sm:p-4" data-testid="letterhead-preview">
+      {/* The scaled-down sheet is a picture of the document: one image to assistive technology, so its own
+          title does not become a second page heading. The full-size preview is the readable version. */}
+      <div
+        role="img"
+        aria-label={tr(paper === 'a4' ? m.previewAltInvoice : m.previewAltReceipt)}
+        className="mt-3 rounded-lg border border-line bg-sunken p-3 sm:p-4"
+        data-testid="letterhead-preview"
+      >
         <PaperFit className={paper === 'receipt' ? 'mx-auto' : undefined}>{specimen}</PaperFit>
       </div>
       <PrintPreview

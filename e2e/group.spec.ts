@@ -653,25 +653,30 @@ test.describe('audit trail', () => {
       await department.selectOption(id);
       await expect(page).toHaveURL(new RegExp(`department=${id}`));
       await expect(page.getByTestId('audit-count')).toContainText(`of ${total.toLocaleString('en-US')}`);
+      await expect(tableRows(page).filter({ hasText: label }).first()).toBeVisible();
+      await expect(tableRows(page).filter({ hasNotText: label })).toHaveCount(0);
       const count = await auditCount(page);
       expect(count, `${id} has entries`).toBeGreaterThan(0);
       counted += count;
-      for (const text of await tableRows(page).allInnerTexts()) expect(text).toContain(label);
     }
     // Whatever is left was recorded with nobody signed in ("System").
     await department.selectOption('system');
     await expect(page).toHaveURL(/department=system/);
+    await expect(tableRows(page).filter({ hasText: /Logistics|Construction|Restaurants|Group management/ })).toHaveCount(0);
     expect(counted + (await auditCount(page))).toBe(total);
 
     // Action, on top of the department.
     await department.selectOption('restaurant');
+    await expect(tableRows(page).filter({ hasText: 'Restaurants & Cafés' }).first()).toBeVisible();
+    await expect(tableRows(page).filter({ hasNotText: 'Restaurants & Cafés' })).toHaveCount(0);
     const inRestaurant = await auditCount(page);
     await page.getByLabel('Filter by action type').selectOption('void');
     await expect(page).toHaveURL(/action=void/);
+    await expect(tableRows(page).filter({ hasText: 'Void' }).first()).toBeVisible();
+    await expect(tableRows(page).filter({ hasNotText: 'Void' })).toHaveCount(0);
     const voids = await auditCount(page);
     expect(voids).toBeGreaterThan(0);
     expect(voids).toBeLessThan(inRestaurant);
-    for (const text of await tableRows(page).allInnerTexts()) expect(text).toContain('Void');
     await page.getByTestId('audit-clear').click();
     await expectAuditCount(page, total);
     await expect(page).toHaveURL(/\/group\/audit$/);
@@ -683,9 +688,10 @@ test.describe('audit trail', () => {
     await user.fill(cashier.name);
     await page.locator('ul[role="listbox"]').getByRole('option', { name: new RegExp(cashier.employeeId) }).click();
     await expect(page).toHaveURL(new RegExp(`actor=${cashier.employeeId}`));
+    await expect(tableRows(page).filter({ hasText: cashier.employeeId }).first()).toBeVisible();
+    await expect(tableRows(page).filter({ hasNotText: cashier.employeeId })).toHaveCount(0);
     const byCashier = await auditCount(page);
     expect(byCashier).toBeGreaterThan(0);
-    for (const text of await tableRows(page).allInnerTexts()) expect(text).toContain(cashier.employeeId);
 
     // Date: the day of the cashier's latest entry, read from the row itself.
     const latest = await tableRows(page).first().locator('time').getAttribute('datetime');
@@ -693,6 +699,13 @@ test.describe('audit trail', () => {
     await page.getByLabel('From date').fill(day);
     await page.getByLabel('To date').fill(day);
     await expect(page).toHaveURL(new RegExp(`from=${day}&to=${day}`));
+    // Every row left is of that day (the first one is the entry the day was read from).
+    await expect
+      .poll(async () => {
+        const stamps = await tableRows(page).locator('time').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('datetime') ?? ''));
+        return stamps.length > 0 && stamps.every((stamp) => new Date(Date.parse(stamp) + 4 * 60 * 60 * 1000).toISOString().slice(0, 10) === day);
+      })
+      .toBe(true);
     const thatDay = await auditCount(page);
     expect(thatDay).toBeGreaterThan(0);
     expect(thatDay).toBeLessThanOrEqual(byCashier);
@@ -743,6 +756,8 @@ test.describe('audit trail', () => {
     // Export: the filtered set, one line per entry, with the hashes.
     await page.getByLabel('Filter by department').selectOption('logistics');
     await expect(page).toHaveURL(/department=logistics/);
+    await expect(tableRows(page).filter({ hasNotText: 'Logistics' })).toHaveCount(0);
+    await expect(page.getByTestId('audit-count')).toContainText('Showing');
     const shown = await auditCount(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
     expect(download.suggestedFilename()).toMatch(/^darwas-audit-log-\d{4}-\d{2}-\d{2}\.csv$/);

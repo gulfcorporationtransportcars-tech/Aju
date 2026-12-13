@@ -374,6 +374,22 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                   />
                 </>
               ) : null}
+              {/* A hairline ties each waybill number to its truck, so the pair still reads where trucks are close together. */}
+              {layout.markers.map((marker) => {
+                const label = layout.tripLabels.get(marker.id);
+                if (!label) return null;
+                return (
+                  <line
+                    key={marker.id}
+                    x1={marker.x}
+                    y1={marker.y}
+                    x2={Math.min(Math.max(marker.x, label.x), label.x + label.w)}
+                    y2={Math.min(Math.max(marker.y, label.y), label.y + label.h)}
+                    className={marker.row.delayed ? 'stroke-bad' : 'stroke-ink-3'}
+                    strokeWidth={1}
+                  />
+                );
+              })}
               {layout.nodes.map((node) => (
                 <g key={node.id} transform={`translate(${node.p.x} ${node.p.y})`}>
                   <title>{`${node.fullName} (${tr(locationKind[node.kind])})`}</title>
