@@ -26,7 +26,8 @@ import { Check, ChevronDown, CircleAlert, Minus, Plus, Search, X, type LucideIco
 import { defineMessages, useI18n } from '../i18n';
 import { common } from '../i18n/common';
 import { formatAmount, parseOMR } from '../money';
-import type { Baisa, ISODate } from '../types';
+import { atOmanTime, toOmanDate } from '../date';
+import type { Baisa, ISODate, ISODateTime } from '../types';
 import { cn } from './cn';
 
 const m = defineMessages({
@@ -34,6 +35,8 @@ const m = defineMessages({
   english: { en: 'English', ar: 'إنجليزي' },
   decrease: { en: 'Decrease', ar: 'إنقاص' },
   increase: { en: 'Increase', ar: 'زيادة' },
+  datePart: { en: 'date', ar: 'التاريخ' },
+  timePart: { en: 'time', ar: 'الوقت' },
 });
 
 /* --------------------------------- Field --------------------------------- */
@@ -963,6 +966,155 @@ export function DateInput({ value, onChange, min, max, disabled, invalid, id, cl
       inputClassName={cn('tabular', value === '' && 'text-ink-3', mirrored && MIRRORED_DATE)}
     />
   );
+}
+
+/* ------------------------- TimeInput / DateTimeInput ---------------------- */
+
+/** `"7:5"`, `"0705"`, `"٠٧:٠٥"`, `"7.05"` → `"07:05"`; `null` when it is not a time of day. */
+export function parseTimeText(text: string): string | null {
+  const plain = toPlainNumberText(text).trim().replace(/[.\s]/g, ':');
+  if (plain === '') return null;
+  const match = /^(\d{1,2}):?(\d{2})$/.exec(plain) ?? /^(\d{1,2})$/.exec(plain);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = match[2] === undefined ? 0 : Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+export interface TimeInputProps {
+  /** `"HH:MM"` on the 24-hour clock, or `''` when empty. */
+  value: string;
+  /** Receives `"HH:MM"`, or `''` while the field is empty or does not hold a time yet. */
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  invalid?: boolean;
+  id?: string;
+  className?: string;
+  'aria-label'?: string;
+  inputSize?: ControlSize;
+  name?: string;
+}
+
+/**
+ * Time of day on the 24-hour clock, typed (`1430`, `14:30`, Arabic-Indic digits too) and tidied
+ * to `14:30` on blur. Browsers' own time fields switch to a 12-hour clock in some locales.
+ */
+export function TimeInput({ value, onChange, disabled, invalid, id, className, 'aria-label': ariaLabel, inputSize = 'md', name }: TimeInputProps) {
+  const [draft, setDraft] = useState(value);
+  const [unreadable, setUnreadable] = useState(false);
+  const emitted = useRef(value);
+  useEffect(() => {
+    if (value === emitted.current) return;
+    emitted.current = value;
+    setDraft(value);
+    setUnreadable(false);
+  }, [value]);
+  const type = (text: string) => {
+    setDraft(text);
+    const parsed = text.trim() === '' ? '' : parseTimeText(text);
+    setUnreadable(parsed === null);
+    const next = parsed ?? '';
+    if (next !== emitted.current) {
+      emitted.current = next;
+      onChange(next);
+    }
+  };
+  return (
+    <Input
+      id={id}
+      name={name}
+      value={draft}
+      onChange={(event) => type(event.target.value)}
+      onBlur={() => {
+        const parsed = parseTimeText(draft);
+        if (parsed) setDraft(parsed);
+      }}
+      inputMode="numeric"
+      autoComplete="off"
+      placeholder="00:00"
+      ltr
+      maxLength={5}
+      disabled={disabled}
+      invalid={invalid || unreadable}
+      aria-label={ariaLabel}
+      inputSize={inputSize}
+      className={cn('w-28', className)}
+      inputClassName="tabular"
+    />
+  );
+}
+
+export interface DateTimeInputProps {
+  /** An instant (`toISOString()`), or `''` when empty. Shown and entered in Oman time. */
+  value: ISODateTime | '';
+  onChange: (value: ISODateTime | '') => void;
+  min?: ISODate;
+  max?: ISODate;
+  disabled?: boolean;
+  invalid?: boolean;
+  /** Names the two parts for assistive technology: "<label> — date", "<label> — time". */
+  label: string;
+  className?: string;
+  inputSize?: ControlSize;
+}
+
+/** Date and 24-hour time side by side, in Oman time, giving one instant (pickup, promised delivery, proof of delivery). */
+export function DateTimeInput({ value, onChange, min, max, disabled, invalid, label, className, inputSize = 'md' }: DateTimeInputProps) {
+  const { tr } = useI18n();
+  const [date, setDate] = useState<ISODate | ''>(value ? toOmanDate(value) : '');
+  const [time, setTime] = useState(value ? omanClock(value) : '');
+  const emitted = useRef(value);
+  useEffect(() => {
+    if (value === emitted.current) return;
+    emitted.current = value;
+    setDate(value ? toOmanDate(value) : '');
+    setTime(value ? omanClock(value) : '');
+  }, [value]);
+  const emit = (nextDate: ISODate | '', nextTime: string) => {
+    const [hour, minute] = nextTime.split(':').map(Number);
+    const next = nextDate && nextTime ? atOmanTime(nextDate, hour ?? 0, minute ?? 0) : '';
+    if (next !== emitted.current) {
+      emitted.current = next;
+      onChange(next);
+    }
+  };
+  return (
+    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+      <DateInput
+        value={date}
+        min={min}
+        max={max}
+        disabled={disabled}
+        invalid={invalid}
+        inputSize={inputSize}
+        aria-label={`${label} — ${tr(m.datePart)}`}
+        className="w-auto min-w-40 flex-1"
+        onChange={(next) => {
+          setDate(next);
+          emit(next, time);
+        }}
+      />
+      <TimeInput
+        value={time}
+        disabled={disabled}
+        invalid={invalid}
+        inputSize={inputSize}
+        aria-label={`${label} — ${tr(m.timePart)}`}
+        onChange={(next) => {
+          setTime(next);
+          emit(date, next);
+        }}
+      />
+    </div>
+  );
+}
+
+/** `"HH:MM"` of an instant in Oman. */
+function omanClock(instant: ISODateTime): string {
+  const minutes = Math.floor((Date.parse(instant) + 4 * 3_600_000) / 60_000) % 1440;
+  const safe = (minutes + 1440) % 1440;
+  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
 }
 
 export interface SearchInputProps {

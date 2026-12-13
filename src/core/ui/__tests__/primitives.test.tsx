@@ -16,6 +16,7 @@ import {
   BilingualInput,
   Checkbox,
   DateInput,
+  DateTimeInput,
   Field,
   Input,
   MoneyInput,
@@ -27,6 +28,8 @@ import {
   Select,
   Switch,
   Textarea,
+  TimeInput,
+  parseTimeText,
 } from '../form';
 import { Avatar, initialsOf, KeyValue, LanguageToggle, LiveClock, ThemeToggle } from '../misc';
 import { Money } from '../Money';
@@ -1099,5 +1102,72 @@ describe('touch screens and the remaining kit options', () => {
     setLang('ar');
     expect(screen.getByText('متأخر 3 أيام')).toBeInTheDocument();
     expect(screen.getByText('مستحق بعد 5 أيام')).toBeInTheDocument();
+  });
+});
+
+describe('TimeInput and DateTimeInput', () => {
+  it('parseTimeText reads the ways people type a time, on the 24-hour clock', () => {
+    expect(parseTimeText('1430')).toBe('14:30');
+    expect(parseTimeText('7:05')).toBe('07:05');
+    expect(parseTimeText('٠٧:٠٥')).toBe('07:05');
+    expect(parseTimeText('9')).toBe('09:00');
+    expect(parseTimeText('7.30')).toBe('07:30');
+    expect(parseTimeText('24:00')).toBeNull();
+    expect(parseTimeText('12:60')).toBeNull();
+    expect(parseTimeText('noon')).toBeNull();
+  });
+
+  it('TimeInput gives HH:MM, flags text that is not a time, and tidies on blur', async () => {
+    const user = userEvent.setup();
+    const values: string[] = [];
+    function Harness() {
+      const [value, setValue] = useState('');
+      return (
+        <TimeInput
+          aria-label="Pickup time"
+          value={value}
+          onChange={(next) => {
+            values.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    render(<Harness />);
+    const input = screen.getByRole('textbox', { name: 'Pickup time' });
+    await user.type(input, '1430');
+    expect(values[values.length - 1]).toBe('14:30');
+    await user.tab();
+    expect(input).toHaveValue('14:30');
+    await user.clear(input);
+    await user.type(input, '99');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(values[values.length - 1]).toBe('');
+  });
+
+  it('DateTimeInput gives one instant in Oman time and shows an instant back in Oman time', async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    function Harness() {
+      const [value, setValue] = useState<string>('2026-12-13T05:30:00.000Z');
+      return (
+        <DateTimeInput
+          label="Promised delivery"
+          value={value}
+          onChange={(next) => {
+            seen.push(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+    render(<Harness />);
+    // 05:30 UTC is 09:30 in Oman.
+    const time = screen.getByRole('textbox', { name: 'Promised delivery — time' });
+    expect(time).toHaveValue('09:30');
+    await user.clear(time);
+    expect(seen[seen.length - 1]).toBe('');
+    await user.type(time, '1800');
+    expect(seen[seen.length - 1]).toBe('2026-12-13T14:00:00.000Z');
   });
 });

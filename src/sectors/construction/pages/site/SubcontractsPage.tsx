@@ -171,7 +171,8 @@ export default function SubcontractsPage() {
           </span>
         ),
         sortValue: ({ order }) => (order.boqItemId ? (boqItems.get(order.boqItemId)?.code ?? null) : null),
-        hideBelow: 'lg',
+        // Follows the width of the table (sidebar open or closed), not the window.
+        hideBelowWidth: 1024,
       },
       {
         key: 'value',
@@ -270,7 +271,7 @@ export default function SubcontractsPage() {
         key: 'name',
         header: tr(vocab.subcontractor),
         cell: ({ subcontractor }) => (
-          <span className="flex max-w-56 min-w-40 flex-col">
+          <span className="flex max-w-48 min-w-40 flex-col">
             <span className="font-medium text-accent-ink">{L(subcontractor)}</span>
             <span className="text-xs text-ink-2">
               {/* Isolated, so the other script's punctuation stays at its own end ("Decor Est."). */}
@@ -286,7 +287,7 @@ export default function SubcontractsPage() {
       {
         key: 'trade',
         header: tr(m.specialty),
-        cell: ({ subcontractor }) => <span className="block max-w-44 min-w-28 text-[13px]">{L(subcontractor, 'trade')}</span>,
+        cell: ({ subcontractor }) => <span className="block max-w-36 min-w-28 text-[13px]">{L(subcontractor, 'trade')}</span>,
         sortValue: ({ subcontractor }) => L(subcontractor, 'trade'),
         hideBelow: 'md',
       },
@@ -343,19 +344,25 @@ export default function SubcontractsPage() {
         key: 'value',
         header: tr(m.valueOmr),
         align: 'end',
-        cell: ({ value }) => <Money value={value} plain />,
+        // Value of their work orders and, under it, the retention still held from them.
+        cell: ({ value, retentionBalance }) => (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={value} plain />
+            <span className="text-xs whitespace-nowrap text-ink-2">
+              {tr(m.retentionShort)} <Money value={retentionBalance} plain />
+            </span>
+          </span>
+        ),
         sortValue: ({ value }) => value,
-        footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.value, 0)} plain />,
+        footer: (shown) => (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={shown.reduce((sum, row) => sum + row.value, 0)} plain />
+            <span className="text-xs font-normal whitespace-nowrap text-ink-2">
+              {tr(m.retentionShort)} <Money value={shown.reduce((sum, row) => sum + row.retentionBalance, 0)} plain />
+            </span>
+          </span>
+        ),
         hideBelow: 'md',
-      },
-      {
-        key: 'retention',
-        header: tr(vocab.retentionHeld),
-        align: 'end',
-        cell: ({ retentionBalance }) => <Money value={retentionBalance} plain />,
-        sortValue: ({ retentionBalance }) => retentionBalance,
-        footer: (shown) => <Money value={shown.reduce((sum, row) => sum + row.retentionBalance, 0)} plain />,
-        hideBelow: 'lg',
       },
       {
         key: 'balance',

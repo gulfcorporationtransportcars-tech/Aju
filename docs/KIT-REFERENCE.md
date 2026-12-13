@@ -87,6 +87,9 @@ Options added after the kit review (they are not repeated in the sections below)
   yet"); `formatDueIn(date, lang)` from `@/core/date` gives the same text.
 - `DataTable` column `hideBelowWidth: 640 | 768 | 896 | 1024 | 1152 | 1280` hides a column when the TABLE is narrower than
   that (a container query), so wide registers adapt to the sidebar and side panels, not only to the window.
+- `TimeInput` (24-hour `"HH:MM"`, typed `1430` or Arabic-Indic digits) and `DateTimeInput` (date + time in Oman time,
+  giving one ISO instant; `label` names both parts). Use them instead of a browser `type="time"` field, which shows a
+  12-hour clock in some locales.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

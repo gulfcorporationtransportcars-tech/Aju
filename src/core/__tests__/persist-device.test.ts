@@ -222,6 +222,69 @@ describe('persist layer on the device database', () => {
     expect(useAudit.getState().entries.at(-1)?.entityId).toBe('RC-2');
   });
 
+  it('appends postings and audit entries on top of another window’s, also when no user action came first', async () => {
+    const { flushDeviceStore } = await import('../lib/deviceStore');
+    const { subscribeWriteConflicts } = await import('../lib/persist');
+    const { postLedger, reverseLedgerByRef, useLedger } = await import('../ledger');
+    const { audit, useAudit, verifyAuditChain } = await import('../audit');
+    await flushDeviceStore();
+    const conflicts: string[][] = [];
+    const unsubscribe = subscribeWriteConflicts((stores) => conflicts.push(stores));
+
+    // Another window posts and audits; nothing is saved or announced yet, and this window sees no user action
+    // (a timer, or the end of an `await`, is about to write).
+    const ledger = JSON.parse(db.data.get(K('ledger'))!) as { state: { entries: Array<Record<string, unknown>> }; version: number };
+    const last = ledger.state.entries.at(-1)!;
+    ledger.state.entries.push({ ...last, id: 'led_timer_other_window', seq: Number(last.seq) + 1, ref: 'RC-OTHER', amount: 3100 });
+    const theirLedger = otherWindowWrites('ledger', JSON.stringify(ledger));
+    const trail = JSON.parse(db.data.get(K('audit'))!) as { state: { entries: Array<Record<string, unknown>> }; version: number };
+    const { sha256 } = await import('../lib/sha256');
+    // The entry the other window appended, chained exactly as `audit()` chains it.
+    const head = trail.state.entries.at(-1)!;
+    const body = {
+      seq: Number(head.seq) + 1,
+      at: new Date().toISOString(),
+      actorId: 'RC-3002',
+      actorName_en: 'Cashier',
+      actorName_ar: 'أمين الصندوق',
+      actorRole: 'cashier',
+      workspace: 'restaurant',
+      action: 'payment',
+      entity: 'pos_order',
+      entityId: 'RC-OTHER',
+      summary_en: 'Paid elsewhere',
+      summary_ar: 'سداد في نافذة أخرى',
+      prevHash: String(head.hash),
+    };
+    const hash = sha256(JSON.stringify([body.prevHash, body.seq, body.at, body.actorId, body.actorRole, body.workspace, body.action, body.entity, body.entityId, body.summary_en, body.summary_ar, []]));
+    trail.state.entries.push({ ...body, hash });
+    const theirAudit = otherWindowWrites('audit', JSON.stringify(trail));
+    await flushDeviceStore();
+    expect(useAudit.getState().entries.some((e) => e.entityId === 'RC-OTHER')).toBe(false);
+
+    // No refreshFromOtherWindows() here: the ledger and the audit trail catch up by themselves.
+    postLedger({ sector: 'restaurant', category: 'FOOD_SALES', amount: 1500, vat: 75, ref: 'RC-TIMER', refType: 'pos_receipt' });
+    audit({ action: 'payment', entity: 'pos_order', entityId: 'RC-TIMER', summary: { en: 'Paid', ar: 'سداد' } });
+    expect(reverseLedgerByRef('RC-OTHER')).toBe(1); // the other window's posting is known here at once
+    const ids = useLedger.getState().entries.map((e) => e.id);
+    expect(ids).toContain('led_timer_other_window');
+    expect(useAudit.getState().entries.slice(-2).map((e) => e.entityId)).toEqual(['RC-OTHER', 'RC-TIMER']);
+    expect(verifyAuditChain().valid).toBe(true);
+
+    await flushDeviceStore();
+    await theirLedger.saveAndAnnounce(); // their older revisions arrive late and change nothing
+    await theirAudit.saveAndAnnounce();
+    await settle();
+    await flushDeviceStore();
+    expect(conflicts).toEqual([]);
+    const saved = JSON.parse(db.data.get(K('ledger'))!) as typeof ledger;
+    expect(saved.state.entries.map((e) => e.ref)).toEqual(expect.arrayContaining(['RC-OTHER', 'RC-TIMER']));
+    const savedTrail = JSON.parse(db.data.get(K('audit'))!) as typeof trail;
+    expect(savedTrail.state.entries.slice(-2).map((e) => e.entityId)).toEqual(['RC-OTHER', 'RC-TIMER']);
+    expect(verifyAuditChain(savedTrail.state.entries as never, useAudit.getState().anchorHash).valid).toBe(true);
+    unsubscribe();
+  });
+
   it('takes a whole action back when another window changed the same store in the same instant, and says so', async () => {
     const { subscribeWriteConflicts } = await import('../lib/persist');
     const { flushDeviceStore } = await import('../lib/deviceStore');

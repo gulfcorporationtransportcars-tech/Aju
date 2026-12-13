@@ -219,13 +219,22 @@ function appendAll(events: readonly AuditEvent[], extra?: Partial<AuditState>): 
   return created;
 }
 
+/**
+ * An entry is chained to the last one: start from what other windows of the
+ * device have appended, also when the call does not follow a user action
+ * (a timer, the end of an `await`), so the two trails never fork.
+ */
+const catchUp = (): void => void refreshFromOtherWindows(['audit']);
+
 /** Append one entry to the audit trail. */
 export function audit(event: AuditEvent): AuditEntry {
+  catchUp();
   return appendAll([event])[0]!;
 }
 
 /** Append historical demo entries exactly once (idempotent by `key`). */
 export function seedAuditOnce(key: string, events: readonly AuditEvent[]): void {
+  catchUp();
   const state = useAudit.getState();
   if (state.seededKeys.includes(key)) return;
   const ordered = [...events].sort((a, b) => (a.at ?? '').localeCompare(b.at ?? ''));

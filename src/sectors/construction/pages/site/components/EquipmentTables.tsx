@@ -118,7 +118,7 @@ export function EquipmentRegister({ equipment, utilisation, actions }: Equipment
           </span>
         ),
         sortValue: ({ equipment: machine }) => machine.ownership,
-        hideBelow: 'lg',
+        hideBelowWidth: 1024,
       },
       {
         key: 'rate',
@@ -377,7 +377,7 @@ export function AllocationHistory({ rows, boqItems, onOpenMachine }: AllocationH
         header: tr(m.machine),
         cell: ({ equipment }) =>
           equipment ? (
-            <span className="flex max-w-52 min-w-36 flex-col">
+            <span className="flex max-w-44 min-w-36 flex-col">
               <span>{L(equipment)}</span>
               <span className="num self-start text-xs text-ink-2">{equipment.code}</span>
             </span>

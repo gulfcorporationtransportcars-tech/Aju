@@ -215,6 +215,7 @@ export const m = defineMessages({
   nothingMoved: { en: 'Move at least one item to a new bill.', ar: 'انقل صنفاً واحداً على الأقل إلى فاتورة جديدة.' },
   nothingLeft: { en: 'Leave at least one item on bill 1.', ar: 'اترك صنفاً واحداً على الأقل في الفاتورة 1.' },
   splitInto: { en: 'Split into {count}', ar: 'التقسيم إلى {count}' },
+  nothingToSplit: { en: 'There is nothing to split: the discount covers the whole bill.', ar: 'لا يوجد ما يُقسَّم، فالخصم يغطي الفاتورة كاملة.' },
   splitDone: { en: 'Bill split into {count}', ar: 'قُسِّمت الفاتورة إلى {count}' },
   splitDoneBody: { en: 'Switch between the bills above the items. Each bill is paid on its own.', ar: 'تنقّل بين الفواتير من أعلى قائمة الأصناف، وتُدفع كل فاتورة على حدة.' },
   percentCarries: { en: 'The {pct} discount applies to every new bill.', ar: 'يسري خصم {pct} على كل فاتورة جديدة.' },
@@ -238,7 +239,8 @@ export const m = defineMessages({
   sharePaidCardRef: { en: 'Card ({ref})', ar: 'بطاقة ({ref})' },
   undoShare: { en: 'Undo the payment of guest {n}', ar: 'التراجع عن دفعة الضيف {n}' },
   chooseGuest: { en: 'Choose a guest to take their share.', ar: 'اختر ضيفاً لتحصيل حصته.' },
-  sharesPaid: { en: '{paid} of {total} guests paid', ar: 'دفع {paid} من أصل {total} ضيوف' },
+  sharesPaid: { en: '{paid} of {total} paid', ar: 'دفع {paid} من {total}' },
+  allSharesPaid: { en: 'Every guest has paid. Complete the payment to issue the receipt.', ar: 'دفع جميع الضيوف. أتمّ الدفع لإصدار الإيصال.' },
   payWhenAll: { en: 'The payment is recorded once every guest has paid.', ar: 'تُسجَّل الدفعة بعد أن يدفع جميع الضيوف.' },
   startAgain: { en: 'Start again', ar: 'البدء من جديد' },
   discardSharesTitle: { en: 'Discard the payments taken?', ar: 'تجاهل المبالغ المحصّلة؟' },
@@ -248,6 +250,7 @@ export const m = defineMessages({
   },
   discardShares: { en: 'Discard payments', ar: 'تجاهل المبالغ' },
   keepCollecting: { en: 'Keep collecting', ar: 'متابعة التحصيل' },
+  sharesChanged: { en: 'The bill changed on another screen while the guests were paying. Start again.', ar: 'تغيّرت الفاتورة من شاشة أخرى أثناء دفع الضيوف. ابدأ من جديد.' },
   cashBelowShare: { en: "The cash must cover the guest's share of {amount}.", ar: 'يجب أن يغطي النقد حصة الضيف البالغة {amount}.' },
 
   /* Merge / move */

@@ -181,6 +181,13 @@ function materialise(input: LedgerInput, seq: number): LedgerEntry {
   };
 }
 
+/**
+ * Postings are appended to the shared ledger: start from what other windows
+ * of the device have posted, also when the call does not follow a user action
+ * (a timer, the end of an `await`), so no window writes over another's.
+ */
+const catchUp = (): void => void refreshFromOtherWindows(['ledger']);
+
 function appendInputs(inputs: readonly LedgerInput[], extra?: Partial<LedgerState>): LedgerEntry[] {
   const created: LedgerEntry[] = [];
   useLedger.setState((state) => {
@@ -194,17 +201,21 @@ function appendInputs(inputs: readonly LedgerInput[], extra?: Partial<LedgerStat
 /** Post one entry to the group ledger. Zero-value postings are ignored. */
 export function postLedger(input: LedgerInput): LedgerEntry | null {
   if (!input.amount && !input.vat) return null;
+  catchUp();
   return appendInputs([input])[0] ?? null;
 }
 
 /** Post several entries atomically (e.g. revenue + cost of goods for one sale). */
 export function postLedgerMany(inputs: readonly LedgerInput[]): LedgerEntry[] {
   const effective = inputs.filter((i) => i.amount || i.vat);
-  return effective.length ? appendInputs(effective) : [];
+  if (!effective.length) return [];
+  catchUp();
+  return appendInputs(effective);
 }
 
 /** Reverse a posted entry by appending its negative mirror. */
 export function reverseLedgerEntry(id: string, memo?: { en: string; ar: string }): LedgerEntry | null {
+  catchUp();
   const state = useLedger.getState();
   const original = state.entries.find((e) => e.id === id);
   if (!original || state.entries.some((e) => e.reversalOf === id)) return null;
@@ -231,6 +242,7 @@ export function reverseLedgerEntry(id: string, memo?: { en: string; ar: string }
 
 /** Reverse every live entry posted for a document reference (e.g. a voided receipt). */
 export function reverseLedgerByRef(ref: string, memo?: { en: string; ar: string }): number {
+  catchUp();
   const { entries } = useLedger.getState();
   const targets = entries.filter((e) => e.ref === ref && !e.reversalOf && !entries.some((r) => r.reversalOf === e.id));
   targets.forEach((e) => reverseLedgerEntry(e.id, memo));
@@ -239,6 +251,7 @@ export function reverseLedgerByRef(ref: string, memo?: { en: string; ar: string 
 
 /** Post seed / opening entries exactly once (idempotent by `key`). */
 export function seedLedgerOnce(key: string, inputs: readonly LedgerInput[]): void {
+  catchUp();
   const state = useLedger.getState();
   if (state.seededKeys.includes(key)) return;
   appendInputs(
