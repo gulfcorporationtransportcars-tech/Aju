@@ -11,7 +11,7 @@ import { common } from '@/core/i18n/common';
 import { splitGross } from '@/core/money';
 import { useVat } from '@/core/settings';
 import type { Baisa, ISODate } from '@/core/types';
-import { Alert, Button, Checkbox, Combobox, DateInput, Field, Input, KeyValue, Modal, Money, MoneyInput, NumberInput, Select, useToast } from '@/core/ui';
+import { Alert, Button, Checkbox, Combobox, DateInput, Field, Input, KeyValue, Modal, Money, MoneyInput, NumberInput, useToast } from '@/core/ui';
 import {
   addFuelLog,
   EFFICIENCY_ALERT_DROP_PCT,
@@ -272,17 +272,17 @@ export function FuelLogDialog({ open, onClose, vehicleId: initialVehicleId }: Fu
             hint={vehicleId && linkable.length === 0 ? tr(m.fFuelTripNoneAvailable) : tr(m.fFuelTripHint)}
             error={errorOf('trip', null)}
           >
-            <Select
-              value={tripId}
-              onChange={chooseTrip}
+            <Combobox
+              options={linkable.map((trip) => ({
+                value: trip.id,
+                label: `${trip.waybillNo}  ${tr(m.routeFromTo, { from: place(trip.originId, true), to: place(trip.destinationId, true) })}`,
+                hint: `${tr(tripStatus[trip.status])}, ${formatDate(trip.pickupAt, 'short')}`,
+              }))}
+              value={tripId || null}
+              onChange={(value) => chooseTrip(value ?? '')}
+              placeholder={tr(m.fFuelTripNone)}
               disabled={linkable.length === 0}
-              options={[
-                { value: '', label: tr(m.fFuelTripNone) },
-                ...linkable.map((trip) => ({
-                  value: trip.id,
-                  label: `${trip.waybillNo}  ${tr(m.routeFromTo, { from: place(trip.originId), to: place(trip.destinationId) })}  (${tr(tripStatus[trip.status])}, ${formatDate(trip.pickupAt, 'short')})`,
-                })),
-              ]}
+              clearable
             />
           </Field>
         </div>

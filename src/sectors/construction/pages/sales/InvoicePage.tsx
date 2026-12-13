@@ -198,8 +198,8 @@ export default function InvoicePage() {
           </Alert>
         ) : null}
 
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
             <Panel title={tr(m.lines)} padding="none">
               <LinesTable caption={tr(m.lines)} lines={invoice.lines} />
               <div className="border-t border-line p-4">
@@ -237,7 +237,7 @@ export default function InvoicePage() {
             </Panel>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
             <Panel title={tr(t.settlement)}>
               <KeyValue
                 columns={1}

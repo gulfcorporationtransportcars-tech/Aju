@@ -128,12 +128,12 @@ export default function ChallanPage() {
       <div className="flex flex-col gap-4">
         {!invoice && order?.status !== 'cancelled' ? <Alert tone="info">{tr(t.awaitingInvoiceNote)}</Alert> : null}
 
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          <Panel title={tr(t.delivered)} subtitle={tr(t.stockNote)} padding="none" className="lg:col-span-2">
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <Panel title={tr(t.delivered)} subtitle={tr(t.stockNote)} padding="none" className="xl:col-span-2">
             <DataTable bare caption={tr(t.delivered)} columns={columns} rows={challan.lines} rowKey={(line) => line.orderLineId} pageSize={0} />
           </Panel>
 
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
             <Panel title={tr(t.dispatch)}>
               <KeyValue
                 columns={1}

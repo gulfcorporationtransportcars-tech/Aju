@@ -23,12 +23,15 @@ export interface ProjectPermissions {
   canSeeBilling: boolean;
   /** Open site logs / equipment / subcontracts (manager, site engineer, QS). */
   canSeeSite: boolean;
+  /** Open the project registry and project files (manager, site engineer, QS) — the storekeeper cannot. */
+  canSeeProjects: boolean;
   /** Department manager or the owner. */
   isManager: boolean;
   employeeId: string;
   role: Role | null;
 }
 
+/** Route roles of the project file and of the site screens (see the sector route map). */
 const SITE_SCREENS: readonly Role[] = ['construction_manager', 'site_engineer', 'quantity_surveyor'];
 
 export function usePermissions(): ProjectPermissions {
@@ -42,6 +45,7 @@ export function usePermissions(): ProjectPermissions {
       canIssue: hasRole(user, CAN.issueRequisition),
       canSeeBilling: hasRole(user, CAN.billing),
       canSeeSite: hasRole(user, SITE_SCREENS),
+      canSeeProjects: hasRole(user, SITE_SCREENS),
       isManager: isManager(user),
       employeeId: user?.employeeId ?? '',
       role: user?.role ?? null,

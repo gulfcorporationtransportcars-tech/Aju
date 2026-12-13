@@ -338,8 +338,8 @@ export function CustomerAccount({ account, canSell, canManage, onEdit }: Custome
           />
         </div>
 
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          <Panel padding="none" className="lg:col-span-2">
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <Panel padding="none" className="xl:col-span-2">
             <div className="border-b border-line px-2 pt-1">
               <Tabs
                 label={tr(t.views)}
@@ -416,7 +416,7 @@ export function CustomerAccount({ account, canSell, canManage, onEdit }: Custome
             </div>
           </Panel>
 
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
             {customer.type === 'credit' ? (
               <Panel title={tr(m.creditPosition)}>
                 <CreditPosition credit={credit} />

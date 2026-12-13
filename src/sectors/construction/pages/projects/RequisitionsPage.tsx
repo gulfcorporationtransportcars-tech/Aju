@@ -180,9 +180,13 @@ export default function RequisitionsPage() {
         cell: ({ project }) =>
           project ? (
             <span className="flex max-w-44 min-w-32 flex-col">
-              <Link to={path(`projects/${project.id}`)} className="w-fit hover:text-accent-ink hover:underline">
-                {L(project)}
-              </Link>
+              {permissions.canSeeProjects ? (
+                <Link to={path(`projects/${project.id}`)} className="w-fit hover:text-accent-ink hover:underline">
+                  {L(project)}
+                </Link>
+              ) : (
+                <span>{L(project)}</span>
+              )}
               <span className="num self-start text-xs text-ink-2">{project.code}</span>
             </span>
           ) : (
@@ -289,7 +293,7 @@ export default function RequisitionsPage() {
       },
     ],
     // `openDetail` only wraps the stable `setParams`, so it is not a dependency.
-    [tr, L, date, path, userName, dayCount, counted, today, totals, tab, permissions.canApprove, permissions.canIssue],
+    [tr, L, date, path, userName, dayCount, counted, today, totals, tab, permissions.canApprove, permissions.canIssue, permissions.canSeeProjects],
   );
 
   const filtering = Boolean(query.trim() || statusFilter || projectFilter);

@@ -215,10 +215,15 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
         </div>
         <DataTable caption={tr(m.issueOn, { n: index + 1, date: dateTime(issue.at) })} columns={columns} rows={issue.lines} rowKey={(row) => row.lineId} pageSize={0} dense />
         <p className="text-[13px] text-ink-2">
-          {tr(m.issuePostedNote, { amount: money(issue.total), code: project.code })}{' '}
-          <Link to={path(`projects/${project.id}?tab=costs&source=requisition`)} className="font-medium text-accent-ink hover:underline">
-            {tr(m.openJobCostLedger)}
-          </Link>
+          {tr(m.issuePostedNote, { amount: money(issue.total), code: project.code })}
+          {permissions.canSeeProjects ? (
+            <>
+              {' '}
+              <Link to={path(`projects/${project.id}?tab=costs&source=requisition`)} className="font-medium text-accent-ink hover:underline">
+                {tr(m.openJobCostLedger)}
+              </Link>
+            </>
+          ) : null}
         </p>
       </section>
     );
@@ -278,9 +283,11 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
               icon={PackageCheck}
               title={tr(m.justIssuedTitle)}
               action={
-                <LinkButton to={path(`projects/${project.id}?tab=costs&source=requisition`)} size="sm">
-                  {tr(m.openJobCostLedger)}
-                </LinkButton>
+                permissions.canSeeProjects ? (
+                  <LinkButton to={path(`projects/${project.id}?tab=costs&source=requisition`)} size="sm">
+                    {tr(m.openJobCostLedger)}
+                  </LinkButton>
+                ) : undefined
               }
             >
               {tr(m.issuePostedNote, { amount: money(lastIssue.total), code: project.code })}
@@ -317,10 +324,15 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
             items={[
               {
                 label: tr(vocab.project),
-                value: (
+                // The storekeeper's role cannot open project files, so the project is plain text there.
+                value: permissions.canSeeProjects ? (
                   <Link to={path(`projects/${project.id}`)} className="text-accent-ink hover:underline">
                     <span className="num">{project.code}</span> {L(project)}
                   </Link>
+                ) : (
+                  <span>
+                    <span className="num">{project.code}</span> {L(project)}
+                  </span>
                 ),
               },
               {

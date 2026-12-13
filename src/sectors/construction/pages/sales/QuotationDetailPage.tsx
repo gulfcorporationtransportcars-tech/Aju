@@ -214,8 +214,8 @@ export default function QuotationDetailPage() {
           </Alert>
         ) : null}
 
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
             <Panel title={tr(m.lines)} padding="none">
               <LinesTable caption={tr(m.lines)} lines={quotation.lines} extraColumns={live ? [stockColumn] : []} />
               <div className="border-t border-line p-4">
@@ -235,7 +235,7 @@ export default function QuotationDetailPage() {
             ) : null}
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
             <Panel title={tr(common.customer)}>
               {customer ? (
                 <CustomerCard customer={customer} {...(credit ? { credit } : {})} withDocument={live} exceedNote={tr(m.exceedOnAccept)} />

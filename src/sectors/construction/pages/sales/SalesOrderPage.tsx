@@ -306,8 +306,8 @@ export default function SalesOrderPage() {
           </div>
         </Panel>
 
-        <div className="grid items-start gap-4 lg:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+        <div className="grid items-start gap-4 xl:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
             <Panel title={tr(t.linked)} padding="none">
               <div className="grid divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
                 <section className="p-4">
@@ -404,7 +404,7 @@ export default function SalesOrderPage() {
             </Panel>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
+          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:grid-cols-1">
             <Panel title={tr(t.summary)}>
               <div className="flex flex-col gap-4">
                 <ProgressBar value={fulfilment.deliveredPct} label={tr(t.deliveredShare)} showValue />
