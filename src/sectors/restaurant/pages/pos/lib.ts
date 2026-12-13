@@ -26,6 +26,11 @@ export const GUEST_FORMS: CountForms = {
   ar: { one: 'ضيف واحد', two: 'ضيفان', few: 'ضيوف', many: 'ضيفاً' },
 };
 
+export const SEAT_FORMS: CountForms = {
+  en: { one: 'seat', other: 'seats' },
+  ar: { one: 'مقعد واحد', two: 'مقعدان', few: 'مقاعد', many: 'مقعداً' },
+};
+
 /** `"3 items"` / `"3 أصناف"` with the right plural in either language. */
 export function countLabel(count: number, forms: CountForms, lang: Lang): string {
   if (lang === 'en') return `${count} ${count === 1 ? forms.en.one : forms.en.other}`;

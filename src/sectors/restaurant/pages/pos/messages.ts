@@ -42,8 +42,6 @@ export const m = defineMessages({
   viewList: { en: 'List', ar: 'قائمة' },
   openFloorMap: { en: 'Floor map', ar: 'مخطط الصالة' },
   floorMapOf: { en: 'Floor map of {branch}', ar: 'مخطط صالة {branch}' },
-  seats: { en: '{n} seats', ar: '{n} مقاعد' },
-  seatsShort: { en: 'Seats', ar: 'المقاعد' },
   tableAria: { en: 'Table {label}, {status}', ar: 'الطاولة {label}، {status}' },
   tableAriaBusy: { en: 'Table {label}, {status}, {guests}, {total}', ar: 'الطاولة {label}، {status}، {guests}، {total}' },
   unsentCount: { en: '{n} not sent', ar: '{n} لم يُرسل' },
@@ -56,7 +54,7 @@ export const m = defineMessages({
   /* Guests prompt */
   seatGuests: { en: 'Seat guests at table {label}', ar: 'استقبال الضيوف على الطاولة {label}' },
   howManyGuests: { en: 'How many guests?', ar: 'كم عدد الضيوف؟' },
-  tableSeats: { en: 'This table seats {n}.', ar: 'تتسع هذه الطاولة لعدد {n}.' },
+  tableSeats: { en: 'This table has {seats}.', ar: 'في هذه الطاولة {seats}.' },
   overCapacity: { en: 'More guests than seats at this table.', ar: 'عدد الضيوف أكبر من مقاعد الطاولة.' },
   startOrder: { en: 'Start order', ar: 'بدء الطلب' },
 

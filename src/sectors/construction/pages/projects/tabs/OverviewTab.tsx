@@ -222,7 +222,7 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
               {
                 label: tr(vocab.handoverDate),
                 value: (
-                  <span className="inline-flex flex-col items-end gap-1 rtl:items-start">
+                  <span className="inline-flex flex-col gap-1 ltr:items-end rtl:items-start">
                     <span className="tabular">{date(project.handoverDate)}</span>
                     {/* Once the works are complete the next row carries the practical completion date. */}
                     {project.status === 'completed' || project.status === 'closed' ? null : (

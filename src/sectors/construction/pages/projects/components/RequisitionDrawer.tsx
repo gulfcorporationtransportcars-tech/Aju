@@ -140,7 +140,7 @@ export function RequisitionDrawer({ requisitionId, onClose, startIssuing = false
             header: tr(vocab.onHand),
             align: 'end',
             cell: (row) => (
-              <span className="flex flex-col items-end gap-0.5 rtl:items-start">
+              <span className="flex flex-col gap-0.5 ltr:items-end rtl:items-start">
                 <Qty value={row.onHand} />
                 {row.shortBy > 0 ? (
                   <Badge tone="warn" size="sm">
