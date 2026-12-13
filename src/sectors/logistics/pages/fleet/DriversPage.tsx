@@ -95,7 +95,7 @@ export default function DriversPage() {
         header: tr(m.colDriver),
         cell: ({ driver }) => (
           <span className="flex max-w-56 min-w-36 flex-col">
-            <span className="truncate font-medium" title={L(driver)}>
+            <span className="truncate font-medium" title={`${driver.name_en}\n${driver.name_ar}`}>
               {L(driver)}
             </span>
             <span className="truncate text-[13px] text-ink-2">

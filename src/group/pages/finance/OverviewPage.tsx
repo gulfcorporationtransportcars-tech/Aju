@@ -14,7 +14,7 @@ import {
   ShareBar,
   chartTable,
   formatAxisOMR,
-  pinSeriesColors,
+  type ChartColor,
   type ChartDatum,
   type ChartSeries,
 } from '@/core/charts';
@@ -42,6 +42,7 @@ import {
 } from '@/core/ui';
 import { Delta } from './components/Delta';
 import { PeriodControls } from './components/PeriodControls';
+import { WORKSPACE_CHART_COLOR } from '@/group/shared/chartColors';
 import { SectorChip } from '@/group/shared/SectorChip';
 import { ledgerQuery, withQuery } from './lib/links';
 import { comparisonLabel, fiscalYearShort, periodLabel } from './lib/period';
@@ -93,9 +94,9 @@ export default function OverviewPage() {
   const daysText = lang === 'ar' ? arabicDays(daysLeft) : daysLeft === 1 ? '1 day' : `${num(daysLeft)} days`;
 
   /* ------------------------------ sector series ---------------------------- */
-  // One colour per sector on every chart of the page: pinned once, on the full list.
+  // One colour per sector on every chart of the portal (the audit activity chart included).
   const sectorSeries = useMemo(
-    () => pinSeriesColors<ChartSeries>(SECTOR_IDS.map((id) => ({ id, label: tr(WORKSPACES[id].shortName) }))),
+    () => SECTOR_IDS.map((id): ChartSeries & { color: ChartColor } => ({ id, label: tr(WORKSPACES[id].shortName), color: WORKSPACE_CHART_COLOR[id] })),
     [tr],
   );
   const sectorValues = (pick: (row: SectorPnl) => number) => Object.fromEntries(current.sectors.map((row) => [row.sector, pick(row)]));

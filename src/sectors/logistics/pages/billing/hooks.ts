@@ -4,7 +4,7 @@ import { useHasRole } from '@/core/auth';
 import { arabicDays, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import type { ISODate } from '@/core/types';
-import { LOGISTICS_ROLES, useLogistics, type Client, type Trip, type Vehicle } from '@/sectors/logistics/data';
+import { LOGISTICS_ROLES, useLogistics, type Trip, type Vehicle } from '@/sectors/logistics/data';
 import { buildInvoiceRows, type InvoiceRow } from './lib';
 import { m } from './messages';
 
@@ -49,11 +49,6 @@ export function useInvoiceRows(): InvoiceRow[] {
 }
 
 /** Lookup maps the finance screens join against (rebuilt only when the slice changes). */
-export function useClientsById(): Map<string, Client> {
-  const clients = useLogistics((state) => state.clients);
-  return useMemo(() => new Map(clients.map((client) => [client.id, client])), [clients]);
-}
-
 export function useTripsById(): Map<string, Trip> {
   const trips = useLogistics((state) => state.trips);
   return useMemo(() => new Map(trips.map((trip) => [trip.id, trip])), [trips]);

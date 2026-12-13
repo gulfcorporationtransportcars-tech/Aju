@@ -8,6 +8,7 @@ import { BarChart, ChartCard, chartTable, type ChartDatum, type ChartSeries } fr
 import { useI18n } from '@/core/i18n';
 import type { ISODate } from '@/core/types';
 import { Alert, Avatar, Panel } from '@/core/ui';
+import { WORKSPACE_CHART_COLOR } from '@/group/shared/chartColors';
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { AUDIT_DEPARTMENTS, departmentLabel, type DepartmentId } from '../shared/departments';
 import { activityByDay, actorRoleLabel, mostActiveUsers, type AuditRow } from './lib';
@@ -38,7 +39,11 @@ export function ActivitySummary({ rows, liveSince, onSelectActor }: ActivitySumm
     () => AUDIT_DEPARTMENTS.filter((id) => id !== 'system' || days.some((day) => day.counts.system > 0)),
     [days],
   );
-  const series = useMemo<ChartSeries[]>(() => departments.map((id) => ({ id, label: tr(departmentLabel(id)) })), [departments, tr]);
+  // A department wears the same colour here as on the finance charts; entries nobody signed in for are the neutral grey.
+  const series = useMemo<ChartSeries[]>(
+    () => departments.map((id) => ({ id, label: tr(departmentLabel(id)), color: id === 'system' ? 'neutral' : WORKSPACE_CHART_COLOR[id] })),
+    [departments, tr],
+  );
   const data = useMemo<ChartDatum[]>(
     () =>
       days.map((day) => ({
