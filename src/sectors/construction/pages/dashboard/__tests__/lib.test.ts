@@ -13,7 +13,6 @@ import {
   previewSale,
   stockValuation,
   updateSku,
-  type Sku,
 } from '@/sectors/construction/data';
 import { as, errorOf, fixture, ok, resetAll, sku as freshSku, type Fixture } from '@/sectors/construction/data/__tests__/helpers';
 import {
@@ -304,6 +303,3 @@ describe('lists and links', () => {
     expect((['site_engineer', 'quantity_surveyor'] as const).map(audienceOf)).toEqual(['contracting', 'contracting']);
   });
 });
-
-/** Keeps the fixture type in use where a test only needs one SKU. */
-export type { Sku };

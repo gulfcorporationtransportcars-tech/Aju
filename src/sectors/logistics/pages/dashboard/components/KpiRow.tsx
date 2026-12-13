@@ -86,7 +86,8 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
           value={rate.ratePct === null ? '—' : pct(rate.ratePct, 1)}
           icon={Timer}
           to={path('trips?status=delivered')}
-          delta={onTime.deltaPts === null ? undefined : { pct: onTime.deltaPts, label: tr(m.kpiOnTimeDelta) }}
+          // The change of a rate is a difference in percentage points, not a percentage of the earlier rate.
+          delta={onTime.deltaPts === null ? undefined : { pct: onTime.deltaPts, unit: 'points', label: tr(m.kpiOnTimeDelta) }}
           hint={rate.delivered === 0 ? tr(m.kpiOnTimeNone) : undefined}
           footer={rate.delivered > 0 ? tr(m.kpiOnTimeHint, { onTime: num(rate.onTime), delivered: num(rate.delivered) }) : undefined}
         />

@@ -26,7 +26,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { nowISO } from '../date';
 import { COLD_PREFIX, getCold, putCold } from '../lib/deviceStore';
-import { persistConfig, syncAcrossTabs } from '../lib/persist';
+import { persistConfig, refreshFromOtherWindows, syncAcrossTabs } from '../lib/persist';
 import { sha256 } from '../lib/sha256';
 import type { ISODateTime, Msg, WorkspaceId } from '../types';
 
@@ -247,6 +247,9 @@ let archiveRefusedAt: number | null = null;
  * again, so nothing is lost and nothing is counted twice.
  */
 async function archiveOldest(): Promise<void> {
+  // Archiving is not started by a user action: look at what other windows have appended (or archived) first.
+  refreshFromOtherWindows(['audit']);
+  if (useAudit.getState().entries.length <= AUDIT_LIVE_LIMIT) return;
   const state = useAudit.getState();
   const chunk = state.entries.slice(0, AUDIT_ARCHIVE_SIZE);
   const first = chunk[0]!;
@@ -263,6 +266,7 @@ async function archiveOldest(): Promise<void> {
   };
   const segment: AuditArchiveSegment = { ...info, entries: chunk };
   await putCold(archiveKey(info.index), JSON.stringify(segment));
+  refreshFromOtherWindows(['audit']);
   useAudit.setState((current) => {
     const known = archivesOf(current);
     // The trail changed while the segment was being written (another window archived it first, or the store was

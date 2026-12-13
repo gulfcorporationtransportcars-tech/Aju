@@ -14,7 +14,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { createJSONStorage, type PersistOptions } from 'zustand/middleware';
-import { deviceStorage, resetDeviceStore, subscribeDeviceKeys } from './deviceStore';
+import { deviceStorage, refreshDeviceKeys, resetDeviceStore, subscribeDeviceConflicts, subscribeDeviceKeys } from './deviceStore';
 import { storageProblem, subscribeStorageProblem, type StorageProblem } from './storageHealth';
 
 export const STORAGE_PREFIX = 'darwas:v1:';
@@ -82,7 +82,8 @@ interface PersistApi {
  * Keep a persisted store in sync between browser tabs / windows on the same
  * device (e.g. the POS in one window and the Kitchen Display in another).
  * Follows both homes of a store: the `storage` event for `localStorage` keys
- * and the device store's notifications for database keys.
+ * and the device store's notifications (a change another window saved, or
+ * one taken early by {@link refreshFromOtherWindows}).
  */
 export function syncAcrossTabs(store: PersistApi): () => void {
   if (typeof window === 'undefined') return () => {};
@@ -96,6 +97,45 @@ export function syncAcrossTabs(store: PersistApi): () => void {
     window.removeEventListener('storage', onStorage);
     stopDevice();
   };
+}
+
+/**
+ * Bring this window up to date, synchronously, with what other windows of
+ * the device have written — before acting on a store.
+ *
+ * A change made in another window normally arrives a few milliseconds later
+ * (after it is saved). An action taken in that gap would be computed on
+ * stale state and overwrite the other window's change. This closes the gap:
+ * every store whose saved state another window has replaced since this
+ * window last looked is rehydrated on the spot (through `syncAcrossTabs`),
+ * whichever backend holds it.
+ *
+ * It runs by itself at the start of every user action (pointer, keyboard,
+ * click, form submit — before any handler of the app), so screens need not
+ * call it. Call it yourself at the start of work that is NOT started by a
+ * user action — a timer, a start-up routine — or at the single commit point
+ * of a data layer. `names` limits the check to some stores (`'ledger'`,
+ * `'restaurant'`); without it every store this window has loaded is checked.
+ * Cheap when nothing changed (one small `localStorage` read per store).
+ *
+ * @returns whether any store was refreshed.
+ */
+export function refreshFromOtherWindows(names?: string[]): boolean {
+  return refreshDeviceKeys(names);
+}
+
+/**
+ * Hear when an action of THIS window was undone because another window of
+ * the device changed the same store in the very same instant (within the
+ * few milliseconds {@link refreshFromOtherWindows} cannot cover). The storage
+ * layer then takes back everything the action wrote — the stores are told
+ * to rehydrate — so it is lost whole, never in part (an order is never left
+ * paid without its ledger postings). `stores` are the names of the stores
+ * that went back (`'restaurant'`, `'ledger'`, `'audit'`). A shell can use
+ * this to tell the user to repeat the action.
+ */
+export function subscribeWriteConflicts(listener: (stores: string[]) => void): () => void {
+  return subscribeDeviceConflicts((keys) => listener(keys.map((key) => (key.startsWith(STORAGE_PREFIX) ? key.slice(STORAGE_PREFIX.length) : key))));
 }
 
 /**

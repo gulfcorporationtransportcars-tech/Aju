@@ -9,8 +9,12 @@
  * windows can read synchronously, so every write of a database key also
  * leaves there:
  *
- *  - its revision, `<n>:<window id>:<epoch ms>` — revisions order the writes
- *    of a key across windows (by `n`, then by window id), and
+ *  - its revision, `<n>:<window id>:<epoch ms>` — `n` is one more than the
+ *    revision the writing window held, so a revision is "later" only when it
+ *    was built on more history; revisions order the writes of a key across
+ *    windows (by `n`, then by window id). A write computed on stale state
+ *    therefore never replaces a newer one: it loses, on every window and in
+ *    the database; and
  *  - a short-lived hand-over copy another window can take the new value from.
  *
  * A store can be megabytes while `localStorage` holds about five million
@@ -35,6 +39,33 @@ export interface Revision {
 
 export function formatRevision(n: number, window: string, at: number): string {
   return `${n}:${window}:${at}`;
+}
+
+/**
+ * The revision that takes a write back: it counts the same as the write it
+ * withdraws and orders directly after it — later than the withdrawn write,
+ * earlier than a write any other window made at the same count (window ids
+ * are letters and digits, which all sort after `-`).
+ */
+export function withdrawalOf(rev: string, at: number): string | null {
+  const parsed = parseRevision(rev);
+  return parsed ? formatRevision(parsed.n, `${parsed.window}-`, at) : null;
+}
+
+/**
+ * Whether a value derived from the value at revision `from` was built on the
+ * value at `mine`. `from` is what the writer held when its tick began. It is
+ * `mine` itself: yes. It counts the same as `mine` or less: no — a revision
+ * can only be built on revisions that count less, so the writer never held
+ * `mine`. It counts more: the writer was further along; whether its history
+ * runs through `mine` is not recorded, and it is taken to (the windows in
+ * between were told of every step).
+ */
+export function builtOn(from: string | null, mine: string): boolean {
+  if (from === mine) return true;
+  const a = parseRevision(from);
+  const b = parseRevision(mine);
+  return a !== null && b !== null && a.n > b.n;
 }
 
 /** `null` for anything that is not a revision. */
@@ -106,12 +137,12 @@ export function applyDelta(base: string, delta: ValueDelta): string {
 /* ------------------------------ hand-over copies -------------------------- */
 
 export type HandoverRecord =
-  /** The whole value at `rev`. */
-  | { kind: 'full'; rev: string; value: string }
-  /** The value at `rev`, as a change to the value at revision `base`. */
+  /** The whole value at `rev`; `parent` is the revision its writer held when it wrote it (`null`: none). */
+  | { kind: 'full'; rev: string; parent: string | null; value: string }
+  /** The value at `rev`, as a change to the value at revision `base` (which is also its parent). */
   | { kind: 'delta'; rev: string; base: string; baseLength: number; length: number; prefix: number; suffix: number; middle: string }
   /** The key was removed at `rev`. */
-  | { kind: 'gone'; rev: string };
+  | { kind: 'gone'; rev: string; parent: string | null };
 
 const MAGIC = 'darwas-handover 1';
 const UNSIGNED = /^\d{1,15}$/;
@@ -120,8 +151,8 @@ const UNSIGNED = /^\d{1,15}$/;
 export function encodeHandover(records: readonly HandoverRecord[]): string {
   const parts: string[] = [MAGIC, '\n'];
   for (const record of records) {
-    if (record.kind === 'full') parts.push(`F ${record.rev} ${record.value.length}\n`, record.value, '\n');
-    else if (record.kind === 'gone') parts.push(`X ${record.rev}\n`);
+    if (record.kind === 'full') parts.push(`F ${record.rev} ${record.parent ?? '-'} ${record.value.length}\n`, record.value, '\n');
+    else if (record.kind === 'gone') parts.push(`X ${record.rev} ${record.parent ?? '-'}\n`);
     else {
       parts.push(
         `D ${record.rev} ${record.base} ${record.baseLength} ${record.length} ${record.prefix} ${record.suffix} ${record.middle.length}\n`,
@@ -151,12 +182,13 @@ export function decodeHandover(raw: string | null | undefined): HandoverRecord[]
     at = end + 1;
     const [kind, rev] = fields;
     if (!rev || !parseRevision(rev)) return null;
-    if (kind === 'X' && fields.length === 2) {
-      records.push({ kind: 'gone', rev });
-    } else if (kind === 'F' && fields.length === 3 && UNSIGNED.test(fields[2]!)) {
-      const value = body(Number(fields[2]));
+    const parentOf = (field: string | undefined): string | null | undefined => (field === '-' ? null : parseRevision(field) ? field : undefined);
+    if (kind === 'X' && fields.length === 3 && parentOf(fields[2]) !== undefined) {
+      records.push({ kind: 'gone', rev, parent: parentOf(fields[2])! });
+    } else if (kind === 'F' && fields.length === 4 && parentOf(fields[2]) !== undefined && UNSIGNED.test(fields[3]!)) {
+      const value = body(Number(fields[3]));
       if (value === null) return null;
-      records.push({ kind: 'full', rev, value });
+      records.push({ kind: 'full', rev, parent: parentOf(fields[2])!, value });
     } else if (kind === 'D' && fields.length === 8 && parseRevision(fields[2]) && fields.slice(3).every((field) => UNSIGNED.test(field))) {
       const [baseLength, length, prefix, suffix, size] = fields.slice(3).map(Number) as [number, number, number, number, number];
       const middle = body(size);
@@ -185,13 +217,15 @@ export function handoverSize(records: readonly HandoverRecord[]): number {
  * Follow a hand-over copy from what a window holds (`have`) to the copy's
  * last revision. Returns that revision and its value (`null` = the key was
  * removed), or `null` when the copy cannot be followed from there: it starts
- * from a revision the window does not hold, or it is damaged. The caller
- * decides whether the result is newer than what it has.
+ * from a revision the window does not hold, or it is damaged. `from` is the
+ * revision the result was derived from: what the window holds when the chain
+ * continues from it, otherwise the parent of the whole value it started at.
+ * The caller decides whether the result is newer than what it has.
  */
 export function resolveHandover(
   records: readonly HandoverRecord[],
   have: { rev: string | null; value: string | null },
-): { rev: string; value: string | null } | null {
+): { rev: string; value: string | null; from: string | null } | null {
   // Start at the latest record that stands on its own, or that continues from exactly what the window holds.
   let start = -1;
   for (let i = records.length - 1; i >= 0; i--) {
@@ -202,6 +236,8 @@ export function resolveHandover(
     }
   }
   if (start < 0) return null;
+  const first = records[start]!;
+  const from = first.kind === 'delta' ? first.base : first.parent;
   let rev = have.rev;
   let value = have.value;
   for (let i = start; i < records.length; i++) {
@@ -216,7 +252,7 @@ export function resolveHandover(
     }
     rev = record.rev;
   }
-  return rev === null ? null : { rev, value };
+  return rev === null ? null : { rev, value, from };
 }
 
 export interface HandoverLimits {
@@ -242,13 +278,21 @@ export const HANDOVER_LIMITS: HandoverLimits = { fullLimit: 200_000, chainLimit:
  */
 export function nextHandover(
   previous: readonly HandoverRecord[] | null | undefined,
-  write: { rev: string; value: string | null; baseRev: string | null; baseValue: string | null },
+  write: {
+    rev: string;
+    value: string | null;
+    baseRev: string | null;
+    baseValue: string | null;
+    /** What the writer held when its tick began, if that is not `baseRev` (several writes of the key in one tick). */
+    from?: string | null;
+  },
   now: number,
   limits: HandoverLimits = HANDOVER_LIMITS,
 ): HandoverRecord[] | null {
   const { rev, value } = write;
-  if (value === null) return [{ kind: 'gone', rev }];
-  if (value.length <= limits.fullLimit) return [{ kind: 'full', rev, value }];
+  const parent = write.from === undefined ? write.baseRev : write.from;
+  if (value === null) return [{ kind: 'gone', rev, parent }];
+  if (value.length <= limits.fullLimit) return [{ kind: 'full', rev, parent, value }];
   if (write.baseRev !== null && write.baseValue !== null) {
     const delta = diffValues(write.baseValue, value);
     if (delta.middle.length <= limits.chainLimit) {
@@ -268,5 +312,5 @@ export function nextHandover(
       return [...chain.slice(keepFrom), link];
     }
   }
-  return value.length <= limits.hardLimit ? [{ kind: 'full', rev, value }] : null;
+  return value.length <= limits.hardLimit ? [{ kind: 'full', rev, parent, value }] : null;
 }

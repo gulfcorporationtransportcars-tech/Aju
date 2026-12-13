@@ -21,7 +21,7 @@ import { persist } from 'zustand/middleware';
 import { audit } from '../audit';
 import { endOfMonth, fiscalMonths, fiscalYearRange, monthKey, nowISO, todayISO } from '../date';
 import { seededTools, uid } from '../lib/ids';
-import { persistConfig, syncAcrossTabs } from '../lib/persist';
+import { persistConfig, refreshFromOtherWindows, syncAcrossTabs } from '../lib/persist';
 import { percentOf, roundBaisa } from '../money';
 import type { Baisa, ISODate, ISODateTime, SectorId } from '../types';
 
@@ -294,6 +294,8 @@ export function compactLedger(opts: { sector: SectorId; refTypes: readonly strin
 } {
   const { sector, before } = opts;
   const refTypes = new Set(opts.refTypes);
+  // Usually run by a start-up or end-of-day routine, not by a user action: start from what other windows have posted.
+  refreshFromOtherWindows(['ledger', 'audit']);
   const state = useLedger.getState();
   const isSummary = (entry: LedgerEntry) => entry.source === 'compaction';
 

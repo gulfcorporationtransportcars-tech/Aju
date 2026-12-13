@@ -8,21 +8,66 @@
  * object with these methods.
  */
 
+import { isNewerRevision } from './handover';
+
 /** Keys under this prefix are cold: kept on the device, never loaded into memory at start-up. */
 export const COLD_PREFIX = 'darwas:v1:archive:';
+/**
+ * The revision of a saved value is kept beside it, under this prefix plus the
+ * value's key. (The same prefix names the revision stamps in `localStorage`.)
+ */
+export const REVISION_PREFIX = 'darwas:v1:rev:';
+/** Where the revision of `key` is kept. */
+export const revisionKeyOf = (key: string): string => `${REVISION_PREFIX}${key.startsWith('darwas:v1:') ? key.slice('darwas:v1:'.length) : key}`;
+
+/**
+ * What the database keeps under {@link revisionKeyOf}: the revision, and —
+ * where its writer knew it — the revision that value was written on top of
+ * (`-` for none): `<rev>` or `<rev> <parent>`.
+ */
+export function formatRevisionRow(rev: string, parent?: string | null): string {
+  return parent === undefined ? rev : `${rev} ${parent ?? '-'}`;
+}
+
+/** The parts of a revision row; `parent` is `undefined` when the row does not say. */
+export function parseRevisionRow(row: string): { rev: string; parent: string | null | undefined } {
+  const space = row.indexOf(' ');
+  if (space < 0) return { rev: row, parent: undefined };
+  const parent = row.slice(space + 1);
+  return { rev: row.slice(0, space), parent: parent === '-' ? null : parent };
+}
 
 export const DEVICE_DB_NAME = 'darwas';
 export const DEVICE_DB_STORE = 'kv';
-const DEVICE_DB_VERSION = 1;
+
+/** One write of a flush: `value: null` deletes the key. */
+export interface DeviceWrite {
+  key: string;
+  value: string | null;
+  /**
+   * The revision of this value. With one, the write only lands if the
+   * database does not already hold the same or a later revision of the key —
+   * so a slow window can never put an older state back over a newer one.
+   */
+  rev: string | null;
+  /** The revision this value was written on top of (`null`: none); leave out when not known. */
+  parent?: string | null;
+}
 
 export interface DeviceBackend {
   readonly kind: 'indexeddb' | (string & {});
-  /** Every warm entry (all keys except the cold ones). */
+  /** Every warm entry (all keys except the cold ones), revision entries (`darwas:v1:rev:…`) included. */
   getAll(): Promise<Array<[key: string, value: string]>>;
   /** Current values of some warm keys, read in one snapshot; `null` where a key is absent. */
   getMany(keys: readonly string[]): Promise<Array<string | null>>;
   /** Write entries (and delete `alsoDelete`) in ONE read-write transaction: all of it lands or none of it. */
   putMany(entries: ReadonlyArray<readonly [key: string, value: string]>, alsoDelete?: readonly string[]): Promise<void>;
+  /**
+   * Write values together with their revisions in ONE read-write transaction.
+   * A write whose revision is not later than the one stored is left out;
+   * resolves with those, as `[key, stored revision row]` (see {@link formatRevisionRow}).
+   */
+  writeMany(writes: readonly DeviceWrite[]): Promise<Array<[key: string, stored: string]>>;
   deleteMany(keys: readonly string[]): Promise<void>;
   /** Remove everything, warm and cold. */
   clear(): Promise<void>;
@@ -51,35 +96,69 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
    * Run `work` inside one transaction. The transaction and its requests are
    * created synchronously (so a call made while the page is being hidden is
    * already on its way to disk); the promise settles when it commits.
+   * `work` calls `done` once it has issued its last request, and wraps what it
+   * does inside a request's callback in `guard` (an error there must undo the
+   * whole transaction, not surface as an uncaught error with half of it saved).
    */
-  function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T): Promise<T> {
+  function transact<T>(
+    mode: IDBTransactionMode,
+    work: (store: IDBObjectStore, done: () => void, guard: (step: () => void) => void) => () => T,
+  ): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       if (!open) {
         reject(new Error('The device database is closed'));
         return;
       }
       let tx: IDBTransaction;
-      let result: () => T;
       try {
         tx = db.transaction(DEVICE_DB_STORE, mode);
-        result = work(tx.objectStore(DEVICE_DB_STORE));
       } catch (error) {
         // `InvalidStateError`: the browser closed the connection behind our back.
         if (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'InvalidStateError') open = false;
         reject(failure(error, 'The device database refused the transaction'));
         return;
       }
-      tx.oncomplete = () => resolve(result());
-      tx.onabort = () => reject(failure(tx.error, 'The device database aborted the transaction'));
-      tx.onerror = () => reject(failure(tx.error, 'The device database reported an error'));
+      // A failed request reports its own error before the transaction has one: keep the first, it names the cause
+      // (`QuotaExceededError` on a full disk).
+      let cause: unknown = null;
+      tx.onerror = (event) => {
+        cause ??= (event.target as IDBRequest | null)?.error ?? null;
+      };
+      tx.onabort = () => reject(failure(tx.error ?? cause, 'The device database aborted the transaction'));
       // Do not wait for each request's callback before committing a write.
-      if (mode === 'readwrite' && typeof tx.commit === 'function') {
+      const done = () => {
+        if (mode !== 'readwrite' || typeof tx.commit !== 'function') return;
         try {
           tx.commit();
         } catch {
           /* already finishing: `oncomplete` / `onabort` settles the promise */
         }
+      };
+      // Part of the work may already be queued when a step fails: none of it may land.
+      const undo = (error: unknown) => {
+        cause ??= error;
+        try {
+          tx.abort();
+        } catch {
+          /* not started, or already aborted */
+        }
+        reject(failure(error, 'The device database refused the request'));
+      };
+      const guard = (step: () => void) => {
+        try {
+          step();
+        } catch (error) {
+          undo(error);
+        }
+      };
+      let result: () => T;
+      try {
+        result = work(tx.objectStore(DEVICE_DB_STORE), done, guard);
+      } catch (error) {
+        undo(error);
+        return;
       }
+      tx.oncomplete = () => resolve(result());
     });
   }
 
@@ -90,8 +169,9 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
   return {
     kind: 'indexeddb',
     getAll: () =>
-      transact('readonly', (store) => {
+      transact('readonly', (store, done) => {
         const reads = warmRanges().map((range) => ({ keys: store.getAllKeys(range), values: store.getAll(range) }));
+        done();
         return () => {
           const entries: Array<[string, string]> = [];
           for (const read of reads) {
@@ -104,39 +184,77 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
         };
       }),
     getMany: (keys) =>
-      transact('readonly', (store) => {
+      transact('readonly', (store, done) => {
         const reads = keys.map((key) => store.get(key));
+        done();
         return () => reads.map((read) => (typeof read.result === 'string' ? read.result : null));
       }),
     putMany: (entries, alsoDelete = []) =>
-      transact('readwrite', (store) => {
+      transact('readwrite', (store, done) => {
         for (const [key, value] of entries) store.put(value, key);
         for (const key of alsoDelete) store.delete(key);
+        done();
         return () => undefined;
       }),
+    writeMany: (writes) =>
+      transact('readwrite', (store, done, guard) => {
+        const skipped: Array<[string, string]> = [];
+        const apply = (write: DeviceWrite) => {
+          if (write.value === null) store.delete(write.key);
+          else store.put(write.value, write.key);
+          if (write.rev !== null) store.put(formatRevisionRow(write.rev, write.parent), revisionKeyOf(write.key));
+        };
+        let waiting = 0;
+        for (const write of writes) {
+          if (write.rev === null) {
+            apply(write);
+            continue;
+          }
+          // Read the stored revision and decide inside the same transaction: nothing can slip in between.
+          waiting += 1;
+          const read = store.get(revisionKeyOf(write.key));
+          read.onsuccess = () =>
+            guard(() => {
+              const stored: unknown = read.result;
+              if (typeof stored === 'string' && !isNewerRevision(write.rev, parseRevisionRow(stored).rev)) skipped.push([write.key, stored]);
+              else apply(write);
+              if (--waiting === 0) done();
+            });
+        }
+        if (waiting === 0) done();
+        return () => skipped;
+      }),
     deleteMany: (keys) =>
-      transact('readwrite', (store) => {
-        for (const key of keys) store.delete(key);
+      transact('readwrite', (store, done) => {
+        for (const key of keys) {
+          store.delete(key);
+          store.delete(revisionKeyOf(key));
+        }
+        done();
         return () => undefined;
       }),
     clear: () =>
-      transact('readwrite', (store) => {
+      transact('readwrite', (store, done) => {
         store.clear();
+        done();
         return () => undefined;
       }),
     getCold: (key) =>
-      transact('readonly', (store) => {
+      transact('readonly', (store, done) => {
         const read = store.get(key);
+        done();
         return () => (typeof read.result === 'string' ? read.result : null);
       }),
     putCold: (key, value) =>
-      transact('readwrite', (store) => {
+      transact('readwrite', (store, done) => {
         store.put(value, key);
+        done();
         return () => undefined;
       }),
     listColdKeys: (prefix) =>
-      transact('readonly', (store) => {
+      transact('readonly', (store, done) => {
         const read = store.getAllKeys(coldRange(prefix));
+        done();
         return () => read.result.filter((key): key is string => typeof key === 'string');
       }),
     close: () => {
@@ -150,32 +268,46 @@ function wrapDatabase(db: IDBDatabase): DeviceBackend {
  * Open (creating it on first use) the device database. Rejects when
  * IndexedDB is missing or refuses to open — the caller then stays on
  * `localStorage`.
+ *
+ * The database is opened at whatever version it has: a page of this build
+ * keeps working when a later build has upgraded the database, as long as the
+ * `kv` store is there. A database that lacks the store (created by a tool, or
+ * by a probe that opened the name) gets it added.
  */
 export function openIndexedDbBackend(factory?: IDBFactory): Promise<DeviceBackend> {
   return new Promise<DeviceBackend>((resolve, reject) => {
-    let request: IDBOpenDBRequest;
-    try {
-      const idb = factory ?? (typeof indexedDB === 'undefined' ? undefined : indexedDB);
-      if (!idb) throw new Error('IndexedDB is not available');
-      request = idb.open(DEVICE_DB_NAME, DEVICE_DB_VERSION);
-    } catch (error) {
-      reject(failure(error, 'IndexedDB refused to open'));
+    const idb = factory ?? (typeof indexedDB === 'undefined' ? undefined : indexedDB);
+    if (!idb) {
+      reject(new Error('IndexedDB is not available'));
       return;
     }
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(DEVICE_DB_STORE)) db.createObjectStore(DEVICE_DB_STORE);
-    };
-    request.onerror = () => reject(failure(request.error, 'IndexedDB failed to open'));
-    // `onblocked`: another window holds an older version open. Nothing to do but wait; the caller times out.
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains(DEVICE_DB_STORE)) {
-        db.close();
-        reject(new Error('The device database has an unexpected layout'));
+    const open = (version?: number): void => {
+      let request: IDBOpenDBRequest;
+      try {
+        request = version === undefined ? idb.open(DEVICE_DB_NAME) : idb.open(DEVICE_DB_NAME, version);
+      } catch (error) {
+        reject(failure(error, 'IndexedDB refused to open'));
         return;
       }
-      resolve(wrapDatabase(db));
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(DEVICE_DB_STORE)) db.createObjectStore(DEVICE_DB_STORE);
+      };
+      request.onerror = () => reject(failure(request.error, 'IndexedDB failed to open'));
+      // `onblocked`: another window holds the database open and will not let go. Nothing to do but wait; the caller times out.
+      request.onsuccess = () => {
+        const db = request.result;
+        if (db.objectStoreNames.contains(DEVICE_DB_STORE)) {
+          resolve(wrapDatabase(db));
+          return;
+        }
+        const next = db.version + 1;
+        db.close();
+        // Once: a database that still lacks the store after an upgrade made for it is not ours to use.
+        if (version === undefined) open(next);
+        else reject(new Error('The device database has an unexpected layout'));
+      };
     };
+    open();
   });
 }

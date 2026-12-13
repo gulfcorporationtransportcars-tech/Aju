@@ -2,7 +2,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deviceBackendKind, getCold, listColdKeys, openDeviceStore, putCold } from '../lib/deviceStore';
-import { persistConfig, resetDemoData, STORAGE_PREFIX, storageProblem, subscribeStorageProblem, syncAcrossTabs } from '../lib/persist';
+import {
+  persistConfig,
+  refreshFromOtherWindows,
+  resetDemoData,
+  STORAGE_PREFIX,
+  storageProblem,
+  subscribeStorageProblem,
+  subscribeWriteConflicts,
+  syncAcrossTabs,
+} from '../lib/persist';
 
 describe('persist — storage that refuses writes', () => {
   afterEach(() => {
@@ -68,6 +77,37 @@ describe('persist — a browser without the device database (jsdom has no Indexe
     expect(useTrips.getState().trips).toEqual(['WB-1', 'WB-2']);
     expect(window.__darwasDeviceStore?.backend).toBe('localStorage');
     expect(window.__darwasDeviceStore?.get('fallback-trips')).toBe('{"state":{"trips":[]},"version":1}');
+  });
+
+  it('refreshFromOtherWindows takes what another window saved before the storage event arrives', async () => {
+    const key = `${STORAGE_PREFIX}fallback-orders`;
+    const useOrders = create<{ orders: string[] }>()(persist(() => ({ orders: [] as string[] }), persistConfig('fallback-orders')));
+    const stop = syncAcrossTabs(useOrders);
+    useOrders.setState({ orders: ['ORD-1'] });
+    refreshFromOtherWindows(); // the tests before this one emptied localStorage behind the stores they made
+    // Nothing new: the look before a user action costs a comparison and changes nothing.
+    expect(refreshFromOtherWindows()).toBe(false);
+
+    // Another window pays the order. Its storage event has not been delivered to this window yet.
+    localStorage.setItem(key, '{"state":{"orders":["ORD-1 paid"]},"version":1}');
+    expect(useOrders.getState().orders).toEqual(['ORD-1']);
+    expect(refreshFromOtherWindows(['some-other-store'])).toBe(false);
+    expect(refreshFromOtherWindows(['fallback-orders'])).toBe(true);
+    expect(useOrders.getState().orders).toEqual(['ORD-1 paid']);
+    expect(refreshFromOtherWindows()).toBe(false);
+
+    // The window's next action lands on top of the other window's change, not instead of it.
+    useOrders.setState((state) => ({ orders: [...state.orders, 'ORD-2'] }));
+    expect(JSON.parse(localStorage.getItem(key)!).state.orders).toEqual(['ORD-1 paid', 'ORD-2']);
+    // The fallback writes nothing but the stores themselves.
+    expect(Object.keys(localStorage).filter((k) => /^darwas:v1:(rev|live|tick):/.test(k))).toEqual([]);
+    // Nothing to report on localStorage, where every window reads the same copy; subscribing is harmless.
+    const conflicts: string[][] = [];
+    const unsubscribe = subscribeWriteConflicts((stores) => conflicts.push(stores));
+    useOrders.setState({ orders: [] });
+    expect(conflicts).toEqual([]);
+    unsubscribe();
+    stop();
   });
 
   it('keeps cold keys in localStorage', async () => {
