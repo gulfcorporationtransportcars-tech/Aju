@@ -41,7 +41,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title={tr(m.title)}
-        subtitle={tr(m.subtitle)}
+        subtitle={tr(permissions.canSeeFinance ? m.subtitle : m.subtitleOperations)}
         actions={
           <>
             <LinkButton to={path('trips')} icon={Route}>

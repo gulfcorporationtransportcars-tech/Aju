@@ -122,7 +122,9 @@ export function LetterheadPreview() {
         className="mt-3 rounded-lg border border-line bg-sunken p-3 sm:p-4"
         data-testid="letterhead-preview"
       >
-        <PaperFit className={paper === 'receipt' ? 'mx-auto' : undefined}>{specimen}</PaperFit>
+        <div aria-hidden="true">
+          <PaperFit className={paper === 'receipt' ? 'mx-auto' : undefined}>{specimen}</PaperFit>
+        </div>
       </div>
       <PrintPreview
         open={fullSize}

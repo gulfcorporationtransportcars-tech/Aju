@@ -526,10 +526,10 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                             { label: tr(terms.eta), value: dateTime(trip.promisedDeliveryAt) },
                           ]}
                         />
-                        <p className="mt-2 text-[13px] text-ink-2">
-                          {tr(m.mapProgress, { pct: pct(marker.row.progressPct, 0) })}
-                          {marker.row.lastPlace ? ` ${tr(m.mapLastSeen, { place: L(marker.row.lastPlace) })}` : ''}
-                        </p>
+                        <div className="mt-2 text-[13px] text-ink-2">
+                          <p>{tr(m.mapProgress, { pct: pct(marker.row.progressPct, 0) })}</p>
+                          {marker.row.lastPlace ? <p>{tr(m.mapLastSeen, { place: L(marker.row.lastPlace) })}</p> : null}
+                        </div>
                         <Link to={path(`trips/${trip.id}`)} className={cn(buttonClasses({ variant: 'primary', size: 'sm', block: true }), 'mt-3')}>
                           {tr(m.mapOpenTrip)}
                         </Link>

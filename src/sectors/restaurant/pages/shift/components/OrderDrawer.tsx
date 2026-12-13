@@ -4,7 +4,7 @@
  * approvals. From here a receipt is reprinted on 80mm paper and a paid order is refunded.
  */
 import { useMemo, useRef } from 'react';
-import { Ban, ChefHat, Coffee, ExternalLink, Percent, Printer, Trash2, Undo2 } from 'lucide-react';
+import { Ban, ChefHat, Coffee, ExternalLink, Percent, Printer, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 import { useAuditEntries } from '@/core/audit';
 import { useHasRole } from '@/core/auth';
 import { nowISO } from '@/core/date';
@@ -39,7 +39,7 @@ import { m } from '../messages';
 import { MODE_ICON, RowStatusBadge, SectionTitle, TENDER_ICON, staffBi, staffName } from './common';
 import type { PrintJob } from './PrintHost';
 
-const STATION_ICON: Record<Station, typeof ChefHat> = { kitchen: ChefHat, barista: Coffee };
+const STATION_ICON: Record<Station, LucideIcon> = { kitchen: ChefHat, barista: Coffee };
 
 export interface OrderDrawerProps {
   /** The order shown, or `null` when the drawer is closed. */
@@ -112,7 +112,7 @@ export function OrderDrawer({ order: current, posPath, onClose, onPrint, onVoid 
       title={
         order ? (
           <span className="flex flex-wrap items-center gap-2">
-            <span>{tr(m.orderDetail, { number: '' })}</span>
+            <span>{tr(rc.order)}</span>
             <span className="num">{order.number}</span>
             <RowStatusBadge status={status} />
           </span>
@@ -233,10 +233,9 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
       {status === 'refunded' && order.refund && order.void ? (
         <Alert tone="warn" icon={Undo2} title={tr(m.refundedBlock)}>
           <div className="flex flex-col gap-1">
+            <p className="num">{dateTime(order.refund.at)}</p>
             <p>
-              <span className="num">{dateTime(order.refund.at)}</span>
-              {' — '}
-              <span dir="auto">{order.void.reason}</span>
+              {tr(rc.reason)}: <span dir="auto">{order.void.reason}</span>
             </p>
             <p>{tr(m.voidBy, { by: staffName(order.void.by, lang), approver: staffName(order.void.approvedBy, lang) })}</p>
             <p>
@@ -256,10 +255,9 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
       {status === 'cancelled' && order.void ? (
         <Alert tone="bad" icon={Ban} title={tr(m.cancelledBlock)}>
           <div className="flex flex-col gap-1">
+            <p className="num">{dateTime(order.void.at)}</p>
             <p>
-              <span className="num">{dateTime(order.void.at)}</span>
-              {' — '}
-              <span dir="auto">{order.void.reason}</span>
+              {tr(rc.reason)}: <span dir="auto">{order.void.reason}</span>
             </p>
             <p>{tr(m.voidBy, { by: staffName(order.void.by, lang), approver: staffName(order.void.approvedBy, lang) })}</p>
           </div>
@@ -343,8 +341,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
                     ) : null}
                     {payment.reference ? (
                       <span>
-                        {tr(m.cardRef, { ref: '' })}
-                        <span className="num">{payment.reference}</span>
+                        {tr(common.reference)} <span className="num">{payment.reference}</span>
                       </span>
                     ) : null}
                   </span>

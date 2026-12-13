@@ -12,6 +12,10 @@ export const m = defineMessages({
     en: 'Trips on the road, fleet readiness and this month’s freight figures, as they stand now.',
     ar: 'الرحلات الجارية وجاهزية الأسطول وأرقام الشحن لهذا الشهر، كما هي الآن.',
   },
+  subtitleOperations: {
+    en: 'Trips on the road, fleet readiness and what needs attention, as they stand now.',
+    ar: 'الرحلات الجارية وجاهزية الأسطول وما يحتاج إلى متابعة، كما هي الآن.',
+  },
   newShipment: { en: 'New shipment', ar: 'شحنة جديدة' },
   dispatchBoard: { en: 'Dispatch board', ar: 'لوحة التوزيع' },
 
