@@ -159,6 +159,10 @@ export const m = defineMessages({
   },
   pinLabel: { en: 'Manager PIN', ar: 'رمز المدير' },
   wrongPin: { en: 'This PIN does not belong to a logistics manager. Try again.', ar: 'هذا الرمز لا يخص مدير اللوجستيات. حاول مجدداً.' },
+  pinLocked: {
+    en: 'Too many wrong PINs. Approvals are locked; try again in {seconds} seconds.',
+    ar: 'محاولات خاطئة كثيرة. أُوقفت الموافقات مؤقتاً، حاول بعد {seconds} ثانية.',
+  },
   tripDispatched: { en: 'Waybill {waybill} dispatched', ar: 'تم إرسال البوليصة {waybill}' },
   tripDispatchedOverride: { en: 'Waybill {waybill} dispatched with a manager override', ar: 'تم إرسال البوليصة {waybill} بموافقة المدير' },
 

@@ -8,6 +8,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
+import { approvalPinLockSecondsRemaining } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -97,7 +98,9 @@ export function DispatchDialog({
   const approveWithPin = (pin: string) => {
     const result = dispatchTrip(trip.id, { override: true, managerPin: pin, note: noteText });
     if (!result.ok && result.error === 'override_forbidden') {
-      setPinError(tr(m.wrongPin));
+      // Five wrong PINs lock the department's approvals for a minute: say so rather than "wrong PIN".
+      const seconds = approvalPinLockSecondsRemaining('logistics');
+      setPinError(seconds > 0 ? tr(m.pinLocked, { seconds }) : tr(m.wrongPin));
       return;
     }
     setPinError(null);

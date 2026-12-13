@@ -46,7 +46,7 @@ export function StockCard({ sku, canSeeCost, lastSupplier, className }: { sku: S
               value={sku.stockQty}
               max={sku.minStock * 2}
               target={sku.minStock}
-              valueLabel={`${qtyText(sku.stockQty)} / ${qtyText(sku.minStock)}`}
+              valueLabel={`${qtyText(sku.stockQty)} ${base}`}
               tone={METER_TONE[status]}
               size="sm"
             />

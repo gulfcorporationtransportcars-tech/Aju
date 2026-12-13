@@ -6,7 +6,7 @@
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeftRight, Boxes, Ellipsis, FileText, PackageX, Pencil, Plus, ScanBarcode, TriangleAlert, Warehouse } from 'lucide-react';
+import { ArrowLeftRight, Ban, Boxes, Ellipsis, FileText, PackageX, Pencil, Plus, ScanBarcode, TriangleAlert, Warehouse } from 'lucide-react';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -153,7 +153,9 @@ export default function CatalogPage() {
             </span>
             {sku.active ? null : (
               <span>
-                <Badge size="sm">{tr(common.inactive)}</Badge>
+                <Badge size="sm" icon={Ban}>
+                  {tr(common.inactive)}
+                </Badge>
               </span>
             )}
           </span>

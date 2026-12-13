@@ -5,6 +5,7 @@
  * them and keeps the progress up to date.
  */
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BadgeCheck, Contact, FileStack, Handshake, Pencil, Plus, Vault, Wallet, X } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -36,7 +37,7 @@ import {
   type SubcontractStatus,
   type SubcontractSummary,
 } from '@/sectors/construction/data';
-import { ProjectCell, ProjectFilter, SubcontractStatusBadge } from './components/bits';
+import { ProjectFilter, SubcontractStatusBadge } from './components/bits';
 import { SubcontractDrawer } from './components/SubcontractDrawer';
 import { SubcontractFormModal, SubcontractorFormModal } from './components/SubcontractForms';
 import { useCounted, usePermissions, useUrlState } from './hooks';
@@ -122,11 +123,16 @@ export default function SubcontractsPage() {
       {
         key: 'number',
         header: tr(m.workOrderNo),
-        cell: ({ order }) => (
-          <span className="flex flex-col items-start gap-1">
+        cell: ({ order, project }) => (
+          <span className="flex flex-col items-start gap-0.5">
             <span className="num font-medium whitespace-nowrap text-accent-ink">{order.number}</span>
             <span className="tabular text-xs text-ink-2">{date(order.date, 'short')}</span>
-            <span className="sm:hidden">
+            {project ? (
+              <Link to={path(`projects/${project.id}`)} className="num text-xs whitespace-nowrap text-ink-2 hover:text-accent-ink hover:underline" title={L(project)}>
+                {project.code}
+              </Link>
+            ) : null}
+            <span className="mt-0.5 md:hidden">
               <SubcontractStatusBadge status={order.status} size="sm" />
             </span>
           </span>
@@ -139,7 +145,7 @@ export default function SubcontractsPage() {
         header: tr(vocab.subcontractor),
         cell: ({ subcontractor }) =>
           subcontractor ? (
-            <span className="flex max-w-52 min-w-36 flex-col">
+            <span className="flex max-w-44 min-w-32 flex-col">
               <span className="font-medium">{L(subcontractor)}</span>
               <span className="truncate text-xs text-ink-2" title={L(subcontractor, 'trade')}>
                 {L(subcontractor, 'trade')}
@@ -150,18 +156,18 @@ export default function SubcontractsPage() {
           ),
         sortValue: ({ subcontractor }) => (subcontractor ? L(subcontractor) : null),
       },
-      { key: 'project', header: tr(vocab.project), cell: ({ project }) => <ProjectCell project={project} />, sortValue: ({ project }) => project?.code ?? null, hideBelow: 'md' },
       {
         key: 'scope',
-        header: tr(m.scopeOfWork),
+        header: tr(m.scopeAndItem),
         cell: ({ order }) => (
-          <span className="flex max-w-72 min-w-48 flex-col gap-0.5">
+          <span className="flex max-w-52 min-w-40 flex-col gap-0.5">
             <span className="line-clamp-2 text-[13px]" title={L(order, 'scope')}>
               {L(order, 'scope')}
             </span>
             {order.boqItemId ? <span className="num self-start text-xs text-ink-2">{boqItems.get(order.boqItemId)?.code}</span> : null}
           </span>
         ),
+        sortValue: ({ order }) => (order.boqItemId ? (boqItems.get(order.boqItemId)?.code ?? null) : null),
         hideBelow: 'lg',
       },
       {
@@ -185,41 +191,54 @@ export default function SubcontractsPage() {
           </span>
         ),
         sortValue: ({ order }) => order.progressPct,
+        hideBelow: 'sm',
       },
       {
         key: 'certified',
         header: tr(m.certifiedOmr),
         align: 'end',
-        cell: ({ certified }) => <Money value={certified} plain />,
+        // Certified to date and, under it, the retention still held from it.
+        cell: ({ certified, retentionBalance }) => (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={certified} plain />
+            <span className="text-xs whitespace-nowrap text-ink-2">
+              {tr(m.retentionShort)} <Money value={retentionBalance} plain />
+            </span>
+          </span>
+        ),
         sortValue: ({ certified }) => certified,
-        footer: <Money value={totals.certified} plain />,
-        hideBelow: 'sm',
-      },
-      {
-        key: 'retention',
-        header: tr(vocab.retentionHeld),
-        align: 'end',
-        cell: ({ retentionBalance }) => <Money value={retentionBalance} plain />,
-        sortValue: ({ retentionBalance }) => retentionBalance,
-        footer: <Money value={totals.retentionBalance} plain />,
-        hideBelow: 'lg',
-      },
-      {
-        key: 'paid',
-        header: tr(common.paid),
-        align: 'end',
-        cell: ({ paid }) => <Money value={paid} plain />,
-        sortValue: ({ paid }) => paid,
-        footer: <Money value={totals.paid} plain />,
-        hideBelow: 'xl',
+        footer: (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={totals.certified} plain />
+            <span className="text-xs font-normal whitespace-nowrap text-ink-2">
+              {tr(m.retentionShort)} <Money value={totals.retentionBalance} plain />
+            </span>
+          </span>
+        ),
+        hideBelow: 'md',
       },
       {
         key: 'balance',
         header: tr(m.balancePayable),
         align: 'end',
-        cell: ({ balance }) => <Money value={balance} plain strong={balance > 0} />,
+        // What is certified and not yet paid and, under it, what has been paid.
+        cell: ({ balance, paid }) => (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={balance} plain strong={balance > 0} />
+            <span className="text-xs whitespace-nowrap text-ink-2">
+              {tr(m.paidShort)} <Money value={paid} plain />
+            </span>
+          </span>
+        ),
         sortValue: ({ balance }) => balance,
-        footer: <Money value={totals.balance} plain />,
+        footer: (
+          <span className="flex flex-col ltr:items-end rtl:items-start">
+            <Money value={totals.balance} plain />
+            <span className="text-xs font-normal whitespace-nowrap text-ink-2">
+              {tr(m.paidShort)} <Money value={totals.paid} plain />
+            </span>
+          </span>
+        ),
       },
       {
         key: 'status',
@@ -235,11 +254,11 @@ export default function SubcontractsPage() {
           </span>
         ),
         sortValue: ({ order }) => SUBCONTRACT_STATUSES.indexOf(order.status),
-        hideBelow: 'sm',
+        hideBelow: 'md',
       },
     ],
     // `openOrder` only wraps stable setters, so it is not a dependency.
-    [tr, L, date, boqItems, totals, permissions.canManageSubcontracts],
+    [tr, L, date, path, boqItems, totals, permissions.canManageSubcontracts],
   );
 
   const directoryColumns = useMemo<Column<SubcontractorRollup>[]>(
