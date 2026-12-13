@@ -96,11 +96,13 @@ const variationColumns: readonly DocTableColumn<VariationLine>[] = [
 export interface IpcDocumentProps {
   ipc: Ipc;
   project: Project;
+  /** Open balance of the certificate, from the data layer's `ipcHistory` (0 until it is certified). */
+  balance: Baisa;
   boqItems: readonly BoqItem[];
   variations: readonly VariationOrder[];
 }
 
-export function IpcDocument({ ipc, project, boqItems, variations }: IpcDocumentProps) {
+export function IpcDocument({ ipc, project, balance, boqItems, variations }: IpcDocumentProps) {
   const certified = isCertified(ipc);
   const contract = ipcContractSnapshot(ipc, project);
   const boqById = new Map(boqItems.map((item) => [item.id, item]));
@@ -141,7 +143,7 @@ export function IpcDocument({ ipc, project, boqItems, variations }: IpcDocumentP
     ...(certified && ipc.paidAmount > 0
       ? [
           { label: { en: 'Received', ar: 'المحصَّل' }, value: ipc.paidAmount, negative: true },
-          { label: common.balanceDue, value: ipc.totalReceivable - ipc.paidAmount, emphasis: true },
+          { label: common.balanceDue, value: balance, emphasis: true },
         ]
       : []),
   ];

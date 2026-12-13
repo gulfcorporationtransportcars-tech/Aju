@@ -12,6 +12,7 @@ import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useSettings } from '@/core/settings';
 import { Alert, Badge, Button, ConfirmDialog, Field, KeyValue, LinkButton, Money, NumberInput, Panel, Switch, useToast } from '@/core/ui';
+import { VAT_SETTINGS_ENTITY } from '@/group/shared/vatHistory';
 import {
   describeVatChange,
   EXAMPLE_MENU_PRICE,
@@ -25,8 +26,6 @@ import {
 import { m } from './messages';
 
 const FORM_ID = 'tax-settings-form';
-/** Entity name of tax-settings entries in the audit trail. */
-const AUDIT_ENTITY = 'vat_settings';
 
 export function TaxPanel() {
   const { tr, lang, date } = useI18n();
@@ -49,7 +48,7 @@ export function TaxPanel() {
   const lastChange = useMemo(() => {
     for (let index = entries.length - 1; index >= 0; index--) {
       const entry = entries[index]!;
-      if (entry.action === 'settings' && entry.entity === AUDIT_ENTITY) return entry;
+      if (entry.action === 'settings' && entry.entity === VAT_SETTINGS_ENTITY) return entry;
     }
     return null;
   }, [entries]);
@@ -67,7 +66,7 @@ export function TaxPanel() {
     const change = describeVatChange(saved, next);
     if (!change) return;
     useSettings.getState().setVat(next);
-    audit({ action: 'settings', entity: AUDIT_ENTITY, entityId: 'VAT', summary: change.summary, meta: change.meta });
+    audit({ action: 'settings', entity: VAT_SETTINGS_ENTITY, entityId: 'VAT', summary: change.summary, meta: change.meta });
     toast.success(tr(m.taxSaved), { description: tr(m.taxSavedDetail) });
   };
 

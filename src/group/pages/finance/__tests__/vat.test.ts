@@ -1,10 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { profitAndLoss } from '@/core/ledger';
-import { quarterStatus, VAT_SCOPES, vatFigures, vatYear } from '../lib/vat';
+import type { AuditEntry } from '@/core/audit';
+import { VAT_SETTINGS_ENTITY, vatRateAt, vatRateChanges } from '@/group/shared/vatHistory';
+import { quarterStatus, rateWhenPosted, VAT_SCOPES, vatFigures, vatYear } from '../lib/vat';
 import { fiscalQuarters } from '../lib/period';
 import { entry, sampleLedger } from './helpers';
 
 const FY = { from: '2026-01-01', to: '2026-12-31' };
+
+/** A tax-settings entry as the settings screen writes it to the audit trail. */
+function settingsEntry(at: string, from: number, to: number): AuditEntry {
+  return {
+    seq: 1,
+    at,
+    actorId: 'DH-0001',
+    actorName_en: 'Owner',
+    actorName_ar: 'المالك',
+    actorRole: 'super_admin',
+    workspace: 'group',
+    action: 'settings',
+    entity: VAT_SETTINGS_ENTITY,
+    entityId: 'VAT',
+    summary_en: '',
+    summary_ar: '',
+    meta: { vatEnabled: true, vatRatePct: to, previousVatRatePct: from },
+    prevHash: '',
+    hash: '',
+  };
+}
 
 describe('VAT figures', () => {
   it('separates taxable from untaxed postings and agrees with the profit and loss', () => {
@@ -31,6 +54,34 @@ describe('VAT figures', () => {
     expect(noRate.derivedPurchases).toBe(0);
     expect(noRate.taxablePurchases).toBe(0);
     expect(noRate.inputVat).toBe(40_000);
+  });
+
+  it('keeps earlier periods as they were when the rate changes: each purchase is worked back at the rate of its day', () => {
+    // 5% until 1 July, 10% until 1 October, 7.5% since
+    const changes = vatRateChanges([
+      settingsEntry('2026-10-01T06:00:00.000Z', 10, 7.5),
+      settingsEntry('2026-07-01T06:00:00.000Z', 5, 10),
+      // switching VAT off and on again is not a rate change
+      settingsEntry('2026-08-01T06:00:00.000Z', 10, 10),
+    ]);
+    expect(changes.map((change) => [change.from, change.to])).toEqual([[5, 10], [10, 7.5]]);
+    expect(vatRateAt('2026-03-01T00:00:00.000Z', changes, 7.5)).toBe(5);
+    expect(vatRateAt('2026-07-01T06:00:00.000Z', changes, 7.5)).toBe(10);
+    expect(vatRateAt('2026-11-20T00:00:00.000Z', changes, 7.5)).toBe(7.5);
+    expect(vatRateAt('2026-11-20T00:00:00.000Z', [], 5)).toBe(5);
+
+    const purchase = (date: string, vat: number) =>
+      entry({ sector: 'construction', category: 'PURCHASE_VAT', kind: 'direct_cost', amount: 0, vat, date, postedAt: `${date}T08:00:00.000Z` });
+    const ledger = [purchase('2026-02-10', 5_000), purchase('2026-08-15', 10_000), purchase('2026-11-02', 7_500)];
+    const year = vatYear(ledger, 2026, rateWhenPosted(changes, 7.5));
+    // each is 100.000 net at the rate of its day
+    expect(year.quarters.map((quarter) => quarter.figures.group.derivedPurchases)).toEqual([100_000, 0, 100_000, 100_000]);
+    expect(year.total.group.taxablePurchases).toBe(300_000);
+    // one flat rate would have rewritten the first two quarters
+    expect(vatYear(ledger, 2026, 7.5).quarters[0]!.figures.group.derivedPurchases).toBe(66_667);
+    // a daily summary is read at the end of the day it stands for, not when it was folded
+    const summary = entry({ sector: 'restaurant', category: 'STOCK_PURCHASES', kind: 'direct_cost', amount: 0, vat: 5_000, date: '2026-03-03', source: 'compaction', postedAt: '2026-12-01T00:00:00.000Z' });
+    expect(vatFigures([summary], FY, rateWhenPosted(changes, 7.5)).derivedPurchases).toBe(100_000);
   });
 
   it('nets a reversed invoice out of taxable sales and output VAT', () => {

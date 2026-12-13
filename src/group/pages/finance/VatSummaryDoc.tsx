@@ -99,10 +99,10 @@ export function VatSummaryDoc({ year, scope, vatEnabled, ratePct, today, prepare
   const scopeText: BiText = scope === 'group' ? SCOPE_GROUP : WORKSPACES[scope].name;
   const rateText = formatRatePct(ratePct);
   const hasDerived = year.total[scope].vatOnlyInput !== 0 || year.total.group.vatOnlyInput !== 0;
-  const stockNote: BiText =
-    ratePct > 0
-      ? { en: translate(fm.stockNote, 'en', { rate: rateText }), ar: translate(fm.stockNote, 'ar', { rate: rateText }) }
-      : fm.stockNoteNoRate;
+  const underived = year.total[scope].vatOnlyInput !== 0 && year.total[scope].derivedPurchases === 0;
+  const stockNote: BiText = underived
+    ? fm.stockNoteNoRate
+    : { en: translate(fm.stockNote, 'en', { rate: rateText }), ar: translate(fm.stockNote, 'ar', { rate: rateText }) };
 
   return (
     <DocumentSheet

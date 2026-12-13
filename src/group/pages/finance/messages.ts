@@ -195,12 +195,12 @@ export const fm = defineMessages({
   stockPurchasesDerived: { en: 'Stock purchases (value worked back from input VAT)', ar: 'مشتريات المخزون (قيمة مستنتجة من ضريبة المدخلات)' },
   stockVat: { en: 'Input VAT on stock purchases', ar: 'ضريبة المدخلات على مشتريات المخزون' },
   stockNote: {
-    en: 'Stock purchases post their input VAT only: the cost of the goods reaches the profit and loss when they are sold or used. Their taxable value is worked back from that VAT at the configured rate of {rate}.',
-    ar: 'تُقيَّد مشتريات المخزون بضريبة مدخلاتها فقط، وتصل تكلفة البضاعة إلى الأرباح والخسائر عند بيعها أو استخدامها. قيمتها الخاضعة للضريبة مستنتجة من تلك الضريبة بالنسبة المعتمدة {rate}.',
+    en: 'Stock purchases post their input VAT only: the cost of the goods reaches the profit and loss when they are sold or used. Their taxable value is worked back from that VAT at the rate in force when each purchase was posted (the configured rate is now {rate}).',
+    ar: 'تُقيَّد مشتريات المخزون بضريبة مدخلاتها فقط، وتصل تكلفة البضاعة إلى الأرباح والخسائر عند بيعها أو استخدامها. قيمتها الخاضعة للضريبة مستنتجة من تلك الضريبة بالنسبة السارية عند قيد كل عملية شراء (النسبة المعتمدة حالياً {rate}).',
   },
   stockNoteNoRate: {
-    en: 'Stock purchases post their input VAT only. Their taxable value cannot be worked back while the configured rate is zero, so it is left out of taxable purchases.',
-    ar: 'تُقيَّد مشتريات المخزون بضريبة مدخلاتها فقط. لا يمكن استنتاج قيمتها الخاضعة للضريبة ما دامت النسبة المعتمدة صفراً، لذلك لا تدخل ضمن المشتريات الخاضعة للضريبة.',
+    en: 'Stock purchases post their input VAT only. Their taxable value cannot be worked back from a rate of zero, so it is left out of taxable purchases.',
+    ar: 'تُقيَّد مشتريات المخزون بضريبة مدخلاتها فقط. لا يمكن استنتاج قيمتها الخاضعة للضريبة من نسبة مقدارها صفر، لذلك لا تدخل ضمن المشتريات الخاضعة للضريبة.',
   },
   managementNoteTitle: { en: 'Management summary', ar: 'ملخص إداري' },
   managementNote: {

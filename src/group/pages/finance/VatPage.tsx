@@ -6,6 +6,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ChevronRight, CircleCheck, Clock, Download, Hourglass, Printer, Settings } from 'lucide-react';
+import { useAuditEntries } from '@/core/audit';
 import { useCurrentUser } from '@/core/auth';
 import { COMPANY } from '@/core/company';
 import { useI18n } from '@/core/i18n';
@@ -42,8 +43,9 @@ import { SectorChip } from '@/group/shared/SectorChip';
 import { isSectorId, type KindFilter } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
 import { fiscalYearLabel, fiscalYearShort, type DateRange } from './lib/period';
-import { quarterStatus, VAT_RETURN_DUE_DAYS, VAT_SCOPES, vatYear, type QuarterStatus, type VatFigures, type VatScope } from './lib/vat';
+import { quarterStatus, rateWhenPosted, VAT_RETURN_DUE_DAYS, VAT_SCOPES, vatYear, type QuarterStatus, type VatFigures, type VatScope } from './lib/vat';
 import { formatRatePct } from '@/group/shared/format';
+import { vatRateChanges } from '@/group/shared/vatHistory';
 import { useQueryUpdate } from '@/group/shared/query';
 import { usePeriod } from './lib/usePeriod';
 import { fm, QUARTER_STATUS } from './messages';
@@ -110,7 +112,11 @@ export default function VatPage() {
       else next.delete('sector');
     });
 
-  const year = useMemo(() => vatYear(entries, fy, ratePct), [entries, fy, ratePct]);
+  // Stock purchases are worked back at the rate in force when each was posted, so changing the rate in
+  // settings leaves the quarters already reported as they were.
+  const auditEntries = useAuditEntries();
+  const rateChanges = useMemo(() => vatRateChanges(auditEntries), [auditEntries]);
+  const year = useMemo(() => vatYear(entries, fy, rateWhenPosted(rateChanges, ratePct)), [entries, fy, rateChanges, ratePct]);
   const statuses = useMemo(() => year.quarters.map((row) => quarterStatus(row.quarter, today)), [year, today]);
   // The quarter in progress opens on arrival; the rest stay folded.
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => {
@@ -263,6 +269,8 @@ export default function VatPage() {
   };
 
   const ledgerPurchases = total.taxablePurchases - total.derivedPurchases;
+  // Input VAT of stock purchases whose value could not be worked back (posted at a rate of zero).
+  const underived = total.vatOnlyInput !== 0 && total.derivedPurchases === 0;
 
   return (
     <>
@@ -538,7 +546,7 @@ export default function VatPage() {
             {tr(fm.managementNote)}
           </Alert>
           <Alert tone="neutral" title={tr(fm.stockNoteTitle)}>
-            {ratePct > 0 ? tr(fm.stockNote, { rate: rateText }) : tr(fm.stockNoteNoRate)}
+            {underived ? tr(fm.stockNoteNoRate) : tr(fm.stockNote, { rate: rateText })}
           </Alert>
           <Alert tone="neutral" title={tr(fm.sourceNoteTitle)}>
             {tr(fm.vatSourceNote, { n: num(total.count) })}
