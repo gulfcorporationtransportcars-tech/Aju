@@ -7,7 +7,6 @@ import { useMemo, useRef } from 'react';
 import { Ban, BellRing, CheckCheck, ChefHat, Coffee, ExternalLink, Flame, Percent, Printer, Send, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 import { useAuditEntries } from '@/core/audit';
 import { useHasRole } from '@/core/auth';
-import { nowISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useVat } from '@/core/settings';
@@ -33,11 +32,11 @@ import {
   type OrderLine,
   type Station,
 } from '@/sectors/restaurant/data';
-import { ReceiptDoc, RefundNoteDoc } from '../docs';
 import { documentStatus, kitchenTimings, type TicketTiming } from '../lib';
 import { m } from '../messages';
-import { MODE_ICON, RowStatusBadge, SectionTitle, TENDER_ICON, staffBi, staffName } from './common';
+import { INLINE_ICON, MODE_ICON, RowStatusBadge, SectionTitle, TENDER_ICON, staffName } from './common';
 import type { PrintJob } from './PrintHost';
+import { receiptJob, refundNoteJob } from './printJobs';
 
 const STATION_ICON: Record<Station, LucideIcon> = { kitchen: ChefHat, barista: Coffee };
 
@@ -67,39 +66,14 @@ export function OrderDrawer({ order: current, posPath, onClose, onPrint, onVoid 
   const branch = order ? findBranch(data, order.branchId) : undefined;
   const tableLabel = order ? findTable(data, order.tableId, order.branchId)?.label : undefined;
 
+  const printContext = { tr, vat, branch, tableLabel };
   const reprint = () => {
-    if (!order?.receiptNo) return;
-    onPrint({
-      title: tr(m.receiptPreview, { number: order.receiptNo }),
-      fileName: order.receiptNo,
-      doc: (
-        <ReceiptDoc
-          order={order}
-          branch={branch}
-          vat={vat}
-          cashier={order.cashierId ? staffBi(order.cashierId) : undefined}
-          tableLabel={tableLabel}
-          reprintedAt={nowISO()}
-        />
-      ),
-    });
+    const job = order ? receiptJob(order, printContext) : null;
+    if (job) onPrint(job);
   };
-
   const printRefundNote = () => {
-    if (!order?.refund) return;
-    const number = order.receiptNo ?? order.number;
-    onPrint({
-      title: tr(m.refundNotePreview, { number }),
-      fileName: `refund-${number}`,
-      doc: (
-        <RefundNoteDoc
-          order={order}
-          branch={branch}
-          by={order.void ? staffBi(order.void.by) : undefined}
-          approvedBy={order.void ? staffBi(order.void.approvedBy) : undefined}
-        />
-      ),
-    });
+    const job = order ? refundNoteJob(order, printContext) : null;
+    if (job) onPrint(job);
   };
 
   const hasReceipt = !!order?.receiptNo && (status === 'paid' || status === 'refunded');
@@ -196,10 +170,10 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
             {
               label: tr(m.orderType),
               value: (
-                <span className="inline-flex items-center gap-1.5">
-                  <ModeIcon className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                <>
+                  <ModeIcon className={INLINE_ICON} aria-hidden="true" />
                   {tr(ORDER_MODE_LABELS[order.mode])}
-                </span>
+                </>
               ),
             },
             ...(tableLabel ? [{ label: tr(rc.table), value: <span className="num">{tableLabel}</span> }] : []),
@@ -303,10 +277,10 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
               ? [
                   {
                     label: (
-                      <span className="inline-flex items-center gap-1.5">
-                        <Percent className="size-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+                      <>
+                        <Percent className={INLINE_ICON} aria-hidden="true" />
                         {discountDetail ? tr(m.discountLine, { detail: discountDetail }) : tr(common.discount)}
-                      </span>
+                      </>
                     ),
                     value: <Money value={-totals.discount} tone="none" />,
                   },
@@ -331,10 +305,10 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
               return {
                 label: (
                   <span className="flex flex-col">
-                    <span className="inline-flex items-center gap-1.5 text-ink">
-                      <Icon className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                    <span className="text-ink">
+                      <Icon className={INLINE_ICON} aria-hidden="true" />
                       {tr(PAYMENT_METHOD_LABELS[payment.method])}
-                      {payment.part ? <span className="text-ink-2">{`(${tr(m.guestPart, { n: payment.part })})`}</span> : null}
+                      {payment.part ? <span className="text-ink-2">{` (${tr(m.guestPart, { n: payment.part })})`}</span> : null}
                     </span>
                     {payment.method === 'cash' && payment.tendered !== undefined ? (
                       <span>{tr(m.tenderedChange, { tendered: money(payment.tendered), change: money(payment.change ?? 0) })}</span>

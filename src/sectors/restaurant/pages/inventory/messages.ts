@@ -29,6 +29,27 @@ export const MOVEMENT_LABELS: Record<MovementKind, Msg> = {
   return: { en: 'Returned to stock', ar: 'إرجاع للمخزون' },
 };
 
+/**
+ * Counted nouns. English has two forms; Arabic has four: one, two, three to ten (plural) and eleven and
+ * above (singular again), so "3 قيود" but "12 قيداً". Read them with `countText` from `./components/common`.
+ */
+export interface CountForms {
+  en: readonly [one: string, other: string];
+  ar: readonly [one: string, two: string, few: string, many: string];
+}
+
+export const COUNTS = {
+  portions: { en: ['1 portion', '{n} portions'], ar: ['حصة واحدة', 'حصتين', '{n} حصص', '{n} حصة'] },
+  entries: { en: ['1 entry', '{n} entries'], ar: ['قيد واحد', 'قيدان', '{n} قيود', '{n} قيداً'] },
+  invoices: { en: ['1 invoice', '{n} invoices'], ar: ['فاتورة واحدة', 'فاتورتان', '{n} فواتير', '{n} فاتورة'] },
+  lots: { en: ['1 lot', '{n} lots'], ar: ['دفعة واحدة', 'دفعتان', '{n} دفعات', '{n} دفعة'] },
+  ingredients: { en: ['1 ingredient', '{n} ingredients'], ar: ['مادة خام واحدة', 'مادتان', '{n} مواد خام', '{n} مادة خام'] },
+  dishes: { en: ['1 dish', '{n} dishes'], ar: ['صنف واحد', 'صنفان', '{n} أصناف', '{n} صنفاً'] },
+  receipts: { en: ['1 receipt', '{n} receipts'], ar: ['إيصال واحد', 'إيصالان', '{n} إيصالات', '{n} إيصالاً'] },
+  items: { en: ['1 item', '{n} items'], ar: ['مادة واحدة', 'مادتان', '{n} مواد', '{n} مادة'] },
+  days: { en: ['1 day', '{n} days'], ar: ['يوم واحد', 'يومين', '{n} أيام', '{n} يوماً'] },
+} as const satisfies Record<string, CountForms>;
+
 export const m = defineMessages({
   /* ------------------------------- shared -------------------------------- */
   perUnit: { en: 'per {unit}', ar: 'لكل {unit}' },
@@ -64,8 +85,6 @@ export const m = defineMessages({
   by: { en: 'By', ar: 'بواسطة' },
   unitPicker: { en: 'Unit', ar: 'الوحدة' },
   countNeeded: { en: 'Count needed', ar: 'يحتاج إلى جرد' },
-  portions: { en: '{n} portions', ar: '{n} حصة' },
-  onePortion: { en: '1 portion', ar: 'حصة واحدة' },
   retired: { en: 'Retired', ar: 'موقوفة' },
   offMenu: { en: 'Off the menu', ar: 'خارج القائمة' },
   open: { en: 'Open', ar: 'فتح' },
@@ -80,7 +99,7 @@ export const m = defineMessages({
   viewCosting: { en: 'Recipe costing', ar: 'تكلفة الوصفات' },
   viewEngineering: { en: 'Menu engineering', ar: 'هندسة القائمة' },
   tileCosted: { en: 'Dishes with a recipe', ar: 'أصناف لها وصفة' },
-  tileCostedHint: { en: 'of {total} dishes and sizes on the menu', ar: 'من أصل {total} صنفاً وحجماً في القائمة' },
+  tileCostedHint: { en: 'of {total} menu entries (dishes and their sizes)', ar: 'من أصل {total} في القائمة (الأصناف وأحجامها)' },
   tileMissing: { en: '{n} without a recipe: nothing is deducted when they sell', ar: '{n} بلا وصفة: لا يُخصم شيء من المخزون عند بيعها' },
   tileOverTarget: { en: 'Above the {target}% target', ar: 'فوق هدف {target}%' },
   tileOverTargetHint: { en: 'Review the portion or the price', ar: 'راجع حجم الحصة أو السعر' },
@@ -186,7 +205,7 @@ export const m = defineMessages({
     en: 'Quantities are added to the portion when the option is chosen. Use a negative quantity to take an ingredient out (oat milk in place of milk).',
     ar: 'تُضاف الكميات إلى الحصة عند اختيار الإضافة. استخدم كمية سالبة لاستبعاد مادة (حليب الشوفان بدلاً من الحليب).',
   },
-  addonSharedWith: { en: 'Offered on {n} dishes', ar: 'تُقدَّم مع {n} صنفاً' },
+  addonSharedWith: { en: 'Offered on {dishes}', ar: 'تُقدَّم مع: {dishes}' },
   saveAddon: { en: 'Save add-on recipe', ar: 'حفظ وصفة الإضافة' },
   addonSaved: { en: 'Add-on recipe saved', ar: 'تم حفظ وصفة الإضافة' },
   addonNetCost: { en: 'Net cost of the add-on', ar: 'صافي تكلفة الإضافة' },
@@ -207,7 +226,6 @@ export const m = defineMessages({
   colUnitMargin: { en: 'Margin a portion', ar: 'هامش الحصة' },
   colTotalMargin: { en: 'Total margin', ar: 'إجمالي الهامش' },
   colNetSales: { en: 'Net sales', ar: 'صافي المبيعات' },
-  classDishes: { en: '{n} dishes', ar: '{n} صنفاً' },
   classMarginShare: { en: '{pct}% of the margin', ar: '{pct}% من إجمالي الهامش' },
   noSalesTitle: { en: 'No sales in this period', ar: 'لا توجد مبيعات في هذه الفترة' },
   noSalesBody: { en: 'Choose a longer period to class the dishes.', ar: 'اختر فترة أطول لتصنيف الأصناف.' },
@@ -220,7 +238,7 @@ export const m = defineMessages({
   },
   addIngredient: { en: 'Add ingredient', ar: 'إضافة مادة خام' },
   tileStockValue: { en: 'Stock value', ar: 'قيمة المخزون' },
-  tileStockValueHint: { en: '{n} ingredients at average cost', ar: '{n} مادة خام بمتوسط التكلفة' },
+  tileStockValueHint: { en: '{ingredients} at average cost', ar: '{ingredients} بمتوسط التكلفة' },
   tileLow: { en: 'Low or out of stock', ar: 'منخفضة أو نافدة' },
   tileLowHint: { en: '{out} out of stock', ar: 'منها {out} نافدة' },
   tileLowNone: { en: 'Everything is above its minimum', ar: 'كل المواد فوق الحد الأدنى' },
@@ -249,7 +267,7 @@ export const m = defineMessages({
   csvUnit: { en: 'Base unit', ar: 'الوحدة الأساسية' },
   csvCostRate: { en: 'Average cost per kg / L / piece', ar: 'متوسط التكلفة لكل كجم / لتر / حبة' },
   csvShort: { en: 'Sold beyond the records', ar: 'مباع بما يزيد على السجلات' },
-  countNeededBanner: { en: '{n} ingredients were sold beyond the records', ar: '{n} مادة خام بيع منها أكثر مما في السجلات' },
+  countNeededBanner: { en: '{ingredients} sold beyond the records', ar: 'مواد بيع منها أكثر مما في السجلات: {n}' },
   countNeededBannerBody: {
     en: 'The shelf count and the books disagree. Count them so costs and reorder alerts are right again.',
     ar: 'الكمية الفعلية لا تطابق السجلات. اجردها لتصح التكاليف وتنبيهات إعادة الطلب.',
@@ -266,16 +284,16 @@ export const m = defineMessages({
   adviceUseFirst: { en: 'Use first', ar: 'تُستخدم أولاً' },
   lotOf: { en: '{qty} received {date}', ar: '{qty} استُلمت في {date}' },
   discardExpired: { en: 'Discard expired lots', ar: 'إتلاف الدفعات المنتهية' },
-  discardTitleExpired: { en: 'Discard {n} expired lots?', ar: 'إتلاف {n} دفعة منتهية الصلاحية؟' },
+  discardTitleExpired: { en: 'Discard the expired lots?', ar: 'إتلاف الدفعات المنتهية الصلاحية؟' },
   discardBodyExpired: {
-    en: 'They leave the stock and are logged as wastage (expired) worth {value}. This cannot be undone.',
-    ar: 'ستُخصم من المخزون وتُسجَّل هدراً (منتهي الصلاحية) بقيمة {value}. لا يمكن التراجع عن ذلك.',
+    en: '{lots} past the expiry date leave the stock and are logged as wastage (expired) worth {value}. This cannot be undone.',
+    ar: 'ستُخصم من المخزون {lots} انتهت صلاحيتها وتُسجَّل هدراً (منتهي الصلاحية) بقيمة {value}. لا يمكن التراجع عن ذلك.',
   },
   discardedToast: { en: 'Expired lots discarded', ar: 'تم إتلاف الدفعات المنتهية' },
-  discardedToastBody: { en: '{n} wastage entries, {value} written off.', ar: '{n} قيد هدر بقيمة {value}.' },
+  discardedToastBody: { en: '{entries} logged, {value} written off.', ar: 'سُجّل {entries} في سجل الهدر بقيمة {value}.' },
   nothingExpired: { en: 'Nothing had expired.', ar: 'لا توجد دفعات منتهية.' },
   seeWastage: { en: 'See the wastage log', ar: 'عرض سجل الهدر' },
-  moreAlerts: { en: 'and {n} more lots', ar: 'و{n} دفعات أخرى' },
+  moreAlerts: { en: 'and {n} more', ar: 'و{n} غيرها' },
 
   // detail
   detailNotFoundTitle: { en: 'This ingredient does not exist', ar: 'هذه المادة الخام غير موجودة' },
@@ -287,10 +305,9 @@ export const m = defineMessages({
   },
   factPack: { en: 'Purchase pack', ar: 'عبوة الشراء' },
   factShelfLife: { en: 'Shelf life', ar: 'مدة الصلاحية' },
-  shelfLifeDays: { en: '{n} days', ar: '{n} يوماً' },
   factPerishable: { en: 'Perishable', ar: 'سريعة التلف' },
   factDaysCover: { en: 'Days of cover', ar: 'أيام التغطية' },
-  daysCoverValue: { en: 'About {n} days at this week’s usage', ar: 'نحو {n} يوماً بمعدل استهلاك هذا الأسبوع' },
+  daysCoverValue: { en: 'About {days} at this week’s usage', ar: 'نحو {days} بمعدل استهلاك هذا الأسبوع' },
   daysCoverNone: { en: 'Not used this week', ar: 'لم تُستخدم هذا الأسبوع' },
   lotsHeading: { en: 'Lots on the shelf', ar: 'الدفعات على الرف' },
   lotsSubtitle: { en: 'First to expire is used first', ar: 'الأقرب انتهاءً تُستخدم أولاً' },
@@ -314,8 +331,6 @@ export const m = defineMessages({
   colWhen: { en: 'When', ar: 'الوقت' },
   colChange: { en: 'Change', ar: 'التغيّر' },
   colDetail: { en: 'Detail', ar: 'التفاصيل' },
-  movementReceipts: { en: '{n} receipts', ar: '{n} إيصالاً' },
-  movementOneReceipt: { en: '1 receipt', ar: 'إيصال واحد' },
   movementInDish: { en: 'in {dish}', ar: 'ضمن {dish}' },
   movementCount: { en: 'Books {before}, counted {after}', ar: 'المسجّل {before}، المعدود {after}' },
   movementsMore: { en: 'Showing the latest {n} movements.', ar: 'تظهر آخر {n} حركة.' },
@@ -388,13 +403,12 @@ export const m = defineMessages({
   },
   logWastage: { en: 'Log wastage', ar: 'تسجيل هدر' },
   todayHeading: { en: 'Today’s entries', ar: 'قيود اليوم' },
-  todaySummary: { en: '{n} entries, {cost} written off', ar: '{n} قيداً بقيمة {cost}' },
+  todaySummary: { en: '{entries}, {cost} written off', ar: '{entries} بقيمة {cost}' },
   todayEmptyTitle: { en: 'Nothing wasted today', ar: 'لا يوجد هدر اليوم' },
   todayEmptyBody: { en: 'Log anything that is thrown away as it happens, so the stock stays right.', ar: 'سجّل كل ما يُتلف فور حدوثه ليبقى المخزون صحيحاً.' },
   tileToday: { en: 'Wasted today', ar: 'هدر اليوم' },
-  tileTodayHint: { en: '{n} entries', ar: '{n} قيداً' },
   tilePeriod: { en: 'Wasted in the period', ar: 'هدر الفترة' },
-  tilePeriodHint: { en: '{n} entries, {avg} a day', ar: '{n} قيداً بمعدل {avg} يومياً' },
+  tilePeriodHint: { en: '{entries}, {avg} a day', ar: '{entries} بمعدل {avg} يومياً' },
   tilePct: { en: 'Wastage as a share of net sales', ar: 'نسبة الهدر إلى صافي المبيعات' },
   tilePctHint: { en: 'Net sales of the period: {sales}', ar: 'صافي مبيعات الفترة: {sales}' },
   tilePctNoSales: { en: 'No sales in the period', ar: 'لا توجد مبيعات في الفترة' },
@@ -480,10 +494,10 @@ export const m = defineMessages({
   },
   newRestock: { en: 'New restock invoice', ar: 'فاتورة توريد جديدة' },
   tilePayables: { en: 'Owed to suppliers', ar: 'المستحق للمورّدين' },
-  tilePayablesHint: { en: '{n} invoices not fully paid', ar: '{n} فاتورة غير مسددة بالكامل' },
+  tilePayablesHint: { en: '{invoices} not fully paid', ar: 'لم تُسدَّد بالكامل: {invoices}' },
   tilePayablesNone: { en: 'Every invoice is settled', ar: 'كل الفواتير مسددة' },
   tileMonth: { en: 'Purchases this month', ar: 'مشتريات هذا الشهر' },
-  tileMonthHint: { en: '{n} invoices, net of VAT', ar: '{n} فاتورة، بدون الضريبة' },
+  tileMonthHint: { en: '{invoices}, net of VAT', ar: '{invoices}، بدون الضريبة' },
   tileInputVat: { en: 'Input VAT this month', ar: 'ضريبة المدخلات هذا الشهر' },
   tileInputVatHint: { en: 'Recoverable on the VAT return', ar: 'قابلة للاسترداد في الإقرار الضريبي' },
   tileReorder: { en: 'Ingredients to reorder', ar: 'مواد تحتاج إعادة طلب' },

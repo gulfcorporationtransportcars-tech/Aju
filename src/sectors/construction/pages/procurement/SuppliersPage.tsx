@@ -78,7 +78,7 @@ export default function SuppliersPage() {
       key: 'name',
       header: tr(common.supplier),
       cell: (row) => (
-        <div className="min-w-48">
+        <div className="min-w-40">
           <p className="font-medium text-ink">{L(row.supplier)}</p>
           <p className="text-[13px] text-ink-2">
             <bdi lang={lang === 'ar' ? 'en' : 'ar'}>{lang === 'ar' ? row.supplier.name_en : row.supplier.name_ar}</bdi>
@@ -111,7 +111,7 @@ export default function SuppliersPage() {
       key: 'categories',
       header: tr(t.categories),
       cell: (row) => (
-        <div className="flex max-w-56 flex-wrap gap-1">
+        <div className="flex max-w-48 flex-wrap gap-1">
           {row.supplier.categories.slice(0, 2).map((category) => (
             <Badge key={category} size="sm">
               {tr(skuCategoryLabels[category])}

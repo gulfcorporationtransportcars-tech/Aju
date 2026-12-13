@@ -54,6 +54,9 @@ export function staffName(employeeId: string | undefined, lang: Lang): string {
 
 /* ---------------------------------- looks --------------------------------- */
 
+/** An icon set inline before a label, so the label keeps its text baseline (rows of figures line up on it). */
+export const INLINE_ICON = 'me-2 inline-block size-4 shrink-0 align-[-0.18em] text-ink-3';
+
 export const MODE_ICON: Record<OrderMode, LucideIcon> = { dine_in: Utensils, takeaway: ShoppingBag, drive_up: Car, delivery: Bike };
 
 export const TENDER_ICON: Record<PaymentMethod, LucideIcon> = { cash: Banknote, card: CreditCard, delivery_app: Smartphone };

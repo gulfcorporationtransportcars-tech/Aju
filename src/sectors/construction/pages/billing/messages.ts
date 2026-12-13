@@ -283,7 +283,7 @@ export const m = defineMessages({
   advanceFullyReceived: { en: 'The full advance has been received.', ar: 'استُلمت الدفعة المقدمة كاملة.' },
   advanceAll: { en: 'Full amount', ar: 'كامل المبلغ' },
   advanceRecorded: { en: 'Advance of {amount} recorded for {project}', ar: 'تم تسجيل دفعة مقدمة بمبلغ {amount} للمشروع {project}' },
-  advanceBeforeStart: { en: 'Receipts recorded so far', ar: 'الدفعات المسجَّلة حتى الآن' },
+  receiptsSoFar: { en: 'Receipts recorded so far', ar: 'الدفعات المسجَّلة حتى الآن' },
 
   /* -------------------------------- variations ---------------------------- */
   variationsTitle: { en: 'Variation orders', ar: 'أوامر التغيير' },

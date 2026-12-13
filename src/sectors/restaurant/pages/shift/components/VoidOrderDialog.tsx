@@ -38,9 +38,11 @@ export interface VoidOrderDialogProps {
   /** Where a shift is opened (a refund is paid out of the open shift). */
   shiftPath: string;
   onClose: () => void;
+  /** A receipt was refunded: the caller may offer the refund note. */
+  onRefunded?: (order: Order) => void;
 }
 
-export function VoidOrderDialog({ order: current, shiftPath, onClose }: VoidOrderDialogProps) {
+export function VoidOrderDialog({ order: current, shiftPath, onClose, onRefunded }: VoidOrderDialogProps) {
   const { tr, money } = useI18n();
   const toast = useToast();
   const vat = useVat();
@@ -84,6 +86,7 @@ export function VoidOrderDialog({ order: current, shiftPath, onClose }: VoidOrde
     const number = paid ? (order.receiptNo ?? order.number) : order.number;
     toast.success(tr(paid ? m.orderRefunded : needsApproval ? m.orderCancelled : m.orderDiscarded, { number }));
     onClose();
+    if (paid) onRefunded?.(result.value);
     return null;
   };
 

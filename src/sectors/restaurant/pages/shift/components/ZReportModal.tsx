@@ -37,10 +37,8 @@ export function ZReportModal({ shift: current, branch, onClose, onPrint }: ZRepo
       size="xl"
       title={tr(m.zReportTitle, { number: shift?.number ?? '' })}
       footer={
-        <>
-          <Button size="lg" onClick={onClose}>
-            {tr(common.close)}
-          </Button>
+        // The print button sits at the start, clear of the "shift closed" toast that appears over the other corner.
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
           <Button
             size="lg"
             variant="primary"
@@ -51,22 +49,16 @@ export function ZReportModal({ shift: current, branch, onClose, onPrint }: ZRepo
               onPrint({
                 title: tr(m.zReportTitle, { number: shift.number }),
                 fileName: `Z-${shift.number}`,
-                doc: (
-                  <ZReportDoc
-                    z={z}
-                    movements={shift.movements}
-                    note={shift.note}
-                    cashier={staffBi(z.cashierId)}
-                    closedBy={staffBi(z.closedBy)}
-                    branch={branch}
-                  />
-                ),
+                doc: <ZReportDoc z={z} movements={shift.movements} note={shift.note} cashier={staffBi(z.cashierId)} closedBy={staffBi(z.closedBy)} branch={branch} />,
               });
             }}
           >
             {tr(m.printZReport)}
           </Button>
-        </>
+          <Button size="lg" onClick={onClose} data-testid="z-close">
+            {tr(common.close)}
+          </Button>
+        </div>
       }
     >
       {shift && z ? <ZReportBody shift={shift} z={z} /> : null}

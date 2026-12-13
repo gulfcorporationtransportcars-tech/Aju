@@ -42,6 +42,7 @@ import {
 import { MODE_ICON, ROW_STATUS_LOOK, RowStatusBadge, TENDER_ICON, staffBi, staffName } from './components/common';
 import { OrderDrawer } from './components/OrderDrawer';
 import { PrintHost, type PrintJob } from './components/PrintHost';
+import { refundNoteJob } from './components/printJobs';
 import { VoidOrderDialog } from './components/VoidOrderDialog';
 import {
   PERIOD_PRESETS,
@@ -361,10 +362,10 @@ export default function OrdersPage() {
           rowClassName={(row) => (row.kind === 'refund' ? 'bg-bad-soft/40' : undefined)}
           toolbar={
             <div className="grid w-full grid-cols-2 gap-2 lg:flex lg:w-auto lg:flex-1 lg:flex-wrap lg:items-center">
-              <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchOrders)} className="col-span-2 lg:w-80" id="orders-search" />
+              <SearchInput value={query} onChange={setQuery} placeholder={tr(m.searchOrders)} className="col-span-2 lg:w-64" id="orders-search" />
               <Select
                 aria-label={tr(m.period)}
-                className="lg:w-40"
+                className="lg:w-36"
                 value={preset}
                 onChange={(value) => setPreset(value as PeriodPreset)}
                 options={PERIOD_PRESETS.map((value) => ({ value, label: periodLabel(value) }))}
@@ -375,7 +376,7 @@ export default function OrdersPage() {
               ) : null}
               <Select
                 aria-label={tr(m.modeFilter)}
-                className="lg:w-44"
+                className="lg:w-40"
                 value={mode}
                 onChange={(value) => setMode(value as ModeFilter)}
                 options={[{ value: 'all', label: tr(m.allModes) }, ...ORDER_MODES.map((value) => ({ value, label: tr(ORDER_MODE_LABELS[value]) }))]}
@@ -391,7 +392,7 @@ export default function OrdersPage() {
               />
               <Select
                 aria-label={tr(m.tenderFilter)}
-                className="lg:w-40"
+                className="lg:w-36"
                 value={tender}
                 onChange={(value) => setTender(value as TenderFilter)}
                 options={[{ value: 'all', label: tr(m.allTenders) }, ...PAYMENT_METHODS.map((value) => ({ value, label: tr(PAYMENT_METHOD_LABELS[value]) }))]}
@@ -475,7 +476,13 @@ export default function OrdersPage() {
         onPrint={setPrintJob}
         onVoid={(order) => setVoidingId(order.id)}
       />
-      <VoidOrderDialog order={voiding} shiftPath={path('shift')} onClose={() => setVoidingId(null)} />
+      <VoidOrderDialog
+        order={voiding}
+        shiftPath={path('shift')}
+        onClose={() => setVoidingId(null)}
+        // The refund note is signed by the guest: offer it as soon as the refund is recorded.
+        onRefunded={(order) => setPrintJob(refundNoteJob(order, { tr, branch }))}
+      />
       <PrintHost job={printJob} onClose={() => setPrintJob(null)} />
     </>
   );

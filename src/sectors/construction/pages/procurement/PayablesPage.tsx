@@ -72,8 +72,8 @@ const t = defineMessages({
   search: { en: 'Search by bill, invoice, GRN or PO no.', ar: 'ابحث برقم الفاتورة أو الإشعار أو الأمر' },
   refs: { en: 'GRN and PO', ar: 'الإشعار وأمر الشراء' },
   billDate: { en: 'Bill date', ar: 'تاريخ الفاتورة' },
-  netAndVat: { en: 'Net and VAT (OMR)', ar: 'الصافي والضريبة (ر.ع.)' },
-  totalAndPaid: { en: 'Total and paid (OMR)', ar: 'الإجمالي والمدفوع (ر.ع.)' },
+  netAndVat: { en: 'Net and VAT', ar: 'الصافي والضريبة' },
+  totalAndPaid: { en: 'Total and paid', ar: 'الإجمالي والمدفوع' },
   billsEmptyTitle: { en: 'No bills yet', ar: 'لا توجد فواتير بعد' },
   billsEmptyBody: { en: 'A supplier bill is raised each time goods are received.', ar: 'تُسجَّل فاتورة مورّد عند كل استلام بضاعة.' },
   openEmptyTitle: { en: 'Every bill is settled', ar: 'جميع الفواتير مسددة' },
@@ -181,7 +181,7 @@ export default function PayablesPage() {
     {
       key: 'supplier',
       header: tr(common.supplier),
-      cell: (bill) => <SupplierName supplier={suppliers.get(bill.supplierId)} link={false} className="block min-w-36" />,
+      cell: (bill) => <SupplierName supplier={suppliers.get(bill.supplierId)} link={false} className="block min-w-32" />,
       sortValue: (bill) => L(suppliers.get(bill.supplierId)),
     },
     {

@@ -303,7 +303,7 @@ export function AdvanceDialog({
       {remaining === 0 ? <Alert tone="good">{tr(m.advanceFullyReceived)}</Alert> : null}
       {project.advanceReceipts.length > 0 ? (
         <div>
-          <h3 className="mb-2 text-[13px] font-semibold text-ink-2">{tr(m.advanceBeforeStart)}</h3>
+          <h3 className="mb-2 text-[13px] font-semibold text-ink-2">{tr(m.receiptsSoFar)}</h3>
           <DataTable dense caption={tr(m.advanceReceipts)} columns={columns} rows={project.advanceReceipts} rowKey={(payment) => payment.id} pageSize={0} />
         </div>
       ) : null}

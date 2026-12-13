@@ -22,7 +22,7 @@ import {
 } from '@/sectors/restaurant/data';
 import { minutesBetween, movementTotals } from '../lib';
 import { m } from '../messages';
-import { MODE_ICON, MOVEMENT_LOOK, TENDER_ICON, staffName } from './common';
+import { INLINE_ICON, MODE_ICON, MOVEMENT_LOOK, TENDER_ICON, staffName } from './common';
 
 export interface LiveShiftProps {
   shift: Shift;
@@ -135,10 +135,10 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
                 const Icon = TENDER_ICON[method];
                 return {
                   label: (
-                    <span className="inline-flex items-center gap-2">
-                      <Icon className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
+                    <>
+                      <Icon className={INLINE_ICON} aria-hidden="true" />
                       {tr(PAYMENT_METHOD_LABELS[method])}
-                    </span>
+                    </>
                   ),
                   value: <Money value={totals.tenders[method]} tone="none" />,
                 };
@@ -156,11 +156,10 @@ export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovemen
               const Icon = MODE_ICON[mode];
               return {
                 label: (
-                  <span className="inline-flex items-center gap-2">
-                    <Icon className="size-4 shrink-0 text-ink-3" aria-hidden="true" />
-                    {tr(ORDER_MODE_LABELS[mode])}
-                    <span className="num text-ink-3">{`(${totals.byMode[mode].orders})`}</span>
-                  </span>
+                  <>
+                    <Icon className={INLINE_ICON} aria-hidden="true" />
+                    {tr(ORDER_MODE_LABELS[mode])} <span className="num text-ink-3">{`(${totals.byMode[mode].orders})`}</span>
+                  </>
                 ),
                 value: <Money value={totals.byMode[mode].total} tone="none" />,
               };
