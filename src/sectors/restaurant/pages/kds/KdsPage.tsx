@@ -51,6 +51,7 @@ import {
   type StationView,
 } from './board';
 import { AllDayPanel } from './components/AllDayPanel';
+import { SoldOutControl } from './components/SoldOutControl';
 import { SoundControl } from './components/SoundControl';
 import { StateCounters } from './components/StateCounters';
 import { TicketCard } from './components/TicketCard';
@@ -296,6 +297,7 @@ export default function KdsPage() {
           <StateCounters counts={shown} className="max-sm:w-full" />
           <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
             <SoundControl />
+            <SoldOutControl view={view} />
             {wide ? (
               <Button
                 size="lg"

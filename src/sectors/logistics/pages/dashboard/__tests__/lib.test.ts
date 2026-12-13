@@ -148,6 +148,16 @@ describe('live trips', () => {
     }
   });
 
+  it('estimates each arrival from the route ahead, apart from the promised time (a late trip arrives after it)', () => {
+    for (const row of live) {
+      expect(row.eta).not.toBeNull();
+      expect(Date.parse(row.eta!)).toBeGreaterThanOrEqual(NOW);
+    }
+    const late = live.filter((row) => row.delayed);
+    expect(late.length).toBeGreaterThan(0);
+    for (const row of late) expect(Date.parse(row.eta!)).toBeGreaterThan(Date.parse(row.trip.promisedDeliveryAt));
+  });
+
   it('puts delayed trips first, then the one promised soonest', () => {
     const firstOnTime = live.findIndex((row) => !row.delayed);
     expect(live.slice(firstOnTime === -1 ? live.length : firstOnTime).every((row) => !row.delayed)).toBe(true);

@@ -26,7 +26,7 @@ import {
   type Trip,
 } from '@/sectors/logistics/data';
 import { useTripsById } from '../hooks';
-import { shortPlaceName, waybillsText } from '../lib';
+import { formatQuantity, shortPlaceName, waybillsText } from '../lib';
 import { doc } from '../messages';
 
 const num = (value: string | number) => <span className="doc-num">{value}</span>;
@@ -51,18 +51,29 @@ function stampFor(invoice: Invoice, today: ISODate): BiText | undefined {
   return undefined;
 }
 
-function routeCell(trip: Trip | undefined): ReactNode {
-  if (!trip) return dash;
+/**
+ * What a waybill line carried, on as few printed lines as possible: the route by its short place names, then
+ * the cargo and its weight, English and Arabic side by side when they fit. The invoice line's own wording
+ * ("Freight from … to … (…)") repeats the full place names and took four printed lines per waybill, which
+ * pushed the totals of a seven-waybill invoice onto a page of their own.
+ */
+export function waybillLineText(line: Pick<InvoiceLine, 'description_en' | 'description_ar'>, trip: Trip | undefined): BiText {
+  if (!trip) return { en: line.description_en, ar: line.description_ar };
   const origin = getLocation(trip.originId);
   const destination = getLocation(trip.destinationId);
-  if (!origin || !destination) return dash;
-  return (
-    <Bi
-      stacked
-      en={`${shortPlaceName(origin.name_en)} to ${shortPlaceName(destination.name_en)}`}
-      ar={`${shortPlaceName(origin.name_ar)} إلى ${shortPlaceName(destination.name_ar)}`}
-    />
-  );
+  const weight = formatQuantity(trip.cargo.weightTons);
+  const cargoEn = [trip.cargo.description_en || trip.cargo.description_ar, `${weight} t`].filter(Boolean).join(', ');
+  const cargoAr = [trip.cargo.description_ar || trip.cargo.description_en, `${weight} طن`].filter(Boolean).join('، ');
+  if (!origin || !destination) return { en: cargoEn, ar: cargoAr };
+  return {
+    en: `${shortPlaceName(origin.name_en)} to ${shortPlaceName(destination.name_en)}: ${cargoEn}`,
+    ar: `${shortPlaceName(origin.name_ar)} إلى ${shortPlaceName(destination.name_ar)}: ${cargoAr}`,
+  };
+}
+
+/** A tax invoice carries VAT; one issued while VAT was switched off is a plain invoice and must not be titled "Tax Invoice". */
+export function isTaxInvoice(invoice: Pick<Invoice, 'totals'>): boolean {
+  return invoice.totals.ratePct > 0;
 }
 
 export interface InvoiceSheetProps {
@@ -80,26 +91,32 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
   const balance = invoiceBalance(invoice);
   const isContract = invoice.source === 'contract';
 
-  const columns: DocTableColumn<InvoiceLine>[] = [
-    { key: 'no', header: doc.lineNo, cell: (_line, index) => num(index + 1), width: '8mm' },
-    { key: 'en', header: { en: doc.description.en, ar: '' }, cell: (line) => glue(line.description_en) },
-    { key: 'ar', header: { en: '', ar: doc.description.ar }, cell: (line) => glue(line.description_ar), align: 'end' },
-    ...(isContract
-      ? ([
-          {
-            key: 'month',
-            header: { en: 'Month', ar: 'الشهر' },
-            cell: (line) =>
-              line.contractMonth ? <Bi stacked en={formatMonth(line.contractMonth, 'en', 'long')} ar={formatMonth(line.contractMonth, 'ar', 'long')} /> : dash,
-            width: '27mm',
+  const columns: DocTableColumn<InvoiceLine>[] = isContract
+    ? [
+        { key: 'no', header: doc.lineNo, cell: (_line, index) => num(index + 1), width: '8mm' },
+        { key: 'en', header: { en: doc.description.en, ar: '' }, cell: (line) => glue(line.description_en) },
+        { key: 'ar', header: { en: '', ar: doc.description.ar }, cell: (line) => glue(line.description_ar), align: 'end' },
+        {
+          key: 'month',
+          header: { en: 'Month', ar: 'الشهر' },
+          cell: (line) => (line.contractMonth ? <Bi stacked en={formatMonth(line.contractMonth, 'en', 'long')} ar={formatMonth(line.contractMonth, 'ar', 'long')} /> : dash),
+          width: '27mm',
+        },
+        { key: 'amount', header: doc.amountOmr, cell: (line) => num(formatAmount(line.amount)), align: 'end', width: '24mm' },
+      ]
+    : [
+        { key: 'no', header: doc.lineNo, cell: (_line, index) => num(index + 1), width: '7mm' },
+        { key: 'waybill', header: doc.waybillNo, cell: (line) => (line.waybillNo ? num(line.waybillNo) : dash), width: '27mm' },
+        {
+          key: 'description',
+          header: doc.routeAndCargo,
+          cell: (line) => {
+            const text = waybillLineText(line, line.tripId ? trips.get(line.tripId) : undefined);
+            return <Bi en={glue(text.en)} ar={glue(text.ar)} />;
           },
-        ] satisfies DocTableColumn<InvoiceLine>[])
-      : ([
-          { key: 'waybill', header: doc.waybillNo, cell: (line) => (line.waybillNo ? num(line.waybillNo) : dash), width: '27mm' },
-          { key: 'route', header: doc.route, cell: (line) => routeCell(line.tripId ? trips.get(line.tripId) : undefined), width: '36mm' },
-        ] satisfies DocTableColumn<InvoiceLine>[])),
-    { key: 'amount', header: doc.amountOmr, cell: (line) => num(formatAmount(line.amount)), align: 'end', width: '24mm' },
-  ];
+        },
+        { key: 'amount', header: doc.amountOmr, cell: (line) => num(formatAmount(line.amount)), align: 'end', width: '24mm' },
+      ];
 
   /** The invoice number with word joiners after its hyphens, so a line of the notes never breaks inside it. */
   const wholeNumber = invoice.number.replace(/-/g, '-\u2060');
@@ -122,9 +139,10 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
 
   const client = invoice.client;
   const terms = termsText(invoice.paymentTermsDays);
+  const taxInvoice = isTaxInvoice(invoice);
   return (
     <DocumentSheet
-      title={doc.taxInvoice}
+      title={taxInvoice ? doc.taxInvoice : doc.plainInvoice}
       number={invoice.number}
       status={stampFor(invoice, today)}
       meta={[
@@ -148,8 +166,8 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
       totals={<DocTotals totals={invoice.totals} extraRows={extraRows} />}
       amountInWords={invoice.totals.total}
       notes={{
-        en: `Payment by bank transfer or cheque payable to ${COMPANY.name_en}. Please quote invoice ${wholeNumber} with your payment.\nFreight is carried under the company’s standard conditions of carriage.`,
-        ar: `السداد بتحويل بنكي أو بشيك باسم ${COMPANY.name_ar}، مع ذكر رقم الفاتورة \u2066${wholeNumber}\u2069 عند السداد.\nتُنقل البضائع وفق شروط النقل المعتمدة لدى الشركة.`,
+        en: `${taxInvoice ? '' : 'VAT was not charged on this invoice. '}Payment by bank transfer or cheque payable to ${COMPANY.name_en}. Please quote invoice ${wholeNumber} with your payment. Freight is carried under the company’s standard conditions of carriage.`,
+        ar: `${taxInvoice ? '' : 'لم تُحتسب ضريبة القيمة المضافة على هذه الفاتورة. '}السداد بتحويل بنكي أو بشيك باسم ${COMPANY.name_ar}، مع ذكر رقم الفاتورة \u2066${wholeNumber}\u2069 عند السداد. تُنقل البضائع وفق شروط النقل المعتمدة لدى الشركة.`,
       }}
       qr={{
         value: `${COMPANY.name_en}|TIN ${COMPANY.tin}|${invoice.number}|${invoice.date}|Total OMR ${formatAmount(invoice.totals.total)}|VAT OMR ${formatAmount(invoice.totals.vat)}`,
@@ -157,7 +175,7 @@ export function InvoiceSheet({ invoice, trips, contract, today }: InvoiceSheetPr
       }}
       signatures={[doc.preparedBy, doc.approvedBy, doc.receivedByCustomer]}
     >
-      <DocTable columns={columns} rows={invoice.lines} rowKey={(line) => line.id} dense={invoice.lines.length > 12} />
+      <DocTable columns={columns} rows={invoice.lines} rowKey={(line) => line.id} dense={invoice.lines.length > 4} />
     </DocumentSheet>
   );
 }
@@ -168,7 +186,7 @@ export function InvoicePrintPreview({ invoice, open, onClose, today }: { invoice
   const trips = useTripsById();
   const contract = useLogistics((state) => (invoice.contractId ? state.contracts.find((item) => item.id === invoice.contractId) : undefined));
   return (
-    <PrintPreview open={open} onClose={onClose} title={`${tr(common.taxInvoice)} ${invoice.number}`} fileName={invoice.number}>
+    <PrintPreview open={open} onClose={onClose} title={`${isTaxInvoice(invoice) ? tr(common.taxInvoice) : tr(doc.plainInvoice)} ${invoice.number}`} fileName={invoice.number}>
       <InvoiceSheet invoice={invoice} trips={trips} contract={contract} today={today} />
     </PrintPreview>
   );

@@ -110,7 +110,6 @@ export const m = defineMessages({
   available: { en: 'Available', ar: 'متوفر' },
   markedSoldOut: { en: '{name} is sold out on the till', ar: '{name} غير متوفر الآن في نقطة البيع' },
   markedAvailable: { en: '{name} is back on the till', ar: 'عاد {name} إلى نقطة البيع' },
-  availabilityAria: { en: '{name} available', ar: '{name} متوفر' },
 });
 
 export const STATION_SHORT_LABELS: Record<StationView, Msg> = {

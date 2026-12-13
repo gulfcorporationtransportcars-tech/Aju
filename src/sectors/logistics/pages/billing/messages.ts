@@ -62,6 +62,9 @@ export const m = defineMessages({
 /** Bilingual wording printed on paper (tax invoice and statement of account). */
 export const doc = defineMessages({
   taxInvoice: { en: 'Tax Invoice', ar: 'فاتورة ضريبية' },
+  /** An invoice issued while VAT was switched off: no VAT, so not a tax invoice. */
+  plainInvoice: { en: 'Invoice', ar: 'فاتورة' },
+  routeAndCargo: { en: 'Route and cargo', ar: 'المسار والبضاعة' },
   statement: { en: 'Statement of Account', ar: 'كشف حساب' },
   invoiceDate: { en: 'Invoice date', ar: 'تاريخ الفاتورة' },
   dueDate: { en: 'Due date', ar: 'تاريخ الاستحقاق' },
