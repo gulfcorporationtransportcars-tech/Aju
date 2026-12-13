@@ -79,9 +79,9 @@ export default function DashboardPage() {
           </Panel>
         </div>
 
-        <div className="grid items-start gap-4 xl:grid-cols-12">
+        <div className="grid gap-4 xl:grid-cols-12">
           <AttentionList attention={attention} permissions={permissions} className="xl:col-span-7" />
-          <ExpiringDocuments items={expiring} counts={kpis.documents} className="xl:col-span-5" />
+          <ExpiringDocuments items={expiring} counts={kpis.documents} limit={6} className="xl:col-span-5" />
         </div>
 
         {permissions.canSeeFinance ? <FuelRevenueChart entries={entries} today={today} /> : <DeliveriesChart days={deliveries} />}

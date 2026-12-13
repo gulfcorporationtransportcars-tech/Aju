@@ -226,7 +226,7 @@ export function CorridorMap({ trips }: CorridorMapProps) {
     const seas = narrow
       ? []
       : [
-          { key: 'sea-of-oman', text: tr(m.seaOfOman), p: project({ x: 88, y: 19 }) },
+          { key: 'sea-of-oman', text: tr(m.seaOfOman), p: project({ x: 87, y: 13 }) },
           { key: 'arabian-sea', text: tr(m.arabianSea), p: project({ x: 89, y: 73 }) },
           { key: 'uae', text: tr(m.countryUae), p: project({ x: 38, y: 13 }) },
           { key: 'ksa', text: tr(m.countryKsa), p: project({ x: 20, y: 50 }) },
@@ -491,9 +491,16 @@ export function CorridorMap({ trips }: CorridorMapProps) {
                             {
                               label: tr(terms.truck),
                               value: marker.row.truck ? (
-                                <span className="inline-flex flex-wrap justify-end gap-x-1.5">
+                                <span className="inline-flex flex-wrap items-center gap-x-1.5">
                                   <Plate vehicle={marker.row.truck} />
-                                  {marker.row.trailer ? <span className="num text-ink-2">{marker.row.trailer.code}</span> : null}
+                                  {marker.row.trailer ? (
+                                    <>
+                                      <span aria-hidden="true" className="text-ink-2">
+                                        +
+                                      </span>
+                                      <span className="num text-ink-2">{marker.row.trailer.code}</span>
+                                    </>
+                                  ) : null}
                                 </span>
                               ) : (
                                 tr(m.notAssigned)

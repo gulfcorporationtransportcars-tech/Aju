@@ -123,9 +123,13 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
   const Icon = look.icon;
   const busy = status !== 'free';
   const round = table.shape === 'round';
-  // A round table loses its corners: count on less room for text.
-  const roomy = height >= (round ? 132 : 112) && width >= (round ? 108 : 92);
-  const medium = height >= (round ? 96 : 76) && width >= (round ? 88 : 64);
+  // What fits on the table at its size on screen (a round table loses its corners, so it holds less text):
+  // the label and the timer always; the running total (or the seats of a free table) from three rows of room;
+  // the state in words and the guests on their own rows on a large table. A small occupied table writes its
+  // guest count beside the "occupied" icon instead.
+  const roomy = height >= (round ? 132 : 104) && width >= (round ? 108 : 92);
+  const medium = round ? height >= 96 && width >= 88 : height >= 62 && width >= 64;
+  const guestsBesideIcon = status === 'occupied' && !roomy && width >= (round ? 88 : 72);
   const statusLabel = tr(TABLE_STATUS_LABELS[status]);
   const seats = countLabel(table.seats, SEAT_FORMS, lang);
   const marks = seatMarks(table);
@@ -177,6 +181,7 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
 
       <span dir={dir} className="flex max-w-full items-center gap-1 text-base font-bold">
         <Icon className="size-4 shrink-0" aria-hidden="true" />
+        {guestsBesideIcon ? <span className="num -ms-0.5 text-[15px] font-semibold">{state.guests}</span> : null}
         <span className="num">{table.label}</span>
       </span>
       {busy ? (

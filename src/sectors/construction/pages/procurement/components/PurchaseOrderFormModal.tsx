@@ -381,15 +381,6 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
             {hasPriceList ? <Switch checked={listedOnly} onChange={setListedOnly} label={tr(t.listedOnly)} /> : null}
           </div>
 
-          <div className="hidden grid-cols-[minmax(0,1fr)_8.5rem_6.5rem_8.5rem_7rem_2.25rem] gap-2 px-3 text-xs font-medium text-ink-2 md:grid">
-            <span>{tr(m.item)}</span>
-            <span>{tr(common.unit)}</span>
-            <span>{tr(common.quantity)}</span>
-            <span>{tr(m.unitCost)}</span>
-            <span className="ltr:text-end rtl:text-start">{tr(m.amountOmr)}</span>
-            <span />
-          </div>
-
           <ul className="flex flex-col gap-2">
             {lines.map((line, index) => {
               const sku = line.skuId ? skus.get(line.skuId) : undefined;
@@ -404,9 +395,11 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
               const status = sku ? stockStatus(sku) : 'ok';
               return (
                 <li key={line.key} className="rounded-lg border border-line bg-surface p-3" data-testid={`po-line-${index}`}>
-                  <div className="grid grid-cols-2 gap-2 md:grid-cols-[minmax(0,1fr)_8.5rem_6.5rem_8.5rem_7rem_2.25rem] md:items-center">
-                    <div className="col-span-2 md:col-span-1">
-                      <span className="mb-1 block text-xs text-ink-2 md:hidden">{tr(m.item)}</span>
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <span className="mb-1 block text-xs text-ink-2">
+                        {tr(m.item)} <span className="num">{index + 1}</span>
+                      </span>
                       <Combobox
                         options={skuOptions}
                         value={line.skuId}
@@ -417,8 +410,11 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                         invalid={row?.error === 'sku_inactive' || row?.error === 'not_found'}
                       />
                     </div>
+                    <IconButton icon={Trash2} label={tr(t.removeLine, { n: index + 1 })} onClick={() => removeLine(line.key)} />
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]">
                     <div>
-                      <span className="mb-1 block text-xs text-ink-2 md:hidden">{tr(common.unit)}</span>
+                      <span className="mb-1 block text-xs text-ink-2">{tr(common.unit)}</span>
                       <Select
                         value={line.unit ?? ''}
                         onChange={(value) => patchLine(line.key, { unit: value as Unit, unitCost: null, costEdited: false })}
@@ -429,7 +425,7 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                       />
                     </div>
                     <div>
-                      <span className="mb-1 block text-xs text-ink-2 md:hidden">{tr(common.quantity)}</span>
+                      <span className="mb-1 block text-xs text-ink-2">{tr(common.quantity)}</span>
                       <NumberInput
                         value={line.qty}
                         onChange={(value) => patchLine(line.key, { qty: value })}
@@ -441,7 +437,7 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                       />
                     </div>
                     <div>
-                      <span className="mb-1 block text-xs text-ink-2 md:hidden">{tr(m.unitCost)}</span>
+                      <span className="mb-1 block text-xs text-ink-2">{tr(m.unitCost)}</span>
                       <MoneyInput
                         value={shownCost}
                         onChange={(value) => patchLine(line.key, { unitCost: value, costEdited: true })}
@@ -450,14 +446,11 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                         invalid={line.costEdited && line.unitCost === null}
                       />
                     </div>
-                    <div className="flex items-center justify-between gap-2 md:block">
-                      <span className="text-xs text-ink-2 md:hidden">{tr(m.amountOmr)}</span>
-                      <p className="text-sm ltr:text-end rtl:text-start">
+                    <div>
+                      <span className="mb-1 block text-xs text-ink-2 ltr:text-end rtl:text-start">{tr(m.amountOmr)}</span>
+                      <p className="flex h-9 items-center justify-end text-sm rtl:justify-start" data-testid={`po-line-amount-${index}`}>
                         {row?.line ? <Money value={row.line.amount} plain strong /> : <span className="text-ink-3">—</span>}
                       </p>
-                    </div>
-                    <div className="flex justify-end">
-                      <IconButton icon={Trash2} label={tr(t.removeLine, { n: index + 1 })} onClick={() => removeLine(line.key)} />
                     </div>
                   </div>
 

@@ -99,11 +99,18 @@ function LiveTripRow({ row, now }: { row: LiveTrip; now: number }) {
           <dt className="shrink-0">
             <Truck className="size-3.5" role="img" aria-label={tr(terms.truck)} />
           </dt>
-          <dd className="min-w-0 truncate">
+          <dd className="flex min-w-0 flex-wrap items-center gap-x-1.5">
             {truck ? (
               <>
                 <Plate vehicle={truck} className="text-ink" />
-                {trailer ? <span className="num"> + {trailer.code}</span> : null}
+                {trailer ? (
+                  <>
+                    <span aria-hidden="true">+</span>
+                    <span className="num" title={L(trailer, 'plate')}>
+                      {trailer.code}
+                    </span>
+                  </>
+                ) : null}
               </>
             ) : (
               tr(m.notAssigned)
