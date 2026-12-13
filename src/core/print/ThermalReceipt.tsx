@@ -24,7 +24,7 @@ const LABELS = {
   subtotalNet: { en: 'Subtotal excl. VAT', ar: 'المجموع قبل الضريبة' },
   total: { en: 'Total (OMR)', ar: 'الإجمالي (ر.ع.)' },
   change: { en: 'Change', ar: 'الباقي' },
-  vatIncluded: { en: 'Prices include VAT {rate}%', ar: 'الأسعار تشمل ضريبة القيمة المضافة {rate}%' },
+  vatIncluded: { en: 'Prices include VAT {rate}%', ar: 'الأسعار تشمل ضريبة القيمة المضافة \u2066{rate}%\u2069' },
   thanks: { en: 'Thank you for your visit', ar: 'شكراً لزيارتكم' },
 } as const satisfies Record<string, BiText>;
 

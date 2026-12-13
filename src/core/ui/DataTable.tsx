@@ -45,8 +45,11 @@ export interface Column<T> {
   hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
   /** Extra classes for the cells (e.g. a width). */
   className?: string;
-  /** Cell of the totals row. */
-  footer?: ReactNode;
+  /**
+   * Cell of the totals row. Pass a function to total what the table shows: it receives the rows left
+   * after the search box (every page of them), so the total follows the filter.
+   */
+  footer?: ReactNode | ((rows: readonly T[]) => ReactNode);
 }
 
 export interface DataTableProps<T> {
@@ -377,7 +380,7 @@ export function DataTable<T>({
                       columnClass(column),
                     )}
                   >
-                    {column.footer}
+                    {typeof column.footer === 'function' ? column.footer(sorted) : column.footer}
                   </td>
                 ))}
               </tr>

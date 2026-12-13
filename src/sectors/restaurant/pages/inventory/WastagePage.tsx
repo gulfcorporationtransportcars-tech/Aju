@@ -12,7 +12,6 @@ import { useHasRole } from '@/core/auth';
 import { BarChart, ChartCard, ShareBar, chartTable, formatAxisOMR } from '@/core/charts';
 import { daysBetween, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
-import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import { formatAmount, ratioPct } from '@/core/money';
@@ -92,7 +91,7 @@ export default function WastagePage() {
   };
   const qtyCell = (entry: WastageEntry) => {
     const { thing } = what(entry);
-    return thing.kind === 'dish' ? countText(entry.qty, COUNTS.portions, lang) : <Qty value={entry.qty} unit={thing.unit ?? 'pcs'} />;
+    return thing.kind === 'dish' ? <span className="whitespace-nowrap">{countText(entry.qty, COUNTS.portions, lang)}</span> : <Qty value={entry.qty} unit={thing.unit ?? 'pcs'} />;
   };
 
   const periodLabel = (value: PeriodPreset): string =>
@@ -139,8 +138,8 @@ export default function WastagePage() {
       header: tr(m.colNote),
       cell: (row) =>
         row.entry.note ? (
-          <span className="line-clamp-2 max-w-56 text-ink-2" dir="auto">
-            {row.entry.note}
+          <span className="line-clamp-2 max-w-56 text-ink-2">
+            <bdi>{row.entry.note}</bdi>
           </span>
         ) : (
           <span className="text-ink-3">—</span>
@@ -292,7 +291,7 @@ export default function WastagePage() {
         <ChartCard
           className="xl:col-span-2"
           title={tr(m.chartDaily)}
-          subtitle={`${date(period.from)} ${tr(common.to)} ${date(period.to)}`}
+          subtitle={tr(m.dateRange, { from: date(period.from), to: date(period.to) })}
           table={chartTable(
             byDay.map((day) => ({ key: day.date, label: date(day.date), values: { cost: day.cost } })),
             daySeries,
@@ -323,7 +322,7 @@ export default function WastagePage() {
             <ShareBar
               segments={byReason.map((row) => ({ id: row.reason, label: tr(WASTAGE_REASON_LABELS[row.reason]), value: row.cost }))}
               valueFormat={money}
-              height={24}
+              height={12}
               ariaLabel={tr(m.chartReasonAria)}
             />
           )}

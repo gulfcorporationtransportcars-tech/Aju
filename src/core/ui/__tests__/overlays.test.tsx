@@ -118,6 +118,21 @@ describe('DataTable', () => {
     expect(within(footer as HTMLElement).getByText('66')).toBeInTheDocument();
   });
 
+  it('a footer function totals the rows left after the search, across every page', async () => {
+    const user = userEvent.setup();
+    const columns: Column<Item>[] = [
+      { key: 'name', header: 'Name', cell: (row) => row.name, footer: 'Total' },
+      { key: 'qty', header: 'Qty', align: 'end', cell: (row) => row.qty ?? '—', footer: (rows) => String(rows.reduce((sum, row) => sum + (row.qty ?? 0), 0)) },
+    ];
+    renderTable({ columns });
+    const footer = document.querySelector('tfoot') as HTMLElement;
+    // All seven rows, although only three are on the first page.
+    expect(within(footer).getByText('66')).toBeInTheDocument();
+    await user.type(screen.getByRole('searchbox'), 'Item 2');
+    // "Item 2" (30) and "Item 21" (7).
+    expect(within(footer).getByText('37')).toBeInTheDocument();
+  });
+
   it('paginates and reports the visible range', async () => {
     const user = userEvent.setup();
     renderTable();

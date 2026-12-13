@@ -114,7 +114,8 @@ export function Tabs<T extends string>({
             disabled={tab.disabled}
             onClick={() => select(tab)}
             className={cn(
-              'inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors',
+              // `relative`: hidden text inside a tab (a badge's screen-reader label) stays inside the scrolling strip.
+              'relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors',
               'focus-visible:outline-offset-[-2px] disabled:opacity-50',
               size === 'touch' ? 'min-h-12 px-4 text-base' : underline ? 'min-h-10 px-3 text-sm' : 'min-h-8 px-3 text-sm',
               underline

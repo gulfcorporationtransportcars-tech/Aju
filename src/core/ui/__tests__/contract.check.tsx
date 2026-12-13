@@ -522,7 +522,7 @@ interface BriefColumn<T> {
   align?: 'start' | 'end' | 'center';
   hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
-  footer?: ReactNode;
+  footer?: ReactNode | ((rows: readonly T[]) => ReactNode);
 }
 interface BriefDataTableProps<T> {
   columns: readonly BriefColumn<T>[];

@@ -71,7 +71,8 @@ export const common = defineMessages({
   discount: { en: 'Discount', ar: 'الخصم' },
   taxableAmount: { en: 'Taxable amount', ar: 'المبلغ الخاضع للضريبة' },
   vat: { en: 'VAT', ar: 'ضريبة القيمة المضافة' },
-  vatPct: { en: 'VAT {rate}%', ar: 'ضريبة القيمة المضافة {rate}%' },
+  // The rate is isolated left to right so it reads "5%" after Arabic words, as in every table and total.
+  vatPct: { en: 'VAT {rate}%', ar: 'ضريبة القيمة المضافة \u2066{rate}%\u2069' },
   total: { en: 'Total', ar: 'الإجمالي' },
   grandTotal: { en: 'Grand total', ar: 'الإجمالي النهائي' },
   totalInclVat: { en: 'Total incl. VAT', ar: 'الإجمالي شامل الضريبة' },

@@ -63,6 +63,13 @@ export function pickLang(obj: unknown, field: string, lang: Lang): string {
 
 export const dirOf = (lang: Lang): Dir => (lang === 'ar' ? 'rtl' : 'ltr');
 
+/**
+ * Keep a percentage, a code or a number whole and left to right inside an Arabic sentence or label
+ * (`"57.6%"` after an Arabic word otherwise shows its sign on the wrong side). For text only: on screen,
+ * where the value is its own element, use the `num` class instead.
+ */
+export const ltr = (text: string | number): string => `\u2066${text}\u2069`;
+
 export interface I18n {
   lang: Lang;
   dir: Dir;

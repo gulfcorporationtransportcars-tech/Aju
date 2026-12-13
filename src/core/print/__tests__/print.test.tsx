@@ -312,7 +312,7 @@ describe('DocTotals', () => {
       ['Subtotal المجموع الفرعي', '1,086.250'],
       ['Discount الخصم', '-36.250'],
       ['Taxable amount المبلغ الخاضع للضريبة', '1,050.000'],
-      ['VAT 5% ضريبة القيمة المضافة 5%', '52.500'],
+      ['VAT 5% ضريبة القيمة المضافة \u20665%\u2069', '52.500'],
       ['Total (OMR) الإجمالي (ر.ع.)', '1,102.500'],
       ['Paid المدفوع', '-500.000'],
       ['Balance due الرصيد المستحق', '602.500'],
@@ -337,7 +337,7 @@ describe('DocTotals', () => {
       ['Subtotal المجموع الفرعي', '140.000'],
       ['Taxable amount المبلغ الخاضع للضريبة', '100.000'],
       ['Non-taxable amount المبلغ غير الخاضع للضريبة', '40.000'],
-      ['VAT 5% ضريبة القيمة المضافة 5%', '5.000'],
+      ['VAT 5% ضريبة القيمة المضافة \u20665%\u2069', '5.000'],
       ['Total (OMR) الإجمالي (ر.ع.)', '145.000'],
     ]);
   });
@@ -595,7 +595,7 @@ describe('ThermalReceipt and ThermalReport', () => {
     expect(row(/^Cash$/)).toBe('5.000');
     expect(row(/^Change$/)).toBe('4.000');
     expect(screen.getByText('Prices include VAT 5%')).toBeInTheDocument();
-    expect(screen.getByText('الأسعار تشمل ضريبة القيمة المضافة 5%')).toBeInTheDocument();
+    expect(screen.getByText('الأسعار تشمل ضريبة القيمة المضافة \u20665%\u2069')).toBeInTheDocument();
   });
 
   it('renders a generic report slip with sections and emphasised rows', () => {

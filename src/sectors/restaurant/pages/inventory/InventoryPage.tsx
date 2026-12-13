@@ -220,7 +220,7 @@ export default function InventoryPage() {
           value={num(lowRows.length)}
           icon={PackageMinus}
           tone={lowRows.length > 0 ? 'warn' : 'good'}
-          hint={lowRows.length > 0 ? tr(m.tileLowHint, { out: outCount }) : tr(m.tileLowNone)}
+          hint={lowRows.length === 0 ? tr(m.tileLowNone) : outCount > 0 ? tr(m.tileLowHint, { out: outCount }) : tr(m.tileLowHintNoneOut)}
           onClick={lowRows.length > 0 ? () => setLowOnly((value) => !value) : undefined}
         />
         <StatTile
