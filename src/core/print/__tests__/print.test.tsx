@@ -1391,3 +1391,26 @@ describe('A4 page foot', () => {
     expect(pageStyleFor('a4', host, null)).not.toContain('@bottom-left');
   });
 });
+
+describe('branches a department opens in the app', () => {
+  it('print with their own name, address and licence once the department registers them', async () => {
+    const { registerBranchLookup } = await import('@/core/company');
+    const { letterheadFor } = await import('../letterhead');
+    expect(letterheadFor('BR2-QURUM').isHeadOffice).toBe(true);
+    const remove = registerBranchLookup((id) =>
+      id === 'BR2-QURUM'
+        ? { id, name_en: 'Qurum Branch (Branch 2)', name_ar: 'فرع القرم (الفرع 2)', place_en: 'Qurum', place_ar: 'القرم', address_en: 'Qurum, Muscat', address_ar: 'القرم، مسقط', license: 'L4400001' }
+        : undefined,
+    );
+    try {
+      const head = letterheadFor('BR2-QURUM');
+      expect(head.isHeadOffice).toBe(false);
+      expect(head.branchName).toEqual({ en: 'Qurum Branch (Branch 2)', ar: 'فرع القرم (الفرع 2)' });
+      expect(head.licence).toBe('L4400001');
+      expect(head.address.en).toContain('Qurum, Muscat');
+    } finally {
+      remove();
+    }
+    expect(letterheadFor('BR2-QURUM').isHeadOffice).toBe(true);
+  });
+});

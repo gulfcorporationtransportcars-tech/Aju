@@ -1306,3 +1306,47 @@ describe('Tabs test ids', () => {
     expect(screen.getByTestId('login-tab-password')).toHaveAttribute('role', 'tab');
   });
 });
+
+describe('which overlay is on top', () => {
+  it('marks the document with the kind of the topmost overlay, for the toast region', () => {
+    const { rerender } = render(
+      <Drawer open title="Vehicle" onClose={() => {}}>
+        <p>body</p>
+      </Drawer>,
+    );
+    expect(document.documentElement.getAttribute('data-overlay-open')).toBe('drawer');
+    rerender(
+      <>
+        <Drawer open title="Vehicle" onClose={() => {}}>
+          <p>body</p>
+        </Drawer>
+        <Modal open title="Confirm" onClose={() => {}}>
+          <p>sure?</p>
+        </Modal>
+      </>,
+    );
+    expect(document.documentElement.getAttribute('data-overlay-open')).toBe('modal');
+    rerender(<></>);
+    expect(document.documentElement.hasAttribute('data-overlay-open')).toBe(false);
+  });
+});
+
+describe('toast action', () => {
+  it('runs its action and closes the toast', async () => {
+    const { ToastProvider, useToast } = await import('../Toast');
+    const undone: string[] = [];
+    function Fire() {
+      const toast = useToast();
+      return <button onClick={() => toast.success('Ticket #45 handed over', { action: { label: 'Undo', onClick: () => undone.push('45') } })}>go</button>;
+    }
+    render(
+      <ToastProvider>
+        <Fire />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'go' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(undone).toEqual(['45']);
+    expect(screen.queryByText('Ticket #45 handed over')).not.toBeInTheDocument();
+  });
+});

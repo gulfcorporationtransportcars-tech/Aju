@@ -89,6 +89,25 @@ export const BRANCHES: readonly Branch[] = [
 export const HQ_BRANCH_ID = 'HQ-SUR';
 export const MUSCAT_BRANCH_ID = 'BR1-MAWALEH';
 
+/**
+ * Branches a department opens in the app (a new café branch, say) are not in `BRANCHES`. A department's data
+ * layer registers a lookup for them, so every document printed for such a branch carries its own name,
+ * address and licence instead of the head office's.
+ */
+const branchLookups = new Set<(id: string) => Branch | undefined>();
+
+/** Register a lookup for branches kept by a department. Returns a function that removes it. */
+export function registerBranchLookup(lookup: (id: string) => Branch | undefined): () => void {
+  branchLookups.add(lookup);
+  return () => branchLookups.delete(lookup);
+}
+
 export function getBranch(id: string): Branch | undefined {
-  return BRANCHES.find((b) => b.id === id);
+  const known = BRANCHES.find((b) => b.id === id);
+  if (known) return known;
+  for (const lookup of branchLookups) {
+    const found = lookup(id);
+    if (found) return found;
+  }
+  return undefined;
 }

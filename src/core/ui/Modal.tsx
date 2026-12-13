@@ -74,6 +74,15 @@ export function OverlayPortal({ children, floating = false }: { children: ReactN
 interface OverlayEntry {
   panel: () => HTMLElement | null;
   onEscape: () => void;
+  /** A drawer sits at the inline end; toasts then move to the inline start, clear of its header. */
+  kind: 'modal' | 'drawer';
+}
+
+/** `data-overlay-open` on <html> names the kind of the topmost overlay (the toast region reads it). */
+function markOverlayKind(): void {
+  const top = overlayStack[overlayStack.length - 1];
+  if (top) document.documentElement.setAttribute('data-overlay-open', top.kind);
+  else document.documentElement.removeAttribute('data-overlay-open');
 }
 
 const overlayStack: OverlayEntry[] = [];
@@ -168,9 +177,9 @@ function registerOverlay(entry: OverlayEntry): () => void {
     document.addEventListener('keydown', handleDocumentKeyDown);
     document.addEventListener('focusin', handleDocumentFocusIn);
     releaseScrollLock = lockPageScroll();
-    // Toasts move to the top while a dialog or drawer is open, so they never cover its action row.
-    document.documentElement.setAttribute('data-overlay-open', '');
   }
+  // Toasts move to the top while a dialog or drawer is open, so they never cover its action row.
+  markOverlayKind();
   return () => {
     const index = overlayStack.indexOf(entry);
     if (index >= 0) overlayStack.splice(index, 1);
@@ -179,8 +188,8 @@ function registerOverlay(entry: OverlayEntry): () => void {
       document.removeEventListener('focusin', handleDocumentFocusIn);
       releaseScrollLock?.();
       releaseScrollLock = null;
-      document.documentElement.removeAttribute('data-overlay-open');
     }
+    markOverlayKind();
   };
 }
 
@@ -213,6 +222,7 @@ function useOverlayFocus(
   panelRef: RefObject<HTMLElement | null>,
   onEscape: () => void,
   initialFocusRef?: RefObject<HTMLElement | null>,
+  kind: OverlayEntry['kind'] = 'modal',
 ): void {
   const onEscapeRef = useRef(onEscape);
   const initialFocus = useRef(initialFocusRef);
@@ -233,7 +243,7 @@ function useOverlayFocus(
   useEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
-    const unregister = registerOverlay({ panel: () => panelRef.current, onEscape: () => onEscapeRef.current() });
+    const unregister = registerOverlay({ panel: () => panelRef.current, onEscape: () => onEscapeRef.current(), kind });
 
     if (panel && !panel.contains(document.activeElement)) {
       const body = panel.querySelector<HTMLElement>('[data-overlay-body]');
@@ -254,7 +264,7 @@ function useOverlayFocus(
       const focusWasInside = !active || active === document.body || (panel?.contains(active) ?? false);
       if (focusWasInside && restore?.isConnected) restore.focus({ preventScroll: true });
     };
-  }, [open, panelRef]);
+  }, [open, panelRef, kind]);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -272,6 +282,7 @@ interface DialogShellProps {
   dismissible: boolean;
   closeDisabled?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  kind?: OverlayEntry['kind'];
   /** Classes of the full-screen backdrop, which also positions the panel. */
   backdropClassName: string;
   panelClassName: string;
@@ -290,6 +301,7 @@ function DialogShell({
   dismissible,
   closeDisabled = false,
   initialFocusRef,
+  kind = 'modal',
   backdropClassName,
   panelClassName,
   closingClassName,
@@ -308,6 +320,7 @@ function DialogShell({
       if (dismissible) onClose();
     },
     initialFocusRef,
+    kind,
   );
 
   if (!present) return null;
@@ -521,6 +534,7 @@ export function Drawer({
       description={description}
       footer={footer}
       dismissible
+      kind="drawer"
       initialFocusRef={initialFocusRef}
       backdropClassName={edge.backdrop}
       panelClassName={cn('h-full pb-[env(safe-area-inset-bottom)]', DRAWER_WIDTH[width], edge.panel)}

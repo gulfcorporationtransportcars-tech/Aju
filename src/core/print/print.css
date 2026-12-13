@@ -674,7 +674,8 @@
   /* English label | value | Arabic label */
   .rcpt-fact {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    /* Labels take their own width (up to 40% each) before they wrap; the value gets what is left. */
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) fit-content(40%);
     grid-template-areas: 'en value ar';
     column-gap: 2mm;
     align-items: baseline;

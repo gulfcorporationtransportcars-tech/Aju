@@ -100,6 +100,11 @@ Options added after the kit review (they are not repeated in the sections below)
 - `LineChart marks={[{ index, tone: 'warn' | 'bad', seriesId? }]}` flags points (a low-efficiency fill, a late delivery) with a
   ringed status-coloured dot, consecutive ones included; say what the flag means beside the chart and in its table.
 - `parseOMR` / `MoneyInput` refuse misplaced thousands separators (`1,2,3`). Toast text keeps document numbers whole.
+- Branches a department opens in the app: `registerBranchLookup((id) => Branch | undefined)` from `@/core/company` makes
+  `getBranch` (and every letterhead, receipt and report printed with that `branchId`) use the branch's own name, address
+  and licence instead of the head office's.
+- Toasts: `action: { label, onClick }` adds one button (an "Undo"); while a drawer is open toasts sit at the inline
+  start, clear of its header. Receipt fact rows give labels up to 40% of the width before they wrap.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

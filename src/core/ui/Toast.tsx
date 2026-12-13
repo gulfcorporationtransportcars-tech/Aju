@@ -14,7 +14,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
-import { IconButton } from './Button';
+import { Button, IconButton } from './Button';
 import { cn } from './cn';
 import { DocText } from './DocText';
 import { OverlayPortal } from './Modal';
@@ -32,6 +32,8 @@ export interface ToastOptions {
   durationMs?: number;
   /** Stable id: showing a toast with an id that is already on screen replaces it. */
   id?: string;
+  /** One button in the toast, e.g. "Undo". Pressing it runs `onClick` and closes the toast. */
+  action?: { label: string; onClick: () => void };
 }
 
 export interface ToastApi {
@@ -50,6 +52,7 @@ interface ToastRecord {
   message: string;
   description?: string;
   durationMs: number;
+  action?: ToastOptions['action'];
 }
 
 const DEFAULT_DURATION_MS = 4000;
@@ -141,6 +144,19 @@ function ToastCard({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: s
             <DocText text={toast.description} />
           </p> : null}
       </div>
+      {toast.action ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="-my-0.5 shrink-0 touch-ui:h-12 touch-ui:px-4 touch-ui:text-base"
+          onClick={() => {
+            toast.action!.onClick();
+            onDismiss(toast.id);
+          }}
+        >
+          {toast.action.label}
+        </Button>
+      ) : null}
       <IconButton icon={X} label={tr(common.close)} size="sm" onClick={() => onDismiss(toast.id)} className="-my-0.5 shrink-0 touch-ui:-my-2 touch-ui:size-12" />
     </div>
   );
@@ -158,6 +174,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         kind,
         message,
         description: opts?.description,
+        action: opts?.action,
         durationMs: opts?.durationMs ?? (kind === 'error' ? ERROR_DURATION_MS : DEFAULT_DURATION_MS),
       };
       setToasts((current) => [...current.filter((toast) => toast.id !== id), record].slice(-MAX_VISIBLE));
@@ -179,7 +196,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           role="region"
           aria-label={tr(m.notifications)}
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-end sm:p-6 [[data-overlay-open]_&]:top-0 [[data-overlay-open]_&]:bottom-auto [[data-overlay-open]_&]:pt-[max(1rem,env(safe-area-inset-top))] [[data-overlay-open]_&]:sm:items-center touch-ui:top-0 touch-ui:bottom-auto touch-ui:pt-[max(1rem,env(safe-area-inset-top))] touch-ui:sm:items-center"
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex flex-col items-center gap-2 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-end sm:p-6 [[data-overlay-open]_&]:top-0 [[data-overlay-open]_&]:bottom-auto [[data-overlay-open]_&]:pt-[max(1rem,env(safe-area-inset-top))] [[data-overlay-open]_&]:sm:items-center [html[data-overlay-open=drawer]_&]:sm:items-start touch-ui:top-0 touch-ui:bottom-auto touch-ui:pt-[max(1rem,env(safe-area-inset-top))] touch-ui:sm:items-center"
         >
           {toasts.map((toast) => (
             <ToastCard key={toast.id} toast={toast} onDismiss={api.dismiss} />
