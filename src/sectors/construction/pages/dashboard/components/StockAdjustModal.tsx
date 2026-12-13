@@ -211,8 +211,8 @@ export function StockAdjustModal({ open, onClose, skuId, canSeeCost }: StockAdju
                     value:
                       preview && preview.delta !== null ? (
                         <span className="whitespace-nowrap">
-                          <span className="num font-semibold text-ink">{`${preview.delta > 0 ? '+' : preview.delta < 0 ? '−' : ''}${qtyText(Math.abs(preview.delta))}`}</span>
-                          <span className="ms-1 text-ink-2">{tr(unitLabels[sku.baseUnit])}</span>
+                          <span className="num font-semibold text-ink">{`${preview.delta > 0 ? '+' : preview.delta < 0 ? '−' : ''}${qtyText(Math.abs(preview.delta))}`}</span>{' '}
+                          <span className="text-ink-2">{tr(unitLabels[sku.baseUnit])}</span>
                         </span>
                       ) : (
                         '—'

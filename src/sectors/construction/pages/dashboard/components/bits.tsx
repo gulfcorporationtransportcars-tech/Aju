@@ -7,10 +7,8 @@ import { useWorkspace } from '@/core/layout';
 import { Badge, cn } from '@/core/ui';
 import {
   movementTypeLabels,
-  stockStatus,
   stockStatusLabels,
   unitLabels,
-  type Sku,
   type StockMovementType,
   type StockStatus,
   type Unit,
@@ -30,11 +28,6 @@ export function StockStatusBadge({ status, size }: { status: StockStatus; size?:
   );
 }
 
-/** Stock status of a SKU — an inactive SKU says so instead. */
-export function SkuStatusBadge({ sku, size }: { sku: Pick<Sku, 'stockQty' | 'minStock'>; size?: 'sm' | 'md' }) {
-  return <StockStatusBadge status={stockStatus(sku)} size={size} />;
-}
-
 export function MovementTypeBadge({ type, size }: { type: StockMovementType; size?: 'sm' | 'md' }) {
   const { tr } = useI18n();
   const look = MOVEMENT_LOOK[type];
@@ -51,7 +44,12 @@ export function Qty({ value, unit, strong = false, className }: { value: number;
   return (
     <span className={cn('whitespace-nowrap', className)}>
       <span className={cn('num', strong && 'font-semibold text-ink')}>{qtyText(value)}</span>
-      {unit ? <span className="ms-1 text-ink-2">{tr(unitLabels[unit])}</span> : null}
+      {unit ? (
+        <>
+          {' '}
+          <span className="text-ink-2">{tr(unitLabels[unit])}</span>
+        </>
+      ) : null}
     </span>
   );
 }

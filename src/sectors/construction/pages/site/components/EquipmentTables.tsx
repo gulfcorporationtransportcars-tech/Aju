@@ -36,9 +36,9 @@ import {
   type EquipmentUtilisationRow,
 } from '@/sectors/construction/data';
 import { usePermissions, useUserName } from '../hooks';
-import { ALLOCATION_STATUSES, equipmentTotalsByProject, formatPct, type ProjectEquipmentTotals } from '../lib';
+import { ALLOCATION_STATUSES, equipmentTotalsByProject, formatPct, ltr, type ProjectEquipmentTotals } from '../lib';
 import { m } from '../messages';
-import { AllocationStatusBadge, BoqItemCell, EquipmentStatusBadge, ProjectCell } from './bits';
+import { AllocationStatusBadge, EquipmentStatusBadge, ProjectCell } from './bits';
 import type { EquipmentActions } from './EquipmentBoard';
 
 /* -------------------------------- register -------------------------------- */
@@ -386,32 +386,42 @@ export function AllocationHistory({ rows, boqItems, onOpenMachine }: AllocationH
           ),
         sortValue: ({ equipment }) => equipment?.code ?? null,
       },
-      { key: 'project', header: tr(vocab.project), cell: ({ project }) => <ProjectCell project={project} />, sortValue: ({ project }) => project?.code ?? null },
       {
-        key: 'item',
-        header: tr(m.chargeToItem),
-        cell: ({ allocation }) => <BoqItemCell item={allocation.boqItemId ? boqItems.get(allocation.boqItemId) : undefined} />,
-        hideBelow: 'xl',
+        key: 'project',
+        header: tr(vocab.project),
+        // The project and, under its code, the BOQ item the stay is charged to.
+        cell: ({ project, allocation }) => {
+          const item = allocation.boqItemId ? boqItems.get(allocation.boqItemId) : undefined;
+          return (
+            <span className="flex flex-col items-start gap-0.5">
+              <ProjectCell project={project} />
+              {item ? (
+                <span className="text-xs text-ink-2" title={L(item, 'description')}>
+                  {tr(m.chargeToItem)} <span className="num">{item.code}</span>
+                </span>
+              ) : null}
+            </span>
+          );
+        },
+        sortValue: ({ project }) => project?.code ?? null,
+        hideBelow: 'sm',
       },
       {
         key: 'from',
-        header: tr(m.firstDay),
-        cell: ({ allocation }) => <span className="tabular whitespace-nowrap">{date(allocation.from, 'short')}</span>,
+        header: tr(m.stay),
+        cell: ({ allocation }) => (
+          <span className="flex flex-col text-[13px]">
+            <span className="tabular whitespace-nowrap">{date(allocation.from, 'short')}</span>
+            {allocation.to ? (
+              <span className="tabular whitespace-nowrap text-ink-2">{date(allocation.to, 'short')}</span>
+            ) : allocation.status === 'active' ? (
+              <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.stillOnSite)}</span>
+            ) : allocation.plannedTo ? (
+              <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.plannedUntilDate, { date: date(allocation.plannedTo, 'short') })}</span>
+            ) : null}
+          </span>
+        ),
         sortValue: ({ allocation }) => allocation.from,
-      },
-      {
-        key: 'to',
-        header: tr(m.lastDay),
-        cell: ({ allocation }) =>
-          allocation.to ? (
-            <span className="tabular whitespace-nowrap">{date(allocation.to, 'short')}</span>
-          ) : allocation.plannedTo ? (
-            <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.plannedUntilDate, { date: date(allocation.plannedTo, 'short') })}</span>
-          ) : (
-            <span className="text-ink-3">—</span>
-          ),
-        sortValue: ({ allocation }) => allocation.to ?? null,
-        hideBelow: 'md',
       },
       {
         key: 'days',
@@ -422,21 +432,17 @@ export function AllocationHistory({ rows, boqItems, onOpenMachine }: AllocationH
         footer: <span className="num">{totals.days}</span>,
       },
       {
-        key: 'rate',
-        header: tr(m.dailyRateOmr),
-        align: 'end',
-        cell: ({ allocation }) => <Money value={allocation.dailyRate} plain />,
-        sortValue: ({ allocation }) => allocation.dailyRate,
-        hideBelow: 'lg',
-      },
-      {
         key: 'cost',
         header: tr(m.costOmr),
         align: 'end',
+        // The cost posted (or accruing) and, under it, the daily rate it is charged at.
         cell: ({ allocation, costToDate }) => (
           <span className="flex flex-col ltr:items-end rtl:items-start">
             <Money value={costToDate} plain />
-            {allocation.status === 'active' ? <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.accruing)}</span> : null}
+            <span className="text-xs whitespace-nowrap text-ink-2">
+              {allocation.status === 'active' ? `${tr(m.accruing)}${tr(m.listSeparator)}` : ''}
+              {tr(m.perDay, { rate: ltr(formatAmount(allocation.dailyRate)) })}
+            </span>
           </span>
         ),
         sortValue: ({ costToDate }) => costToDate,

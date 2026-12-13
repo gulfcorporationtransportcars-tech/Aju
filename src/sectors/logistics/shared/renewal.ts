@@ -4,7 +4,7 @@
  * registry) so the form opens with the same proposal everywhere.
  */
 import { addMonths } from '@/core/date';
-import type { ISODate } from '@/core/types';
+import type { ISODate, Lang } from '@/core/types';
 import type { ComplianceDocType, ComplianceItem, Driver, DriverDocumentType, Vehicle, VehicleDocument } from '@/sectors/logistics/data';
 
 /** The document a renewal form works on: a row of the compliance register, or one built from a vehicle or driver record. */
@@ -119,4 +119,17 @@ export function renewalProblems(item: Pick<RenewalTarget, 'ownerKind' | 'docType
   if (draft.expiryDate === '') problems.expiryDate = 'required';
   if (fields.issueDate && draft.issueDate !== '' && draft.expiryDate !== '' && draft.issueDate > draft.expiryDate) problems.dates = 'invalid_dates';
   return problems;
+}
+
+/** Names that keep their capital inside an English sentence: places, the Mulkiya, "ID". */
+const PROPER_START = /^(Mulkiya|Sohar|Duqm|Salalah|ID)\b/;
+
+/**
+ * A document name as it reads after a verb: "Renew driving licence",
+ * "Record port entry pass", but "Renew Mulkiya (vehicle registration)" and
+ * "Renew Sohar Port gate pass". Arabic has no capitals and is returned as it is.
+ */
+export function documentInSentence(label: string, lang: Lang): string {
+  if (lang !== 'en' || PROPER_START.test(label)) return label;
+  return label.charAt(0).toLowerCase() + label.slice(1);
 }

@@ -89,12 +89,22 @@ export default function RestockPage() {
   const supplierOf = (invoice: RestockInvoice) => (lang === 'ar' ? invoice.supplierName_ar : invoice.supplierName_en);
 
   const columns: Column<RestockInvoice>[] = [
-    { key: 'number', header: tr(m.colInvoiceNo), cell: (invoice) => <span className="num font-medium">{invoice.number}</span>, sortValue: (invoice) => invoice.number },
+    {
+      key: 'number',
+      header: tr(m.colInvoiceNo),
+      cell: (invoice) => (
+        <div className="flex flex-col items-start">
+          <span className="num font-medium">{invoice.number}</span>
+          <span className="num text-[13px] text-ink-2 sm:hidden">{date(invoice.date, 'short')}</span>
+        </div>
+      ),
+      sortValue: (invoice) => invoice.number,
+    },
     {
       key: 'supplier',
       header: tr(m.colSupplier),
       cell: (invoice) => (
-        <div className="flex min-w-40 flex-col items-start">
+        <div className="flex min-w-32 flex-col items-start sm:min-w-40">
           <span dir="auto">{supplierOf(invoice)}</span>
           <span className="num text-[13px] text-ink-2 lg:hidden">{invoice.supplierInvoiceNo}</span>
         </div>
@@ -108,7 +118,13 @@ export default function RestockPage() {
       sortValue: (invoice) => invoice.supplierInvoiceNo,
       hideBelow: 'lg',
     },
-    { key: 'date', header: tr(m.colDate), cell: (invoice) => <span className="num">{date(invoice.date, 'short')}</span>, sortValue: (invoice) => `${invoice.date}${invoice.createdAt}` },
+    {
+      key: 'date',
+      header: tr(m.colDate),
+      cell: (invoice) => <span className="num">{date(invoice.date, 'short')}</span>,
+      sortValue: (invoice) => `${invoice.date}${invoice.createdAt}`,
+      hideBelow: 'sm',
+    },
     { key: 'net', header: tr(m.colNet), align: 'end', cell: (invoice) => <Money value={invoice.net} plain />, sortValue: (invoice) => invoice.net, footer: <Money value={totals.net} plain />, hideBelow: 'md' },
     { key: 'vat', header: tr(m.colVat), align: 'end', cell: (invoice) => <Money value={invoice.vat} plain />, sortValue: (invoice) => invoice.vat, footer: <Money value={totals.vat} plain />, hideBelow: 'md' },
     {

@@ -258,6 +258,7 @@ export const m = defineMessages({
   accruedOmr: { en: 'Accrued (OMR)', ar: 'المستحق (ر.ع.)' },
   accruedSoFar: { en: '{amount} accrued so far', ar: 'المستحق حتى الآن {amount}' },
   accruing: { en: 'accruing', ar: 'مستمر' },
+  perDay: { en: '{rate} a day', ar: '{rate} في اليوم' },
   notFreeNow: { en: 'Not free at the moment', ar: 'غير متاحة حالياً' },
   requestedDays: { en: 'Requested days', ar: 'الأيام المطلوبة' },
   fromDate: { en: 'From {date}', ar: 'من {date}' },

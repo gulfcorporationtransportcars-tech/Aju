@@ -152,17 +152,11 @@ export function DailyReportSheet({ log, project, boqItems }: { log: SiteLog; pro
       ]}
     >
       <DocSection heading={{ en: 'Work carried out', ar: 'الأعمال المنفّذة' }}>
-        <p lang="en">{log.progress_en}</p>
-        <p lang="ar" dir="rtl">
-          {log.progress_ar}
-        </p>
+        <Bi en={log.progress_en} ar={log.progress_ar} />
       </DocSection>
       {hasIssues ? (
         <DocSection heading={{ en: 'Issues and delays', ar: 'المعوقات والتأخيرات' }}>
-          <p lang="en">{log.issues_en}</p>
-          <p lang="ar" dir="rtl">
-            {log.issues_ar}
-          </p>
+          <Bi en={log.issues_en} ar={log.issues_ar} />
         </DocSection>
       ) : null}
       <DocSection heading={{ en: 'Manpower attendance', ar: 'حضور القوى العاملة' }}>

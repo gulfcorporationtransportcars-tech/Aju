@@ -12,12 +12,14 @@ import { complianceDocs, useRestaurant } from '@/sectors/restaurant/data';
 
 const AnalyticsPage = lazy(() => import('./AnalyticsPage'));
 const DashboardPage = lazy(() => import('./DashboardPage'));
+const MenuPage = lazy(() => import('./MenuPage'));
 
 const MANAGER: readonly Role[] = ['restaurant_manager'];
 
 export const routes: WorkspaceRoute[] = [
   { path: '', element: <DashboardPage />, roles: MANAGER },
   { path: 'analytics', element: <AnalyticsPage />, roles: MANAGER },
+  { path: 'menu', element: <MenuPage />, roles: MANAGER },
 ];
 
 /** Sidebar badge of the compliance item: documents that have expired or expire within a week. */

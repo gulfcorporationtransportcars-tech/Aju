@@ -5,6 +5,7 @@ import {
   COST_ROLES,
   csvMoney,
   defaultRenewal,
+  documentInSentence,
   driverDocumentOf,
   driverRenewalTarget,
   FINANCE_ROLES,
@@ -71,5 +72,14 @@ describe('renewing a document', () => {
     expect(defaultRenewal({ number: 'M-1', expiryDate: '2027-03-01' }, '2026-12-13')).toEqual({ number: 'M-1', issueDate: '2027-03-01', expiryDate: '2028-03-01' });
     expect(defaultRenewal({ number: 'M-1', expiryDate: '2026-12-01' }, '2026-12-13')).toEqual({ number: 'M-1', issueDate: '2026-12-13', expiryDate: '2027-12-13' });
     expect(renewalProblems(driverRenewalTarget(driver, 'driving_license'), { number: ' ', issueDate: '', expiryDate: '2027-01-01' })).toEqual({ number: 'license_required' });
+  });
+
+  it('writes a document name in sentence case after a verb, keeping proper names', () => {
+    expect(documentInSentence('Driving licence', 'en')).toBe('driving licence');
+    expect(documentInSentence('Port entry pass', 'en')).toBe('port entry pass');
+    expect(documentInSentence('Mulkiya (vehicle registration)', 'en')).toBe('Mulkiya (vehicle registration)');
+    expect(documentInSentence('Sohar Port gate pass', 'en')).toBe('Sohar Port gate pass');
+    expect(documentInSentence('ID or resident card', 'en')).toBe('ID or resident card');
+    expect(documentInSentence('رخصة السياقة', 'ar')).toBe('رخصة السياقة');
   });
 });

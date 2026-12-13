@@ -23,7 +23,7 @@ import {
   type LogisticsErrorCode,
 } from '@/sectors/logistics/data';
 import { sharedMessages as m } from './messages';
-import { defaultRenewal, oneYearFrom, renewalFields, renewalProblems, type RenewalDraft, type RenewalTarget } from './renewal';
+import { defaultRenewal, documentInSentence, oneYearFrom, renewalFields, renewalProblems, type RenewalDraft, type RenewalTarget } from './renewal';
 
 const FORM_ID = 'renew-document-form';
 
@@ -46,7 +46,7 @@ function holderDispatchable(target: Pick<RenewalTarget, 'ownerKind' | 'ownerId'>
 }
 
 export function RenewDocumentDialog({ target, open, onClose }: RenewDocumentDialogProps) {
-  const { tr, L, date } = useI18n();
+  const { tr, L, date, lang } = useI18n();
   const toast = useToast();
   const today = todayISO();
   const fields = renewalFields(target);
@@ -98,7 +98,7 @@ export function RenewDocumentDialog({ target, open, onClose }: RenewDocumentDial
     <Modal
       open={open}
       onClose={onClose}
-      title={tr(firstRecord ? m.issueTitle : m.renewTitle, { document: label })}
+      title={tr(firstRecord ? m.issueTitle : m.renewTitle, { document: documentInSentence(label, lang) })}
       description={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="num font-medium text-ink">{vehicle ? L(target, 'plate') : target.ownerCode}</span>
