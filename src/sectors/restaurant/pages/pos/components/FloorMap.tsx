@@ -114,6 +114,10 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
   const medium = height >= (round ? 96 : 76);
   const statusLabel = tr(TABLE_STATUS_LABELS[status]);
   const seats = countLabel(table.seats, SEAT_FORMS, lang);
+  const marks = seatMarks(table);
+  // Chairs along one edge share its length: a long bench of seats draws narrower chairs.
+  const perEdge = Math.ceil(marks.length / 2);
+  const chairWidth = Math.round(Math.max(6, Math.min(16, (width || 80) / (perEdge + 1) - 5)));
   const ariaLabel = [
     busy
       ? tr(m.tableAriaBusy, { label: table.label, status: statusLabel, guests: countLabel(state.guests, GUEST_FORMS, lang), total: money(state.total) })
@@ -141,18 +145,18 @@ function TableTile({ state, now, active, width, height, onPick }: TableTileProps
       )}
       style={{ left: `${table.x}%`, top: `${table.y}%`, width: `${table.w}%`, height: `${table.h}%` }}
     >
-      {seatMarks(table).map((seat, index) => (
+      {marks.map((seat, index) => (
         <span
           key={index}
           aria-hidden="true"
-          className={cn('pointer-events-none absolute opacity-60', look.chair, seat.side === 'round' ? 'size-2 rounded-full' : 'h-1.5 w-4 rounded-full')}
+          className={cn('pointer-events-none absolute rounded-full opacity-60', look.chair, seat.side === 'round' ? 'size-2' : 'h-1.5')}
           style={
             seat.side === 'round'
               ? {
                   left: `calc(50% + ${((seat.left - 50) / 50).toFixed(4)} * (50% + 8px) - 4px)`,
                   top: `calc(50% + ${((seat.top - 50) / 50).toFixed(4)} * (50% + 8px) - 4px)`,
                 }
-              : { left: `calc(${seat.left.toFixed(2)}% - 8px)`, ...(seat.side === 'top' ? { top: -10 } : { bottom: -10 }) }
+              : { width: chairWidth, left: `calc(${seat.left.toFixed(2)}% - ${chairWidth / 2}px)`, ...(seat.side === 'top' ? { top: -10 } : { bottom: -10 }) }
           }
         />
       ))}

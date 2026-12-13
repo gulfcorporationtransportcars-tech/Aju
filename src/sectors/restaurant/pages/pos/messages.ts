@@ -199,7 +199,7 @@ export const m = defineMessages({
   mergeMove: { en: 'Merge / move', ar: 'دمج / نقل' },
   mergeMoveTable: { en: 'Merge or move table', ar: 'دمج الطاولات أو نقل الطلب' },
   printBill: { en: 'Print bill', ar: 'طباعة الفاتورة' },
-  payCashierOnly: { en: 'Payment is taken by the cashier or the manager.', ar: 'تحصيل المبلغ من صلاحية أمين الصندوق أو المدير.' },
+  payCashierOnly: { en: 'The cashier or the manager takes payment.', ar: 'الدفع لدى أمين الصندوق أو المدير.' },
   dineInOnly: { en: 'Only for table orders', ar: 'لطلبات الطاولات فقط' },
 
   /* Feedback */

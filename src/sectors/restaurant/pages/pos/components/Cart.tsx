@@ -3,7 +3,7 @@
  * and running timer), the lines — unsent ones apart from those already at the kitchen, with their kitchen status —
  * the totals, and the actions: Send to kitchen, Hold, Pay and the bill tools.
  */
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   Ban,
   Clock3,
@@ -388,8 +388,13 @@ interface DraftLineProps {
 function DraftLine({ line, selected, onSelect, onQty, onEdit, onRemove }: DraftLineProps) {
   const { tr, L, lang, money } = useI18n();
   const amount = lineAmount(line);
+  const row = useRef<HTMLLIElement>(null);
+  // The line just added or tapped brings its controls into view.
+  useEffect(() => {
+    if (selected && typeof row.current?.scrollIntoView === 'function') row.current.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
   return (
-    <li data-testid="pos-line-draft" data-line-id={line.id} className={cn('border-s-4 border-b border-b-line border-s-accent', selected && 'bg-accent-soft/40')}>
+    <li ref={row} data-testid="pos-line-draft" data-line-id={line.id} className={cn('scroll-mt-9 border-s-4 border-b border-b-line border-s-accent', selected && 'bg-accent-soft/40')}>
       <button
         type="button"
         aria-expanded={selected}

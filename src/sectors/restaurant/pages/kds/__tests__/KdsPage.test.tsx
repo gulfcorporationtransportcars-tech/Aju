@@ -43,15 +43,37 @@ const cardOf = (ticket: KdsTicket) => cards().find((el) => el.getAttribute('data
 const kitchen = () => kdsTickets(getRestaurant(), 'kitchen', NOW);
 const barista = () => kdsTickets(getRestaurant(), 'barista', NOW);
 
+/** A viewport of the given width for `useMediaQuery` (the board lays out in panes below 1024px). */
+function stubViewport(width: number): void {
+  vi.stubGlobal('matchMedia', (query: string) => {
+    const min = /min-width:\s*(\d+)px/.exec(query);
+    return {
+      matches: min ? width >= Number(min[1]) : false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    };
+  });
+}
+
+/** Let the board settle between taps (taps right behind a tap that moved a card are ignored). */
+const wait = (ms = 1000) => act(() => void vi.advanceTimersByTime(ms));
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date', 'performance'] });
   vi.setSystemTime(NOW);
+  stubViewport(800);
   useSettings.setState({ lang: 'en' });
   useKdsPrefs.setState({ soundOn: false, allDayOpen: null });
   useRestaurant.setState(buildRestaurantSeed(NOW).data, true);
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   useAuth.setState({ session: null });
 });
 
@@ -81,7 +103,7 @@ describe('KdsPage', () => {
     render(<KdsPage />, { wrapper: Frame });
     expect(board()).toHaveAttribute('data-station-view', 'kitchen');
     expect(screen.getByTestId('kds-station-title')).toHaveTextContent('Hot kitchen');
-    // Narrow layout (no media queries in jsdom): the first pane holds the tickets still to make.
+    // Below 1024px the board is laid out in panes: the first one holds the tickets still to make.
     expect(keysOnScreen()).toEqual(
       kitchen()
         .filter((t) => t.state !== 'ready')
@@ -116,27 +138,27 @@ describe('KdsPage', () => {
     // A second tap right behind the first is the same tap: nothing happens until the board has settled.
     fireEvent.click(within(cardOf(fresh)).getByTestId('kds-bump'));
     expect(kitchen().find((t) => t.key === fresh.key)!.state).toBe('preparing');
-    act(() => void vi.setSystemTime(NOW + 1000));
+    wait();
     fireEvent.click(within(cardOf(fresh)).getByTestId('kds-bump'));
     expect(kitchen().find((t) => t.key === fresh.key)!.state).toBe('ready');
     expect(keysOnScreen()).not.toContain(fresh.key); // gone to the ready pane
 
     fireEvent.click(screen.getByTestId('kds-pane-ready'));
     expect(keysOnScreen()).toContain(fresh.key);
-    act(() => void vi.setSystemTime(NOW + 2000));
+    wait();
     fireEvent.click(within(cardOf(fresh)).getByTestId('kds-recall'));
     expect(kitchen().find((t) => t.key === fresh.key)!.state).toBe('preparing');
 
-    act(() => void vi.setSystemTime(NOW + 3000));
+    wait();
     fireEvent.click(screen.getByTestId('kds-pane-active'));
     fireEvent.click(within(cardOf(fresh)).getByTestId('kds-bump'));
     fireEvent.click(screen.getByTestId('kds-pane-ready'));
-    act(() => void vi.setSystemTime(NOW + 4000));
+    wait();
     fireEvent.click(within(cardOf(fresh)).getByTestId('kds-serve'));
     expect(kitchen().some((t) => t.key === fresh.key)).toBe(false);
 
     // Handed over by mistake: the notice offers to take it back.
-    act(() => void vi.setSystemTime(NOW + 5000));
+    wait();
     fireEvent.click(within(screen.getByTestId('kds-undo-serve')).getByRole('button'));
     expect(kitchen().find((t) => t.key === fresh.key)!.state).toBe('ready');
   });
@@ -202,6 +224,22 @@ describe('KdsPage', () => {
     render(<KdsPage />, { wrapper: Frame });
     expect(screen.getByTestId('kds-station-title')).toHaveTextContent('الباريستا والمشروبات');
     expect(screen.getByTestId('kds-count-delayed')).toHaveTextContent('متأخر');
-    expect(screen.getByTestId('kds-sound-toggle').textContent === 'تشغيل الصوت' || screen.queryByTestId('kds-sound-unsupported') !== null).toBe(true);
+    // jsdom has no Web Audio: the screen says so instead of offering a switch that cannot work.
+    expect(screen.queryByTestId('kds-sound-toggle')).toBeNull();
+    expect(screen.getByTestId('kds-sound-unsupported')).toHaveTextContent('المتصفح لا يدعم الصوت');
+  });
+
+  it('puts the lanes side by side on a wide screen and docks the all-day panel on request', () => {
+    stubViewport(1366);
+    signIn('restaurant_manager');
+    render(<KdsPage />, { wrapper: Frame });
+    expect(screen.queryByTestId('kds-pane-ready')).toBeNull();
+    const all = [...kitchen(), ...barista()];
+    expect(cards()).toHaveLength(all.length);
+    expect(within(screen.getByTestId('kds-ready-lane')).getAllByTestId('kds-ticket')).toHaveLength(all.filter((t) => t.state === 'ready').length);
+    expect(screen.queryByTestId('kds-all-day')).toBeNull();
+    fireEvent.click(screen.getByTestId('kds-all-day-toggle'));
+    expect(screen.getByTestId('kds-all-day')).toBeInTheDocument();
+    expect(useKdsPrefs.getState().allDayOpen).toBe(true);
   });
 });
