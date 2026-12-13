@@ -573,7 +573,8 @@ describe('seed robustness', () => {
     const lateNight = at(2, 17);
     const afternoon = at(14, 0);
     const evening = at(23, 45);
-    expect(count(lateNight)).toBeGreaterThanOrEqual(40);
+    // The scripted bills (discount, refund, split tender, app order …) are there whatever the hour.
+    expect(count(lateNight)).toBeGreaterThanOrEqual(7);
     expect(count(afternoon)).toBeGreaterThan(count(MORNING));
     expect(count(evening)).toBeGreaterThan(count(afternoon));
     // By closing time today looks like one of the seeded days.
@@ -595,6 +596,27 @@ describe('seed robustness', () => {
     }
   }, 120_000);
 
+  it('starts the day on a usual day\'s pace, so "vs a usual day by this hour" reads near 0% in the morning', () => {
+    for (const [hour, minute] of [
+      [8, 46],
+      [9, 26],
+      [11, 0],
+      [15, 30],
+    ] as const) {
+      const now = at(hour, minute);
+      const d = seedAt(now).data;
+      const peak = peakHours(d, 8, undefined, DAY);
+      const weekday = omanWeekday(DAY);
+      const weeks = Math.max(1, peak.weeks);
+      const local = (hour * 60 + minute) / 60;
+      let usual = 0;
+      for (let h = 0; h < 24; h++) usual += ((peak.revenue[weekday]![h] ?? 0) / weeks) * Math.max(0, Math.min(1, local - h));
+      const today = revenueOf(d, { from: DAY, to: DAY }).net;
+      // The seeded morning used to pack 45 receipts into the first hours (+100% at 08:46).
+      expect(Math.abs(today - usual) / usual, `${hour}:${minute}`).toBeLessThan(0.45);
+    }
+  }, 120_000);
+
   it('builds a coherent, lively demo at any time of day', () => {
     const problems: string[] = [];
     for (const date of [DAY, '2026-12-31', '2028-02-29']) {
@@ -610,7 +632,7 @@ describe('seed robustness', () => {
           if (![counts[station].new, counts[station].preparing, counts[station].delayed, counts[station].ready].every((n) => n >= 1)) problems.push(`${label}: ${station} board`);
         }
         if (tableStates(d, undefined, SEED_VAT).filter((t) => t.status !== 'free').length !== 5) problems.push(`${label}: tables`);
-        if (paid.length < 40) problems.push(`${label}: ${paid.length} receipts`);
+        if (paid.length < 7) problems.push(`${label}: ${paid.length} receipts`);
         if (!paid.some((o) => o.discount)) problems.push(`${label}: no discount`);
         if (!paid.some((o) => o.payments.length === 2 && o.payments[0]!.method !== o.payments[1]!.method)) problems.push(`${label}: no split tender`);
         if (d.orders.filter((o) => o.refund).length !== 1) problems.push(`${label}: refund`);

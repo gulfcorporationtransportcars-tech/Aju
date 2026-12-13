@@ -214,7 +214,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
             initialSort={{ key: 'outstanding', dir: 'desc' }}
             search={{
               placeholder: tr(t.search),
-              text: ({ customer }) => `${customer.name_ar} ${customer.name_en} ${customer.phone} ${customer.cr ?? ''} ${customer.contactName ?? ''}`,
+              text: ({ customer }) => `${customer.name_ar} ${customer.name_en} ${customer.phone} ${customer.cr ?? ''} ${customer.contactName ?? ''} ${customer.contactName_en ?? ''}`,
             }}
             toolbar={
               <Select

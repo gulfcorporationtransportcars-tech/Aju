@@ -472,7 +472,7 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
             items={[
               { label: tr(common.phone), value: <span className="num">{supplier.phone}</span> },
               { label: tr(common.email), value: supplier.email ? <span className="num break-all">{supplier.email}</span> : '—' },
-              { label: tr(t.contactPerson), value: supplier.contactName ? <bdi>{supplier.contactName}</bdi> : '—' },
+              { label: tr(t.contactPerson), value: supplier.contactName ? <bdi>{bilingualText(supplier, 'contactName', lang)}</bdi> : '—' },
               { label: tr(common.address), value: L(supplier, 'address') || '—' },
               { label: tr(t.cr), value: supplier.cr ? <span className="num">{supplier.cr}</span> : '—' },
               { label: tr(t.vatin), value: supplier.vatin ? <span className="num">{supplier.vatin}</span> : '—' },

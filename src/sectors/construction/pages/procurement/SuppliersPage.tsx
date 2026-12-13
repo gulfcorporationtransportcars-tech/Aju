@@ -220,7 +220,7 @@ export default function SuppliersPage() {
             initialSort={{ key: 'name', dir: 'asc' }}
             search={{
               placeholder: tr(t.search),
-              text: (row) => `${row.supplier.name_ar} ${row.supplier.name_en} ${row.supplier.phone} ${row.supplier.cr ?? ''} ${row.supplier.contactName ?? ''}`,
+              text: (row) => `${row.supplier.name_ar} ${row.supplier.name_en} ${row.supplier.phone} ${row.supplier.cr ?? ''} ${row.supplier.contactName ?? ''} ${row.supplier.contactName_en ?? ''}`,
             }}
             toolbar={inactive > 0 ? <Switch checked={showInactive} onChange={setShowInactive} label={tr(t.showInactive)} /> : undefined}
             csv={{

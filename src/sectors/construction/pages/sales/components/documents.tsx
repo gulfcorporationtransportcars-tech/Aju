@@ -130,19 +130,6 @@ function customerLines(customer: Customer | undefined, buyerName?: string): Reac
   return lines;
 }
 
-/**
- * The contact person, typed in one language: printed once, on that language's side, with the matching
- * "Attn." / "عناية" — never an English name inside the Arabic line or the other way round.
- */
-function attention(name: string): ReactNode {
-  const arabic = /[\u0600-\u06FF]/.test(name);
-  return (
-    <span dir={arabic ? 'rtl' : 'ltr'} className="block text-start">
-      {arabic ? `عناية: ${name}` : `Attn. ${name}`}
-    </span>
-  );
-}
-
 type PricedLine = Pick<SalesLine, 'skuCode' | 'name_en' | 'name_ar' | 'qty' | 'unit' | 'unitPrice' | 'discountPct' | 'amount'>;
 
 /** Columns of the priced documents: #, description in both languages (SKU code under the English), qty, unit, price, discount, amount. */

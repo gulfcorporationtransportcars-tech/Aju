@@ -303,7 +303,7 @@ export default function SubcontractsPage() {
         header: tr(m.contactPerson),
         cell: ({ subcontractor }) => (
           <span className="flex flex-col">
-            <span className="whitespace-nowrap">{subcontractor.contactName ?? '—'}</span>
+            <span className="whitespace-nowrap">{bilingualText(subcontractor, 'contactName', lang) || '—'}</span>
             <span className="num self-start text-xs text-ink-2">{subcontractor.phone}</span>
           </span>
         ),
@@ -558,7 +558,7 @@ export default function SubcontractsPage() {
             columns={directoryColumns}
             rows={rollups.filter(({ subcontractor }) =>
               matchesSearch(
-                `${subcontractor.name_ar} ${subcontractor.name_en} ${subcontractor.trade_ar} ${subcontractor.trade_en} ${subcontractor.contactName ?? ''} ${subcontractor.phone} ${subcontractor.cr ?? ''}`,
+                `${subcontractor.name_ar} ${subcontractor.name_en} ${subcontractor.trade_ar} ${subcontractor.trade_en} ${subcontractor.contactName ?? ''} ${subcontractor.contactName_en ?? ''} ${subcontractor.phone} ${subcontractor.cr ?? ''}`,
                 directoryQuery,
               ),
             )}
@@ -608,7 +608,7 @@ export default function SubcontractsPage() {
               row: ({ subcontractor, orders, value, certified, retentionBalance, balance }) => [
                 L(subcontractor),
                 L(subcontractor, 'trade'),
-                subcontractor.contactName ?? '',
+                bilingualText(subcontractor, 'contactName', lang),
                 subcontractor.phone,
                 subcontractor.cr ?? '',
                 tr(subcontractor.vatRegistered ? common.yes : common.no),

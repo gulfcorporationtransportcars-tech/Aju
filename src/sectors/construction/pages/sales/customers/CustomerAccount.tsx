@@ -428,7 +428,7 @@ export function CustomerAccount({ account, canSell, canManage, onEdit }: Custome
                 dense
                 items={[
                   { label: tr(common.phone), value: customer.phone ? <span className="num">{customer.phone}</span> : <span className="text-ink-3">—</span> },
-                  ...(customer.contactName ? [{ label: tr(m.contact), value: <span dir="auto">{customer.contactName}</span> }] : []),
+                  ...(customer.contactName ? [{ label: tr(m.contact), value: <span dir="auto">{bilingualText(customer, 'contactName', lang)}</span> }] : []),
                   ...(L(customer, 'address') ? [{ label: tr(common.address), value: <span dir="auto">{L(customer, 'address')}</span> }] : []),
                   ...(customer.cr ? [{ label: tr(m.crNumber), value: <span className="num">{customer.cr}</span> }] : []),
                   ...(customer.vatin ? [{ label: tr(m.vatinNumber), value: <span className="num">{customer.vatin}</span> }] : []),

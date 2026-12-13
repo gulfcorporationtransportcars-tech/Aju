@@ -250,7 +250,7 @@ export function OverviewTab({ project, summary }: { project: Project; summary: P
               { label: tr(m.siteEngineer), value: userName(project.siteEngineerId) },
               { label: tr(m.quantitySurveyor), value: userName(project.qsId) },
               { label: tr(vocab.client), value: L(project, 'clientName') },
-              ...(project.clientContact ? [{ label: tr(m.clientContact), value: project.clientContact }] : []),
+              ...(project.clientContact ? [{ label: tr(m.clientContact), value: <bdi>{bilingualText(project, 'clientContact', lang)}</bdi> }] : []),
               ...(project.clientPhone ? [{ label: tr(m.clientPhone), value: <span className="num">{project.clientPhone}</span> }] : []),
             ]}
           />
