@@ -4,7 +4,7 @@
  * approvals. From here a receipt is reprinted on 80mm paper and a paid order is refunded.
  */
 import { useMemo, useRef } from 'react';
-import { Ban, ChefHat, Coffee, ExternalLink, Percent, Printer, Trash2, Undo2, type LucideIcon } from 'lucide-react';
+import { Ban, BellRing, CheckCheck, ChefHat, Coffee, ExternalLink, Flame, Percent, Printer, Send, Trash2, Undo2, type LucideIcon } from 'lucide-react';
 import { useAuditEntries } from '@/core/audit';
 import { useHasRole } from '@/core/auth';
 import { nowISO } from '@/core/date';
@@ -219,7 +219,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
             ...(order.cashierId ? [{ label: tr(rc.cashier), value: staffName(order.cashierId, lang) }] : []),
             ...(shift ? [{ label: tr(rc.shift), value: <span className="num">{shift.number}</span> }] : []),
             ...(parent ? [{ label: tr(m.splitFrom), value: <span className="num">{parent.number}</span> }] : []),
-            ...(order.status === 'void' && order.voidedAt ? [{ label: tr(m.voidedTime), value: stamp(order.voidedAt) }] : []),
+            ...(order.status === 'void' && !order.refund && order.voidedAt ? [{ label: tr(m.voidedTime), value: stamp(order.voidedAt) }] : []),
           ]}
         />
         {order.note ? (
@@ -286,7 +286,7 @@ function OrderBody({ order, tableLabel }: { order: Order; tableLabel?: string })
         ) : (
           <ul className="flex flex-col gap-3">
             {tickets.map((ticket) => (
-              <TicketRow key={ticket.key} ticket={ticket} />
+              <TicketRow key={ticket.key} ticket={ticket} orderCancelled={status === 'cancelled'} />
             ))}
           </ul>
         )}
@@ -464,7 +464,7 @@ function LineRow({ line }: { line: OrderLine }) {
 
 const STAGE_STEP = { sent: 'sent', preparing: 'started', ready: 'ready', served: 'served' } as const;
 
-function TicketRow({ ticket }: { ticket: TicketTiming }) {
+function TicketRow({ ticket, orderCancelled }: { ticket: TicketTiming; orderCancelled: boolean }) {
   const { tr, time, num } = useI18n();
   const Icon = STATION_ICON[ticket.station];
   const units = ticket.lines.reduce((sum, line) => sum + line.qty, 0);
@@ -481,6 +481,10 @@ function TicketRow({ ticket }: { ticket: TicketTiming }) {
           <Badge tone="bad" icon={Ban}>
             {tr(m.ticketCancelled)}
           </Badge>
+        ) : orderCancelled && (ticket.stage === 'sent' || ticket.stage === 'preparing') ? (
+          <Badge tone="bad" icon={Ban}>
+            {tr(m.ticketCancelledWithOrder)}
+          </Badge>
         ) : prepMinutes !== null ? (
           <Badge tone={ticket.late ? 'warn' : 'good'}>{tr(ticket.late ? m.late : m.onTime)}</Badge>
         ) : null}
@@ -492,10 +496,10 @@ function TicketRow({ ticket }: { ticket: TicketTiming }) {
           current={STAGE_STEP[ticket.stage]}
           tone={ticket.stage === 'served' ? 'good' : 'accent'}
           steps={[
-            { id: 'sent', label: tr(m.stageSent), caption: time(ticket.sentAt) },
-            { id: 'started', label: tr(m.stageStarted), caption: ticket.startedAt ? time(ticket.startedAt) : undefined },
-            { id: 'ready', label: tr(m.stageReady), caption: ticket.readyAt ? time(ticket.readyAt) : undefined },
-            { id: 'served', label: tr(m.stageServed), caption: ticket.servedAt ? time(ticket.servedAt) : undefined },
+            { id: 'sent', label: tr(m.stageSent), caption: time(ticket.sentAt), icon: Send },
+            { id: 'started', label: tr(m.stageStarted), caption: ticket.startedAt ? time(ticket.startedAt) : undefined, icon: Flame },
+            { id: 'ready', label: tr(m.stageReady), caption: ticket.readyAt ? time(ticket.readyAt) : undefined, icon: BellRing },
+            { id: 'served', label: tr(m.stageServed), caption: ticket.servedAt ? time(ticket.servedAt) : undefined, icon: CheckCheck },
           ]}
         />
       )}

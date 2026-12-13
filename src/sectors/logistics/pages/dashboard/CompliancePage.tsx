@@ -7,7 +7,7 @@
  * The filters live in the address (`?state=expired&type=mulkiya&holder=vehicle&id=…`),
  * so the dashboard's counts open the register already filtered.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Ban, CircleCheck, CircleX, FilterX, IdCard, RefreshCw, ShieldCheck, TriangleAlert, Truck, Users, type LucideIcon } from 'lucide-react';
 import { todayISO } from '@/core/date';
@@ -51,6 +51,7 @@ import {
   buildComplianceRows,
   filterComplianceRows,
   hasComplianceFilters,
+  NO_COMPLIANCE_FILTERS,
   STATE_FILTERS,
   summariseCompliance,
   type BlockReason,
@@ -115,8 +116,11 @@ export default function CompliancePage() {
     }),
     [requested.state, requested.type, requested.holder, requested.id, holderOptions],
   );
+  // The address is the source of truth; the ref lets two changes made before the next render build on each other.
+  const latest = useRef(filters);
+  latest.current = filters;
   const setFilters = (patch: Partial<ComplianceFilters>) => {
-    const next = { ...filters, ...patch };
+    const next = { ...latest.current, ...patch };
     // One specific holder makes the vehicles / drivers switch redundant.
     if (patch.holderId) next.holderKind = 'all';
     if (patch.holderKind && patch.holderKind !== 'all') next.holderId = null;
@@ -125,9 +129,13 @@ export default function CompliancePage() {
     if (next.docType) query.type = next.docType;
     if (next.holderKind !== 'all') query.holder = next.holderKind;
     if (next.holderId) query.id = next.holderId;
+    latest.current = next;
     setParams(query, { replace: true });
   };
-  const clearFilters = () => setParams({}, { replace: true });
+  const clearFilters = () => {
+    latest.current = NO_COMPLIANCE_FILTERS;
+    setParams({}, { replace: true });
+  };
   const filtered = useMemo(() => filterComplianceRows(rows, filters), [rows, filters]);
   const filtering = hasComplianceFilters(filters);
   const renewing = renewKey ? rows.find((row) => row.key === renewKey) : undefined;

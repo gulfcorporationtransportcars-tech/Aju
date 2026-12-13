@@ -138,7 +138,7 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
     ...(ipc.vatRatePct > 0
       ? [{ label: { en: `VAT ${pct(ipc.vatRatePct)}`, ar: `ضريبة القيمة المضافة ${pct(ipc.vatRatePct)}` }, value: ipc.vat }]
       : []),
-    { label: { en: 'Total receivable (OMR)', ar: 'إجمالي المستحق (ر.ع.)' }, value: ipc.totalReceivable, emphasis: true },
+    { label: vocab.totalReceivable, value: ipc.totalReceivable, emphasis: true },
     ...(certified && ipc.paidAmount > 0
       ? [
           { label: { en: 'Received', ar: 'المحصَّل' }, value: ipc.paidAmount, negative: true },
@@ -194,7 +194,7 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
           ],
         },
       ]}
-      totals={<DocTotals totals={totals} totalLabel={{ en: 'This certificate, gross (OMR)', ar: 'إجمالي هذا المستخلص (ر.ع.)' }} extraRows={extraRows} />}
+      totals={<DocTotals totals={totals} totalLabel={{ en: 'Gross (OMR)', ar: 'الإجمالي (ر.ع.)' }} extraRows={extraRows} />}
       amountInWords={ipc.totalReceivable}
       notes={notes}
       signatures={[

@@ -132,6 +132,7 @@ export default function VariationsPage() {
       cell: (summary) => <Money value={summary.contractValue} plain />,
       sortValue: (summary) => summary.contractValue,
       footer: contracts.length > 1 ? <Money value={sumBy(contracts, (summary) => summary.contractValue)} plain /> : undefined,
+      hideBelow: 'sm',
     },
     {
       key: 'approved',
@@ -156,6 +157,7 @@ export default function VariationsPage() {
       cell: (summary) => (summary.pendingVariations === 0 ? <span className="text-ink-3">—</span> : <SignedAmount value={summary.pendingVariations} className="text-ink-2" />),
       sortValue: (summary) => summary.pendingVariations,
       footer: contracts.length > 1 ? <SignedAmount value={sumBy(contracts, (summary) => summary.pendingVariations)} /> : undefined,
+      hideBelow: 'sm',
     },
   ];
 
@@ -174,6 +176,8 @@ export default function VariationsPage() {
               </span>
             )}
             <span className="text-xs whitespace-nowrap text-ink-2">{tr(m.proposedShort, { date: date(variation.proposedDate, 'short') })}</span>
+            {/* On a phone the description column is hidden so the amount stays in view. */}
+            <span className="line-clamp-2 max-w-44 text-xs text-ink sm:hidden">{L(variation, 'description')}</span>
             {/* On a phone the status column is off-screen, so the status rides along with the number. */}
             <span className="mt-0.5 sm:hidden">
               <VariationStatusBadge status={variation.status} size="sm" />
@@ -191,6 +195,7 @@ export default function VariationsPage() {
           </span>
         ),
         footer: tr(m.approvedNet),
+        hideBelow: 'sm',
       },
       {
         key: 'amount',

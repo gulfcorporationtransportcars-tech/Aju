@@ -109,6 +109,7 @@ export default function IpcsPage() {
         cell: (row) => <Money value={row.ipc.thisGross} plain className={provisional(row)} />,
         sortValue: ({ ipc }) => ipc.thisGross,
         footer: <Money value={totals.thisGross} plain />,
+        hideBelow: 'sm',
       },
       {
         key: 'advance',
