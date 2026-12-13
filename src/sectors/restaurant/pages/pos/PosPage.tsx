@@ -206,6 +206,7 @@ export default function PosPage() {
       recall(state.orderId);
       return;
     }
+    toast.dismiss();
     setGuestsTable(state.table);
     setGuestsOpen(true);
   };
@@ -226,17 +227,21 @@ export default function PosPage() {
       else setStep('order');
       return;
     }
+    toast.dismiss();
     setDetails((current) => ({ mode, orderId: null, opening: (current?.opening ?? 0) + 1 }));
     setDetailsOpen(true);
   };
 
   const editDetails = () => {
     if (!order) return;
+    toast.dismiss();
     setDetails((current) => ({ mode: order.mode, orderId: order.id, opening: (current?.opening ?? 0) + 1 }));
     setDetailsOpen(true);
   };
 
   const openSheet = (itemId: string, lineId: string | null) => {
+    // Toasts sit over the corner where a dialog keeps its buttons: clear them before one opens.
+    toast.dismiss();
     setSheet((current) => ({ itemId, lineId, opening: (current?.opening ?? 0) + 1 }));
     setSheetOpen(true);
   };
@@ -325,6 +330,7 @@ export default function PosPage() {
   const cancelOrder = () => {
     if (!order) return;
     // Something already went to the kitchen: cancelling needs a reason and a manager (checkout dialog).
+    toast.dismiss();
     if (orderNeedsVoidApproval(order)) dialogs.openDialog('voidOrder', order.id);
     else setDiscardOpen(true);
   };
@@ -344,7 +350,9 @@ export default function PosPage() {
   };
 
   const openCheckout = (kind: CheckoutKind, lineId?: string) => {
-    if (order) dialogs.openDialog(kind, order.id, lineId);
+    if (!order) return;
+    toast.dismiss();
+    dialogs.openDialog(kind, order.id, lineId);
   };
 
   /* --------------------------------- regions -------------------------------- */

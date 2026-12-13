@@ -285,3 +285,39 @@ export function variationTotals(rows: readonly Pick<VariationOrder, 'status' | '
 export function sortVariations<T extends Pick<VariationOrder, 'proposedDate' | 'number'>>(rows: readonly T[]): T[] {
   return [...rows].sort((a, b) => b.proposedDate.localeCompare(a.proposedDate) || b.number.localeCompare(a.number));
 }
+
+/* ------------------------------ printed sheet ----------------------------- */
+
+export interface IpcContractSnapshot {
+  original: Baisa;
+  /** Net of the variations that were approved when the certificate was computed. */
+  variations: Baisa;
+  revised: Baisa;
+}
+
+/**
+ * The contract sum as it stood when a certificate was computed: the original value plus the approved variations
+ * recorded in its snapshot (`ipc.variations`) — a variation approved later does not rewrite an issued certificate.
+ */
+export function ipcContractSnapshot(
+  ipc: Pick<IpcComputation, 'variations'>,
+  project: Pick<Project, 'contractValue'>,
+): IpcContractSnapshot {
+  let variations = 0;
+  for (const variation of ipc.variations) variations += variation.amount;
+  return { original: project.contractValue, variations, revised: project.contractValue + variations };
+}
+
+/** Arabic month count with the right plural: شهران for 2, أشهر for 3–10, شهراً for 11–99. */
+export function arabicMonths(count: number): string {
+  if (count === 1) return 'شهر واحد';
+  if (count === 2) return 'شهران';
+  const tail = count % 100;
+  if (tail >= 3 && tail <= 10) return `${count} أشهر`;
+  if (tail >= 11) return `${count} شهراً`;
+  return `${count} شهر`;
+}
+
+/** "12 months" / "12 شهراً". */
+export const monthsText = (count: number, lang: 'ar' | 'en'): string =>
+  lang === 'ar' ? arabicMonths(count) : count === 1 ? '1 month' : `${count} months`;

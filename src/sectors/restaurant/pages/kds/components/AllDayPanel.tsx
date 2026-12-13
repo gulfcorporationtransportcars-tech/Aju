@@ -42,7 +42,7 @@ export function AllDayPanel({ rows, showStation, id, className }: AllDayPanelPro
             const StationIcon = STATION_ICONS[row.station];
             return (
               <li key={row.key} data-testid="kds-all-day-row" data-item={row.itemId} data-qty={row.qty} className="flex items-start gap-3 px-3 py-2.5">
-                <span className="num w-10 shrink-0 text-end text-2xl leading-7 font-bold text-ink">{row.qty}</span>
+                <span className="num w-10 shrink-0 text-center text-2xl leading-7 font-bold text-ink">{row.qty}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[17px] leading-7 font-semibold text-ink">
                     {L(row)}

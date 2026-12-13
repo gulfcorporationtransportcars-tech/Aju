@@ -67,6 +67,8 @@ function DetailsForm({ open, onClose, mode, order, onDone }: OrderDetailsModalPr
   const [note, setNote] = useState(order?.note ?? '');
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [failure, setFailure] = useState<RestaurantError | null>(null);
+  // A field shows its problem in red once it has been typed in (the phone: once it is left); until then the
+  // requirement is written under it as a plain hint, and the submit button stays disabled.
   const touch = (field: string) => setTouched((current) => (current[field] ? current : { ...current, [field]: true }));
 
   const channelConfig = channels.find((c) => c.id === channel);
@@ -184,8 +186,10 @@ function DetailsForm({ open, onClose, mode, order, onDone }: OrderDetailsModalPr
                 ltr
                 inputSize="touch"
                 value={carPlate}
-                onChange={(event) => setCarPlate(event.target.value)}
-                onBlur={() => touch('car')}
+                onChange={(event) => {
+                  setCarPlate(event.target.value);
+                  touch('car');
+                }}
                 maxLength={24}
                 autoComplete="off"
                 autoCapitalize="characters"
@@ -193,7 +197,16 @@ function DetailsForm({ open, onClose, mode, order, onDone }: OrderDetailsModalPr
               />
             </Field>
             <Field label={tr(m.carDescription)} hint={errors.car && !touched.car ? errors.car : tr(m.carDescriptionHint)} error={touched.car ? errors.car : null}>
-              <Input inputSize="touch" value={carDescription} onChange={(event) => setCarDescription(event.target.value)} onBlur={() => touch('car')} maxLength={80} autoComplete="off" />
+              <Input
+                inputSize="touch"
+                value={carDescription}
+                onChange={(event) => {
+                  setCarDescription(event.target.value);
+                  touch('car');
+                }}
+                maxLength={80}
+                autoComplete="off"
+              />
             </Field>
           </>
         ) : null}
@@ -221,6 +234,7 @@ function DetailsForm({ open, onClose, mode, order, onDone }: OrderDetailsModalPr
             ) : null}
             <Field
               label={tr(rc.externalRef)}
+              className="sm:col-span-2"
               required={viaApp}
               hint={viaApp ? (errors.externalRef && !touched.externalRef ? errors.externalRef : undefined) : tr(m.optional)}
               error={touched.externalRef ? errors.externalRef : null}
@@ -230,8 +244,10 @@ function DetailsForm({ open, onClose, mode, order, onDone }: OrderDetailsModalPr
                 ltr
                 inputSize="touch"
                 value={externalRef}
-                onChange={(event) => setExternalRef(event.target.value)}
-                onBlur={() => touch('externalRef')}
+                onChange={(event) => {
+                  setExternalRef(event.target.value);
+                  touch('externalRef');
+                }}
                 maxLength={40}
                 autoComplete="off"
                 data-testid="pos-details-ref"

@@ -431,7 +431,7 @@ function AveragePrep({ average, className }: { average: PrepAverage; className?:
     <p
       data-testid="kds-average-prep"
       title={average.seconds === null ? tr(m.avgPrepNone) : tr(m.avgPrepCount, { n: average.tickets })}
-      className={cn('flex min-h-12 flex-wrap items-baseline gap-x-2 text-[15px] text-ink-2', className)}
+      className={cn('flex flex-wrap items-baseline gap-x-2 text-[15px] text-ink-2', className)}
     >
       <span>{tr(m.avgPrep)}</span>
       {average.seconds === null ? (

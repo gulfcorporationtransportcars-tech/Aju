@@ -149,13 +149,11 @@ function StateBand({ ticket }: { ticket: KdsTicket }) {
         ) : null}
       </div>
       <div className="shrink-0 text-end">
-        <p
-          role="timer"
-          aria-label={tr(ready ? m.waitingLabel : m.elapsedLabel)}
-          data-testid="kds-ticket-timer"
-          className="num text-[1.75rem] leading-none font-bold"
-        >
-          {formatElapsed(ready ? ticket.waitingSeconds : ticket.elapsedSeconds)}
+        <p role="timer" aria-label={tr(ready ? m.waitingLabel : m.elapsedLabel)} className="text-[1.75rem] leading-none font-bold">
+          {/* The digits read left to right; the block itself stays in the page direction so it hugs the card's edge. */}
+          <span className="num" data-testid="kds-ticket-timer">
+            {formatElapsed(ready ? ticket.waitingSeconds : ticket.elapsedSeconds)}
+          </span>
         </p>
         <p className="mt-1 text-[15px] leading-tight font-medium">{ready ? tr(m.waiting) : tr(m.target, { n: ticket.targetMinutes })}</p>
       </div>
