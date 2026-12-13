@@ -182,7 +182,7 @@ export default function ContractsPage() {
       cell: (row) => (
         <span className="flex max-w-44 min-w-0 flex-col 2xl:max-w-72">
           <span className="num font-medium text-accent-ink">{row.contract.number}</span>
-          <span className="truncate text-xs text-ink-2" title={L(row.contract, 'title')}>
+          <span className="line-clamp-2 text-xs text-ink-2" title={L(row.contract, 'title')}>
             {L(row.contract, 'title')}
           </span>
         </span>

@@ -179,6 +179,7 @@ export const m = defineMessages({
   tabFuel: { en: 'Fuel', ar: 'الوقود' },
   tabWorkshop: { en: 'Workshop', ar: 'الورشة' },
   tabTrips: { en: 'Trips', ar: 'الرحلات' },
+  tabNeedsAttention: { en: 'needs attention', ar: 'تحتاج متابعة' },
   specsTitle: { en: 'Specifications', ar: 'المواصفات' },
   specKind: { en: 'Kind', ar: 'الفئة' },
   specPayload: { en: 'Payload', ar: 'الحمولة' },

@@ -183,15 +183,15 @@ export function orderIdOfLine(data: Pick<RestaurantData, 'orders'>, ticket: Pick
 
 /** What the display has already announced. Lives for as long as the screen is open. */
 export interface ChimeMemory {
-  /** The view the memory was last compared in; a change of view is absorbed silently. */
-  view: StationView | null;
+  /** The board (branch and station view) the memory was last compared with; another board is absorbed silently. */
+  scope: string | null;
   /** Ticket keys that have been on the board. */
   seen: Set<string>;
   /** Ticket keys whose delay has been announced. */
   delayed: Set<string>;
 }
 
-export const createChimeMemory = (): ChimeMemory => ({ view: null, seen: new Set(), delayed: new Set() });
+export const createChimeMemory = (): ChimeMemory => ({ scope: null, seen: new Set(), delayed: new Set() });
 
 export interface ChimeEvents {
   /** Keys of tickets that arrived since the last look. */
@@ -207,13 +207,14 @@ export interface ChimeEvents {
  * while it still needs work; it never chimes again after a bill split, a
  * merge, a table move, a recall or a reload of the data. A ticket that runs
  * past its target raises the delay alert once. The tickets found when the
- * screen opens, or when the cook switches to another station, are taken as
- * known: nothing sounds for them.
+ * screen opens, or when the cook switches to another station or branch
+ * (`scope` names the board being shown), are taken as known: nothing sounds
+ * for them.
  */
-export function detectChimes(memory: ChimeMemory, tickets: readonly KdsTicket[], view: StationView): ChimeEvents {
+export function detectChimes(memory: ChimeMemory, tickets: readonly KdsTicket[], scope: string): ChimeEvents {
   const events: ChimeEvents = { arrived: [], delayed: [] };
-  const silent = memory.view !== view;
-  memory.view = view;
+  const silent = memory.scope !== scope;
+  memory.scope = scope;
   for (const ticket of tickets) {
     const fresh = !memory.seen.has(ticket.key);
     memory.seen.add(ticket.key);

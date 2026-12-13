@@ -488,7 +488,7 @@ function ProjectCard({ summary, alert }: { summary: ProjectSummary; alert: Budge
             {
               label: tr(variations !== 0 ? vocab.revisedContractValue : vocab.contractValue),
               value: (
-                <span className="flex flex-col">
+                <span className="flex flex-col items-start">
                   <Money value={summary.revisedContractValue} strong />
                   {variations !== 0 ? (
                     <span className="text-xs font-normal text-ink-2">

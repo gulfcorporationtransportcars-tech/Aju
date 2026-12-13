@@ -166,13 +166,14 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
   const livePayments = invoice.payments.filter((payment) => !payment.reversedAt).length;
 
   const lineColumns: Column<InvoiceLine>[] = [
-    { key: 'no', header: tr(t.lineNo), cell: (_line, index) => <span className="num text-ink-2">{index + 1}</span>, className: 'w-10' },
+    { key: 'no', header: tr(t.lineNo), hideBelow: 'sm', cell: (_line, index) => <span className="num text-ink-2">{index + 1}</span>, className: 'w-10' },
     ...(isContract
       ? ([
-          { key: 'description', header: tr(common.description), cell: (line) => <span className="block min-w-48">{L(line, 'description')}</span> },
+          { key: 'description', header: tr(common.description), cell: (line) => <span className="block min-w-40">{L(line, 'description')}</span> },
           {
             key: 'contract',
             header: tr(terms.contract),
+            hideBelow: 'sm',
             cell: (line) => (
               <Link to={path('contracts')} className="whitespace-nowrap text-accent-ink underline-offset-2 hover:underline">
                 {tr(t.contractLine, { number: contract?.number ?? '', month: line.contractMonth ? formatMonth(line.contractMonth, 'long') : '' })}
@@ -199,6 +200,8 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
                   ) : (
                     <span className="num font-medium">{line.waybillNo ?? '—'}</span>
                   )}
+                  {/* On a phone the description column is hidden, so the route sits here. */}
+                  {trip ? <RouteLabel originId={trip.originId} destinationId={trip.destinationId} className="text-xs text-ink-2 sm:hidden" /> : null}
                   {trip?.deliveredAt ? (
                     <span className="text-xs whitespace-nowrap text-ink-2">
                       {tr(t.deliveredOn)} <DateText value={trip.deliveredAt} />
@@ -212,6 +215,7 @@ function InvoiceDetail({ invoice }: { invoice: Invoice }) {
           {
             key: 'description',
             header: tr(common.description),
+            hideBelow: 'sm',
             cell: (line) => {
               const trip = line.tripId ? trips.get(line.tripId) : undefined;
               return (

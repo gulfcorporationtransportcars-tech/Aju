@@ -27,7 +27,7 @@ import { serviceProgressPct } from '../lib';
 import { m } from '../messages';
 
 export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle: Vehicle; canManage: boolean; canSeeCosts: boolean; jobs: JobActions }) {
-  const { tr, L, num, date, dateTime, money } = useI18n();
+  const { tr, L, lang, num, date, dateTime, money } = useI18n();
   const { path } = useWorkspace();
   const serviceText = useServiceText();
   const today = todayISO();
@@ -53,7 +53,15 @@ export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle
           columns={2}
           items={[
             { label: tr(m.csvFleetNo), value: <span className="num">{vehicle.code}</span> },
-            { label: tr(terms.plate), value: <span className="num">{`${vehicle.plate_en}  /  ${vehicle.plate_ar}`}</span> },
+            {
+              label: tr(terms.plate),
+              value: (
+                <span className="inline-flex flex-wrap items-baseline gap-x-2">
+                  <span className="num">{L(vehicle, 'plate')}</span>
+                  <span className="num font-normal text-ink-2">{lang === 'ar' ? vehicle.plate_en : vehicle.plate_ar}</span>
+                </span>
+              ),
+            },
             { label: tr(m.specKind), value: tr(vehicleKind[vehicle.kind]) },
             { label: tr(m.colType), value: tr(vehicleType[vehicle.type]) },
             { label: tr(m.fMake), value: vehicle.make || '—' },

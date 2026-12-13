@@ -151,13 +151,13 @@ export function InvoiceFromWaybillsDialog({ open, onClose, initialClientId, onCr
       sortValue: (trip) => trip.waybillNo,
     },
     { key: 'delivered', header: tr(m.deliveredOn), cell: (trip) => <DateText value={trip.deliveredAt} />, sortValue: (trip) => trip.deliveredAt ?? '' },
-    { key: 'route', header: tr(m.route), cell: (trip) => <RouteLabel originId={trip.originId} destinationId={trip.destinationId} /> },
+    { key: 'route', header: tr(m.route), hideBelow: 'sm', cell: (trip) => <RouteLabel originId={trip.originId} destinationId={trip.destinationId} /> },
     {
       key: 'cargo',
       header: tr(t.cargo),
       hideBelow: 'md',
       cell: (trip) => (
-        <span className="text-ink-2">
+        <span className="block min-w-44 text-ink-2">
           {L(trip.cargo, 'description')}
           {lang === 'ar' ? '، ' : ', '}
           <span className="num">{formatQuantity(trip.cargo.weightTons)}</span> {tr(terms.tonnes)}

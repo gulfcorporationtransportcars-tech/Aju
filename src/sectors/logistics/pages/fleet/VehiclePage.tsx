@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { FileText, Fuel, LayoutGrid, Pencil, RefreshCw, Route, SearchX, Wrench } from 'lucide-react';
+import { FileText, Fuel, LayoutGrid, Pencil, RefreshCw, Route, SearchX, TriangleAlert, Wrench } from 'lucide-react';
 import { todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
@@ -50,7 +50,12 @@ export default function VehiclePage() {
     const documentsFlag = !documentsValid || needsRenewal(worstDocument);
     return [
       { id: 'overview', label: tr(m.tabOverview), icon: LayoutGrid },
-      { id: 'documents', label: tr(m.tabDocuments), icon: FileText, badge: documentsFlag ? '!' : undefined },
+      {
+        id: 'documents',
+        label: tr(m.tabDocuments),
+        icon: FileText,
+        badge: documentsFlag ? <TriangleAlert className={documentsValid ? 'size-3.5 text-warn' : 'size-3.5 text-bad'} role="img" aria-hidden={false} aria-label={tr(m.tabNeedsAttention)} /> : undefined,
+      },
       // Fuel is logged against trucks, and money is for the roles that may open the fuel and workshop registers.
       ...(canSeeCosts && vehicle.kind === 'truck' ? [{ id: 'fuel' as const, label: tr(m.tabFuel), icon: Fuel }] : []),
       ...(canSeeCosts ? [{ id: 'workshop' as const, label: tr(m.tabWorkshop), icon: Wrench, badge: openJobs > 0 ? openJobs : undefined }] : []),
