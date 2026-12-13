@@ -4,7 +4,7 @@
  * roles get an operations tile in their place.
  */
 import { Link } from 'react-router-dom';
-import { Clock, Fuel, Gauge, Receipt, ScrollText, Timer, Truck } from 'lucide-react';
+import { Clock, Fuel, Gauge, ScrollText, Timer, Truck } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { Badge, cn, Money, ProgressBar, StatTile } from '@/core/ui';
@@ -157,7 +157,7 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
             className="col-span-2 @2xl:col-span-3 @5xl:col-span-1"
             label={tr(m.kpiDelayedTrips)}
             value={kpis.delayedTrips}
-            icon={kpis.delayedTrips > 0 ? Clock : Receipt}
+            icon={Clock}
             tone={kpis.delayedTrips > 0 ? 'bad' : 'good'}
             to={path('trips?delayed=1')}
             footer={tr(m.kpiAwaitingDispatch, { n: kpis.booked })}

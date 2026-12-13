@@ -83,7 +83,7 @@ function LiveTripRow({ row, now }: { row: LiveTrip; now: number }) {
   const { trip, truck, trailer, driver } = row;
 
   return (
-    <li className="relative px-4 py-2.5 transition-colors hover:bg-raised has-[:focus-visible]:bg-raised" data-testid={`live-trip-${trip.waybillNo}`}>
+    <li className="@container relative px-4 py-2.5 transition-colors hover:bg-raised has-[:focus-visible]:bg-raised" data-testid={`live-trip-${trip.waybillNo}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Link
           to={path(`trips/${trip.id}`)}
@@ -124,9 +124,9 @@ function LiveTripRow({ row, now }: { row: LiveTrip; now: number }) {
         </div>
         <div className="flex min-w-0 items-center gap-1.5">
           <dt className="shrink-0">
-            <History className="size-3.5" role="img" aria-label={tr(m.boardStatusSince)} />
+            <History className="size-3.5" aria-hidden="true" />
           </dt>
-          <dd className="min-w-0 truncate">{ago(minutesAgo(row.statusAt, now))}</dd>
+          <dd className="min-w-0 truncate">{tr(m.boardUpdated, { ago: ago(minutesAgo(row.statusAt, now)) })}</dd>
         </div>
       </dl>
     </li>

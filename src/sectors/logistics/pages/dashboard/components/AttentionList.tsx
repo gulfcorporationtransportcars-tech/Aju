@@ -36,7 +36,7 @@ interface GroupProps {
 function Group({ icon: Icon, title, count, empty, more, testId, children }: GroupProps) {
   const isEmpty = count === 0;
   return (
-    <section aria-label={title} data-testid={testId} className="flex min-w-0 flex-col">
+    <section aria-label={title} data-testid={testId} className="flex min-w-0 flex-col bg-surface @2xl:last:odd:col-span-2">
       <h3 className="flex items-center gap-2 px-4 pt-3 pb-1.5 text-[13px] font-semibold text-ink">
         <Icon className="size-4 shrink-0 text-ink-2" aria-hidden="true" />
         <span className="min-w-0 flex-1">{title}</span>
@@ -78,7 +78,7 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
 
   return (
     <Panel title={tr(m.attentionTitle)} subtitle={tr(m.attentionSubtitle)} padding="none" className={cn('@container', className)}>
-      <div className="grid grid-cols-1 divide-y divide-line @2xl:grid-cols-2 @2xl:divide-y-0 @2xl:[&>*:nth-child(n+3)]:border-t @2xl:[&>*:nth-child(n+3)]:border-line @2xl:[&>*:nth-child(odd)]:border-e @2xl:[&>*:nth-child(odd)]:border-line">
+      <div className="grid grid-cols-1 gap-px bg-line @2xl:grid-cols-2">
         <Group
           icon={Send}
           title={tr(m.attnAwaiting)}
@@ -174,12 +174,13 @@ export function AttentionList({ attention, permissions, className }: AttentionLi
         {canSeeFinance ? (
           <Group icon={Wallet} title={tr(m.attnReceivables)} empty={tr(m.attnReceivablesNone)} count={receivables.overdue > 0 ? undefined : 0} testId="attention-receivables">
             <div className="px-4 pb-3">
-              <p className="text-xl leading-tight font-semibold">
+              <p className="text-xl leading-tight font-semibold" data-testid="attention-overdue-amount">
                 <Money value={receivables.overdue} className="text-bad" />
               </p>
-              <p className="mt-1 text-[13px] text-ink-2">{tr(m.attnReceivablesHint, { total: '', clients: receivables.clients }).trim()}</p>
-              <p className="mt-0.5 text-[13px] text-ink-2">
-                <Money value={receivables.total} />
+              <p className="mt-1 text-[13px] text-ink-2">{tr(m.attnReceivablesClients, { n: receivables.clients })}</p>
+              <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-[13px] text-ink-2">
+                <span>{tr(m.attnReceivablesTotal)}</span>
+                <Money value={receivables.total} className="font-medium text-ink" />
               </p>
               <p className="mt-2 text-[13px]">
                 <Link to={path('receivables')} className={TEXT_LINK}>
