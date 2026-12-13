@@ -8,7 +8,8 @@ export const paper = defineMessages({
     ar: 'فاتورة مبدئية وليست فاتورة ضريبية، وتصدر الفاتورة الضريبية عند الدفع.',
   },
   branch: { en: 'Branch', ar: 'الفرع' },
-  cashier: { en: 'Cashier', ar: 'أمين الصندوق' },
+  // Paper labels stay short: the 80mm fact rows give a label one line.
+  cashier: { en: 'Cashier', ar: 'الكاشير' },
   waiter: { en: 'Waiter', ar: 'النادل' },
   orderType: { en: 'Order type', ar: 'نوع الطلب' },
   table: { en: 'Table', ar: 'الطاولة' },
@@ -20,7 +21,7 @@ export const paper = defineMessages({
   order: { en: 'Order', ar: 'الطلب' },
   ticket: { en: 'Ticket', ar: 'التذكرة' },
   guest: { en: 'guest {n}', ar: 'الضيف {n}' },
-  discountBy: { en: 'Discount approved by', ar: 'اعتمد الخصم' },
+  discountBy: { en: 'Discount by', ar: 'الخصم بإذن' },
   status: { en: 'Status', ar: 'الحالة' },
   refunded: { en: 'Refunded', ar: 'مسترد' },
   refundDate: { en: 'Refunded on', ar: 'تاريخ الاسترداد' },

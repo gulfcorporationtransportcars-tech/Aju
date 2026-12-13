@@ -97,6 +97,9 @@ Options added after the kit review (they are not repeated in the sections below)
   `DocText` also keeps percentages (`5%`, `7.5%`) left to right inside Arabic text.
 - Printed A4 pages carry the page number ("2 / 3") at the foot of every page and, when one document is printed, its
   document number at the other side, so a continuation page always says what it belongs to.
+- `LineChart marks={[{ index, tone: 'warn' | 'bad', seriesId? }]}` flags points (a low-efficiency fill, a late delivery) with a
+  ringed status-coloured dot, consecutive ones included; say what the flag means beside the chart and in its table.
+- `parseOMR` / `MoneyInput` refuse misplaced thousands separators (`1,2,3`). Toast text keeps document numbers whole.
 - `PrintPreview toolbar={…}` puts controls (an A4 / 80 mm switch) in the preview's toolbar. `DocTotals
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the

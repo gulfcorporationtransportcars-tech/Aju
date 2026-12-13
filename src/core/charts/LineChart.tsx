@@ -38,6 +38,19 @@ export interface LineChartProps {
   legend?: boolean;
   /** Name each line at its end when 2–4 series end well apart and there is room. Default true. */
   endLabels?: boolean;
+  /**
+   * Points to flag on a line (a fuel fill under the expected km/L, a late delivery): each gets a ringed
+   * dot in the status colour, consecutive ones included. `seriesId` defaults to the first series. Status is
+   * never colour alone: say what a flag means beside the chart, and in the table view.
+   */
+  marks?: readonly LineMark[];
+}
+
+export interface LineMark {
+  /** Index of the datum (bucket) in `data`. */
+  index: number;
+  seriesId?: string;
+  tone: 'warn' | 'bad';
 }
 
 const TICK: TextStyle = { size: 12, weight: 400 };
@@ -83,6 +96,7 @@ export function LineChart({
   className,
   legend = true,
   endLabels = true,
+  marks,
 }: LineChartProps) {
   const { tr, isRTL } = useI18n();
   const [containerRef, width] = useChartWidth();
@@ -256,6 +270,23 @@ export function LineChart({
                   ))}
                 </g>
               ))}
+              {(marks ?? []).map((mark) => {
+                const seriesIndex = mark.seriesId ? series.findIndex((candidate) => candidate.id === mark.seriesId) : 0;
+                const value = seriesIndex >= 0 ? layout.values[seriesIndex]?.[mark.index] : null;
+                if (value === null || value === undefined) return null;
+                return (
+                  <circle
+                    key={`${mark.seriesId ?? ''}:${mark.index}`}
+                    data-chart-mark={mark.tone}
+                    cx={layout.x(mark.index)}
+                    cy={layout.y(value)}
+                    r={5}
+                    fill={chartColorVar(mark.tone, 0)}
+                    stroke="var(--chart-surface)"
+                    strokeWidth={2}
+                  />
+                );
+              })}
               {layout.endLabels.map((label) => {
                 const line = layout.lines.find((l) => l.id === label.id);
                 return (

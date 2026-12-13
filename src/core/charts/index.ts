@@ -13,7 +13,7 @@ export type { ChartColor, ChartDatum, ChartSeries, LegendMark, ValueFormat } fro
 export { BarChart, CHART_OTHER_KEY } from './BarChart';
 export type { BarChartProps } from './BarChart';
 export { LineChart } from './LineChart';
-export type { LineChartProps } from './LineChart';
+export type { LineChartProps, LineMark } from './LineChart';
 export { Sparkline } from './Sparkline';
 export type { SparklineProps } from './Sparkline';
 export { HeatmapChart, heatScale } from './HeatmapChart';

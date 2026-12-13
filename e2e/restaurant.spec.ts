@@ -572,6 +572,14 @@ test.describe('journeys', () => {
     await expect(register).toContainText('L3326069');
     await expect(register).toContainText('Tenancy contract');
     await expect(register).toContainText('Health card');
+    // A mistyped licence number is corrected in place (audited), not by a renewal.
+    await page.getByRole('button', { name: 'Actions for Muscat Municipality licence' }).click();
+    await page.getByRole('menuitem', { name: 'Edit details' }).click();
+    const number = page.getByRole('dialog').getByLabel('Document number');
+    await number.fill('L3326096');
+    await page.getByTestId('compliance-doc-save').click();
+    await expect(page.getByTestId('compliance-doc-save')).toBeHidden();
+    await expect(register).toContainText('L3326096');
 
     // A new dish with a spice choice, on the till at once.
     await go(page, 'menu');

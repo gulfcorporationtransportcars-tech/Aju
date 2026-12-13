@@ -307,6 +307,24 @@ describe('RTL', () => {
     expect(Number(name.getAttribute('x'))).toBe(CHART_WIDTH);
   });
 
+  it('flags chosen points with a ringed dot in the status colour, consecutive ones included', () => {
+    const { container } = render(
+      <LineChart
+        data={DATA}
+        series={[SERIES[0]!]}
+        ariaLabel="Fuel efficiency"
+        marks={[
+          { index: 1, tone: 'warn' },
+          { index: 2, tone: 'bad' },
+        ]}
+      />,
+    );
+    const marks = container.querySelectorAll('[data-chart-mark]');
+    expect(marks).toHaveLength(2);
+    expect(marks[0]).toHaveAttribute('fill', 'var(--chart-warn)');
+    expect(marks[1]).toHaveAttribute('fill', 'var(--chart-bad)');
+  });
+
   it('runs a line chart right-to-left', () => {
     const view = render(<LineChart data={DATA} series={[SERIES[0]!]} ariaLabel="Revenue" />);
     const startX = () => Number(view.container.querySelector('[data-chart-line]')!.getAttribute('d')!.match(/^M(-?\d+(?:\.\d+)?)/)![1]);
