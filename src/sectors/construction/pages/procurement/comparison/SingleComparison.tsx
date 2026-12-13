@@ -74,7 +74,9 @@ const t = defineMessages({
   lastCost: { en: 'Last purchase cost', ar: 'آخر تكلفة شراء' },
   lastFrom: { en: '{supplier}, {date}', ar: '{supplier}، {date}' },
   never: { en: 'Not purchased yet', ar: 'لم يُشترَ بعد' },
-  vsAvg: { en: '{pct}% against the average cost', ar: '{pct}% مقارنةً بمتوسط التكلفة' },
+  bestBelowAvg: { en: 'The best offer is {pct}% below it', ar: 'أفضل عرض أقل منه بـ {pct}%' },
+  bestAboveAvg: { en: 'The best offer is {pct}% above it', ar: 'أفضل عرض أعلى منه بـ {pct}%' },
+  bestEqualsAvg: { en: 'The best offer matches it', ar: 'أفضل عرض يطابقه' },
   noOffers: { en: 'No offer', ar: 'لا يوجد عرض' },
   viewIn: { en: 'Show costs per', ar: 'عرض التكلفة لكل' },
   orderQty: { en: 'Order quantity', ar: 'كمية الطلب' },
@@ -295,8 +297,8 @@ export function SingleComparison() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <Panel>
+      <Panel>
+        <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <Field label={tr(t.pick)}>
             <Combobox
               options={skuOptions}
@@ -306,47 +308,51 @@ export function SingleComparison() {
               clearable
             />
           </Field>
-        </Panel>
-        <Panel title={tr(t.lowStock)} subtitle={lowStock.length > 0 ? tr(t.lowStockHint) : undefined} padding="sm">
-          {lowStock.length === 0 ? (
-            <p className="px-1 py-2 text-sm text-ink-2">{tr(t.lowStockNone)}</p>
-          ) : (
-            <ul className="flex flex-wrap gap-2">
-              {lowStock.map((row) => {
-                const selected = row.sku.id === skuId;
-                return (
-                  <li key={row.sku.id}>
-                    <button
-                      type="button"
-                      onClick={() => setUrl({ sku: row.sku.id, unit: null, qty: null })}
-                      aria-pressed={selected}
-                      data-testid={`low-stock-${row.sku.code}`}
-                      className={`flex flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-start transition-colors ${
-                        selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong hover:bg-raised'
-                      }`}
-                    >
-                      <span className="text-sm font-medium text-ink">{L(row.sku)}</span>
-                      <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
-                        <span className="num">{row.sku.code}</span>
-                        <span className={row.status === 'out' ? 'font-medium text-bad' : 'font-medium text-warn'}>
-                          {tr(vocab.onHand)} <span className="num">{`${qtyText(row.sku.stockQty)} / ${qtyText(row.sku.minStock)}`}</span>
-                        </span>
-                      </span>
-                      <span className="text-xs text-ink-2">
-                        {row.onOrderQty > 0
-                          ? tr(t.onOrder, { qty: qtyText(row.onOrderQty) })
-                          : row.awaitingApprovalQty > 0
-                            ? tr(t.awaiting, { qty: qtyText(row.awaitingApprovalQty) })
-                            : tr(t.noOrder)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Panel>
-      </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-ink">{tr(t.lowStock)}</p>
+            {lowStock.length === 0 ? (
+              <p className="mt-1 text-[13px] text-ink-2">{tr(t.lowStockNone)}</p>
+            ) : (
+              <>
+                <p className="mt-0.5 text-[13px] text-ink-2">{tr(t.lowStockHint)}</p>
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {lowStock.map((row) => {
+                    const selected = row.sku.id === skuId;
+                    return (
+                      <li key={row.sku.id}>
+                        <button
+                          type="button"
+                          onClick={() => setUrl({ sku: row.sku.id, unit: null, qty: null })}
+                          aria-pressed={selected}
+                          data-testid={`low-stock-${row.sku.code}`}
+                          className={`flex h-full flex-col items-start gap-0.5 rounded-md border px-3 py-2 text-start transition-colors ${
+                            selected ? 'border-accent bg-accent-soft' : 'border-line bg-surface hover:border-line-strong hover:bg-raised'
+                          }`}
+                        >
+                          <span className="text-sm font-medium text-ink">{L(row.sku)}</span>
+                          <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink-2">
+                            <span className="num">{row.sku.code}</span>
+                            <span className={row.status === 'out' ? 'font-medium text-bad' : 'font-medium text-warn'}>
+                              {tr(vocab.onHand)} <span className="num">{`${qtyText(row.sku.stockQty)} / ${qtyText(row.sku.minStock)}`}</span>
+                            </span>
+                          </span>
+                          <span className="text-xs text-ink-2">
+                            {row.onOrderQty > 0
+                              ? tr(t.onOrder, { qty: qtyText(row.onOrderQty) })
+                              : row.awaitingApprovalQty > 0
+                                ? tr(t.awaiting, { qty: qtyText(row.awaitingApprovalQty) })
+                                : tr(t.noOrder)}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
+      </Panel>
 
       {!sku || !comparison || !unit ? (
         <Panel>
@@ -372,7 +378,13 @@ export function SingleComparison() {
             <StatTile
               label={tr(t.avgCost)}
               value={avgInUnit !== undefined ? <Money value={avgInUnit} /> : '—'}
-              hint={avgDelta !== undefined ? tr(t.vsAvg, { pct: `${avgDelta > 0 ? '+' : avgDelta < 0 ? '−' : ''}${num(Math.abs(avgDelta), 1)}` }) : undefined}
+              hint={
+                avgDelta === undefined
+                  ? undefined
+                  : num(Math.abs(avgDelta), 1) === '0.0'
+                    ? tr(t.bestEqualsAvg)
+                    : tr(avgDelta < 0 ? t.bestBelowAvg : t.bestAboveAvg, { pct: num(Math.abs(avgDelta), 1) })
+              }
               icon={Scale}
             />
             <StatTile
@@ -449,8 +461,7 @@ export function SingleComparison() {
             ) : null}
           </Panel>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-            <Panel title={tr(t.offers)} subtitle={tr(t.offersHint)} padding="none" className="min-w-0">
+          <Panel title={tr(t.offers)} subtitle={tr(t.offersHint)} padding="none" className="min-w-0">
               <DataTable
                 bare
                 caption={tr(t.offers)}
@@ -473,8 +484,9 @@ export function SingleComparison() {
                   />
                 }
               />
-            </Panel>
+          </Panel>
 
+          {rows.length > 1 ? (
             <ChartCard
               title={tr(t.chartTitle)}
               subtitle={tr(t.chartSubtitle, { unit: unitLabel })}
@@ -504,7 +516,7 @@ export function SingleComparison() {
                 ariaLabel={tr(t.chartAria)}
               />
             </ChartCard>
-          </div>
+          ) : null}
         </>
       )}
     </div>

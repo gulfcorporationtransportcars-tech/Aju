@@ -80,7 +80,7 @@ const t = defineMessages({
   openOrders: { en: 'Open purchase orders', ar: 'أوامر شراء مفتوحة' },
   ordersTotal: { en: 'Orders in all: {n}', ar: 'إجمالي الأوامر: {n}' },
   pricedSkus: { en: 'SKUs on the price list', ar: 'أصناف في قائمة الأسعار' },
-  bestCount: { en: 'Best price on {n}', ar: 'أفضل سعر في {n}' },
+  bestCount: { en: 'Best price on {n} of them', ar: 'منها {n} بأفضل سعر' },
   termsTile: { en: 'Payment terms', ar: 'شروط السداد' },
   leadHint: { en: 'Usual delivery: {lead}', ar: 'التوريد المعتاد: {lead}' },
   contact: { en: 'Contact details', ar: 'بيانات التواصل' },
@@ -465,107 +465,107 @@ export function SupplierFile({ supplier }: { supplier: Supplier }) {
           <StatTile label={tr(t.termsTile)} value={<span className="text-base sm:text-lg">{terms}</span>} hint={tr(t.leadHint, { lead })} />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_20rem]">
-          <Panel padding="none" className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 pt-2">
-              <Tabs tabs={tabs} value={tab} onChange={(id) => setUrl({ tab: id === 'prices' ? null : id })} label={tr(t.tabsLabel)} />
-              {tab === 'prices' && canPurchase ? (
-                <Button size="sm" variant="outline" icon={ListPlus} onClick={() => setPriceForm({ skuId: null })} className="mb-2" data-testid="price-add">
-                  {tr(t.addPrice)}
-                </Button>
-              ) : null}
-            </div>
+        <Panel title={tr(t.contact)}>
+          <KeyValue
+            columns={4}
+            dense
+            items={[
+              { label: tr(common.phone), value: <span className="num">{supplier.phone}</span> },
+              { label: tr(common.email), value: supplier.email ? <span className="num break-all">{supplier.email}</span> : '—' },
+              { label: tr(t.contactPerson), value: supplier.contactName ? <bdi>{supplier.contactName}</bdi> : '—' },
+              { label: tr(common.address), value: L(supplier, 'address') || '—' },
+              { label: tr(t.cr), value: supplier.cr ? <span className="num">{supplier.cr}</span> : '—' },
+              { label: tr(t.vatin), value: supplier.vatin ? <span className="num">{supplier.vatin}</span> : '—' },
+              { label: tr(vocab.leadTime), value: lead },
+              {
+                label: tr(t.supplies),
+                value:
+                  supplier.categories.length > 0 ? (
+                    <span className="flex flex-wrap gap-1">
+                      {supplier.categories.map((category) => (
+                        <Badge key={category} size="sm">
+                          {tr(skuCategoryLabels[category])}
+                        </Badge>
+                      ))}
+                    </span>
+                  ) : (
+                    '—'
+                  ),
+              },
+            ]}
+          />
+        </Panel>
 
-            {tab === 'prices' ? (
-              <DataTable
-                bare
-                caption={tr(t.tabPrices)}
-                columns={priceColumns}
-                rows={priceRows}
-                rowKey={(row) => row.price.id}
-                initialSort={{ key: 'item', dir: 'asc' }}
-                search={{ placeholder: tr(t.searchPrices), text: (row) => `${row.sku.code} ${row.sku.name_ar} ${row.sku.name_en}` }}
-                csv={{
-                  filename: `price-list-${supplier.name_en.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}.csv`,
-                  headers: [tr(vocab.skuCode), tr(common.nameEn), tr(common.nameAr), tr(vocab.baseUnit), tr(t.costPerBase), tr(vocab.minOrderQty), tr(vocab.leadTime), tr(t.updated)],
-                  row: (row) => [
-                    row.sku.code,
-                    row.sku.name_en,
-                    row.sku.name_ar,
-                    tr(unitLabels[row.sku.baseUnit]),
-                    csvAmount(row.price.unitCost),
-                    row.price.minOrderQty,
-                    row.price.leadTimeDays,
-                    row.price.updatedAt,
-                  ],
-                }}
-                empty={
-                  <EmptyState
-                    icon={Tags}
-                    title={tr(t.pricesEmptyTitle)}
-                    description={tr(t.pricesEmptyBody)}
-                    action={
-                      canPurchase ? (
-                        <Button variant="primary" icon={ListPlus} onClick={() => setPriceForm({ skuId: null })}>
-                          {tr(t.addPrice)}
-                        </Button>
-                      ) : undefined
-                    }
-                  />
-                }
-              />
-            ) : tab === 'orders' ? (
-              <DataTable
-                bare
-                caption={tr(t.tabOrders)}
-                columns={orderColumns}
-                rows={orders}
-                rowKey={(order) => order.id}
-                initialSort={{ key: 'number', dir: 'desc' }}
-                empty={<EmptyState icon={ShoppingCart} title={tr(t.ordersEmpty)} />}
-              />
-            ) : (
-              <DataTable
-                bare
-                caption={tr(t.tabBills)}
-                columns={billColumns}
-                rows={bills}
-                rowKey={(bill) => bill.id}
-                initialSort={{ key: 'due', dir: 'desc' }}
-                empty={<EmptyState icon={ReceiptText} title={tr(t.billsEmpty)} />}
-              />
-            )}
-          </Panel>
-
-          <Panel title={tr(t.contact)}>
-            <KeyValue
-              columns={1}
-              dense
-              items={[
-                { label: tr(common.phone), value: <span className="num">{supplier.phone}</span> },
-                ...(supplier.email ? [{ label: tr(common.email), value: <span className="num break-all">{supplier.email}</span> }] : []),
-                ...(supplier.contactName ? [{ label: tr(t.contactPerson), value: <span dir="auto">{supplier.contactName}</span> }] : []),
-                ...(L(supplier, 'address') ? [{ label: tr(common.address), value: L(supplier, 'address') }] : []),
-                ...(supplier.cr ? [{ label: tr(t.cr), value: <span className="num">{supplier.cr}</span> }] : []),
-                ...(supplier.vatin ? [{ label: tr(t.vatin), value: <span className="num">{supplier.vatin}</span> }] : []),
-                { label: tr(vocab.paymentTerms), value: terms },
-                { label: tr(vocab.leadTime), value: lead },
-              ]}
-            />
-            {supplier.categories.length > 0 ? (
-              <div className="mt-3 border-t border-line pt-3">
-                <p className="text-[13px] text-ink-2">{tr(t.supplies)}</p>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {supplier.categories.map((category) => (
-                    <Badge key={category} size="sm">
-                      {tr(skuCategoryLabels[category])}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
+        <Panel padding="none" className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 pt-2">
+            <Tabs tabs={tabs} value={tab} onChange={(id) => setUrl({ tab: id === 'prices' ? null : id })} label={tr(t.tabsLabel)} />
+            {tab === 'prices' && canPurchase ? (
+              <Button size="sm" variant="outline" icon={ListPlus} onClick={() => setPriceForm({ skuId: null })} className="mb-2" data-testid="price-add">
+                {tr(t.addPrice)}
+              </Button>
             ) : null}
-          </Panel>
-        </div>
+          </div>
+
+          {tab === 'prices' ? (
+            <DataTable
+              bare
+              caption={tr(t.tabPrices)}
+              columns={priceColumns}
+              rows={priceRows}
+              rowKey={(row) => row.price.id}
+              initialSort={{ key: 'item', dir: 'asc' }}
+              search={{ placeholder: tr(t.searchPrices), text: (row) => `${row.sku.code} ${row.sku.name_ar} ${row.sku.name_en}` }}
+              csv={{
+                filename: `price-list-${supplier.name_en.replace(/[^A-Za-z0-9]+/g, '-').toLowerCase()}.csv`,
+                headers: [tr(vocab.skuCode), tr(common.nameEn), tr(common.nameAr), tr(vocab.baseUnit), tr(t.costPerBase), tr(vocab.minOrderQty), tr(vocab.leadTime), tr(t.updated)],
+                row: (row) => [
+                  row.sku.code,
+                  row.sku.name_en,
+                  row.sku.name_ar,
+                  tr(unitLabels[row.sku.baseUnit]),
+                  csvAmount(row.price.unitCost),
+                  row.price.minOrderQty,
+                  row.price.leadTimeDays,
+                  row.price.updatedAt,
+                ],
+              }}
+              empty={
+                <EmptyState
+                  icon={Tags}
+                  title={tr(t.pricesEmptyTitle)}
+                  description={tr(t.pricesEmptyBody)}
+                  action={
+                    canPurchase ? (
+                      <Button variant="primary" icon={ListPlus} onClick={() => setPriceForm({ skuId: null })}>
+                        {tr(t.addPrice)}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              }
+            />
+          ) : tab === 'orders' ? (
+            <DataTable
+              bare
+              caption={tr(t.tabOrders)}
+              columns={orderColumns}
+              rows={orders}
+              rowKey={(order) => order.id}
+              initialSort={{ key: 'number', dir: 'desc' }}
+              empty={<EmptyState icon={ShoppingCart} title={tr(t.ordersEmpty)} />}
+            />
+          ) : (
+            <DataTable
+              bare
+              caption={tr(t.tabBills)}
+              columns={billColumns}
+              rows={bills}
+              rowKey={(bill) => bill.id}
+              initialSort={{ key: 'due', dir: 'desc' }}
+              empty={<EmptyState icon={ReceiptText} title={tr(t.billsEmpty)} />}
+            />
+          )}
+        </Panel>
       </div>
 
       <SupplierFormDrawer open={editing} onClose={() => setEditing(false)} supplier={supplier} />

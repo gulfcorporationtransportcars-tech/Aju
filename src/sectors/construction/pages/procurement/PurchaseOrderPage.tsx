@@ -411,11 +411,11 @@ export default function PurchaseOrderPage() {
 
         {status === 'rejected' ? (
           <Alert tone="bad" title={tr(t.rejectedTitle)}>
-            {order.rejectionReason}
+            <bdi>{order.rejectionReason}</bdi>
           </Alert>
         ) : status === 'cancelled' ? (
           <Alert tone="info" icon={Ban} title={tr(t.cancelledTitle)}>
-            {order.cancelledReason}
+            <bdi>{order.cancelledReason}</bdi>
           </Alert>
         ) : order.status === 'pending_approval' ? (
           <Alert tone="warn" icon={Hourglass}>
@@ -429,7 +429,7 @@ export default function PurchaseOrderPage() {
           </Alert>
         ) : order.shortCloseReason ? (
           <Alert tone="warn" title={tr(t.closedShortTitle)}>
-            {order.shortCloseReason}
+            <bdi>{order.shortCloseReason}</bdi>
           </Alert>
         ) : null}
 

@@ -52,6 +52,7 @@ import {
   type LedgerSource,
 } from './lib/ledgerView';
 import { LEDGER_KINDS } from './lib/pnl';
+import { DocText } from '@/group/shared/DocText';
 import { useQueryUpdate } from '@/group/shared/query';
 import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from './messages';
 
@@ -236,7 +237,13 @@ export default function LedgerPage() {
       className: 'min-w-36 max-w-64',
       cell: (entry) => {
         const memo = pickLang(entry, 'memo', lang);
-        return memo ? <span className="line-clamp-2" title={memo}>{memo}</span> : <span className="text-ink-3">—</span>;
+        return memo ? (
+          <span className="line-clamp-2" title={memo}>
+            <DocText text={memo} />
+          </span>
+        ) : (
+          <span className="text-ink-3">—</span>
+        );
       },
     },
     {

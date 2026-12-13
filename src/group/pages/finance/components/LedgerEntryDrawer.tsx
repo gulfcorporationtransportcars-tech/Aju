@@ -8,6 +8,7 @@ import { getLedgerCategory, type LedgerEntry } from '@/core/ledger';
 import { Alert, Badge, Button, Drawer, KeyValue, LinkButton, Money } from '@/core/ui';
 import { dimensionInfo, posterId, refTypeLabel, type ReversalIndex } from '../lib/ledgerView';
 import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from '../messages';
+import { DocText } from '@/group/shared/DocText';
 import { SectorChip } from '@/group/shared/SectorChip';
 
 export interface LedgerEntryDrawerProps {
@@ -133,8 +134,8 @@ export function LedgerEntryDrawer({ entry, reversals, postedBy, onClose, onOpen,
         <KeyValue
           columns={1}
           items={[
-            { label: tr(fm.memoEn), value: entry.memo_en ? <span dir="ltr" lang="en" className="block text-end">{entry.memo_en}</span> : dash },
-            { label: tr(fm.memoAr), value: entry.memo_ar ? <span dir="rtl" lang="ar" className="block text-start">{entry.memo_ar}</span> : dash },
+            { label: tr(fm.memoEn), value: entry.memo_en ? <span dir="ltr" lang="en" className="block text-end"><DocText text={entry.memo_en} /></span> : dash },
+            { label: tr(fm.memoAr), value: entry.memo_ar ? <span dir="rtl" lang="ar" className="block text-start"><DocText text={entry.memo_ar} /></span> : dash },
           ]}
         />
       </div>

@@ -135,7 +135,9 @@ export function PriceRowModal({ open, onClose, supplier, skuId: editSkuId }: Pri
         {editSkuId && sku ? (
           <div>
             <p className="text-sm font-medium text-ink">{L(sku)}</p>
-            <p className="num text-[13px] text-ink-2">{sku.code}</p>
+            <p className="text-[13px] text-ink-2">
+              <span className="num">{sku.code}</span>
+            </p>
           </div>
         ) : options.length === 0 ? (
           <Alert tone="info">{tr(t.allListed)}</Alert>

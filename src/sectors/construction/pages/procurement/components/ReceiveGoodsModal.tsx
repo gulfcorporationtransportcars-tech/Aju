@@ -272,7 +272,9 @@ export function ReceiveGoodsModal({ open, onClose, orderId: presetOrderId }: Rec
                       <tr key={line.orderLineId}>
                         <td className="px-3 py-2">
                           <p className="font-medium text-ink">{L(line)}</p>
-                          <p className="num text-[13px] text-ink-2">{line.skuCode}</p>
+                          <p className="text-[13px] text-ink-2">
+                            <span className="num">{line.skuCode}</span>
+                          </p>
                         </td>
                         <td className="px-3 py-2 ltr:text-end rtl:text-start">
                           <Qty value={line.qty} unit={line.unit} />
@@ -350,12 +352,32 @@ export function ReceiveGoodsModal({ open, onClose, orderId: presetOrderId }: Rec
                       const row = previewOf.get(line.id);
                       const baseUnit = skus.get(line.skuId)?.baseUnit;
                       const unit = tr(unitLabels[line.unit]);
+                      if (outstanding <= 0) {
+                        // Nothing left to receive on this line: one quiet row, so the open lines stand out.
+                        return (
+                          <li
+                            key={line.id}
+                            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-sunken px-3 py-2 text-[13px]"
+                            data-testid={`grn-line-${index}`}
+                          >
+                            <span className="min-w-0 text-ink-2">
+                              {L(line)} <span className="num ms-1">{line.skuCode}</span>
+                            </span>
+                            <span className="flex items-center gap-1.5 text-good">
+                              <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+                              {tr(t.fullyReceived)} <Qty value={line.qty} unit={line.unit} className="text-ink-2" />
+                            </span>
+                          </li>
+                        );
+                      }
                       return (
                         <li key={line.id} className="rounded-lg border border-line bg-surface p-3" data-testid={`grn-line-${index}`}>
                           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:items-start">
                             <div className="min-w-0">
                               <p className="font-medium text-ink">{L(line)}</p>
-                              <p className="num text-[13px] text-ink-2">{line.skuCode}</p>
+                              <p className="text-[13px] text-ink-2">
+                                <span className="num">{line.skuCode}</span>
+                              </p>
                               <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]">
                                 <div className="flex gap-1.5">
                                   <dt className="text-ink-2">{tr(t.ordered)}</dt>
@@ -373,25 +395,18 @@ export function ReceiveGoodsModal({ open, onClose, orderId: presetOrderId }: Rec
                                 </div>
                               </dl>
                             </div>
-                            {outstanding > 0 ? (
-                              <div>
-                                <span className="mb-1 block text-xs text-ink-2">{tr(t.receiveNow)}</span>
-                                <NumberInput
-                                  value={qtys[line.id] ?? null}
-                                  onChange={(value) => setQtys((current) => ({ ...current, [line.id]: value }))}
-                                  min={0}
-                                  decimals={4}
-                                  suffix={unit}
-                                  aria-label={tr(t.receiveNowFor, { item: L(line) })}
-                                  invalid={Boolean(row?.error)}
-                                />
-                              </div>
-                            ) : (
-                              <p className="flex items-center gap-1.5 text-[13px] text-good sm:justify-end">
-                                <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
-                                {tr(t.fullyReceived)}
-                              </p>
-                            )}
+                            <div>
+                              <span className="mb-1 block text-xs text-ink-2">{tr(t.receiveNow)}</span>
+                              <NumberInput
+                                value={qtys[line.id] ?? null}
+                                onChange={(value) => setQtys((current) => ({ ...current, [line.id]: value }))}
+                                min={0}
+                                decimals={4}
+                                suffix={unit}
+                                aria-label={tr(t.receiveNowFor, { item: L(line) })}
+                                invalid={Boolean(row?.error)}
+                              />
+                            </div>
                           </div>
                           {row?.error ? (
                             <p className="mt-2 text-[13px] font-medium text-bad" role="alert">

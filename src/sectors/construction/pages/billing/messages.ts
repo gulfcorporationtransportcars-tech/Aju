@@ -14,7 +14,7 @@ export const m = defineMessages({
   recordedBy: { en: 'Recorded by', ar: 'سجّلها' },
   amountRequired: { en: 'Enter an amount above zero.', ar: 'أدخل مبلغاً أكبر من صفر.' },
   referenceHint: { en: 'Cheque number or bank transfer reference', ar: 'رقم الشيك أو مرجع التحويل البنكي' },
-  ofTotal: { en: 'of {total}', ar: 'من {total}' },
+  receivedOf: { en: '{paid} of {total}', ar: '{paid} من {total}' },
   inDays: { en: 'In {days}', ar: 'بعد {days}' },
   inDaysInline: { en: 'in {days}', ar: 'بعد {days}' },
   dueToday: { en: 'Due today', ar: 'يستحق اليوم' },

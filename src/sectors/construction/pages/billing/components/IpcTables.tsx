@@ -199,16 +199,11 @@ export function IpcVariationsPanel({ ipc }: { ipc: Ipc }) {
         </LinkButton>
       }
     >
-      <DataTable
-        bare
-        dense
-        caption={tr(m.ipcVariations)}
-        columns={columns}
-        rows={rows}
-        rowKey={({ variation }) => variation.variationId}
-        pageSize={0}
-        empty={<EmptyState icon={ArrowLeftRight} title={tr(m.noIpcVariations)} />}
-      />
+      {rows.length > 0 ? (
+        <DataTable bare dense caption={tr(m.ipcVariations)} columns={columns} rows={rows} rowKey={({ variation }) => variation.variationId} pageSize={0} />
+      ) : (
+        <p className="px-4 py-3 text-sm text-ink-2">{tr(m.noIpcVariations)}</p>
+      )}
     </Panel>
   );
 }

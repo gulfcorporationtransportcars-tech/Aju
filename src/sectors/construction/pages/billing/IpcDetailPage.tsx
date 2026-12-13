@@ -129,7 +129,12 @@ export default function IpcDetailPage() {
   };
 
   const paymentColumns: Column<Payment>[] = [
-    { key: 'date', header: tr(common.date), cell: (payment) => <span className="tabular whitespace-nowrap">{date(payment.date)}</span> },
+    {
+      key: 'date',
+      header: tr(common.date),
+      cell: (payment) => <span className="tabular whitespace-nowrap">{date(payment.date)}</span>,
+      footer: tr(common.total),
+    },
     { key: 'method', header: tr(common.paymentMethod), cell: (payment) => tr(paymentMethodLabels[payment.method]) },
     {
       key: 'reference',
@@ -216,7 +221,7 @@ export default function IpcDetailPage() {
                 ...(ipc.status === 'paid' && lastPayment
                   ? { caption: date(lastPayment.date, 'short') }
                   : ipc.status === 'partially_paid'
-                    ? { caption: tr(m.ofTotal, { total: money(ipc.totalReceivable) }) }
+                    ? { caption: tr(m.receivedOf, { paid: money(ipc.paidAmount), total: money(ipc.totalReceivable) }) }
                     : ipc.dueDate
                       ? { caption: tr(m.dueOn, { date: date(ipc.dueDate, 'short') }) }
                       : {}),

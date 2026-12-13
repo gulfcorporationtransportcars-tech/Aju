@@ -43,7 +43,7 @@ import {
 import { BillStatusBadge, LateBadge, SupplierName } from './components/bits';
 import { SupplierPaymentDialog } from './components/SupplierPaymentDialog';
 import { useDayCount, usePermissions, useUrlState, useUserName } from './hooks';
-import { billBalance, billDisplayStatus, csvAmount, indexById } from './lib';
+import { BILL_LOOK, billBalance, billDisplayStatus, csvAmount, indexById } from './lib';
 import { m } from './messages';
 
 const t = defineMessages({
@@ -167,9 +167,11 @@ export default function PayablesPage() {
       header: tr(m.billNumber),
       cell: (bill) => (
         <div>
-          <p className="num font-medium whitespace-nowrap text-ink">{bill.number}</p>
-          <p className="num text-[13px] whitespace-nowrap text-ink-2" title={tr(vocab.supplierInvoiceNo)}>
-            {bill.supplierInvoiceNo}
+          <p className="font-medium whitespace-nowrap text-ink">
+            <span className="num">{bill.number}</span>
+          </p>
+          <p className="text-[13px] whitespace-nowrap text-ink-2" title={tr(vocab.supplierInvoiceNo)}>
+            <span className="num">{bill.supplierInvoiceNo}</span>
           </p>
         </div>
       ),
@@ -536,7 +538,13 @@ export default function PayablesPage() {
         {openBill ? (
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-2">
-              <BillStatusBadge bill={openBill} />
+              {openLate > 0 && openBalance > 0 ? (
+                <Badge tone={BILL_LOOK[openBill.status].tone} icon={BILL_LOOK[openBill.status].icon}>
+                  {tr(settlementStatusLabels[openBill.status])}
+                </Badge>
+              ) : (
+                <BillStatusBadge bill={openBill} />
+              )}
               {openBalance > 0 ? (
                 openLate > 0 ? (
                   <LateBadge days={openLate} size="md" />
@@ -595,10 +603,10 @@ export default function PayablesPage() {
                   {openBill.payments.map((payment) => (
                     <li key={payment.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 py-2">
                       <div className="min-w-0">
-                        <p className="text-sm text-ink">
+                        <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-ink">
                           <span className="tabular">{date(payment.date)}</span>
-                          <span className="ms-2 text-ink-2">{tr(paymentMethodLabels[payment.method])}</span>
-                          {payment.reference ? <span className="num ms-2 text-ink-2">{payment.reference}</span> : null}
+                          <span className="text-ink-2">{tr(paymentMethodLabels[payment.method])}</span>
+                          {payment.reference ? <span className="num text-ink-2">{payment.reference}</span> : null}
                         </p>
                         <p className="text-[13px] text-ink-2">{tr(t.recordedBy, { name: userName(payment.recordedBy) })}</p>
                       </div>

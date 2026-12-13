@@ -483,9 +483,7 @@ export default function PosPage() {
       {step === 'order' ? (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex flex-col gap-2 px-3 pt-2.5">
-            <div className="-mx-3 overflow-x-auto px-3 [scrollbar-width:none]">
-              <ModeSwitch mode={mode} onChange={changeMode} icons={!phone} className="max-w-none" />
-            </div>
+            <ModeSwitch mode={mode} onChange={changeMode} icons={!phone} />
             <div className="flex items-stretch gap-2">
               <ShiftChip className="flex-1" />
               <OpenOrdersButton count={open.length} onClick={() => setDrawerOpen(true)} compact={phone} />

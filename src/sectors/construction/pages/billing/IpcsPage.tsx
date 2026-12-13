@@ -162,7 +162,8 @@ export default function IpcsPage() {
         key: 'balance',
         header: tr(m.colBalance),
         align: 'end',
-        cell: ({ ipc, balance }) => (isCertified(ipc) ? <Money value={balance} plain strong /> : <span className="text-ink-3">—</span>),
+        cell: ({ ipc, balance }) =>
+          isCertified(ipc) ? <Money value={balance} plain strong={balance > 0} className={balance > 0 ? undefined : 'text-ink-2'} /> : <span className="text-ink-3">—</span>,
         sortValue: ({ balance }) => balance,
         footer: <Money value={totals.balance} plain />,
       },

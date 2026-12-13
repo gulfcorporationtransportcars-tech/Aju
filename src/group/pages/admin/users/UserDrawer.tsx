@@ -9,6 +9,7 @@ import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { WORKSPACES } from '@/core/sectors';
 import { Avatar, Badge, Button, Drawer, KeyValue, LinkButton } from '@/core/ui';
+import { DocText } from '@/group/shared/DocText';
 import { ActionBadge } from '../audit/ActionBadge';
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { DepartmentChip, WorkspaceName } from '../shared/DepartmentChip';
@@ -49,7 +50,7 @@ function ActivityList({ entries }: { entries: readonly AuditEntry[] }) {
             </time>
           </div>
           <p className="text-[13px] text-ink" dir="auto">
-            {L(entry, 'summary')}
+            <DocText text={L(entry, 'summary')} />
           </p>
         </li>
       ))}
@@ -108,7 +109,10 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
         <header className="flex items-start gap-3.5">
           <Avatar name={L(user)} size="lg" />
           <div className="min-w-0 flex-1">
-            <h3 className="text-lg font-semibold text-ink">{L(user)}</h3>
+            {/* The file opens with focus on the name, not on the first control (which would be "Deactivate"). */}
+            <h3 tabIndex={-1} data-autofocus className="text-lg font-semibold text-ink outline-none">
+              {L(user)}
+            </h3>
             <p className="text-sm text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'}>
               <bdi>{otherName}</bdi>
             </p>

@@ -12,6 +12,7 @@ import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { Badge, Button, Drawer, IconButton, KeyValue, LinkButton, Money } from '@/core/ui';
+import { DocText } from '@/group/shared/DocText';
 import { CopyButton } from '../shared/CopyButton';
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { DepartmentChip } from '../shared/DepartmentChip';
@@ -134,10 +135,10 @@ export function EntryDrawer({ seq, chain: entries, anchorHash, open, onClose, on
           <Heading>{tr(m.what)}</Heading>
           <div className="mb-4 flex flex-col gap-2 rounded-lg border border-line bg-canvas px-3.5 py-3 text-sm text-ink">
             <p lang={lang} dir={lang === 'ar' ? 'rtl' : 'ltr'} className="font-medium">
-              {lang === 'ar' ? entry.summary_ar : entry.summary_en}
+              <DocText text={lang === 'ar' ? entry.summary_ar : entry.summary_en} />
             </p>
             <p lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'} className="text-ink-2">
-              {lang === 'ar' ? entry.summary_en : entry.summary_ar}
+              <DocText text={lang === 'ar' ? entry.summary_en : entry.summary_ar} />
             </p>
           </div>
           <KeyValue

@@ -54,8 +54,9 @@ const t = defineMessages({
   },
   cheapestSingle: { en: 'Cheapest single supplier', ar: 'أرخص مورّد واحد' },
   singleHint: { en: '{supplier}, delivery within {lead}', ar: '{supplier}، التوريد خلال {lead}' },
-  noSingle: { en: 'No supplier lists every item', ar: 'لا يوجد مورّد يدرج جميع الأصناف' },
-  noSingleHint: { en: 'Use the split below', ar: 'استخدم التوزيع أدناه' },
+  noSingle: { en: 'None', ar: 'لا يوجد' },
+  noSingleHint: { en: 'No supplier lists every item; use the split', ar: 'لا يوجد مورّد يدرج جميع الأصناف؛ استخدم التوزيع' },
+  savingNone: { en: 'Nothing to compare the split with', ar: 'لا يوجد ما يُقارن به التوزيع' },
   cheapestSplit: { en: 'Cheapest split', ar: 'أرخص توزيع' },
   splitHint: { en: 'Suppliers: {n}', ar: 'عدد المورّدين: {n}' },
   splitHintOne: { en: 'All from one supplier', ar: 'الكل من مورّد واحد' },
@@ -65,7 +66,7 @@ const t = defineMessages({
   bySupplier: { en: 'Total per supplier', ar: 'الإجمالي لكل مورّد' },
   bySupplierHint: { en: 'For the items each supplier lists; costs before VAT', ar: 'للأصناف التي يدرجها كل مورّد؛ التكاليف قبل الضريبة' },
   covers: { en: 'Items covered', ar: 'الأصناف المتوفرة' },
-  coversOf: { en: '{n} of {total}', ar: '{n} من {total}' },
+  coversOf: { en: '{n} / {total}', ar: '{n} / {total}' },
   coversAll: { en: 'Whole basket', ar: 'السلة كاملة' },
   cheapest: { en: 'Cheapest overall', ar: 'الأرخص إجمالاً' },
   totalOmr: { en: 'Total (OMR)', ar: 'الإجمالي (ر.ع.)' },
@@ -226,7 +227,9 @@ export function BasketComparison() {
         return (
           <div className="min-w-40">
             <p className="font-medium text-ink">{L(sku)}</p>
-            <p className="num text-[13px] text-ink-2">{sku?.code}</p>
+            <p className="text-[13px] text-ink-2">
+              <span className="num">{sku?.code}</span>
+            </p>
           </div>
         );
       },
@@ -339,8 +342,8 @@ export function BasketComparison() {
             />
             <StatTile
               label={tr(t.saving)}
-              value={<Money value={saving} />}
-              hint={single && saving > 0 ? tr(t.savingHint, { pct: num(ratioPct(saving, single.total), 1) }) : single ? tr(t.noSaving) : tr(t.noSingleHint)}
+              value={single ? <Money value={saving} /> : '—'}
+              hint={single && saving > 0 ? tr(t.savingHint, { pct: num(ratioPct(saving, single.total), 1) }) : single ? tr(t.noSaving) : tr(t.savingNone)}
             />
           </div>
 

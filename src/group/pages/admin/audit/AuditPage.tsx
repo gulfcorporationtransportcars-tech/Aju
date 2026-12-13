@@ -27,6 +27,7 @@ import {
 } from '@/core/ui';
 import { countText, ENTRY_COUNT } from '../shared/count';
 import { DepartmentChip } from '../shared/DepartmentChip';
+import { DocText } from '@/group/shared/DocText';
 import { useQueryParams } from '@/group/shared/query';
 import { scrollToInPage } from '@/group/shared/scroll';
 import { AUDIT_DEPARTMENTS, departmentLabel, isDepartmentId } from '../shared/departments';
@@ -215,7 +216,7 @@ export default function AuditPage() {
           const text = lang === 'ar' ? entry.summary_ar : entry.summary_en;
           return (
             <span className="line-clamp-2 max-w-md min-w-44 text-ink" title={text}>
-              {text}
+              <DocText text={text} />
             </span>
           );
         },
