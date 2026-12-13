@@ -441,7 +441,8 @@ export function adjustIngredientStock(tx: Tx, ingredientId: string, input: Stock
       after: qtyText(counted, ingredient),
       value: moneyText(diff < 0 ? -value : value),
     }),
-    { before, after: counted, value: diff < 0 ? -value : value, ...(note ? { note } : {}) },
+    // `branch` lets a screen that lists the counts of an ingredient keep to its own branch (the catalogue is shared).
+    { before, after: counted, value: diff < 0 ? -value : value, branch: next.branchId, ...(note ? { note } : {}) },
   );
   return ok(next);
 }

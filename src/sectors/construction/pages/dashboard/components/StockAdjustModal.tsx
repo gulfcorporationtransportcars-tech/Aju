@@ -15,7 +15,6 @@ import {
   unitsOf,
   useConstruction,
   vocab,
-  type Sku,
   type StockAdjustmentReason,
   type Unit,
 } from '@/sectors/construction/data';

@@ -268,8 +268,8 @@ export const m = defineMessages({
   csvMinimum: { en: 'Minimum (base unit)', ar: 'الحد الأدنى (بالوحدة الأساسية)' },
   csvUnit: { en: 'Base unit', ar: 'الوحدة الأساسية' },
   csvCostRate: { en: 'Average cost per kg / L / piece', ar: 'متوسط التكلفة لكل كجم / لتر / حبة' },
-  csvShort: { en: 'Sold beyond the records', ar: 'مباع بما يزيد على السجلات' },
-  countNeededBanner: { en: '{ingredients} sold beyond the records', ar: 'مواد بيع منها أكثر مما في السجلات: {n}' },
+  csvShort: { en: 'Used beyond the records', ar: 'مستخدم بما يزيد على السجلات' },
+  countNeededBanner: { en: '{ingredients} used beyond the records', ar: 'مواد استُخدم منها أكثر مما في السجلات: {n}' },
   countNeededBannerBody: {
     en: 'The shelf count and the books disagree. Count them so costs and reorder alerts are right again.',
     ar: 'الكمية الفعلية لا تطابق السجلات. اجردها لتصح التكاليف وتنبيهات إعادة الطلب.',
@@ -301,10 +301,10 @@ export const m = defineMessages({
   // detail
   detailNotFoundTitle: { en: 'This ingredient does not exist', ar: 'هذه المادة الخام غير موجودة' },
   detailNotFoundBody: { en: 'Choose an ingredient from the list.', ar: 'اختر مادة خام من القائمة.' },
-  shortAlertTitle: { en: 'Sold {qty} beyond the records', ar: 'بيع {qty} زيادة على ما في السجلات' },
+  shortAlertTitle: { en: '{qty} used beyond the records', ar: 'استُخدم {qty} زيادة على ما في السجلات' },
   shortAlertBody: {
-    en: 'Sales kept deducting after the records reached zero. Count this ingredient: the count becomes the stock and clears the difference.',
-    ar: 'استمر الخصم من المبيعات بعد أن بلغ الرصيد المسجّل صفراً. اجرد هذه المادة ليصبح الجرد هو الرصيد ويُسوّى الفرق.',
+    en: 'Sales and wasted dishes kept deducting after the records reached zero. Count this ingredient: the count becomes the stock and clears the difference.',
+    ar: 'استمر الخصم من المبيعات ومن هدر الأصناف الجاهزة بعد أن بلغ الرصيد المسجّل صفراً. اجرد هذه المادة ليصبح الجرد هو الرصيد ويُسوّى الفرق.',
   },
   factPack: { en: 'Purchase pack', ar: 'عبوة الشراء' },
   factShelfLife: { en: 'Shelf life', ar: 'مدة الصلاحية' },
@@ -376,7 +376,7 @@ export const m = defineMessages({
   countIntro: { en: 'Count what is physically on the shelf. The count replaces the quantity on record.', ar: 'عُدّ الموجود فعلياً على الرف. الكمية المعدودة تحلّ محل الكمية المسجّلة.' },
   countOnRecord: { en: 'On record', ar: 'المسجّل' },
   countShelf: { en: 'On the shelf record', ar: 'رصيد الرف المسجّل' },
-  countShort: { en: 'Sold beyond the records', ar: 'مباع زيادة على السجلات' },
+  countShort: { en: 'Used beyond the records', ar: 'مستخدم زيادة على السجلات' },
   countCounted: { en: 'Counted quantity', ar: 'الكمية المعدودة' },
   countVariance: { en: 'Variance', ar: 'الفرق' },
   countOver: { en: 'Over by {qty}', ar: 'زيادة {qty}' },

@@ -190,6 +190,7 @@ export default function DashboardPage() {
             icon={kitchen.delayed > 0 ? undefined : ChefHat}
             tone={kitchen.delayed > 0 ? 'bad' : undefined}
             value={kitchen.active}
+            className="col-span-2 lg:col-span-1"
             hint={
               <span className="flex flex-wrap gap-x-3">
                 <span className={kitchen.delayed > 0 ? 'font-medium text-bad' : undefined}>
@@ -203,24 +204,26 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid gap-4 xl:grid-cols-12">
-          <HourlyChart data={hourlyData} weekdayName={weekdayName} weeksText={countText(TYPICAL_WEEKS, COUNTS.weeks, lang)} className="xl:col-span-8" />
-          <AttentionPanel
-            input={{
-              ...attention,
-              delayedTickets: kitchen.delayed,
-              expiryDays: EXPIRY_ALERT_DAYS,
-              complianceDays: COMPLIANCE_ALERT_DAYS,
-              openOrders: floor.orders,
-              shiftOpen: !!shift.open,
-            }}
-            className="xl:col-span-4"
-          />
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
-          <ModeShareCard modes={sales.modes} className="xl:col-span-4" />
-          <TopSellersPanel items={sales.top} categories={data.categories} className="xl:col-span-4" />
-          <ShiftPanel shift={shift.open} totals={shift.totals} className="lg:col-span-2 xl:col-span-4" />
+          <div className="flex min-w-0 flex-col gap-4 xl:col-span-8">
+            <HourlyChart data={hourlyData} weekdayName={weekdayName} weeksText={countText(TYPICAL_WEEKS, COUNTS.weeks, lang)} />
+            <div className="grid gap-4 md:grid-cols-2">
+              <ModeShareCard modes={sales.modes} />
+              <TopSellersPanel items={sales.top} categories={data.categories} />
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 xl:col-span-4">
+            <AttentionPanel
+              input={{
+                ...attention,
+                delayedTickets: kitchen.delayed,
+                expiryDays: EXPIRY_ALERT_DAYS,
+                complianceDays: COMPLIANCE_ALERT_DAYS,
+                openOrders: floor.orders,
+                shiftOpen: !!shift.open,
+              }}
+            />
+            <ShiftPanel shift={shift.open} totals={shift.totals} />
+          </div>
         </div>
       </div>
     </>

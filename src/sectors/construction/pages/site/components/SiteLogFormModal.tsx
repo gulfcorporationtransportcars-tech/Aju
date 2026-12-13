@@ -113,7 +113,10 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
   );
   const rates = useMemo(() => usualRates(data.siteLogs, projectId), [data.siteLogs, projectId]);
   const previous = useMemo(() => (date && projectId ? previousLog(data.siteLogs, projectId, date) : undefined), [data.siteLogs, projectId, date]);
-  const duplicate = !editing && date && projectId ? data.siteLogs.find((log) => log.projectId === projectId && log.date === date) : undefined;
+  // The report this form has just saved is not a duplicate of itself while the form closes.
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const duplicate =
+    !editing && date && projectId ? data.siteLogs.find((log) => log.projectId === projectId && log.date === date && log.id !== savedId) : undefined;
 
   const takeKey = () => {
     setNextKey((key) => key + 1);
@@ -223,6 +226,7 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
       setFailure(result.error);
       return;
     }
+    setSavedId(result.value.id);
     const code = project?.code ?? '';
     toast.success(tr(editing ? m.logAmended : m.logSaved, { number: result.value.number }), {
       description: editing
