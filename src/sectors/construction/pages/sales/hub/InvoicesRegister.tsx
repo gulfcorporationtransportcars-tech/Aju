@@ -58,8 +58,9 @@ export function InvoicesRegister({ invoices, customers, canSell, onPay }: Invoic
       ),
     [invoices, kind, status, today],
   );
-  const live = rows.filter((invoice) => invoice.status !== 'void');
-  const sum = (pick: (invoice: SalesInvoice) => number) => live.reduce((total, invoice) => total + pick(invoice), 0);
+  /** A footer total over the rows the search box leaves, void invoices excluded. */
+  const sum = (visible: readonly SalesInvoice[], pick: (invoice: SalesInvoice) => number) =>
+    visible.reduce((total, invoice) => total + (invoice.status === 'void' ? 0 : pick(invoice)), 0);
 
   const buyerOf = (invoice: SalesInvoice): string => {
     const customer = customers.get(invoice.customerId);
@@ -111,7 +112,7 @@ export function InvoicesRegister({ invoices, customers, canSell, onPay }: Invoic
       align: 'end',
       cell: (row) => <Money value={row.totals.total} plain className={row.status === 'void' ? 'text-ink-3 line-through' : undefined} />,
       sortValue: (row) => row.totals.total,
-      footer: <Money value={sum((invoice) => invoice.totals.total)} plain />,
+      footer: (visible) => <Money value={sum(visible, (invoice) => invoice.totals.total)} plain />,
     },
     {
       key: 'balance',
@@ -122,7 +123,7 @@ export function InvoicesRegister({ invoices, customers, canSell, onPay }: Invoic
         return balance > 0 ? <Money value={balance} plain strong /> : <span className="text-ink-3">—</span>;
       },
       sortValue: (row) => invoiceBalance(row),
-      footer: <Money value={sum(invoiceBalance)} plain />,
+      footer: (visible) => <Money value={sum(visible, invoiceBalance)} plain />,
       hideBelow: 'sm',
     },
     ...(canSell

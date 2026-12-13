@@ -153,7 +153,7 @@ export default function MenuPage() {
               </Badge>
             ) : null}
           </span>
-          <span className="text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+          <span className="self-start text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
             {otherName(item)}
           </span>
         </div>
@@ -219,7 +219,7 @@ export default function MenuPage() {
       cell: (item) => (
         <span className="flex flex-col text-[13px]">
           <span>{tr(STATION_LABELS[item.station])}</span>
-          <span className="text-ink-2">{tr(menu.prepTarget, { time: tr(menu.minutesShort, { n: item.prepMinutes }) })}</span>
+          <span className="text-ink-2">{tr(menu.prepTarget, { time: countText(item.prepMinutes, COUNTS.minutes, lang) })}</span>
         </span>
       ),
       sortValue: (item) => `${item.station}-${String(item.prepMinutes).padStart(3, '0')}`,
@@ -276,7 +276,7 @@ export default function MenuPage() {
       cell: (group) => (
         <div className="flex min-w-32 flex-col">
           <span className="font-medium">{L(group)}</span>
-          <span className="text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+          <span className="self-start text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
             {otherName(group)}
           </span>
         </div>
@@ -344,7 +344,7 @@ export default function MenuPage() {
               </Badge>
             ) : null}
           </span>
-          <span className="text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+          <span className="self-start text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
             {otherName(category)}
           </span>
         </div>

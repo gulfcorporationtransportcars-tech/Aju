@@ -50,7 +50,6 @@ export function QuotationsRegister({ quotations, customers, orders, onAccept }: 
     () => (status ? quotations.filter((quotation) => quotationStatus(quotation, today) === status) : quotations),
     [quotations, status, today],
   );
-  const total = rows.reduce((sum, quotation) => sum + quotation.totals.total, 0);
 
   const send = (quotation: Quotation) => {
     const result = sendQuotation(quotation.id);
@@ -96,7 +95,7 @@ export function QuotationsRegister({ quotations, customers, orders, onAccept }: 
       align: 'end',
       cell: (row) => <Money value={row.totals.total} plain />,
       sortValue: (row) => row.totals.total,
-      footer: <Money value={total} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, quotation) => sum + quotation.totals.total, 0)} plain />,
     },
     {
       key: 'action',

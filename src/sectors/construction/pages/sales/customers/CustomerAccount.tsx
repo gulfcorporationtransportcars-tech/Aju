@@ -175,7 +175,7 @@ export function CustomerAccount({ account, canSell, canManage, onEdit }: Custome
       align: 'end',
       cell: (invoice) => <Money value={invoice.totals.total} plain />,
       sortValue: (invoice) => invoice.totals.total,
-      footer: <Money value={account.invoicedTotal} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, invoice) => sum + (invoice.status === 'void' ? 0 : invoice.totals.total), 0)} plain />,
     },
     {
       key: 'balance',
@@ -186,7 +186,7 @@ export function CustomerAccount({ account, canSell, canManage, onEdit }: Custome
         return balance > 0 ? <Money value={balance} plain strong /> : <span className="text-ink-3">—</span>;
       },
       sortValue: (invoice) => invoiceBalance(invoice),
-      footer: <Money value={outstanding} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, invoice) => sum + (invoice.status === 'void' ? 0 : invoiceBalance(invoice)), 0)} plain />,
     },
     ...(canSell
       ? [

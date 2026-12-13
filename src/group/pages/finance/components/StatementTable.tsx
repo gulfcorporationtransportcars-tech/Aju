@@ -1,7 +1,9 @@
 /**
  * The statement of profit or loss on screen. The line names stay pinned at the
  * inline start while the columns scroll; every amount opens the group ledger
- * filtered to the postings behind it.
+ * filtered to the postings behind it. A one-sector statement month by month
+ * puts its total (and the comparison) first, right after the line names, and
+ * pins the total too, so the figure read first is never off screen.
  */
 import { useI18n } from '@/core/i18n';
 import type { Baisa } from '@/core/types';
@@ -37,11 +39,17 @@ const ROW_SURFACE: Record<StatementRow['type'], string> = {
 
 const dash = <span className="text-ink-3">—</span>;
 
+/** Width of the pinned line-name column when the total is pinned beside it (`w-56`), and the total's offset (`start-56`). */
+const LEAD_NAME = 'sm:w-56 sm:min-w-56';
+const LEAD_TOTAL = 'sm:sticky sm:start-56 sm:z-[1] sm:border-e sm:border-e-line';
+
 export function StatementTable({ statement, caption, hasComparison, hrefFor }: StatementTableProps) {
   const { tr, lang, pct } = useI18n();
   const { layout, rows } = statement;
   const compared = Boolean(layout.previous);
   const span = layout.columns.length + 1 + (compared ? 3 : 0);
+  // Months of one sector: the total and the comparison come first.
+  const leadTotal = Boolean(layout.sector) && layout.columns.length > 0;
 
   const figure = (row: StatementRow, value: number | null, column: StatementColumn, emphasised: boolean) => {
     if (value === null) return dash;
@@ -50,6 +58,61 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
     const strong = emphasised || row.type !== 'category';
     return <AmountLink value={value as Baisa} to={hrefFor(row, column)} strong={strong} label={commaJoin(lang, tr(row.label), tr(column.label))} />;
   };
+
+  function totalAndComparisonHeads() {
+    return (
+      <>
+        <th
+          scope="col"
+          className={cn('border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink', NUMERIC, leadTotal ? cn(LEAD_TOTAL, 'sm:z-[2]') : 'border-s')}
+        >
+          {tr(layout.total.label)}
+        </th>
+        {compared ? (
+          <>
+            <th scope="col" className={cn('border-s border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
+              {tr(fm.previousYear)}
+            </th>
+            <th scope="col" className={cn('border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
+              {tr(fm.change)}
+            </th>
+            <th scope="col" className={cn('border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
+              {tr(fm.changePct)}
+            </th>
+          </>
+        ) : null}
+      </>
+    );
+  }
+
+  function totalAndComparisonCells(row: StatementRow, change: ReturnType<typeof rowChange>, border: string, surface: string) {
+    return (
+      <>
+        <td data-col="total" className={cn(CELL, NUMERIC, border, surface, row.id === 'net' && 'text-[15px]', leadTotal ? LEAD_TOTAL : 'border-s')}>
+          {figure(row, row.total, layout.total, true)}
+        </td>
+        {compared && layout.previous ? (
+          <>
+            <td data-col="previous" className={cn('border-s', CELL, NUMERIC, border, surface)}>
+              {hasComparison ? figure(row, row.previous, layout.previous, false) : dash}
+            </td>
+            <td data-col="change" className={cn(CELL, NUMERIC, border, surface)}>
+              {!hasComparison || change.amount === null ? (
+                dash
+              ) : row.type === 'margin' ? (
+                <Delta value={change.amount} unit="pts" goodWhen={row.goodWhen} />
+              ) : (
+                <Money value={change.amount} plain tone="none" />
+              )}
+            </td>
+            <td data-col="change-pct" className={cn(CELL, NUMERIC, border, surface)}>
+              {!hasComparison || row.type === 'margin' ? dash : <Delta value={change.pct} goodWhen={row.goodWhen} />}
+            </td>
+          </>
+        ) : null}
+      </>
+    );
+  }
 
   return (
     // `relative` makes the scroller the containing block of the visually hidden texts inside the
@@ -61,10 +124,14 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
           <tr>
             <th
               scope="col"
-              className="sticky start-0 z-[2] min-w-40 border-e border-b border-line bg-canvas px-3 py-2 text-start text-xs font-semibold text-ink-2 sm:min-w-56"
+              className={cn(
+                'sticky start-0 z-[2] min-w-40 border-e border-b border-line bg-canvas px-3 py-2 text-start text-xs font-semibold text-ink-2 sm:min-w-56',
+                leadTotal && LEAD_NAME,
+              )}
             >
               {tr(fm.line)}
             </th>
+            {leadTotal ? totalAndComparisonHeads() : null}
             {layout.columns.map((column) => (
               <th
                 key={column.id}
@@ -83,22 +150,7 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
                 )}
               </th>
             ))}
-            <th scope="col" className={cn('border-s border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink', NUMERIC)}>
-              {tr(layout.total.label)}
-            </th>
-            {compared ? (
-              <>
-                <th scope="col" className={cn('border-s border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
-                  {tr(fm.previousYear)}
-                </th>
-                <th scope="col" className={cn('border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
-                  {tr(fm.change)}
-                </th>
-                <th scope="col" className={cn('border-b border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink-2', NUMERIC)}>
-                  {tr(fm.changePct)}
-                </th>
-              </>
-            ) : null}
+            {leadTotal ? null : totalAndComparisonHeads()}
           </tr>
         </thead>
         <tbody>
@@ -132,37 +184,18 @@ export function StatementTable({ statement, caption, hasComparison, hrefFor }: S
                     row.type === 'category' && 'ps-6 font-normal',
                     row.type === 'margin' && 'ps-6 font-normal',
                     row.id === 'net' && 'text-[15px]',
+                    leadTotal && LEAD_NAME,
                   )}
                 >
                   {tr(row.label)}
                 </th>
+                {leadTotal ? totalAndComparisonCells(row, change, border, surface) : null}
                 {layout.columns.map((column, index) => (
-                  <td key={column.id} data-col={column.id} className={cn(CELL, NUMERIC, border, surface)}>
+                  <td key={column.id} data-col={column.id} className={cn(CELL, NUMERIC, border, surface, leadTotal && index === 0 && 'border-s')}>
                     {figure(row, row.values[index] ?? null, column, false)}
                   </td>
                 ))}
-                <td data-col="total" className={cn('border-s', CELL, NUMERIC, border, surface, row.id === 'net' && 'text-[15px]')}>
-                  {figure(row, row.total, layout.total, true)}
-                </td>
-                {compared && layout.previous ? (
-                  <>
-                    <td data-col="previous" className={cn('border-s', CELL, NUMERIC, border, surface)}>
-                      {hasComparison ? figure(row, row.previous, layout.previous, false) : dash}
-                    </td>
-                    <td className={cn(CELL, NUMERIC, border, surface)}>
-                      {!hasComparison || change.amount === null ? (
-                        dash
-                      ) : row.type === 'margin' ? (
-                        <Delta value={change.amount} unit="pts" goodWhen={row.goodWhen} />
-                      ) : (
-                        <Money value={change.amount} plain tone="none" />
-                      )}
-                    </td>
-                    <td className={cn(CELL, NUMERIC, border, surface)}>
-                      {!hasComparison || row.type === 'margin' ? dash : <Delta value={change.pct} goodWhen={row.goodWhen} />}
-                    </td>
-                  </>
-                ) : null}
+                {leadTotal ? null : totalAndComparisonCells(row, change, border, surface)}
               </tr>
             );
           })}

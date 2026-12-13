@@ -53,6 +53,7 @@ import {
 } from './lib/ledgerView';
 import { LEDGER_KINDS } from './lib/pnl';
 import { DocText } from '@/group/shared/DocText';
+import { countText, POSTING_COUNT } from '@/group/shared/count';
 import { useQueryUpdate } from '@/group/shared/query';
 import { DIMENSION_LABEL, fm, KIND_LABEL, SOURCE_LABEL } from './messages';
 
@@ -281,6 +282,7 @@ export default function LedgerPage() {
     { value: '', label: tr(fm.allKinds) },
     ...LEDGER_KINDS.map((kind) => ({ value: kind, label: tr(KIND_LABEL[kind]) })),
     { value: 'cost', label: tr(fm.allCosts) },
+    { value: 'gross', label: tr(fm.grossProfitKind) },
   ];
 
   return (
@@ -374,7 +376,7 @@ export default function LedgerPage() {
           onRowClick={(entry) => setSelectedId(entry.id)}
           toolbar={
             <p className="text-sm text-ink-2" aria-live="polite" data-testid="ledger-count">
-              {tr(fm.matchingPostings, { n: num(totals.count), total: num(entries.length) })}
+              {entries.length === 0 ? tr(fm.noPostingsTitle) : tr(fm.matchingPostings, { n: num(totals.count), total: countText(entries.length, POSTING_COUNT, lang) })}
             </p>
           }
           csv={{
@@ -435,7 +437,8 @@ export default function LedgerPage() {
           <Total id="count" label={tr(fm.entriesCount)} value={<span className="num">{num(totals.count)}</span>} />
           <Total id="revenue" label={tr(fm.revenue)} value={<Money value={totals.revenue} />} />
           <Total id="costs" label={tr(fm.costs)} value={<Money value={totals.costs} />} />
-          <Total id="net" label={tr(fm.net)} value={<Money value={totals.net} strong />} />
+          {/* Revenue and direct costs only: their net is the gross profit of the statement. */}
+          <Total id="net" label={tr(filters.kind === 'gross' ? fm.grossProfit : fm.net)} value={<Money value={totals.net} strong />} />
           <Total
             id="vat"
             label={tr(fm.vatOutputInput)}

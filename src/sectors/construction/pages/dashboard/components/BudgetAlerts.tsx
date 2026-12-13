@@ -11,6 +11,7 @@ import { useWorkspace } from '@/core/layout';
 import { Badge, Button, cn, EmptyState, LinkButton, Money, Panel } from '@/core/ui';
 import { budgetAlertLabels, vocab, type BudgetAlert } from '@/sectors/construction/data';
 import { aheadPoints, alertKey } from '../lib';
+import { BUDGET_ALERT_LOOK } from '../../../shared/status';
 import { m } from '../messages';
 import { TEXT_LINK } from './bits';
 
@@ -62,7 +63,9 @@ function AlertRow({ alert }: { alert: BudgetAlert }) {
     <li className="grid gap-x-6 gap-y-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto]" data-testid="budget-alert">
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Badge tone={alert.kind === 'over_budget' ? 'bad' : 'warn'}>{tr(budgetAlertLabels[alert.kind])}</Badge>
+          <Badge tone={BUDGET_ALERT_LOOK[alert.kind].tone} icon={BUDGET_ALERT_LOOK[alert.kind].icon}>
+            {tr(budgetAlertLabels[alert.kind])}
+          </Badge>
           <span className="text-[13px] text-ink-2">
             <span className="num">{project.code}</span> {L(project)}
           </span>

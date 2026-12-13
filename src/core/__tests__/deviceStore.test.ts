@@ -1967,6 +1967,52 @@ describe('device store', () => {
       expect(backend.data.get(K('restaurant'))).toBe('restaurant-0+bumped');
     });
 
+    it('takes back a saved action, and says so, when a refused write of another window replaces it seconds later', async () => {
+      for (const name of ['restaurant', 'ledger']) {
+        backend.data.set(K(name), `${name}-0`);
+        backend.revisions.set(K(name), '1:w0:1');
+      }
+      let refuse = false;
+      const quota = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      const till = windowOf(); // w1
+      // w2, opened later: its writes order after the till's at the same count.
+      const office = windowOf({
+        openBackend: async () => ({ ...backend.api, writeMany: (writes) => (refuse ? Promise.reject(quota()) : backend.api.writeMany(writes)) }),
+      });
+      await Promise.all([till.open(), office.open()]);
+      const tillConflicts: string[][] = [];
+      till.onConflict((keys) => tillConflicts.push(keys));
+      // The office posts to the ledger; the device refuses the write, and localStorage its hand-over copy.
+      refuse = true;
+      office.storage.setItem(K('ledger'), 'ledger-0+office');
+      await tick();
+      localStorage.removeItem(LIVE('ledger'));
+      // The till takes a payment — order and postings, one action. It sees that the office is ahead, but not what it wrote.
+      expect(till.refresh()).toBe(false);
+      till.storage.setItem(K('restaurant'), 'restaurant-0+paid');
+      till.storage.setItem(K('ledger'), 'ledger-0+till');
+      await tick();
+      await tick();
+      expect(backend.data.get(K('restaurant'))).toBe('restaurant-0+paid');
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0+till');
+      // Seconds later the device takes writes again and the office's retry lands over the till's postings.
+      await vi.advanceTimersByTimeAsync(3000);
+      refuse = false;
+      await vi.advanceTimersByTimeAsync(5000);
+      await tick();
+      await tick();
+      await tick();
+      // The payment is not left as a paid order without postings: it goes whole, and the till is told.
+      for (const device of [till, office]) {
+        expect(device.storage.getItem(K('ledger'))).toBe('ledger-0+office');
+        expect(device.storage.getItem(K('restaurant'))).toBe('restaurant-0');
+      }
+      expect(backend.data.get(K('ledger'))).toBe('ledger-0+office');
+      expect(backend.data.get(K('restaurant'))).toBe('restaurant-0');
+      expect(tillConflicts).toEqual([[K('ledger'), K('restaurant')]]);
+      expect(health.problem()).toBeNull();
+    });
+
     it('leaves a key alone once something has been written on top of it', async () => {
       for (const name of ['restaurant', 'ledger', 'audit']) {
         backend.data.set(K(name), `${name}-0`);

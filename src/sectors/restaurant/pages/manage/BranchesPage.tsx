@@ -88,7 +88,7 @@ export default function BranchesPage() {
               </Badge>
             ) : null}
           </span>
-          <span className="text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+          <span className="self-start text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
             {otherName(branch)}
           </span>
         </div>
@@ -123,7 +123,7 @@ export default function BranchesPage() {
           ) : (
             <Badge icon={CirclePause}>{tr(m.inactive)}</Badge>
           )}
-          {openByBranch.get(branch.id) ? <span className="text-xs text-ink-2">{tr(br.openOrders, { n: countText(openByBranch.get(branch.id)!, COUNTS.orders, lang) })}</span> : null}
+          {openByBranch.get(branch.id) ? <span className="text-xs text-ink-2">{countText(openByBranch.get(branch.id)!, COUNTS.orders, lang)}</span> : null}
         </span>
       ),
       sortValue: (branch) => (branch.active ? 0 : 1),

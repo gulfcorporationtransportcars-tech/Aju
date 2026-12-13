@@ -5,27 +5,38 @@
  * (`action: 'settings'`) that says what changed.
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { History, Save, Undo2 } from 'lucide-react';
+import { History, Save, TriangleAlert, Undo2 } from 'lucide-react';
 import { audit, useAuditEntries } from '@/core/audit';
 import { COMPANY } from '@/core/company';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useSettings } from '@/core/settings';
 import { Alert, Badge, Button, ConfirmDialog, Field, KeyValue, LinkButton, Money, NumberInput, Panel, Switch, useToast } from '@/core/ui';
 import { VAT_SETTINGS_ENTITY } from '@/group/shared/vatHistory';
+import type { Msg } from '@/core/types';
 import {
   describeVatChange,
   EXAMPLE_MENU_PRICE,
   formatRate,
+  isUnusualVatRate,
   validateVatRate,
+  vatChangeLines,
   vatDraftChanged,
   vatExample,
+  type VatChangeLine,
   type VatDraft,
   type VatSettings,
 } from './lib';
 import { m } from './messages';
 
 const FORM_ID = 'tax-settings-form';
+
+const CONFIRM_LINE: Record<Exclude<VatChangeLine['kind'], 'rate'>, Msg> = {
+  enabled: m.confirmVatOn,
+  disabled: m.confirmVatOff,
+  menuInclusive: m.confirmMenuInclusive,
+  menuExclusive: m.confirmMenuExclusive,
+};
 
 export function TaxPanel() {
   const { tr, lang, date } = useI18n();
@@ -70,6 +81,33 @@ export function TaxPanel() {
     toast.success(tr(m.taxSaved), { description: tr(m.taxSavedDetail) });
   };
 
+  // The confirmation says exactly what is about to change ("The VAT rate changes from 5% to 7.5%"), so a slip
+  // such as "7,5" read as 75 is caught before a group-wide rate is saved.
+  const pending = useMemo<VatSettings | null>(
+    () => (draft.vatRatePct === null || rateError ? null : { ...draft, vatRatePct: draft.vatRatePct }),
+    [draft, rateError],
+  );
+  const changeLines = useMemo(() => (pending ? vatChangeLines(saved, pending) : []), [saved, pending]);
+  const pctText = (value: number) => ltr(`${formatRate(value)}%`);
+  const unusual = draft.vatEnabled && isUnusualVatRate(draft.vatRatePct);
+  const unusualText = unusual ? tr(m.unusualRate, { rate: pctText(draft.vatRatePct as number), standard: pctText(COMPANY.defaultVatPct) }) : null;
+  const confirmMessage = (
+    <span className="flex flex-col gap-2" data-testid="tax-confirm-changes">
+      {changeLines.map((line) => (
+        <span key={line.kind} className="block font-medium text-ink">
+          {line.kind === 'rate' ? tr(m.confirmVatRate, { from: pctText(line.from), to: pctText(line.to) }) : tr(CONFIRM_LINE[line.kind])}
+        </span>
+      ))}
+      {unusualText ? (
+        <span className="flex items-start gap-1.5 font-medium text-warn">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{unusualText}</span>
+        </span>
+      ) : null}
+      <span className="block">{tr(m.confirmTaxBody)}</span>
+    </span>
+  );
+
   const rate = formatRate(example.ratePct);
   const vatLabel = example.ratePct > 0 ? tr(m.exampleVat, { rate }) : tr(m.exampleNoVat);
   const menuInclusive = draft.menuPricesIncludeVat;
@@ -104,6 +142,11 @@ export function TaxPanel() {
               name="vatRatePct"
             />
           </Field>
+          {unusualText ? (
+            <div className="-mt-2" data-testid="tax-unusual-rate">
+              <Alert tone="warn">{unusualText}</Alert>
+            </div>
+          ) : null}
 
           <div>
             <Switch
@@ -181,7 +224,7 @@ export function TaxPanel() {
       <ConfirmDialog
         open={confirming}
         title={tr(m.confirmTaxTitle)}
-        message={tr(m.confirmTaxBody)}
+        message={confirmMessage}
         confirmLabel={tr(m.saveTax)}
         onCancel={() => setConfirming(false)}
         onConfirm={save}

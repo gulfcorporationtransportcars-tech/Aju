@@ -1,28 +1,20 @@
 /** The latest tax invoices and site requisitions that carry a SKU — where its stock has been going. */
-import { Ban, CircleCheck, CircleX, ClipboardList, Hourglass, PackageCheck, PackageOpen, ReceiptText, type LucideIcon } from 'lucide-react';
+import { ClipboardList, ReceiptText } from 'lucide-react';
 import { ltr, useI18n } from '@/core/i18n';
-import { Badge, EmptyState, Money, Panel, type Tone } from '@/core/ui';
+import { Badge, EmptyState, Money, Panel } from '@/core/ui';
 import {
   invoiceKindLabels,
   requisitionStatusLabels,
   unitLabels,
   vocab,
-  type RequisitionStatus,
   type Sku,
 } from '@/sectors/construction/data';
+import { REQUISITION_LOOK } from '../../../shared/status';
 import { OPENS } from '../hooks';
 import { qtyText, type SkuRequisitionRow, type SkuSaleRow } from '../lib';
 import { m } from '../messages';
 import { Qty, ScreenLink } from './bits';
 
-const REQUISITION_LOOK: Record<RequisitionStatus, { tone: Tone; icon: LucideIcon }> = {
-  submitted: { tone: 'warn', icon: Hourglass },
-  approved: { tone: 'info', icon: CircleCheck },
-  rejected: { tone: 'bad', icon: CircleX },
-  partially_issued: { tone: 'accent', icon: PackageOpen },
-  issued: { tone: 'good', icon: PackageCheck },
-  cancelled: { tone: 'neutral', icon: Ban },
-};
 
 export function RecentSales({ sku, rows, className }: { sku: Sku; rows: readonly SkuSaleRow[]; className?: string }) {
   const { tr, L, date } = useI18n();

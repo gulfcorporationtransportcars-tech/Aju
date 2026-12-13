@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom';
 import { FilePen, Printer } from 'lucide-react';
 import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
-import { Alert, Badge, Button, DataTable, Drawer, KeyValue, Money, cn, type Column } from '@/core/ui';
+import { Alert, Badge, Button, DataTable, Drawer, KeyValue, Money, type Column } from '@/core/ui';
 import {
   manDaysOf,
   manpowerRowCost,
@@ -139,7 +139,7 @@ export function SiteLogDrawer({ logId, onClose, onAmend }: SiteLogDrawerProps) {
       <div className="flex flex-col gap-1">
         <p className="text-sm whitespace-pre-line text-ink">{primary}</p>
         {secondary && secondary !== primary ? (
-          <p className={cn('text-[13px] whitespace-pre-line text-ink-2', lang === 'ar' ? 'text-right' : 'text-left')} lang={other} dir={other === 'ar' ? 'rtl' : 'ltr'}>
+          <p className="text-[13px] whitespace-pre-line text-end text-ink-2" lang={other} dir={other === 'ar' ? 'rtl' : 'ltr'}>
             {secondary}
           </p>
         ) : null}

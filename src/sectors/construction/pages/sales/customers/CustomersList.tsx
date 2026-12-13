@@ -138,7 +138,7 @@ export function CustomersList({ data, canManage, onOpen, onAdd }: CustomersListP
           <span className="text-ink-3">—</span>
         ),
       sortValue: (row) => row.outstanding,
-      footer: <Money value={rows.reduce((sum, row) => sum + row.outstanding, 0)} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, row) => sum + row.outstanding, 0)} plain />,
     },
     {
       key: 'available',

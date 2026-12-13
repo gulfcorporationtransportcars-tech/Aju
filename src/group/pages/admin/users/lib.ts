@@ -189,10 +189,28 @@ export const isValidEmployeeId = (value: string): boolean => {
   return id.length >= 3 && id.length <= 16 && EMPLOYEE_ID_PATTERN.test(id);
 };
 export const isValidEmail = (value: string): boolean => EMAIL_PATTERN.test(value.trim());
+
+const ARABIC_INDIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+/**
+ * Latin digits for the Arabic-Indic (٠-٩) and Persian / Urdu (۰-۹) ones an Arabic or Urdu keyboard types,
+ * and no invisible direction marks (they come along when a number is pasted from Arabic text).
+ */
+export function latinDigits(text: string): string {
+  return text
+    .replace(/[٠-٩]/g, (digit) => String(ARABIC_INDIC_DIGITS.indexOf(digit)))
+    .replace(/[۰-۹]/g, (digit) => String(PERSIAN_DIGITS.indexOf(digit)))
+    .replace(/[‎‏؜‪-‮⁦-⁩]/g, '');
+}
+
+/** What a PIN field keeps of typed or pasted text: its first four digits, in Latin figures. */
+export const pinInput = (text: string): string => latinDigits(text).replace(/\D/g, '').slice(0, 4);
+
 export const isValidPin = (value: string): boolean => /^\d{4}$/.test(value);
 /** Optional field: empty is fine; otherwise 8–15 digits with an optional leading +, spaces or hyphens. */
 export const isValidPhone = (value: string): boolean => {
-  const phone = value.trim();
+  const phone = latinDigits(value).trim();
   if (phone === '') return true;
   if (!/^\+?[\d\s-]+$/.test(phone)) return false;
   const digits = phone.replace(/\D/g, '').length;

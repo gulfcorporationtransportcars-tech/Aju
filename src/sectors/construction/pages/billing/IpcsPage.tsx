@@ -108,7 +108,7 @@ export default function IpcsPage() {
         align: 'end',
         cell: (row) => <Money value={row.ipc.thisGross} plain className={provisional(row)} />,
         sortValue: ({ ipc }) => ipc.thisGross,
-        footer: <Money value={totals.thisGross} plain />,
+        footer: (visible) => <Money value={ipcRegisterTotals(visible).thisGross} plain />,
         hideBelow: 'sm',
       },
       {
@@ -116,7 +116,7 @@ export default function IpcsPage() {
         header: tr(m.colAdvance),
         align: 'end',
         cell: (row) => <Money value={row.ipc.advanceRecovery} plain className="text-ink-2" />,
-        footer: <Money value={totals.advanceRecovery} plain />,
+        footer: (visible) => <Money value={ipcRegisterTotals(visible).advanceRecovery} plain />,
         hideBelow: 'md',
       },
       {
@@ -124,7 +124,7 @@ export default function IpcsPage() {
         header: tr(m.colRetention),
         align: 'end',
         cell: (row) => <Money value={row.ipc.retention} plain className="text-ink-2" />,
-        footer: <Money value={totals.retention} plain />,
+        footer: (visible) => <Money value={ipcRegisterTotals(visible).retention} plain />,
         hideBelow: 'md',
       },
       {
@@ -132,7 +132,7 @@ export default function IpcsPage() {
         header: tr(m.colNet),
         align: 'end',
         cell: (row) => <Money value={row.ipc.netCertified} plain className={provisional(row)} />,
-        footer: <Money value={totals.netCertified} plain />,
+        footer: (visible) => <Money value={ipcRegisterTotals(visible).netCertified} plain />,
         hideBelow: 'sm',
       },
       {
@@ -147,19 +147,22 @@ export default function IpcsPage() {
           </span>
         ),
         sortValue: ({ ipc }) => ipc.totalReceivable,
-        footer: (
-          <span className="flex flex-col ltr:items-end rtl:items-start">
-            <Money value={totals.totalReceivable} plain />
-            {totals.vat > 0 ? <span className="text-xs font-normal whitespace-nowrap text-ink-2">{tr(m.inclVat, { amount: amount(totals.vat) })}</span> : null}
-          </span>
-        ),
+        footer: (visible) => {
+          const sums = ipcRegisterTotals(visible);
+          return (
+            <span className="flex flex-col ltr:items-end rtl:items-start">
+              <Money value={sums.totalReceivable} plain />
+              {sums.vat > 0 ? <span className="text-xs font-normal whitespace-nowrap text-ink-2">{tr(m.inclVat, { amount: amount(sums.vat) })}</span> : null}
+            </span>
+          );
+        },
       },
       {
         key: 'received',
         header: tr(m.colReceived),
         align: 'end',
         cell: ({ ipc }) => (isCertified(ipc) ? <Money value={ipc.paidAmount} plain /> : <span className="text-ink-3">—</span>),
-        footer: <Money value={totals.received} plain />,
+        footer: (visible) => <Money value={ipcRegisterTotals(visible).received} plain />,
         hideBelow: 'sm',
       },
       {
@@ -169,7 +172,7 @@ export default function IpcsPage() {
         cell: ({ ipc, balance }) =>
           isCertified(ipc) ? <Money value={balance} plain strong={balance > 0} className={balance > 0 ? undefined : 'text-ink-2'} /> : <span className="text-ink-3">—</span>,
         sortValue: ({ balance }) => balance,
-        footer: <Money value={totals.balance} plain />,
+        footer: (visible) => <Money value={ipcRegisterTotals(visible).balance} plain />,
       },
       {
         key: 'status',

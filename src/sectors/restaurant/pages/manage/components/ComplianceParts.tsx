@@ -1,6 +1,6 @@
 /** Parts of the compliance screen: the document drawer with its renewal history, and the 12-month renewal calendar. */
 import { useRef } from 'react';
-import { CalendarClock, CircleAlert, Pencil, RefreshCw } from 'lucide-react';
+import { CalendarClock, CircleAlert, CircleCheck, CircleX, Pencil, RefreshCw, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { findUser, ROLES } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { Badge, Button, DocText, Drawer, ExpiryBadge, KeyValue, Panel, cn, type Tone } from '@/core/ui';
@@ -10,6 +10,8 @@ import { COUNTS, comp } from '../messages';
 import { countText, staffName } from './shared';
 
 export const STATUS_TONE: Record<ComplianceAlert['status'], Tone> = { expired: 'bad', critical: 'bad', warning: 'warn', ok: 'good' };
+/** The same icons as the kit's expiry badge: a cross once expired, a warning while due, a tick while valid. */
+const STATUS_ICON: Record<ComplianceAlert['status'], LucideIcon> = { expired: CircleX, critical: TriangleAlert, warning: TriangleAlert, ok: CircleCheck };
 
 /** "40 days" / "Today" / "6 days overdue" — the days left of a document in words. */
 export function DaysLeft({ daysLeft }: { daysLeft: number }) {
@@ -147,8 +149,12 @@ export function RenewalCalendar({ timeline, currentMonth, onOpen, className }: R
           <span className="block truncate text-sm text-ink">{L(alert.doc, 'title')}</span>
           <span className="num block text-xs text-ink-2">{date(alert.doc.expiryDate, 'short')}</span>
         </span>
-        <Badge tone={STATUS_TONE[alert.status]} size="sm" className="shrink-0">
-          {alert.daysLeft < 0 ? tr(comp.overdueNow) : countText(alert.daysLeft, COUNTS.days, lang)}
+        <Badge tone={STATUS_TONE[alert.status]} icon={STATUS_ICON[alert.status]} size="sm" className="shrink-0">
+          {alert.daysLeft < 0
+            ? tr(comp.overdueBy, { days: countText(-alert.daysLeft, COUNTS.days, lang) })
+            : alert.daysLeft === 0
+              ? tr(comp.expiresToday)
+              : countText(alert.daysLeft, COUNTS.days, lang)}
         </Badge>
       </button>
     </li>
@@ -156,33 +162,35 @@ export function RenewalCalendar({ timeline, currentMonth, onOpen, className }: R
 
   return (
     <Panel title={tr(comp.timelineTitle)} subtitle={tr(comp.timelineSubtitle)} padding="none" className={className}>
-      <ol aria-label={tr(comp.timelineAria)} className="flex flex-col divide-y divide-line" data-testid="compliance-calendar">
+      <div className="@container" data-testid="compliance-calendar">
         {timeline.overdue.length > 0 ? (
-          <li className="flex flex-col gap-1 bg-bad-soft/40 px-3 py-2.5">
-            <span className="flex items-center gap-1.5 px-2 text-[13px] font-semibold text-bad">
+          <section className="border-b border-line bg-bad-soft/40 px-3 py-2.5" aria-label={tr(comp.overdueNow)}>
+            <h3 className="flex items-center gap-1.5 px-2 text-[13px] font-semibold text-bad">
               <CircleAlert className="size-4" aria-hidden="true" />
               {tr(comp.overdueNow)}
-            </span>
-            <ul className="flex flex-col">{timeline.overdue.map(entry)}</ul>
-          </li>
+            </h3>
+            <ul className="grid @3xl:grid-cols-2 @5xl:grid-cols-3">{timeline.overdue.map(entry)}</ul>
+          </section>
         ) : null}
-        {timeline.months.map((bucket) => {
-          const empty = bucket.docs.length === 0;
-          return (
-            <li key={bucket.key} className={cn('flex gap-3 px-3', empty ? 'py-1.5' : 'flex-col py-2.5 sm:flex-row')}>
-              <span className={cn('flex shrink-0 items-center gap-1.5 px-2 text-[13px] sm:w-32', empty ? 'text-ink-3' : 'pt-1.5 font-semibold text-ink')}>
-                {bucket.key === currentMonth ? <CalendarClock className="size-3.5 text-accent-ink" aria-hidden="true" /> : null}
-                {month(bucket.key, 'long')}
-              </span>
-              {empty ? (
-                <span className="text-[13px] text-ink-3">{tr(comp.nothingDue)}</span>
-              ) : (
-                <ul className="flex min-w-0 flex-1 flex-col">{bucket.docs.map(entry)}</ul>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+        {/* Hairlines between the months come from the 1px gaps over the line colour. */}
+        <ol aria-label={tr(comp.timelineAria)} className="grid gap-px bg-line @3xl:grid-cols-2 @5xl:grid-cols-3">
+          {timeline.months.map((bucket) => {
+            const empty = bucket.docs.length === 0;
+            return (
+              <li key={bucket.key} className="flex min-w-0 flex-col gap-1 bg-surface px-3 py-2.5" data-month={bucket.key}>
+                <h3 className={cn('flex items-center justify-between gap-2 px-2 text-[13px]', empty ? 'text-ink-3' : 'font-semibold text-ink')}>
+                  <span className="flex items-center gap-1.5">
+                    {bucket.key === currentMonth ? <CalendarClock className="size-3.5 text-accent-ink" aria-hidden="true" /> : null}
+                    {month(bucket.key, 'long')}
+                  </span>
+                  {empty ? <span className="font-normal">{tr(comp.nothingDue)}</span> : <span className="num font-normal text-ink-2">{bucket.docs.length}</span>}
+                </h3>
+                {empty ? null : <ul className="flex min-w-0 flex-col">{bucket.docs.map(entry)}</ul>}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
       {timeline.later > 0 && lastMonth ? (
         <p className="border-t border-line px-5 py-2.5 text-[13px] text-ink-2">
           {tr(comp.laterNote, { n: countText(timeline.later, COUNTS.documents, lang), month: month(lastMonth, 'long') })}

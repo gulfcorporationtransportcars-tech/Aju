@@ -215,8 +215,10 @@ export default function UsersPage() {
                 </Badge>
               ) : null}
             </span>
-            <span className="truncate text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'}>
-              <bdi>{lang === 'ar' ? user.name_en : user.name_ar}</bdi>
+            {/* The name in the other language runs in its own direction, so a long one loses its end, not its
+                start, to the ellipsis; `text-end` keeps it on the same edge as the name above. */}
+            <span className="truncate text-end text-[13px] text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+              {lang === 'ar' ? user.name_en : user.name_ar}
             </span>
           </span>
         ),

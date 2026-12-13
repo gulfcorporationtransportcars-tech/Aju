@@ -159,7 +159,7 @@ export default function GrnPage() {
       align: 'end',
       cell: (grn) => <Money value={grn.net} plain />,
       sortValue: (grn) => grn.net,
-      footer: <Money value={data.grns.reduce((sum, grn) => sum + grn.net, 0)} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, grn) => sum + grn.net, 0)} plain />,
       hideBelow: 'lg',
     },
     {
@@ -168,7 +168,7 @@ export default function GrnPage() {
       align: 'end',
       cell: (grn) => <Money value={grn.total} plain strong />,
       sortValue: (grn) => grn.total,
-      footer: <Money value={data.grns.reduce((sum, grn) => sum + grn.total, 0)} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, grn) => sum + grn.total, 0)} plain />,
     },
     {
       key: 'bill',

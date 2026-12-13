@@ -23,7 +23,8 @@ import { SectorChip } from '@/group/shared/SectorChip';
 import { StatementTable } from './components/StatementTable';
 import { isSectorId } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
-import { comparisonLabel, monthsInRange, periodLabel, periodTag, rangeLabel } from './lib/period';
+import { apportionNote, comparisonLedgerRange } from './lib/compare';
+import { comparisonCaption, comparisonLabel, monthsInRange, periodLabel, periodTag, rangeLabel } from './lib/period';
 import { monthlyTrend } from './lib/pnl';
 import { buildStatement, MAX_MONTH_COLUMNS, rowChange, statementLayout, type StatementColumn, type StatementRow } from './lib/statement';
 import { commaJoin } from '@/group/shared/format';
@@ -33,7 +34,7 @@ import { fm } from './messages';
 import { PnlStatementDoc } from './PnlStatementDoc';
 
 export default function PnlPage() {
-  const { tr, lang } = useI18n();
+  const { tr, lang, date } = useI18n();
   useDocumentTitle(tr(fm.pnlTitle));
   const { path } = useWorkspace();
   const toast = useToast();
@@ -41,7 +42,7 @@ export default function PnlPage() {
   const [params] = useSearchParams();
   const updateQuery = useQueryUpdate();
   const period = usePeriod({ allowCustom: true });
-  const { entries, today, selection, range, compare, hasComparison } = period;
+  const { entries, today, selection, range, compare, comparison, comparisonStatus, ledgerStart, hasComparison } = period;
   const [printing, setPrinting] = useState(false);
 
   const sectorParam = params.get('sector');
@@ -57,7 +58,8 @@ export default function PnlPage() {
     () => statementLayout({ ...(sector ? { sector } : {}), range, ...(comparing ? { compare } : {}) }),
     [sector, range, compare, comparing],
   );
-  const statement = useMemo(() => buildStatement(entries, layout), [entries, layout]);
+  // The comparison column reads the previous year like for like (a month held as one month-end summary is taken pro rata).
+  const statement = useMemo(() => buildStatement(entries, layout, comparing ? comparison.entries : undefined), [entries, layout, comparing, comparison]);
   // Month-by-month figures of a single sector, for the printed monthly summary.
   const sectorMonths = useMemo(() => {
     if (!sector) return undefined;
@@ -72,15 +74,26 @@ export default function PnlPage() {
   const periodText = periodLabel(selection, range, lang);
   const compareText = comparisonLabel(selection, compare, lang);
   const scopeText = sector ? tr(WORKSPACES[sector].name) : tr(fm.consolidated);
+  const apportioned = hasComparison ? comparison.apportioned : [];
+  const comparisonNotes = !comparing
+    ? []
+    : hasComparison
+      ? [`${tr(fm.comparedWith, { period: comparisonCaption(selection, compare, lang) })}.`, ...apportioned.map((month) => apportionNote(month)[lang])]
+      : comparisonStatus === 'partial' && ledgerStart
+        ? [`${tr(fm.partialComparison, { date: date(ledgerStart, 'medium'), period: compareText })}.`]
+        : [`${tr(fm.noComparison, { period: compareText })}.`];
+  // The postings behind a comparison figure include the whole summary of a month taken pro rata.
+  const previousLedgerRange = comparisonLedgerRange(compare, apportioned);
 
   const hrefFor = (row: StatementRow, column: StatementColumn) =>
     withQuery(
       path('ledger'),
       ledgerQuery({
         ...(column.sector ? { sector: column.sector } : {}),
-        ...(row.type === 'category' || row.type === 'total' ? { kind: row.kind } : {}),
+        // Gross profit is revenue less direct costs: the explorer adds up exactly those two kinds.
+        ...(row.type === 'category' || row.type === 'total' ? { kind: row.kind } : row.id === 'gross' ? { kind: 'gross' as const } : {}),
         ...(row.type === 'category' && row.code ? { category: row.code } : {}),
-        range: column.range,
+        range: column.id === 'previous' ? previousLedgerRange : column.range,
       }),
     );
 
@@ -107,7 +120,9 @@ export default function PnlPage() {
           : []),
       ];
     });
-    downloadCsv(`profit-and-loss-${sector ?? 'group'}-${periodTag(selection, range)}`, headers, rows);
+    // What the comparison is and how it was read travels with the figures.
+    const notes = showPrevious ? comparisonNotes.map((note) => [tr(fm.csvNote), note]) : [];
+    downloadCsv(`profit-and-loss-${sector ?? 'group'}-${periodTag(selection, range)}`, headers, [...rows, ...(notes.length ? [[], ...notes] : [])]);
     toast.success(tr(fm.csvSaved));
   };
 
@@ -157,12 +172,12 @@ export default function PnlPage() {
             {sector ? <SectorChip sector={sector} size="sm" /> : null}
           </span>
         }
-        subtitle={[
-          `${scopeText}. ${rangeLabel(range, lang)}. ${tr(fm.amountsInOmr)}.`,
-          comparing ? (hasComparison ? `${tr(fm.comparedWith, { period: `${compareText} (${rangeLabel(compare, lang)})` })}.` : `${tr(fm.noComparison, { period: compareText })}.`) : '',
-        ]
-          .filter(Boolean)
-          .join(' ')}
+        subtitle={
+          <>
+            {`${scopeText}. ${rangeLabel(range, lang)}. ${tr(fm.amountsInOmr)}.`}
+            {comparisonNotes.length > 0 ? <span data-testid="comparison-basis"> {comparisonNotes.join(' ')}</span> : null}
+          </>
+        }
       >
         {statement.hasPostings ? (
           <StatementTable
@@ -189,6 +204,7 @@ export default function PnlPage() {
           range={range}
           compare={compare}
           hasComparison={hasComparison}
+          apportioned={apportioned}
           today={today}
           preparedBy={user ? { en: user.name_en, ar: user.name_ar } : undefined}
           months={sectorMonths}

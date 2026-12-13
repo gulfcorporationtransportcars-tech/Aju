@@ -13,8 +13,12 @@ import { distinctCategoryLabels, LEDGER_KINDS } from './pnl';
 export type LedgerSource = LedgerEntry['source'];
 export const LEDGER_SOURCES: readonly LedgerSource[] = ['baseline', 'seed', 'live', 'compaction'];
 
-/** A ledger kind, or `cost` for both cost kinds together (direct costs and overheads). */
-export type KindFilter = LedgerKind | 'cost';
+/**
+ * A ledger kind, `cost` for both cost kinds together (direct costs and
+ * overheads), or `gross` for revenue and direct costs — the postings that make
+ * up gross profit, so their net is the gross profit of the statement.
+ */
+export type KindFilter = LedgerKind | 'cost' | 'gross';
 
 export interface LedgerFilters {
   sector: SectorId | '';
@@ -31,9 +35,14 @@ export interface LedgerFilters {
 
 export const isSectorId = (value: string | null | undefined): value is SectorId => SECTOR_IDS.some((id) => id === value);
 export const isKindFilter = (value: string | null | undefined): value is KindFilter =>
-  value === 'cost' || LEDGER_KINDS.some((kind) => kind === value);
+  value === 'cost' || value === 'gross' || LEDGER_KINDS.some((kind) => kind === value);
 
-const matchesKind = (kind: LedgerKind, filter: KindFilter | '') => !filter || (filter === 'cost' ? kind !== 'revenue' : kind === filter);
+const matchesKind = (kind: LedgerKind, filter: KindFilter | '') => {
+  if (!filter) return true;
+  if (filter === 'cost') return kind !== 'revenue';
+  if (filter === 'gross') return kind !== 'overhead';
+  return kind === filter;
+};
 export const isLedgerSource = (value: string | null | undefined): value is LedgerSource => LEDGER_SOURCES.some((source) => source === value);
 
 export const LEDGER_FILTER_KEYS = ['sector', 'kind', 'category', 'source', 'from', 'to', 'ref'] as const;

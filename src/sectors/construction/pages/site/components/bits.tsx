@@ -24,6 +24,7 @@ import {
   EQUIPMENT_STATUS_ICON,
   EQUIPMENT_STATUS_TONE,
   INACTIVE_ICON,
+  SETTLEMENT_ICON,
   SETTLEMENT_TONE,
   SUBCONTRACT_STATUS_ICON,
   SUBCONTRACT_STATUS_TONE,
@@ -71,7 +72,7 @@ export function SubcontractStatusBadge({ status, size }: { status: SubcontractSt
 export function SettlementBadge({ status, size }: { status: SettlementStatus; size?: BadgeSize }) {
   const { tr } = useI18n();
   return (
-    <Badge tone={SETTLEMENT_TONE[status]} size={size}>
+    <Badge tone={SETTLEMENT_TONE[status]} icon={SETTLEMENT_ICON[status]} size={size}>
       {tr(settlementStatusLabels[status])}
     </Badge>
   );

@@ -78,7 +78,7 @@ Options added after the kit review (they are not repeated in the sections below)
   search box (all pages), so a total follows the filter.
 - `ltr(text)` from `@/core/i18n` keeps a percentage, code or number whole and left to right inside an Arabic
   sentence or label (`tr(m.margin, { pct: ltr(pct(57.6)) })`). `common.vatPct` already isolates its rate.
-- Touch screens: fullscreen routes (POS, kitchen display) turn on the kit's touch mode automatically
+- Touch screens (toasts always appear at the top there, clear of a till's bottom buttons): fullscreen routes (POS, kitchen display) turn on the kit's touch mode automatically
   (`useTouchUi()` from `@/core/ui` does it for any other screen). In touch mode dialog titles and close buttons,
   confirm-dialog buttons, toasts, field labels / hints / errors, badges, empty-state descriptions and alerts grow
   to the 15px / 48px floor; a screen's own adjustments use the `touch-ui:` variant (`touch-ui:h-12`).

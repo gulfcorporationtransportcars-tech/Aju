@@ -2,6 +2,7 @@
 import { ArrowDown, ArrowUp, Minus } from 'lucide-react';
 import { defineMessages, useI18n } from '@/core/i18n';
 import { cn } from '@/core/ui';
+import { formatSigned } from '@/group/shared/format';
 import { fm } from '../messages';
 
 const m = defineMessages({
@@ -21,14 +22,14 @@ export interface DeltaProps {
 }
 
 export function Delta({ value, unit = 'pct', goodWhen = 'up', className }: DeltaProps) {
-  const { tr, num } = useI18n();
+  const { tr } = useI18n();
   if (value === null || !Number.isFinite(value)) return <span className={cn('text-ink-3', className)}>—</span>;
-  const rounded = Math.round(value * 10) / 10;
+  const rounded = (Math.sign(value) * Math.round(Math.abs(value) * 10)) / 10;
   const direction = rounded > 0 ? 'up' : rounded < 0 ? 'down' : 'flat';
   const good = direction === 'flat' ? null : direction === goodWhen;
   const Icon = direction === 'up' ? ArrowUp : direction === 'down' ? ArrowDown : Minus;
-  const sign = direction === 'up' ? '+' : direction === 'down' ? '−' : '';
-  const figure = `${sign}${num(Math.abs(rounded), 1)}`;
+  // The same minus sign as the amounts beside it.
+  const figure = formatSigned(value, 1);
   return (
     <span className={cn('inline-flex items-center gap-0.5 font-medium whitespace-nowrap', good === null ? 'text-ink-2' : good ? 'text-good' : 'text-bad', className)}>
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />

@@ -69,31 +69,58 @@ export function vatExample(draft: VatDraft): VatExample {
   };
 }
 
+/** A VAT rate far above any rate in force in the region: most likely a typing slip ("7,5" read as 75). */
+export const UNUSUAL_VAT_RATE = 25;
+
+/** Is this rate high enough to ask the owner to check it before saving? */
+export const isUnusualVatRate = (rate: number | null): boolean => rate !== null && Number.isFinite(rate) && rate > UNUSUAL_VAT_RATE;
+
+/** One changed setting, in the order the form shows them. */
+export type VatChangeLine =
+  | { kind: 'enabled' | 'disabled' }
+  | { kind: 'rate'; from: number; to: number }
+  | { kind: 'menuInclusive' | 'menuExclusive' };
+
+/** What saving `next` over `previous` changes, one line per setting — for the confirmation and the audit trail. */
+export function vatChangeLines(previous: VatSettings, next: VatSettings): VatChangeLine[] {
+  const lines: VatChangeLine[] = [];
+  if (previous.vatEnabled !== next.vatEnabled) lines.push({ kind: next.vatEnabled ? 'enabled' : 'disabled' });
+  if (previous.vatRatePct !== next.vatRatePct) lines.push({ kind: 'rate', from: previous.vatRatePct, to: next.vatRatePct });
+  if (previous.menuPricesIncludeVat !== next.menuPricesIncludeVat) lines.push({ kind: next.menuPricesIncludeVat ? 'menuInclusive' : 'menuExclusive' });
+  return lines;
+}
+
+/** The audit trail's wording of one changed setting. */
+function auditClause(line: VatChangeLine): Msg {
+  switch (line.kind) {
+    case 'enabled':
+      return { en: 'VAT switched on', ar: 'تفعيل ضريبة القيمة المضافة' };
+    case 'disabled':
+      return { en: 'VAT switched off', ar: 'إيقاف ضريبة القيمة المضافة' };
+    case 'rate':
+      return {
+        en: `VAT rate changed from ${formatRate(line.from)}% to ${formatRate(line.to)}%`,
+        ar: `تغيير نسبة الضريبة من ${formatRate(line.from)}% إلى ${formatRate(line.to)}%`,
+      };
+    case 'menuInclusive':
+      return { en: 'restaurant menu prices now include VAT', ar: 'أسعار قائمة المطعم أصبحت شاملة للضريبة' };
+    case 'menuExclusive':
+      return { en: 'restaurant menu prices now exclude VAT', ar: 'أسعار قائمة المطعم أصبحت غير شاملة للضريبة' };
+  }
+}
+
 /**
  * What changed, in words, for the audit trail — one clause per changed setting.
  * Returns `null` when nothing changed.
  */
 export function describeVatChange(previous: VatSettings, next: VatSettings): { summary: Msg; meta: AuditMeta } | null {
-  const en: string[] = [];
-  const ar: string[] = [];
-  if (previous.vatEnabled !== next.vatEnabled) {
-    en.push(next.vatEnabled ? 'VAT switched on' : 'VAT switched off');
-    ar.push(next.vatEnabled ? 'تفعيل ضريبة القيمة المضافة' : 'إيقاف ضريبة القيمة المضافة');
-  }
-  if (previous.vatRatePct !== next.vatRatePct) {
-    en.push(`VAT rate changed from ${formatRate(previous.vatRatePct)}% to ${formatRate(next.vatRatePct)}%`);
-    ar.push(`تغيير نسبة الضريبة من ${formatRate(previous.vatRatePct)}% إلى ${formatRate(next.vatRatePct)}%`);
-  }
-  if (previous.menuPricesIncludeVat !== next.menuPricesIncludeVat) {
-    en.push(next.menuPricesIncludeVat ? 'restaurant menu prices now include VAT' : 'restaurant menu prices now exclude VAT');
-    ar.push(next.menuPricesIncludeVat ? 'أسعار قائمة المطعم أصبحت شاملة للضريبة' : 'أسعار قائمة المطعم أصبحت غير شاملة للضريبة');
-  }
-  if (en.length === 0) return null;
-  const english = en.join('; ');
+  const clauses = vatChangeLines(previous, next).map(auditClause);
+  if (clauses.length === 0) return null;
+  const english = clauses.map((clause) => clause.en).join('; ');
   return {
     summary: {
       en: `Tax settings changed: ${english.charAt(0).toUpperCase()}${english.slice(1)}`,
-      ar: `تغيير إعدادات الضريبة: ${ar.join('؛ ')}`,
+      ar: `تغيير إعدادات الضريبة: ${clauses.map((clause) => clause.ar).join('؛ ')}`,
     },
     meta: {
       vatEnabled: next.vatEnabled,
@@ -135,61 +162,43 @@ export interface StoreUsage {
   key: string;
   /** Store name without the prefix, e.g. `ledger`. */
   name: string;
-  /** Stored size in characters (key + value) — what browsers count against the quota. */
+  /** Saved size in characters, as the device store reports it. */
   chars: number;
 }
-
-/** A storage that can be enumerated: `localStorage`, or a stand-in in tests. */
-export type ReadableStorage = Pick<Storage, 'length' | 'key' | 'getItem'>;
 
 const byKey = (a: StoreUsage, b: StoreUsage) => b.chars - a.chars || a.name.localeCompare(b.name);
 const usageOf = (key: string, chars: number): StoreUsage => ({ key, name: key.slice(STORAGE_PREFIX.length), chars });
 
-/** Size of every `darwas:v1:*` key a storage holds, largest first. */
-export function storageUsage(storage: ReadableStorage): StoreUsage[] {
-  const usage: StoreUsage[] = [];
-  for (let index = 0; index < storage.length; index++) {
-    const key = storage.key(index);
-    if (!key || !key.startsWith(STORAGE_PREFIX)) continue;
-    const value = storage.getItem(key) ?? '';
-    usage.push(usageOf(key, key.length + value.length));
-  }
-  return usage.sort(byKey);
-}
-
-/** The part of a persisted Zustand store this screen needs: its state and how it is saved. */
-export interface PersistedStore {
-  getState: () => unknown;
-  persist: { getOptions: () => { name?: string; version?: number; partialize?: (state: never) => unknown } };
-}
-
 /**
- * What each data store occupies when saved, measured from the store itself:
- * the saved text is `{ state, version }` as JSON under the store's key. This
- * holds wherever the device keeps the data (browser storage or its database).
+ * Markers the device store keeps for itself to keep windows in step (revision stamps, hand-over copies, tick
+ * markers, a reset in progress). They are not data stores: `deviceStorageSizes()` leaves them out, and so does
+ * this screen should one ever reach it.
  */
-export function measureStores(stores: readonly PersistedStore[]): StoreUsage[] {
+const SYNC_MARKER = /^(?:rev|live|tick):|^reset-pending$/;
+
+/**
+ * The data stores on the device, largest first, from `deviceStorageSizes()` (characters saved per key,
+ * wherever the key lives). Keys outside the platform's `darwas:v1:` namespace and sync markers are left out.
+ */
+export function usageFromSizes(sizes: Readonly<Record<string, number>>): StoreUsage[] {
   const usage: StoreUsage[] = [];
-  for (const store of stores) {
-    const { name, version, partialize } = store.persist.getOptions();
-    if (!name) continue;
-    const state = store.getState();
-    const saved = partialize ? (partialize as (state: unknown) => unknown)(state) : state;
-    let text = '';
-    try {
-      text = JSON.stringify({ state: saved, version }) ?? '';
-    } catch {
-      text = '';
-    }
-    usage.push(usageOf(name, name.length + text.length));
+  for (const [key, chars] of Object.entries(sizes)) {
+    if (!key.startsWith(STORAGE_PREFIX)) continue;
+    const store = usageOf(key, Number.isFinite(chars) && chars > 0 ? chars : 0);
+    if (SYNC_MARKER.test(store.name)) continue;
+    usage.push(store);
   }
   return usage.sort(byKey);
 }
 
+/** A cold key (`darwas:v1:archive:audit-3`) and its saved text, as a row of the table. */
+export function coldUsage(key: string, value: string | null): StoreUsage {
+  return usageOf(key, value?.length ?? 0);
+}
+
 /**
- * One list from several sources. A key present in more than one keeps the
- * figure of the earliest source that has it (pass what is actually on the
- * device first, measurements second).
+ * One list from several sources (the warm stores, then the archive segments).
+ * A key present in more than one keeps the figure of the earliest source that has it.
  */
 export function mergeUsage(...sources: readonly (readonly StoreUsage[])[]): StoreUsage[] {
   const merged = new Map<string, StoreUsage>();
@@ -217,8 +226,12 @@ const STORE_LABELS: Record<string, Msg> = {
   logistics: { en: 'Logistics data', ar: 'بيانات اللوجستيات' },
   construction: { en: 'Materials and construction data', ar: 'بيانات مواد البناء والمقاولات' },
   restaurant: { en: 'Restaurants and cafés data', ar: 'بيانات المطاعم والمقاهي' },
+  'restaurant-pos-ui': { en: 'Till preferences', ar: 'تفضيلات نقطة البيع' },
+  'restaurant-kds-prefs': { en: 'Kitchen display preferences', ar: 'تفضيلات شاشة المطبخ' },
   'ui-rail': { en: 'Sidebar preference', ar: 'تفضيل الشريط الجانبي' },
   'last-session': { en: 'Sign-in session', ar: 'جلسة الدخول' },
+  'auth-throttle': { en: 'Sign-in attempt locks', ar: 'أقفال محاولات الدخول' },
+  'signed-out': { en: 'Sign-out notice', ar: 'إشعار تسجيل الخروج' },
 };
 
 const ARCHIVE_NAME = /^archive:audit-(\d+)$/;
@@ -229,7 +242,7 @@ const STORE_PREFIX_LABELS: readonly { prefix: string; label: Msg }[] = [
   { prefix: 'restaurant', label: { en: 'Restaurants and cafés', ar: 'المطاعم والمقاهي' } },
 ];
 
-/** Readable name of a data store; unknown stores keep their technical name. */
+/** Readable name of a data store, in both languages; a store this screen does not know is "Other data (name)". */
 export function storeLabel(name: string): Msg {
   const known = STORE_LABELS[name];
   if (known) return known;
@@ -240,6 +253,13 @@ export function storeLabel(name: string): Msg {
     const rest = name.slice(family.prefix.length + 1).replace(/[-_]+/g, ' ');
     return { en: `${family.label.en} (${rest})`, ar: `${family.label.ar} (${rest})` };
   }
-  const plain = name.replace(/[-_]+/g, ' ');
-  return { en: plain, ar: plain };
+  const plain = name.replace(/[-_:]+/g, ' ').trim();
+  return { en: `Other data (${plain})`, ar: `بيانات أخرى (${plain})` };
+}
+
+/** Where the device keeps the big stores, as `deviceBackendKind()` reports it. */
+export type StorageBackend = 'indexeddb' | 'localStorage' | 'memory';
+
+export function storageBackendOf(kind: string): StorageBackend {
+  return kind === 'indexeddb' || kind === 'localStorage' ? kind : 'memory';
 }

@@ -160,7 +160,8 @@ export default function PayablesPage() {
     [data.suppliers, data.supplierBills, L, lang],
   );
 
-  const sum = (pick: (bill: SupplierBill) => number) => bills.reduce((total, bill) => total + pick(bill), 0);
+  /** A footer total over the bills the search box leaves. */
+  const sum = (visible: readonly SupplierBill[], pick: (bill: SupplierBill) => number) => visible.reduce((total, bill) => total + pick(bill), 0);
 
   const billColumns: Column<SupplierBill>[] = [
     {
@@ -212,11 +213,11 @@ export default function PayablesPage() {
         </div>
       ),
       sortValue: (bill) => bill.net,
-      footer: (
+      footer: (visible) => (
         <div>
-          <Money value={sum((bill) => bill.net)} plain />
+          <Money value={sum(visible, (bill) => bill.net)} plain />
           <p className="text-[13px] font-normal text-ink-2">
-            <Money value={sum((bill) => bill.vat)} plain />
+            <Money value={sum(visible, (bill) => bill.vat)} plain />
           </p>
         </div>
       ),
@@ -233,11 +234,11 @@ export default function PayablesPage() {
         </div>
       ),
       sortValue: (bill) => bill.total,
-      footer: (
+      footer: (visible) => (
         <div>
-          <Money value={sum((bill) => bill.total)} plain />
+          <Money value={sum(visible, (bill) => bill.total)} plain />
           <p className="text-[13px] font-normal text-ink-2">
-            <Money value={sum((bill) => bill.paidAmount)} plain />
+            <Money value={sum(visible, (bill) => bill.paidAmount)} plain />
           </p>
         </div>
       ),
@@ -249,7 +250,7 @@ export default function PayablesPage() {
       align: 'end',
       cell: (bill) => (billBalance(bill) > 0 ? <Money value={billBalance(bill)} plain strong /> : <span className="text-ink-3">—</span>),
       sortValue: (bill) => billBalance(bill),
-      footer: <Money value={sum(billBalance)} plain />,
+      footer: (visible) => <Money value={sum(visible, billBalance)} plain />,
     },
     {
       key: 'due',
@@ -299,7 +300,7 @@ export default function PayablesPage() {
         <span className="text-ink-3">—</span>
       ),
     sortValue: (row) => row[bucket.key],
-    footer: <Money value={totals[bucket.key]} plain />,
+    footer: (visible) => <Money value={visible.reduce((total, row) => total + row[bucket.key], 0)} plain />,
     ...(bucket.key === 'current' || bucket.key === 'd90plus' ? {} : { hideBelow: 'md' as const }),
   });
 
@@ -332,7 +333,7 @@ export default function PayablesPage() {
       align: 'end',
       cell: (row) => <Money value={row.total} plain strong />,
       sortValue: (row) => row.total,
-      footer: <Money value={totals.total} plain />,
+      footer: (visible) => <Money value={visible.reduce((total, row) => total + row.total, 0)} plain />,
     },
     {
       key: 'oldest',

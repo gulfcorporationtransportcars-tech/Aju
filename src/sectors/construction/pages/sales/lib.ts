@@ -3,21 +3,6 @@
  * line drafts behind the quotation / sales-order / counter forms. Pricing and totals are never computed
  * here — the forms hand the drafts to `previewSale` and render what it returns.
  */
-import {
-  Ban,
-  CircleCheck,
-  CircleDashed,
-  CircleDot,
-  CircleX,
-  FilePen,
-  Hourglass,
-  PackageCheck,
-  Send,
-  TimerOff,
-  TriangleAlert,
-  Truck,
-  type LucideIcon,
-} from 'lucide-react';
 import { arabicDays, formatNumber } from '@/core/date';
 import { formatAmount } from '@/core/money';
 import { uid } from '@/core/lib/ids';
@@ -27,50 +12,21 @@ import {
   unitFactor,
   unitPriceFor,
   type Customer,
-  type InvoiceStatus,
   type Payment,
   type PriceTier,
-  type QuotationStatus,
   type SalePreview,
   type SalePreviewLine,
   type SalesInvoice,
   type SalesLine,
   type SalesLineInput,
-  type SalesOrderStatus,
   type Sku,
   type Unit,
 } from '@/sectors/construction/data';
 
 /* --------------------------------- statuses -------------------------------- */
 
-export interface StatusLook {
-  tone: Tone;
-  icon: LucideIcon;
-}
-
-export const QUOTATION_LOOK: Record<QuotationStatus, StatusLook> = {
-  draft: { tone: 'neutral', icon: FilePen },
-  sent: { tone: 'info', icon: Send },
-  accepted: { tone: 'good', icon: CircleCheck },
-  rejected: { tone: 'bad', icon: CircleX },
-  expired: { tone: 'warn', icon: TimerOff },
-};
-
-export const ORDER_LOOK: Record<SalesOrderStatus, StatusLook> = {
-  open: { tone: 'info', icon: Hourglass },
-  partially_delivered: { tone: 'warn', icon: Truck },
-  delivered: { tone: 'accent', icon: PackageCheck },
-  closed: { tone: 'good', icon: CircleCheck },
-  cancelled: { tone: 'neutral', icon: Ban },
-};
-
-export const INVOICE_LOOK: Record<InvoiceStatus | 'overdue', StatusLook> = {
-  unpaid: { tone: 'warn', icon: CircleDashed },
-  partially_paid: { tone: 'info', icon: CircleDot },
-  paid: { tone: 'good', icon: CircleCheck },
-  void: { tone: 'neutral', icon: Ban },
-  overdue: { tone: 'bad', icon: TriangleAlert },
-};
+/** Status tones and icons are shared by the whole workspace (`shared/status`). */
+export { INVOICE_LOOK, ORDER_LOOK, QUOTATION_LOOK, type StatusLook } from '../../shared/status';
 
 /** Tone of a credit-usage bar: warn from 80 %, bad from 100 %. */
 export function creditTone(usagePct: number): Extract<Tone, 'good' | 'warn' | 'bad'> {

@@ -126,7 +126,7 @@ export default function ReceivablesPage() {
         <span className="text-ink-3">—</span>
       ),
     sortValue: (row) => row[bucket.key],
-    footer: <Money value={rows.reduce((sum, row) => sum + row[bucket.key], 0)} plain />,
+    footer: (visible) => <Money value={visible.reduce((sum, row) => sum + row[bucket.key], 0)} plain />,
     ...(bucket.key === 'current' || bucket.key === 'd90plus' ? {} : { hideBelow: 'md' as const }),
   });
 
@@ -161,7 +161,7 @@ export default function ReceivablesPage() {
       align: 'end',
       cell: (row) => <Money value={row.total} plain strong />,
       sortValue: (row) => row.total,
-      footer: <Money value={rows.reduce((sum, row) => sum + row.total, 0)} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, row) => sum + row.total, 0)} plain />,
     },
     {
       key: 'oldest',

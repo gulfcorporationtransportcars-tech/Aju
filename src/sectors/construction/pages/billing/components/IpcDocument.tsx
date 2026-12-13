@@ -194,7 +194,7 @@ export function IpcDocument({ ipc, project, balance, boqItems, variations }: Ipc
           ],
         },
       ]}
-      totals={<DocTotals totals={totals} totalLabel={{ en: 'Gross (OMR)', ar: 'الإجمالي (ر.ع.)' }} extraRows={extraRows} />}
+      totals={<DocTotals totals={totals} totalLabel={{ en: 'Gross (OMR)', ar: 'الإجمالي (ر.ع.)' }} extraRows={extraRows} hideSubtotal />}
       amountInWords={ipc.totalReceivable}
       notes={notes}
       signatures={[

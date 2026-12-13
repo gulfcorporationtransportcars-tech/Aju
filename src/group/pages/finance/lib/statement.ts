@@ -87,9 +87,17 @@ export interface Statement {
   hasPostings: boolean;
 }
 
-/** Build the statement of a layout from the ledger. */
-export function buildStatement(entries: readonly LedgerEntry[], layout: StatementLayout): Statement {
-  const matrixColumns: PnlColumn[] = [...layout.columns, layout.total, ...(layout.previous ? [layout.previous] : [])];
+/**
+ * Build the statement of a layout from the ledger. `previousEntries` are the
+ * postings the comparison column reads — the like-for-like slice of the
+ * previous year; without them it reads the ledger as it is.
+ */
+export function buildStatement(entries: readonly LedgerEntry[], layout: StatementLayout, previousEntries?: readonly LedgerEntry[]): Statement {
+  const matrixColumns: PnlColumn[] = [
+    ...layout.columns,
+    layout.total,
+    ...(layout.previous ? [previousEntries ? { ...layout.previous, entries: previousEntries } : layout.previous] : []),
+  ];
   const matrix = buildPnlMatrix(entries, matrixColumns);
   const detail = layout.columns.length;
   const totalAt = detail;

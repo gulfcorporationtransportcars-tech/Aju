@@ -126,13 +126,15 @@ export function refreshFromOtherWindows(names?: string[]): boolean {
 
 /**
  * Hear when an action of THIS window was undone because another window of
- * the device changed the same store in the very same instant (within the
- * few milliseconds {@link refreshFromOtherWindows} cannot cover). The storage
- * layer then takes back everything the action wrote — the stores are told
- * to rehydrate — so it is lost whole, never in part (an order is never left
- * paid without its ledger postings). `stores` are the names of the stores
- * that went back (`'restaurant'`, `'ledger'`, `'audit'`). A shell can use
- * this to tell the user to repeat the action.
+ * the device changed the same store without having seen it: in the very same
+ * instant (within the few milliseconds {@link refreshFromOtherWindows} cannot
+ * cover), or — when the device refused a write for a while (disk full) — when
+ * the refused write of the other window finally lands. The storage layer then
+ * takes back everything the action wrote — the stores are told to rehydrate —
+ * so it is lost whole, never in part (an order is never left paid without its
+ * ledger postings). `stores` are the names of the stores that went back
+ * (`'restaurant'`, `'ledger'`, `'audit'`). A shell should use this to tell the
+ * user that the action did not go through and must be repeated.
  */
 export function subscribeWriteConflicts(listener: (stores: string[]) => void): () => void {
   return subscribeDeviceConflicts((keys) => listener(keys.map((key) => (key.startsWith(STORAGE_PREFIX) ? key.slice(STORAGE_PREFIX.length) : key))));

@@ -4,25 +4,10 @@
  * Costing and totals are never computed here — the forms hand their drafts to `previewPurchase` /
  * `previewGoodsReceipt` and render what comes back.
  */
-import {
-  Ban,
-  CircleCheck,
-  CircleDashed,
-  CircleDot,
-  CircleX,
-  FilePen,
-  Hourglass,
-  PackageCheck,
-  PackageOpen,
-  ThumbsUp,
-  TriangleAlert,
-  type LucideIcon,
-} from 'lucide-react';
 import { arabicDays, formatNumber } from '@/core/date';
 import { uid } from '@/core/lib/ids';
 import { formatAmount } from '@/core/money';
 import type { Baisa, ISODate, Lang } from '@/core/types';
-import type { Tone } from '@/core/ui';
 import {
   roundQty,
   unitFactor,
@@ -40,10 +25,9 @@ import {
 
 /* --------------------------------- statuses -------------------------------- */
 
-export interface StatusLook {
-  tone: Tone;
-  icon: LucideIcon;
-}
+import { PO_LOOK as SHARED_PO_LOOK, SETTLEMENT_LOOK, type StatusLook } from '../../shared/status';
+
+export type { StatusLook };
 
 /** What the register shows: the stored status, with a manager's rejection told apart from a plain cancellation. */
 export type PoDisplayStatus = PurchaseOrderStatus | 'rejected';
@@ -51,15 +35,7 @@ export type PoDisplayStatus = PurchaseOrderStatus | 'rejected';
 export const poDisplayStatus = (order: Pick<PurchaseOrder, 'status' | 'rejectedBy'>): PoDisplayStatus =>
   order.status === 'cancelled' && order.rejectedBy ? 'rejected' : order.status;
 
-export const PO_LOOK: Record<PoDisplayStatus, StatusLook> = {
-  draft: { tone: 'neutral', icon: FilePen },
-  pending_approval: { tone: 'warn', icon: Hourglass },
-  approved: { tone: 'info', icon: ThumbsUp },
-  partially_received: { tone: 'accent', icon: PackageOpen },
-  received: { tone: 'good', icon: PackageCheck },
-  cancelled: { tone: 'neutral', icon: Ban },
-  rejected: { tone: 'bad', icon: CircleX },
-};
+export const PO_LOOK: Record<PoDisplayStatus, StatusLook> = SHARED_PO_LOOK;
 
 /** Settlement of a supplier bill as shown on screen: an open bill past its due date reads as overdue. */
 export type BillDisplayStatus = SettlementStatus | 'overdue';
@@ -70,12 +46,7 @@ export function billDisplayStatus(bill: Pick<SupplierBill, 'status' | 'total' | 
   return billBalance(bill) > 0 && bill.dueDate < today ? 'overdue' : bill.status;
 }
 
-export const BILL_LOOK: Record<BillDisplayStatus, StatusLook> = {
-  unpaid: { tone: 'warn', icon: CircleDashed },
-  partially_paid: { tone: 'info', icon: CircleDot },
-  paid: { tone: 'good', icon: CircleCheck },
-  overdue: { tone: 'bad', icon: TriangleAlert },
-};
+export const BILL_LOOK: Record<BillDisplayStatus, StatusLook> = SETTLEMENT_LOOK;
 
 /** The register's filter tabs. `to_receive` gathers approved and part-received orders — what the warehouse expects. */
 export type PoFilter = 'all' | 'draft' | 'pending_approval' | 'to_receive' | 'received' | 'cancelled';

@@ -13,7 +13,7 @@ import { common } from '@/core/i18n/common';
 import { percentOf, ratioPct } from '@/core/money';
 import { useVat } from '@/core/settings';
 import type { Baisa, ISODate } from '@/core/types';
-import { Alert, Button, DateInput, Field, Input, KeyValue, Modal, Money, MoneyInput, NumberInput, ProgressBar, Select, useToast } from '@/core/ui';
+import { Alert, Button, DateInput, Field, Input, KeyValue, Modal, Money, MoneyInput, NumberInput, ProgressBar, Select, Slider, useToast } from '@/core/ui';
 import {
   certifySubcontractPayment,
   errorMessage,
@@ -90,18 +90,14 @@ export function ProgressDialog({ summary, onClose }: { summary: SubcontractSumma
             autoFocus
           />
         </Field>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={1}
+        <Slider
           value={Math.round(pct ?? 0)}
-          onChange={(event) => {
-            setPct(Number(event.target.value));
+          onChange={(next) => {
+            setPct(next);
             setFailure(null);
           }}
           aria-label={tr(m.workProgress)}
-          className="h-6 w-full cursor-pointer accent-accent"
+          valueText={(next) => formatPct(next)}
         />
         <ProgressBar value={summary.certifiedPct} tone="neutral" size="sm" label={tr(m.certifiedOfValue, { pct: formatPct(summary.certifiedPct) })} />
         {behindCertified ? <Alert tone="warn">{tr(m.behindCertified, { pct: formatPct(summary.certifiedPct) })}</Alert> : null}

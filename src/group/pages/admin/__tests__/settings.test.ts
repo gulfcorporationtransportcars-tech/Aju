@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { omr } from '@/core/money';
 import {
+  coldUsage,
   describeVatChange,
   EXAMPLE_MENU_PRICE,
   EXAMPLE_NET,
   fiscalPosition,
   formatRate,
   formatSize,
-  measureStores,
+  isUnusualVatRate,
   mergeUsage,
-  storageUsage,
+  storageBackendOf,
   storeLabel,
+  usageFromSizes,
   validateVatRate,
+  vatChangeLines,
   vatDraftChanged,
   vatExample,
-  type ReadableStorage,
   type VatSettings,
 } from '../settings/lib';
 
@@ -76,6 +78,21 @@ describe('VAT settings', () => {
     expect(formatRate(5)).toBe('5');
     expect(formatRate(12.25)).toBe('12.25');
   });
+
+  it('lists what a save changes, for the confirmation, and flags an unusual rate', () => {
+    expect(vatChangeLines(standard, { ...standard })).toEqual([]);
+    // "7,5" typed in the rate field reads as 75: the confirmation names both rates.
+    expect(vatChangeLines(standard, { ...standard, vatRatePct: 75 })).toEqual([{ kind: 'rate', from: 5, to: 75 }]);
+    expect(vatChangeLines(standard, { vatEnabled: false, vatRatePct: 5, menuPricesIncludeVat: false }).map((line) => line.kind)).toEqual([
+      'disabled',
+      'menuExclusive',
+    ]);
+    expect(vatChangeLines({ ...standard, vatEnabled: false }, standard)).toEqual([{ kind: 'enabled' }]);
+    expect(isUnusualVatRate(75)).toBe(true);
+    expect(isUnusualVatRate(25)).toBe(false);
+    expect(isUnusualVatRate(7.5)).toBe(false);
+    expect(isUnusualVatRate(null)).toBe(false);
+  });
 });
 
 describe('fiscal year position', () => {
@@ -95,50 +112,55 @@ describe('fiscal year position', () => {
 });
 
 describe('storage usage', () => {
-  function fakeStorage(items: Record<string, string>): ReadableStorage {
-    const keys = Object.keys(items);
-    return { length: keys.length, key: (index) => keys[index] ?? null, getItem: (key) => items[key] ?? null };
-  }
-
-  it('lists only the platform stores, largest first, counting key and value', () => {
-    const usage = storageUsage(
-      fakeStorage({ 'darwas:v1:auth': 'x'.repeat(100), 'other-app': 'y'.repeat(9999), 'darwas:v1:ledger': 'z'.repeat(5000), 'darwas:v1:settings': '{}' }),
-    );
+  it('lists the data stores the device reports, largest first, without its sync markers', () => {
+    // What `deviceStorageSizes()` returns, plus markers a store must never show as data even if they reach it.
+    const usage = usageFromSizes({
+      'darwas:v1:auth': 100,
+      'darwas:v1:ledger': 5000,
+      'darwas:v1:settings': 2,
+      'darwas:v1:rev:ledger': 50,
+      'darwas:v1:live:ledger': 9000,
+      'darwas:v1:tick:mxla5zfis0x2f1': 42,
+      'darwas:v1:reset-pending': 1,
+      'other-app': 9999,
+    });
     expect(usage.map((store) => store.name)).toEqual(['ledger', 'auth', 'settings']);
-    expect(usage[0]).toEqual({ key: 'darwas:v1:ledger', name: 'ledger', chars: 'darwas:v1:ledger'.length + 5000 });
-    expect(storageUsage(fakeStorage({}))).toEqual([]);
+    expect(usage[0]).toEqual({ key: 'darwas:v1:ledger', name: 'ledger', chars: 5000 });
+    expect(usageFromSizes({})).toEqual([]);
   });
 
-  it('measures a store as the text it saves under its key, honouring partialize', () => {
-    const plain = { getState: () => ({ a: 1, run: () => {} }), persist: { getOptions: () => ({ name: 'darwas:v1:plain', version: 2 }) } };
-    const partial = {
-      getState: () => ({ keep: 'yes', drop: 'x'.repeat(500) }),
-      persist: { getOptions: () => ({ name: 'darwas:v1:partial', version: 1, partialize: (state: { keep: string }) => ({ keep: state.keep }) }) },
-    };
-    const unnamed = { getState: () => ({}), persist: { getOptions: () => ({}) } };
-    const usage = measureStores([plain, partial as never, unnamed]);
-    expect(usage.map((store) => store.name).sort()).toEqual(['partial', 'plain']);
-    expect(usage.find((store) => store.name === 'plain')!.chars).toBe('darwas:v1:plain'.length + '{"state":{"a":1},"version":2}'.length);
-    expect(usage.find((store) => store.name === 'partial')!.chars).toBe('darwas:v1:partial'.length + '{"state":{"keep":"yes"},"version":1}'.length);
-  });
-
-  it('merges sources by key, the first source winning', () => {
+  it('sizes an archive segment by its saved text and merges sources by key, the first source winning', () => {
+    expect(coldUsage('darwas:v1:archive:audit-3', 'x'.repeat(1200))).toEqual({ key: 'darwas:v1:archive:audit-3', name: 'archive:audit-3', chars: 1200 });
+    expect(coldUsage('darwas:v1:archive:audit-4', null).chars).toBe(0);
     const onDevice = [{ key: 'darwas:v1:auth', name: 'auth', chars: 900 }];
-    const measured = [
+    const later = [
       { key: 'darwas:v1:auth', name: 'auth', chars: 950 },
       { key: 'darwas:v1:ledger', name: 'ledger', chars: 4000 },
     ];
-    expect(mergeUsage(onDevice, measured)).toEqual([measured[1], onDevice[0]]);
+    expect(mergeUsage(onDevice, later)).toEqual([later[1], onDevice[0]]);
     expect(storeLabel('archive:audit-3').en).toBe('Audit archive, segment 3');
   });
 
-  it('formats sizes and names stores', () => {
+  it('formats sizes and names every store in both languages', () => {
     expect(formatSize(477)).toBe('477 B');
     expect(formatSize(1536)).toBe('1.5 KB');
     expect(formatSize(2621440)).toBe('2.50 MB');
     expect(storeLabel('ledger').en).toBe('Group ledger');
     expect(storeLabel('audit').ar).toBe('سجل التدقيق');
     expect(storeLabel('logistics-fleet').en).toBe('Logistics (fleet)');
-    expect(storeLabel('something-else').en).toBe('something else');
+    expect(storeLabel('restaurant-kds-prefs')).toEqual({ en: 'Kitchen display preferences', ar: 'تفضيلات شاشة المطبخ' });
+    expect(storeLabel('something-else')).toEqual({ en: 'Other data (something else)', ar: 'بيانات أخرى (something else)' });
+    // Every key the platform writes today has a name of its own.
+    for (const name of ['auth', 'audit', 'ledger', 'settings', 'numbering', 'logistics', 'construction', 'restaurant', 'restaurant-pos-ui', 'ui-rail', 'last-session', 'auth-throttle', 'signed-out']) {
+      expect(storeLabel(name).en.startsWith('Other data')).toBe(false);
+      expect(storeLabel(name).ar).not.toBe(storeLabel(name).en);
+    }
+  });
+
+  it('names the backend the device store reports', () => {
+    expect(storageBackendOf('indexeddb')).toBe('indexeddb');
+    expect(storageBackendOf('localStorage')).toBe('localStorage');
+    expect(storageBackendOf('memory')).toBe('memory');
+    expect(storageBackendOf('something-new')).toBe('memory');
   });
 });

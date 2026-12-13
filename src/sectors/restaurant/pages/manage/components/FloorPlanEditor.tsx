@@ -326,7 +326,7 @@ export function FloorPlanEditor({ branch, takenIds, occupied }: FloorPlanEditorP
                       else buttons.current.delete(table.id);
                     }}
                     type="button"
-                    aria-label={sentence(table)}
+                    aria-label={busy ? `${sentence(table)}${lang === 'ar' ? '، ' : ', '}${tr(br.openOrderMark)}` : sentence(table)}
                     aria-pressed={isSelected}
                     data-testid={`floor-table-${table.label}`}
                     onPointerDown={(event) => onPointerDown(event, table)}
@@ -348,11 +348,13 @@ export function FloorPlanEditor({ branch, takenIds, occupied }: FloorPlanEditorP
                     style={{ left: `${table.x}%`, top: `${table.y}%`, width: `${table.w}%`, height: `${table.h}%` }}
                   >
                     <span className="num text-sm font-semibold">{table.label}</span>
-                    <span className="inline-flex items-center gap-0.5 text-[11px] text-ink-2">
-                      <UsersRound className="size-3" aria-hidden="true" />
-                      <span className="num">{table.seats}</span>
+                    <span className="inline-flex items-center gap-1 text-[11px] text-ink-2">
+                      <span className="inline-flex items-center gap-0.5">
+                        <UsersRound className="size-3" aria-hidden="true" />
+                        <span className="num">{table.seats}</span>
+                      </span>
+                      {busy ? <ReceiptText className="size-3 text-warn" aria-hidden="true" /> : null}
                     </span>
-                    {busy ? <ReceiptText className="absolute end-1 top-1 size-3 text-warn" aria-hidden="true" /> : null}
                   </button>
                 );
               })}

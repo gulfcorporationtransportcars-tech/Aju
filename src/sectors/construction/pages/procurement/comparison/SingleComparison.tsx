@@ -44,6 +44,7 @@ import {
   type SupplierOffer,
   type Unit,
 } from '@/sectors/construction/data';
+import { STOCK_LOOK } from '../../../shared/status';
 import { Qty, SupplierName } from '../components/bits';
 import { useDayCount, usePermissions, useUrlState } from '../hooks';
 import { atLeast, poPrefillQuery, qtyText } from '../lib';
@@ -412,7 +413,7 @@ export function SingleComparison() {
                     {tr(vocab.minStock)} <span className="num">{qtyText(sku.minStock)}</span>
                   </span>
                   {level !== 'ok' ? (
-                    <Badge tone={level === 'out' ? 'bad' : 'warn'} size="sm">
+                    <Badge tone={STOCK_LOOK[level].tone} icon={STOCK_LOOK[level].icon} size="sm">
                       {tr(stockStatusLabels[level])}
                     </Badge>
                   ) : null}

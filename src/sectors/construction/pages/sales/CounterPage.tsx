@@ -22,6 +22,7 @@ import { defineMessages, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { scrollToInPage } from '@/core/lib/scroll';
 import { PrintPreview } from '@/core/print';
 import { useVat } from '@/core/settings';
 import type { Baisa } from '@/core/types';
@@ -609,7 +610,7 @@ export default function CounterPage() {
             <p className="text-xs text-ink-2">{tr(t.itemsInCart, { n: lines.length })}</p>
             <Money value={total} strong className="text-base" />
           </div>
-          <Button variant="primary" size="lg" icon={ShoppingCart} onClick={() => document.getElementById(CART_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+          <Button variant="primary" size="lg" icon={ShoppingCart} onClick={() => scrollToInPage(document.getElementById(CART_ID))}>
             {tr(t.toCart)}
           </Button>
         </div>

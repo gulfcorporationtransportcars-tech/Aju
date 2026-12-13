@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { SearchX } from 'lucide-react';
 import { useAuth } from '@/core/auth';
 import { todayISO, toOmanDate } from '@/core/date';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useDebouncedValue, useDocumentTitle } from '@/core/lib/hooks';
 import type { ISODate } from '@/core/types';
@@ -18,6 +18,7 @@ import {
   DataTable,
   DateInput,
   EmptyState,
+  Modal,
   normalizeSearchText,
   PageHeader,
   SearchInput,
@@ -85,8 +86,8 @@ export default function AuditPage() {
   useDocumentTitle(tr(m.title));
 
   const filters = useMemo(() => readFilters(params), [params]);
-  const openSeq = /^\d+$/.test(params.get('entry') ?? '') ? Number(params.get('entry')) : null;
-
+  const entryParam = params.get('entry')?.trim() ?? '';
+  const openSeq = /^\d+$/.test(entryParam) ? Number(entryParam) : null;
 
   // The search box types freely; the filter (and the address bar) follow a moment later.
   const [query, setQuery] = useState(filters.q);
@@ -108,6 +109,14 @@ export default function AuditPage() {
   useEffect(() => {
     if (openSeq !== null && archiveStatus === 'idle' && firstLive !== undefined && openSeq < firstLive.seq) showArchive();
   }, [openSeq, archiveStatus, firstLive, showArchive]);
+  // A link (or bookmark) to an entry the trail does not hold says so, rather than opening the list without a word.
+  // An entry older than the live trail waits for the archive; an unreadable archive is explained by its own notice.
+  const openEntryFound = useMemo(() => openSeq !== null && audit.chain.some((entry) => entry.seq === openSeq), [openSeq, audit.chain]);
+  const awaitingArchive =
+    openSeq !== null && firstLive !== undefined && openSeq < firstLive.seq && (archiveStatus === 'idle' || archiveStatus === 'loading' || archiveStatus === 'error');
+  const entryMissing = entryParam !== '' && !openEntryFound && !awaitingArchive;
+  const chainFirst = audit.chain[0];
+  const chainLast = audit.chain[audit.chain.length - 1];
   const searching = filters.q.trim() !== '';
   const haystacks = useMemo(
     () => (searching ? new Map(rows.map((row) => [row.entry.seq, normalizeSearchText(auditSearchText(row.entry))])) : null),
@@ -170,9 +179,12 @@ export default function AuditPage() {
         header: tr(m.actor),
         cell: ({ entry }) => {
           const signedIn = entry.actorId !== 'anonymous' && entry.actorId !== 'system';
+          const name = lang === 'ar' ? entry.actorName_ar : entry.actorName_en;
           return (
-            <span className="flex max-w-56 min-w-36 flex-col">
-              <span className="truncate font-medium text-ink">{lang === 'ar' ? entry.actorName_ar : entry.actorName_en}</span>
+            <span className="flex max-w-44 min-w-32 flex-col">
+              <span className="truncate font-medium text-ink" title={name}>
+                {name}
+              </span>
               <span className="flex min-w-0 gap-2 text-[13px] text-ink-2">
                 {signedIn ? <span className="num shrink-0">{entry.actorId}</span> : null}
                 <span className="truncate">{tr(actorRoleLabel(entry.actorRole))}</span>
@@ -212,10 +224,13 @@ export default function AuditPage() {
       {
         key: 'summary',
         header: tr(m.summary),
+        // The most informative column takes the width the others leave (they keep to their content), and
+        // three lines; the title and the entry drawer hold the rest of a long summary.
+        className: 'w-full',
         cell: ({ entry }) => {
           const text = lang === 'ar' ? entry.summary_ar : entry.summary_en;
           return (
-            <span className="line-clamp-2 max-w-md min-w-44 text-ink" title={text}>
+            <span className="line-clamp-3 min-w-56 text-ink" title={text}>
               <DocText text={text} />
             </span>
           );
@@ -395,7 +410,28 @@ export default function AuditPage() {
         onSelectActor={filterActor}
       />
 
-      {openSeq !== null ? (
+      {entryMissing ? (
+        <Modal
+          open
+          onClose={() => setParam({ entry: '' })}
+          size="sm"
+          title={tr(m.entryNotFoundTitle)}
+          footer={
+            <Button variant="primary" onClick={() => setParam({ entry: '' })} data-testid="audit-entry-missing-close">
+              {tr(common.close)}
+            </Button>
+          }
+        >
+          <div className="flex flex-col gap-2 text-sm text-ink-2" data-testid="audit-entry-missing">
+            <p>{tr(m.entryNotFoundBody, { seq: ltr(entryParam) })}</p>
+            {chainFirst && chainLast ? (
+              <p>{tr(m.entryNotFoundRange, { first: ltr(chainFirst.seq), last: ltr(chainLast.seq) })}</p>
+            ) : null}
+          </div>
+        </Modal>
+      ) : null}
+
+      {openSeq !== null && openEntryFound ? (
         <EntryDrawer
           seq={openSeq}
           chain={audit.chain}

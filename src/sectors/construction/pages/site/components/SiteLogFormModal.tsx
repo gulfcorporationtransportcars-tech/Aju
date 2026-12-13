@@ -24,6 +24,7 @@ import {
   MoneyInput,
   NumberInput,
   Select,
+  Slider,
   useToast,
 } from '@/core/ui';
 import {
@@ -526,16 +527,13 @@ export function SiteLogFormModal({ onClose, logId, defaultProjectId, defaultDate
                       <div className="flex justify-end md:order-last">
                         <IconButton icon={Trash2} label={tr(m.removeUpdate, { n: number })} onClick={() => removeUpdate(row.key)} />
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        step={1}
+                      <Slider
                         value={Math.round(row.progressPct ?? 0)}
-                        onChange={(event) => patchUpdate(row.key, { progressPct: Number(event.target.value) })}
+                        onChange={(next) => patchUpdate(row.key, { progressPct: next })}
                         disabled={!item}
                         aria-label={tr(m.sliderOfUpdate, { n: number })}
-                        className="col-span-2 h-6 w-full min-w-0 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-50 md:col-span-1"
+                        valueText={(next) => formatPct(next)}
+                        className="col-span-2 min-w-0 md:col-span-1"
                       />
                       <div className="col-span-2 md:col-span-1">
                         <NumberInput

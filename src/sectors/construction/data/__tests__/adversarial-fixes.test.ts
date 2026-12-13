@@ -161,8 +161,9 @@ describe('J2. equipment allocation dates', () => {
     expect(released.cost).toBe(3 * 18500);
     const row = data().projectCosts.find((c) => c.ref === allocation.number)!;
     expect(row).toMatchObject({ amount: 55500, type: 'equipment', boqItemId: itemId, date: addDays(today(), -2) });
-    expect(row.description_en).toBe('Mixer — 3 day(s) × 18.500');
+    expect(row.description_en).toBe('Mixer — 3 days × 18.500');
     expect(row.description_ar).toContain('18.500');
+    expect(row.description_ar).toContain('3 أيام');
     expect(ledgerFor(allocation.number)[0]).toMatchObject({ category: LEDGER.EQUIPMENT, amount: 55500, date: addDays(today(), -2) });
   });
 

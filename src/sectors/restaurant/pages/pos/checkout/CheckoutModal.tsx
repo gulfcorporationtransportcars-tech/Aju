@@ -105,7 +105,8 @@ export function CheckoutModal({ orderId, open, onClose, onShowOrder }: CheckoutD
   const covered = preview.base.balance === 0;
   const toSend = pending && !covered ? [...added, pending] : added;
   const summary = applyTenders(total, toSend);
-  const canComplete = mayPay && hasShift && reading.kind !== 'invalid' && summary.ok && summary.value.balance === 0;
+  // Once the added payments cover the bill, whatever is left in the (now inert) amount field no longer counts.
+  const canComplete = mayPay && hasShift && (covered || reading.kind !== 'invalid') && summary.ok && summary.value.balance === 0;
   const canAdd = !!pending && !!preview.next && preview.next.balance > 0;
   const drafts = order.lines.filter((line) => line.status === 'draft').reduce((sum, line) => sum + line.qty, 0);
 

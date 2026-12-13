@@ -7,7 +7,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { CircleCheck, Eye, EyeOff, UserPlus } from 'lucide-react';
 import { createUser, ROLES, updateUser, useAuth, useCurrentUser, type Role, type User, type UserAdminError } from '@/core/auth';
 import { BRANCHES } from '@/core/company';
-import { useI18n } from '@/core/i18n';
+import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import type { Msg } from '@/core/types';
 import { ADORNMENT_BUTTON, Alert, BilingualInput, Button, cn, Combobox, Field, Input, Modal, Select, useToast } from '@/core/ui';
@@ -19,6 +19,8 @@ import {
   adminErrorMessage,
   defaultBranchFor,
   isRole,
+  latinDigits,
+  pinInput,
   pinOffered,
   pinPurpose,
   protectionOf,
@@ -30,6 +32,7 @@ import {
 } from './lib';
 import { m } from './messages';
 import { PasswordField } from './PasswordField';
+import { useClickGuard } from './useClickGuard';
 
 const FORM_ID = 'user-form';
 
@@ -75,6 +78,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [pinVisible, setPinVisible] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
+  const confirmation = useClickGuard();
 
   const roleOptions = useMemo(
     () =>
@@ -131,7 +135,8 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
     if (values.email.trim().toLowerCase() !== user.email.toLowerCase()) next.email = values.email.trim();
     if (values.role && values.role !== user.role) next.role = values.role;
     if (values.branchId !== user.branchId) next.branchId = values.branchId;
-    if (values.phone.trim() !== (user.phone ?? '')) next.phone = values.phone.trim();
+    const phone = latinDigits(values.phone).trim();
+    if (phone !== (user.phone ?? '')) next.phone = phone;
     return next;
   }, [user, values]);
   const dirty = patch === null || Object.keys(patch).length > 0;
@@ -150,7 +155,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
       onClose();
       return;
     }
-    const phone = values.phone.trim();
+    const phone = latinDigits(values.phone).trim();
     const pin = showPin ? values.pin : '';
     const result = createUser({
       employeeId: values.employeeId.trim(),
@@ -164,11 +169,20 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
       ...(pin ? { pin } : {}),
     });
     if (!result.ok) return setRefused(result.error);
-    // No toast here: the dialog turns into the confirmation, and on a phone a toast would cover its buttons.
+    // The dialog turns into the confirmation with the one-time sign-in details. Its "Done" sits where "Add user"
+    // was, so it ignores clicks for a moment (a double click must not dismiss the details unread), and a toast
+    // (shown at the top while a dialog is open) leaves a trace of the new account on screen in any case.
+    confirmation.arm();
     setCreated({ user: result.value, password: values.password, ...(pin ? { pin } : {}) });
+    toast.success(tr(m.userAddedToast, { id: ltr(result.value.employeeId) }), { description: L(result.value) });
+  };
+
+  const done = () => {
+    if (confirmation.ready()) onClose();
   };
 
   const addAnother = () => {
+    if (!confirmation.ready()) return;
     setValues(initialValues(undefined));
     setEdited(new Set());
     setRefused(null);
@@ -181,15 +195,16 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
     return (
       <Modal
         open={open}
-        onClose={onClose}
+        // A shorter confirmation can put the backdrop under the pointer: the second click must not close it either.
+        onClose={done}
         size="lg"
         title={tr(m.userAdded)}
         footer={
           <>
-            <Button icon={UserPlus} onClick={addAnother}>
+            <Button icon={UserPlus} onClick={addAnother} data-testid="user-form-add-another">
               {tr(m.addAnother)}
             </Button>
-            <Button variant="primary" onClick={onClose} data-testid="user-form-done">
+            <Button variant="primary" onClick={done} data-testid="user-form-done">
               {tr(common.done)}
             </Button>
           </>
@@ -312,7 +327,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
             type="tel"
             ltr
             value={values.phone}
-            onChange={(event) => change('phone', { phone: event.target.value })}
+            onChange={(event) => change('phone', { phone: latinDigits(event.target.value) })}
             autoComplete="off"
             placeholder="+968 9123 4567"
           />
@@ -336,7 +351,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
               ltr
               inputMode="numeric"
               value={values.pin}
-              onChange={(event) => change('pin', { pin: event.target.value.replace(/\D/g, '').slice(0, 4) })}
+              onChange={(event) => change('pin', { pin: pinInput(event.target.value) })}
               maxLength={4}
               autoComplete="off"
               placeholder="••••"

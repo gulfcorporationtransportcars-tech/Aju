@@ -15,6 +15,7 @@ import {
 } from '@/sectors/construction/data';
 import { useDayCount } from '../hooks';
 import {
+  ALERT_ICON,
   ALERT_TONE,
   PROJECT_STATUS_ICON,
   PROJECT_STATUS_TONE,
@@ -55,7 +56,7 @@ export function BudgetAlertBadge({ kind, size }: { kind: BudgetAlertKind | null;
     );
   }
   return (
-    <Badge tone={ALERT_TONE[kind]} size={size}>
+    <Badge tone={ALERT_TONE[kind]} icon={ALERT_ICON[kind]} size={size}>
       {tr(budgetAlertLabels[kind])}
     </Badge>
   );

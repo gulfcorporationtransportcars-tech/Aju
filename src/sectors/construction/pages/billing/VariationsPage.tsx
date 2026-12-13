@@ -211,7 +211,7 @@ export default function VariationsPage() {
         align: 'end',
         cell: ({ variation }) => <SignedAmount value={variation.amount} strong className={variation.status === 'rejected' ? 'text-ink-3 line-through' : undefined} />,
         sortValue: ({ variation }) => variation.amount,
-        footer: <SignedAmount value={totals.approved} />,
+        footer: (visible) => <SignedAmount value={variationTotals(visible.map((row) => row.variation)).approved} />,
       },
       {
         // The status with the day the manager decided, once there is a decision.
@@ -243,7 +243,7 @@ export default function VariationsPage() {
         header: tr(m.colBillable),
         align: 'end',
         cell: (row) => (row.valueDone === undefined ? <span className="text-ink-3">—</span> : <SignedAmount value={row.valueDone} />),
-        footer: <SignedAmount value={sumBy(rows, (row) => row.valueDone ?? 0)} />,
+        footer: (visible) => <SignedAmount value={sumBy(visible, (row) => row.valueDone ?? 0)} />,
         hideBelow: 'sm',
       },
       {

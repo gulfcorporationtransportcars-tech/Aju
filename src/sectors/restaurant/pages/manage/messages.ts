@@ -403,7 +403,6 @@ export const menu = defineMessages({
   noItems: { en: 'No items in this category yet', ar: 'لا توجد أصناف في هذه الفئة بعد' },
   noItemsBody: { en: 'Add the first item to start selling it.', ar: 'أضف أول صنف ليبدأ بيعه.' },
   itemsCaption: { en: 'Menu items', ar: 'أصناف القائمة' },
-  minutesShort: { en: '{n} min', ar: '{n} د' },
   csvName: { en: 'menu-items', ar: 'menu-items' },
 
   /* item form */
@@ -670,7 +669,6 @@ export const br = defineMessages({
   colStatus: { en: 'Status', ar: 'الحالة' },
   thisDevice: { en: 'This device', ar: 'هذا الجهاز' },
   active: { en: 'Active', ar: 'نشط' },
-  openOrders: { en: '{n} open', ar: 'المفتوح: {n}' },
   branchActions: { en: 'Actions for {name}', ar: 'إجراءات {name}' },
   edit: { en: 'Edit details', ar: 'تعديل البيانات' },
   setActive: { en: 'Work in this branch', ar: 'العمل على هذا الفرع' },
@@ -710,8 +708,8 @@ export const br = defineMessages({
     ar: 'يبدأ الفرع الجديد بمخطط بسيط من ست طاولات داخلية وطاولتين في الجلسة الخارجية. حوّل هذا الجهاز إليه لترتيب طاولاته.',
   },
   saveBranch: { en: 'Save branch', ar: 'حفظ الفرع' },
-  added: { en: 'Branch {name} added', ar: 'أُضيف الفرع {name}' },
-  saved: { en: 'Branch {name} saved', ar: 'حُفظ الفرع {name}' },
+  added: { en: '{name} added', ar: 'أُضيف {name}' },
+  saved: { en: 'Details of {name} saved', ar: 'حُفظت بيانات {name}' },
   nameRequired: { en: 'Enter the name in at least one language.', ar: 'أدخل الاسم بلغة واحدة على الأقل.' },
 
   /* floor plan */

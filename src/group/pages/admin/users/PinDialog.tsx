@@ -5,7 +5,7 @@ import { setUserPin, type User, type UserAdminError } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { ADORNMENT_BUTTON, Alert, Badge, Button, cn, ConfirmDialog, Field, Input, Modal, useToast } from '@/core/ui';
-import { adminErrorField, adminErrorMessage, isValidPin, pinPurpose } from './lib';
+import { adminErrorField, adminErrorMessage, isValidPin, pinInput, pinPurpose } from './lib';
 import { m } from './messages';
 
 const FORM_ID = 'pin-form';
@@ -100,7 +100,7 @@ export function PinDialog({ user, open, onClose }: { user: User; open: boolean; 
               inputMode="numeric"
               value={pin}
               onChange={(event) => {
-                setPin(event.target.value.replace(/\D/g, '').slice(0, 4));
+                setPin(pinInput(event.target.value));
                 setEdited(true);
                 setRefused(null);
               }}

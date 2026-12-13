@@ -6,25 +6,17 @@
  */
 import {
   Ban,
-  CircleCheck,
-  CircleDashed,
-  CircleX,
   CloudRain,
   CloudSun,
   Droplets,
-  Flag,
-  HardHat,
-  Hourglass,
-  Lock,
   Sun,
   ThermometerSun,
-  Truck,
   Wind,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { addDays, daysBetween, endOfMonth, formatNumber, omanWeekday, startOfMonth } from '@/core/date';
 import { ltr } from '@/core/i18n';
+import { ALLOCATION_LOOK, EQUIPMENT_LOOK, SETTLEMENT_LOOK, SUBCONTRACT_LOOK, iconsOf, tonesOf } from '../../shared/status';
 import type { Baisa, ISODate } from '@/core/types';
 import type { Tone } from '@/core/ui';
 import type {
@@ -70,18 +62,19 @@ export const WEATHER_ICON: Record<Weather, LucideIcon> = {
   rain: CloudRain,
 };
 
-export const EQUIPMENT_STATUS_TONE: Record<EquipmentStatus, Tone> = { available: 'good', allocated: 'accent', maintenance: 'warn' };
-export const EQUIPMENT_STATUS_ICON: Record<EquipmentStatus, LucideIcon> = { available: CircleCheck, allocated: HardHat, maintenance: Wrench };
+export const EQUIPMENT_STATUS_TONE: Record<EquipmentStatus, Tone> = tonesOf(EQUIPMENT_LOOK);
+export const EQUIPMENT_STATUS_ICON: Record<EquipmentStatus, LucideIcon> = iconsOf(EQUIPMENT_LOOK);
 
 export const ALLOCATION_STATUSES: readonly AllocationStatus[] = ['requested', 'active', 'released', 'rejected'];
-export const ALLOCATION_STATUS_TONE: Record<AllocationStatus, Tone> = { requested: 'warn', active: 'accent', released: 'neutral', rejected: 'bad' };
-export const ALLOCATION_STATUS_ICON: Record<AllocationStatus, LucideIcon> = { requested: Hourglass, active: HardHat, released: Truck, rejected: CircleX };
+export const ALLOCATION_STATUS_TONE: Record<AllocationStatus, Tone> = tonesOf(ALLOCATION_LOOK);
+export const ALLOCATION_STATUS_ICON: Record<AllocationStatus, LucideIcon> = iconsOf(ALLOCATION_LOOK);
 
 export const SUBCONTRACT_STATUSES: readonly SubcontractStatus[] = ['issued', 'in_progress', 'completed', 'closed'];
-export const SUBCONTRACT_STATUS_TONE: Record<SubcontractStatus, Tone> = { issued: 'info', in_progress: 'accent', completed: 'good', closed: 'neutral' };
-export const SUBCONTRACT_STATUS_ICON: Record<SubcontractStatus, LucideIcon> = { issued: CircleDashed, in_progress: HardHat, completed: Flag, closed: Lock };
+export const SUBCONTRACT_STATUS_TONE: Record<SubcontractStatus, Tone> = tonesOf(SUBCONTRACT_LOOK);
+export const SUBCONTRACT_STATUS_ICON: Record<SubcontractStatus, LucideIcon> = iconsOf(SUBCONTRACT_LOOK);
 
-export const SETTLEMENT_TONE: Record<SettlementStatus, Tone> = { unpaid: 'warn', partially_paid: 'info', paid: 'good' };
+export const SETTLEMENT_TONE: Record<SettlementStatus, Tone> = tonesOf(SETTLEMENT_LOOK);
+export const SETTLEMENT_ICON: Record<SettlementStatus, LucideIcon> = iconsOf(SETTLEMENT_LOOK);
 
 export const INACTIVE_ICON = Ban;
 

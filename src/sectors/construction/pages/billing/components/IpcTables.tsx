@@ -68,7 +68,7 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         align: 'end',
         cell: ({ item }) => <Money value={item.amount} plain />,
         sortValue: ({ item }) => item.amount,
-        footer: <Money value={sumBy(ipc.items, (item) => item.amount)} plain />,
+        footer: (visible) => <Money value={sumBy(visible, ({ item }) => item.amount)} plain />,
         hideBelow: 'sm',
       },
       {
@@ -91,7 +91,8 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         align: 'end',
         cell: ({ item }) => <Money value={item.cumulativeValue} plain />,
         sortValue: ({ item }) => item.cumulativeValue,
-        footer: <Money value={ipc.boqWorkDone} plain />,
+        // The whole bill shows the certificate's own figure; a filtered view adds up what it shows.
+        footer: (visible) => <Money value={visible.length === ipc.items.length ? ipc.boqWorkDone : sumBy(visible, ({ item }) => item.cumulativeValue)} plain />,
         hideBelow: 'sm',
       },
       {
@@ -100,7 +101,7 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         align: 'end',
         cell: ({ item }) => <Money value={item.previousValue} plain className="text-ink-2" />,
         sortValue: ({ item }) => item.previousValue,
-        footer: <Money value={sumBy(ipc.items, (item) => item.previousValue)} plain />,
+        footer: (visible) => <Money value={sumBy(visible, ({ item }) => item.previousValue)} plain />,
         hideBelow: 'sm',
       },
       {
@@ -110,7 +111,7 @@ export function IpcBoqPanel({ ipc }: { ipc: Ipc }) {
         cell: ({ item }) =>
           item.thisValue === 0 ? <span className="text-ink-3">—</span> : <Money value={item.thisValue} plain strong />,
         sortValue: ({ item }) => item.thisValue,
-        footer: <Money value={sumBy(ipc.items, (item) => item.thisValue)} plain />,
+        footer: (visible) => <Money value={sumBy(visible, ({ item }) => item.thisValue)} plain />,
       },
     ],
     [tr, ipc.items, ipc.boqWorkDone],

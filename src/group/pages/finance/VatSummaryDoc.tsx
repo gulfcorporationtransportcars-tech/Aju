@@ -7,7 +7,7 @@ import { Bi, DocSection, DocTable, DocumentSheet, type BiText, type DocTableColu
 import { COMPANY } from '@/core/company';
 import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
 import type { ISODate } from '@/core/types';
-import { formatRatePct } from '@/group/shared/format';
+import { ratePctInText } from '@/group/shared/format';
 import { rangeLabel } from './lib/period';
 import type { VatFigures, VatScope, VatYear } from './lib/vat';
 import { fm } from './messages';
@@ -97,7 +97,8 @@ export function VatSummaryDoc({ year, scope, vatEnabled, ratePct, today, prepare
   ];
 
   const scopeText: BiText = scope === 'group' ? SCOPE_GROUP : WORKSPACES[scope].name;
-  const rateText = formatRatePct(ratePct);
+  // Kept whole and left to right inside the Arabic sentence.
+  const rateText = ratePctInText(ratePct);
   const hasDerived = year.total[scope].vatOnlyInput !== 0 || year.total.group.vatOnlyInput !== 0;
   const underived = year.total[scope].vatOnlyInput !== 0 && year.total[scope].derivedPurchases === 0;
   const stockNote: BiText = underived

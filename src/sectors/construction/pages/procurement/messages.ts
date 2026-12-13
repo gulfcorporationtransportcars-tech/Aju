@@ -59,6 +59,7 @@ export const m = defineMessages({
   printGrn: { en: 'Print goods received note', ar: 'طباعة إشعار الاستلام' },
   comparePrices: { en: 'Compare prices', ar: 'مقارنة الأسعار' },
   backToOrders: { en: 'Purchase orders', ar: 'أوامر الشراء' },
+  orderTitle: { en: 'Purchase order {number}', ar: 'أمر الشراء {number}' },
 
   // toasts
   poSavedDraft: { en: 'Purchase order {number} saved as a draft', ar: 'تم حفظ أمر الشراء {number} كمسودة' },

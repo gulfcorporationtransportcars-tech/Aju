@@ -10,7 +10,7 @@ import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useVat } from '@/core/settings';
-import { Alert, Badge, Button, ConfirmDialog, DataTable, Drawer, IconButton, KeyValue, Money, ProgressBar, cn, useToast, type Column } from '@/core/ui';
+import { Alert, Badge, Button, ConfirmDialog, DataTable, Drawer, IconButton, KeyValue, Money, ProgressBar, useToast, type Column } from '@/core/ui';
 import {
   closeSubcontractOrder,
   errorMessage,
@@ -295,7 +295,7 @@ export function SubcontractDrawer({ orderId, onClose, start }: SubcontractDrawer
             <h3 className="text-sm font-semibold text-ink">{tr(m.scopeOfWork)}</h3>
             <p className="text-sm text-ink">{L(order, 'scope')}</p>
             {order[`scope_${other}`] && order[`scope_${other}`] !== L(order, 'scope') ? (
-              <p className={cn('text-[13px] text-ink-2', lang === 'ar' ? 'text-right' : 'text-left')} lang={other} dir={other === 'ar' ? 'rtl' : 'ltr'}>
+              <p className="text-[13px] text-end text-ink-2" lang={other} dir={other === 'ar' ? 'rtl' : 'ltr'}>
                 {order[`scope_${other}`]}
               </p>
             ) : null}

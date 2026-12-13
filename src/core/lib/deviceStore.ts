@@ -406,6 +406,12 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     at: number;
     /** Every key written in the same tick: one action. */
     group: Set<string>;
+    /**
+     * When it was written, another window had already stamped a later revision of the key that this window could not
+     * take (its hand-over copy was missing): this write loses once that revision arrives, however late — the device
+     * may have refused it for a while. It stays open to a whole take-back until then.
+     */
+    contested?: boolean;
   }
   const ownWrites = new Map<string, OwnWrite>();
   let tickGroup: Set<string> | null = null;
@@ -638,8 +644,13 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     closeTickSoon();
     const stamped = localGet(revisionKeyOf(key));
     // Another window is already ahead of this revision: the write has lost (this window acted on stale state).
-    // Its stamp and its copy stay; this window takes the later revision as soon as it arrives.
-    if (stamped !== null && !isNewerRevision(rev, stamped)) return;
+    // Its stamp and its copy stay; this window takes the later revision as soon as it arrives — and with it takes
+    // back the rest of this action, whenever that is.
+    if (stamped !== null && !isNewerRevision(rev, stamped)) {
+      const own = ownWrites.get(key);
+      if (own && own.rev === rev) own.contested = true;
+      return;
+    }
     const copyKey = handoverKeyOf(key);
     const previous = chains.get(key);
     const records = nextHandover(previous, { rev, value, baseRev: base.rev, baseValue: base.value, from }, deps.now(), deps.handover);
@@ -676,10 +687,15 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     cancelForget = later(() => {
       cancelForget = null;
       const now = deps.now();
-      for (const [key, write] of ownWrites) if (now - write.at > CONFLICT_WINDOW_MS && isSaved(key)) ownWrites.delete(key);
+      // An action with a contested write is kept whole (all its keys) until the revision it loses to arrives.
+      const contested = new Set(Array.from(ownWrites.values(), (write) => (write.contested ? write.group : null)));
+      for (const [key, write] of ownWrites) {
+        if (now - write.at > CONFLICT_WINDOW_MS && isSaved(key) && !contested.has(write.group)) ownWrites.delete(key);
+      }
       // A chain this window read but does not look after is only of use to a write that follows at once.
       for (const key of Array.from(chains.keys())) if (!copies.has(key)) chains.delete(key);
-      if (ownWrites.size) forgetOldWritesLater();
+      // Keep looking while something may still be let go of; a contested action waits for the revision it loses to.
+      if (Array.from(ownWrites.values()).some((write) => !contested.has(write.group))) forgetOldWritesLater();
     }, CONFLICT_WINDOW_MS + 500);
   }
 
@@ -707,7 +723,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     ownWrites.delete(key);
     // A later revision that was written without this window's own write — a recent one, or one the database has not
     // taken yet: the two acted in the same instant, and this window's action lost.
-    const open = own !== undefined && (deps.now() - own.at <= CONFLICT_WINDOW_MS || !isSaved(key));
+    const open = own !== undefined && (deps.now() - own.at <= CONFLICT_WINDOW_MS || !isSaved(key) || own.contested === true);
     const clashed = open && from !== undefined && own.rev === revs.get(key) && !builtOn(from, own.rev);
     if (value === null) warm.delete(key);
     else warm.set(key, value);

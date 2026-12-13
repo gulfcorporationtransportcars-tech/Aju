@@ -5,7 +5,7 @@
  * `?branch=<id>` shows another branch than the one this device works in (when there is more than one).
  */
 import { useMemo } from 'react';
-import { Armchair, Banknote, ChefHat, MonitorSmartphone, Percent, ReceiptText, Scale, Vault } from 'lucide-react';
+import { AlarmClock, Armchair, Banknote, ChefHat, MonitorSmartphone, Percent, ReceiptText, Scale, Vault } from 'lucide-react';
 import type { ChartDatum } from '@/core/charts';
 import { omanHour, omanWeekday, toOmanDate } from '@/core/date';
 import { ltr, useI18n } from '@/core/i18n';
@@ -187,7 +187,7 @@ export default function DashboardPage() {
           />
           <StatTile
             label={tr(dash.kitchen)}
-            icon={kitchen.delayed > 0 ? undefined : ChefHat}
+            icon={kitchen.delayed > 0 ? AlarmClock : ChefHat}
             tone={kitchen.delayed > 0 ? 'bad' : undefined}
             value={kitchen.active}
             className="col-span-2 lg:col-span-1"
@@ -206,10 +206,8 @@ export default function DashboardPage() {
         <div className="grid gap-4 xl:grid-cols-12">
           <div className="flex min-w-0 flex-col gap-4 xl:col-span-8">
             <HourlyChart data={hourlyData} weekdayName={weekdayName} weeksText={countText(TYPICAL_WEEKS, COUNTS.weeks, lang)} />
-            <div className="grid gap-4 md:grid-cols-2">
-              <ModeShareCard modes={sales.modes} />
-              <TopSellersPanel items={sales.top} categories={data.categories} />
-            </div>
+            <ModeShareCard modes={sales.modes} />
+            <TopSellersPanel items={sales.top} categories={data.categories} />
           </div>
           <div className="flex min-w-0 flex-col gap-4 xl:col-span-4">
             <AttentionPanel

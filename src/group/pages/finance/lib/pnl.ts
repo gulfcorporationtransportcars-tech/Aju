@@ -65,6 +65,11 @@ export interface PnlColumn {
   id: string;
   sector?: SectorId;
   range: DateRange;
+  /**
+   * The postings this column reads, when they are not the ledger itself: the
+   * comparison period reads its like-for-like slice (see `comparisonSlice`).
+   */
+  entries?: readonly LedgerEntry[];
 }
 
 /** One category line: a ledger category code within a kind, merged across the sectors that use it. */
@@ -91,7 +96,9 @@ export interface PnlMatrix {
 
 /**
  * Aggregate the ledger into a statement: one line per category, one value per
- * column. A single pass over the entries, whatever the number of columns.
+ * column. A single pass over the entries for the columns that read the ledger
+ * itself, whatever their number, and one over its own postings for a column
+ * that has them.
  */
 export function buildPnlMatrix(entries: readonly LedgerEntry[], columns: readonly PnlColumn[]): PnlMatrix {
   const width = columns.length;
@@ -99,25 +106,35 @@ export function buildPnlMatrix(entries: readonly LedgerEntry[], columns: readonl
   const lines = new Map<string, PnlLine>();
   const totals: Record<LedgerKind, Baisa[]> = { revenue: zeros(), direct_cost: zeros(), overhead: zeros() };
 
-  for (const entry of entries) {
-    let line: PnlLine | undefined;
-    for (let c = 0; c < width; c += 1) {
-      const column = columns[c]!;
-      if (column.sector && column.sector !== entry.sector) continue;
-      if (entry.date < column.range.from || entry.date > column.range.to) continue;
-      if (!line) {
-        const key = `${entry.kind}:${entry.category}`;
-        line = lines.get(key);
-        if (!line) {
-          line = { key, kind: entry.kind, code: entry.category, sectors: [], values: zeros() };
-          lines.set(key, line);
-        }
-        if (!line.sectors.includes(entry.sector)) line.sectors.push(entry.sector);
-      }
-      line.values[c]! += entry.amount;
-      totals[entry.kind][c]! += entry.amount;
+  const lineOf = (entry: LedgerEntry): PnlLine => {
+    const key = `${entry.kind}:${entry.category}`;
+    let line = lines.get(key);
+    if (!line) {
+      line = { key, kind: entry.kind, code: entry.category, sectors: [], values: zeros() };
+      lines.set(key, line);
     }
-  }
+    if (!line.sectors.includes(entry.sector)) line.sectors.push(entry.sector);
+    return line;
+  };
+  const accumulate = (source: readonly LedgerEntry[], indexes: readonly number[]) => {
+    for (const entry of source) {
+      let line: PnlLine | undefined;
+      for (const c of indexes) {
+        const column = columns[c]!;
+        if (column.sector && column.sector !== entry.sector) continue;
+        if (entry.date < column.range.from || entry.date > column.range.to) continue;
+        line ??= lineOf(entry);
+        line.values[c]! += entry.amount;
+        totals[entry.kind][c]! += entry.amount;
+      }
+    }
+  };
+  const shared: number[] = [];
+  columns.forEach((column, c) => {
+    if (column.entries) accumulate(column.entries, [c]);
+    else shared.push(c);
+  });
+  accumulate(entries, shared);
 
   const grossProfit = totals.revenue.map((revenue, c) => revenue - totals.direct_cost[c]!);
   const netProfit = grossProfit.map((gross, c) => gross - totals.overhead[c]!);

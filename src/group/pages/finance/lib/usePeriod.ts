@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { todayISO } from '@/core/date';
 import { ledgerFiscalYears, useLedgerEntries, type LedgerEntry } from '@/core/ledger';
 import { liveSearchParams } from '@/group/shared/query';
+import { comparisonSlice, comparisonStatus, ledgerCoverageStart, type ComparisonSlice, type ComparisonStatus } from './compare';
 import {
   comparisonRange,
   parsePeriod,
@@ -25,7 +26,13 @@ export interface PeriodState {
   range: DateRange;
   /** The same period of the previous fiscal year. */
   compare: DateRange;
-  /** Whether the ledger holds any posting dated inside `compare`. */
+  /** The postings of `compare`, read like for like (month-end summaries apportioned where needed). */
+  comparison: ComparisonSlice;
+  /** Whether the comparison can be shown in full, only in part, or not at all. */
+  comparisonStatus: ComparisonStatus;
+  /** The first day the ledger has figures for (`null` while it is empty). */
+  ledgerStart: string | null;
+  /** True when `comparisonStatus` is `complete`: the change against the previous year can be shown. */
   hasComparison: boolean;
   /** Query string (without `?`) that reopens another finance page on the same period. */
   query: string;
@@ -59,11 +66,10 @@ export function usePeriod(options: { allowCustom?: boolean } = {}): PeriodState 
     [fy, mode, month, from, to, years, today, allowCustom],
   );
   const range = useMemo(() => resolveRange(selection, today), [selection, today]);
-  const compare = useMemo(() => comparisonRange(selection, range), [selection, range]);
-  const hasComparison = useMemo(
-    () => entries.some((entry) => entry.date >= compare.from && entry.date <= compare.to),
-    [entries, compare],
-  );
+  const compare = useMemo(() => comparisonRange(selection, range, today), [selection, range, today]);
+  const comparison = useMemo(() => comparisonSlice(entries, compare), [entries, compare]);
+  const ledgerStart = useMemo(() => ledgerCoverageStart(entries), [entries]);
+  const status = comparisonStatus(comparison, compare, ledgerStart);
   const query = useMemo(() => new URLSearchParams(periodParams(selection)).toString(), [selection]);
 
   const update = useCallback(
@@ -90,5 +96,18 @@ export function usePeriod(options: { allowCustom?: boolean } = {}): PeriodState 
     [setParams, years, today, allowCustom],
   );
 
-  return { entries, today, years, selection, range, compare, hasComparison, query, update };
+  return {
+    entries,
+    today,
+    years,
+    selection,
+    range,
+    compare,
+    comparison,
+    comparisonStatus: status,
+    ledgerStart,
+    hasComparison: status === 'complete',
+    query,
+    update,
+  };
 }

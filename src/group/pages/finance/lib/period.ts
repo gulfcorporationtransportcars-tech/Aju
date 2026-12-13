@@ -50,9 +50,23 @@ export function defaultMonth(fy: number, today: ISODate): string {
   return fy === Number(today.slice(0, 4)) ? today.slice(0, 7) : `${fy}-12`;
 }
 
-/** Year to date for the year in progress (figures are like for like), the full year for a closed one. */
+/** Year to date for the year in progress, the full year for a closed one. */
 export function defaultMode(fy: number, today: ISODate): PeriodMode {
   return fy === Number(today.slice(0, 4)) ? 'ytd' : 'fy';
+}
+
+export type FiscalYearState = 'upcoming' | 'open' | 'closed';
+
+/** Whether a fiscal year has not started yet, is in progress (its last day included) or is over. */
+export function fiscalYearState(fy: number, today: ISODate): FiscalYearState {
+  const { start, end } = fiscalYearRange(fy);
+  if (today < start) return 'upcoming';
+  return today <= end ? 'open' : 'closed';
+}
+
+/** A month whose range stops before its last day: the month in progress, shown to date. */
+export function isPartMonth(selection: PeriodSelection, range: DateRange): boolean {
+  return selection.mode === 'month' && range.to !== endOfMonth(range.to);
 }
 
 export interface PeriodParams {
@@ -100,7 +114,11 @@ export function periodParams(selection: PeriodSelection): Record<string, string>
   return params;
 }
 
-/** The dates a selection covers. Year to date ends on today's month and day of the selected year. */
+/**
+ * The dates a selection covers. Year to date ends on today's month and day of
+ * the selected year; the month in progress ends today (month to date), so it
+ * is never read as a whole month.
+ */
 export function resolveRange(selection: PeriodSelection, today: ISODate): DateRange {
   const { start, end } = fiscalYearRange(selection.fy);
   switch (selection.mode) {
@@ -108,26 +126,34 @@ export function resolveRange(selection: PeriodSelection, today: ISODate): DateRa
       return { from: start, to: end };
     case 'ytd':
       return { from: start, to: sameDayInYear(today, selection.fy) };
-    case 'month':
-      return { from: `${selection.month}-01`, to: endOfMonth(`${selection.month}-01`) };
+    case 'month': {
+      const from = `${selection.month}-01`;
+      const last = endOfMonth(from);
+      return { from, to: today >= from && today < last ? today : last };
+    }
     case 'custom':
       return selection.from <= selection.to ? { from: selection.from, to: selection.to } : { from: selection.to, to: selection.from };
   }
 }
 
-/** The same period of the previous fiscal year. */
-export function comparisonRange(selection: PeriodSelection, range: DateRange): DateRange {
+/**
+ * The same period of the previous fiscal year, day for day. A fiscal year in
+ * progress is compared with the previous year up to the same day (its figures
+ * run to today), the month in progress with the same days of that month a
+ * year earlier, so a part of a year or a month is never set against a whole one.
+ */
+export function comparisonRange(selection: PeriodSelection, range: DateRange, today: ISODate): DateRange {
   const previous = selection.fy - 1;
   switch (selection.mode) {
     case 'fy': {
       const { start, end } = fiscalYearRange(previous);
-      return { from: start, to: end };
+      return fiscalYearState(selection.fy, today) === 'open' && today !== range.to ? { from: start, to: sameDayInYear(today, previous) } : { from: start, to: end };
     }
     case 'ytd':
       return { from: `${previous}-01-01`, to: sameDayInYear(range.to, previous) };
     case 'month': {
-      const month = `${previous}-${selection.month.slice(5, 7)}`;
-      return { from: `${month}-01`, to: endOfMonth(`${month}-01`) };
+      const from = `${previous}-${selection.month.slice(5, 7)}-01`;
+      return { from, to: isPartMonth(selection, range) ? sameDayInYear(range.to, previous) : endOfMonth(from) };
     }
     case 'custom': {
       // A range that ends on a month end keeps ending on a month end (29 Feb ↔ 28 Feb).
@@ -189,26 +215,47 @@ export function rangeLabel(range: DateRange, lang: Lang): string {
   return `${formatDate(range.from, lang, 'medium')} – ${formatDate(range.to, lang, 'medium')}`;
 }
 
-/** What the selection covers, in words: "FY 2026", "1 Jan 2026 – 13 Dec 2026", "December 2026". */
+/** What the selection covers, in words: "FY 2026", "1 Jan 2026 – 13 Dec 2026", "December 2026", "December 2026 to date". */
 export function periodLabel(selection: PeriodSelection, range: DateRange, lang: Lang): string {
   if (selection.mode === 'fy') return fiscalYearShort(selection.fy, lang);
-  if (selection.mode === 'month') return formatMonth(selection.month, lang, 'long');
+  if (selection.mode === 'month') {
+    const month = formatMonth(selection.month, lang, 'long');
+    if (!isPartMonth(selection, range)) return month;
+    return lang === 'ar' ? `${month} حتى تاريخه` : `${month} to date`;
+  }
   return rangeLabel(range, lang);
 }
 
-/** What the figures are compared with: "FY 2025", "the same period of FY 2025", "December 2025". */
+/**
+ * What the figures are compared with: "FY 2025", "FY 2025 to the same date",
+ * "the same period of FY 2025", "December 2025", "the same days of December 2025".
+ */
 export function comparisonLabel(selection: PeriodSelection, compare: DateRange, lang: Lang): string {
   const previous = selection.fy - 1;
   switch (selection.mode) {
     case 'fy':
-      return fiscalYearShort(previous, lang);
+      if (compare.to === fiscalYearRange(previous).end) return fiscalYearShort(previous, lang);
+      return lang === 'ar' ? `السنة المالية ${previous} حتى التاريخ نفسه` : `FY ${previous} to the same date`;
     case 'ytd':
       return lang === 'ar' ? `الفترة نفسها من السنة المالية ${previous}` : `the same period of FY ${previous}`;
-    case 'month':
-      return formatMonth(compare.from.slice(0, 7), lang, 'long');
+    case 'month': {
+      const month = formatMonth(compare.from.slice(0, 7), lang, 'long');
+      if (compare.to === endOfMonth(compare.to)) return month;
+      return lang === 'ar' ? `الأيام نفسها من ${month}` : `the same days of ${month}`;
+    }
     case 'custom':
       return rangeLabel(compare, lang);
   }
+}
+
+/**
+ * The comparison in full, for a caption: its name and its dates —
+ * "the same period of FY 2025 (1 Jan 2025 – 13 Dec 2025)". A custom range is
+ * already named by its dates, so they are not repeated.
+ */
+export function comparisonCaption(selection: PeriodSelection, compare: DateRange, lang: Lang): string {
+  const label = comparisonLabel(selection, compare, lang);
+  return selection.mode === 'custom' ? label : `${label} (${rangeLabel(compare, lang)})`;
 }
 
 /**
@@ -229,7 +276,7 @@ export function statementPeriod(selection: PeriodSelection, range: DateRange, to
     }
     return both((lang) => (lang === 'ar' ? `عن السنة المالية المنتهية في ${long(range.to, lang)}` : `For the fiscal year ended ${long(range.to, lang)}`));
   }
-  if (selection.mode === 'month' && range.to <= today) {
+  if (selection.mode === 'month' && !isPartMonth(selection, range) && range.to <= today) {
     return both((lang) => (lang === 'ar' ? `عن الشهر المنتهي في ${long(range.to, lang)}` : `For the month ended ${long(range.to, lang)}`));
   }
   return both((lang) =>
@@ -237,7 +284,7 @@ export function statementPeriod(selection: PeriodSelection, range: DateRange, to
   );
 }
 
-/** A compact tag for document numbers and file names: `FY2026`, `FY2026-YTD-1213`, `2026-12`, `20260101-20260630`. */
+/** A compact tag for document numbers and file names: `FY2026`, `FY2026-YTD-1213`, `2026-11`, `2026-12-MTD-13`, `20260101-20260630`. */
 export function periodTag(selection: PeriodSelection, range: DateRange): string {
   switch (selection.mode) {
     case 'fy':
@@ -245,7 +292,7 @@ export function periodTag(selection: PeriodSelection, range: DateRange): string 
     case 'ytd':
       return `FY${selection.fy}-YTD-${range.to.slice(5, 7)}${range.to.slice(8, 10)}`;
     case 'month':
-      return selection.month;
+      return isPartMonth(selection, range) ? `${selection.month}-MTD-${range.to.slice(8, 10)}` : selection.month;
     case 'custom':
       return `${range.from.replace(/-/g, '')}-${range.to.replace(/-/g, '')}`;
   }

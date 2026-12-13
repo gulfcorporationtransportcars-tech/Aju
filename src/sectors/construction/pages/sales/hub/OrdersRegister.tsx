@@ -60,7 +60,6 @@ export function OrdersRegister({ orders, customers, canSell, canDispatch, onDeli
         .map((order) => ({ order, fulfilment: orderFulfilment(order) })),
     [orders, status],
   );
-  const totalValue = rows.reduce((sum, row) => sum + (row.order.status === 'cancelled' ? 0 : row.order.totals.total), 0);
 
   const columns: Column<Row>[] = [
     {
@@ -109,7 +108,7 @@ export function OrdersRegister({ orders, customers, canSell, canDispatch, onDeli
       align: 'end',
       cell: ({ order }) => <Money value={order.totals.total} plain className={order.status === 'cancelled' ? 'text-ink-3 line-through' : undefined} />,
       sortValue: ({ order }) => order.totals.total,
-      footer: <Money value={totalValue} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, row) => sum + (row.order.status === 'cancelled' ? 0 : row.order.totals.total), 0)} plain />,
     },
     {
       key: 'action',

@@ -44,7 +44,7 @@ import { isSectorId, type KindFilter } from './lib/ledgerView';
 import { ledgerQuery, withQuery } from './lib/links';
 import { fiscalYearLabel, fiscalYearShort, type DateRange } from './lib/period';
 import { quarterStatus, rateWhenPosted, VAT_RETURN_DUE_DAYS, VAT_SCOPES, vatYear, type QuarterStatus, type VatFigures, type VatScope } from './lib/vat';
-import { commaJoin, formatRatePct } from '@/group/shared/format';
+import { commaJoin, formatRatePct, ratePctInText } from '@/group/shared/format';
 import { vatRateChanges } from '@/group/shared/vatHistory';
 import { useQueryUpdate } from '@/group/shared/query';
 import { usePeriod } from './lib/usePeriod';
@@ -546,7 +546,7 @@ export default function VatPage() {
             {tr(fm.managementNote)}
           </Alert>
           <Alert tone="neutral" title={tr(fm.stockNoteTitle)}>
-            {underived ? tr(fm.stockNoteNoRate) : tr(fm.stockNote, { rate: rateText })}
+            {underived ? tr(fm.stockNoteNoRate) : tr(fm.stockNote, { rate: ratePctInText(ratePct) })}
           </Alert>
           <Alert tone="neutral" title={tr(fm.sourceNoteTitle)}>
             {tr(fm.vatSourceNote, { n: num(total.count) })}

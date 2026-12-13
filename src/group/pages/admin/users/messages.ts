@@ -121,6 +121,7 @@ export const m = defineMessages({
   },
   userAdded: { en: 'User added', ar: 'تمت إضافة المستخدم' },
   userAddedDetail: { en: '{name} can now sign in to {department}.', ar: 'يستطيع {name} الآن تسجيل الدخول إلى {department}.' },
+  userAddedToast: { en: 'User {id} added', ar: 'تمت إضافة المستخدم {id}' },
   userUpdated: { en: 'User updated', ar: 'تم تحديث بيانات المستخدم' },
   noChanges: { en: 'Nothing has been changed yet.', ar: 'لم يتغيّر شيء بعد.' },
 

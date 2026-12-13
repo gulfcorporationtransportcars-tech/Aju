@@ -14,7 +14,9 @@ import {
   generatePassword,
   isOnlySuperAdmin,
   isValidPhone,
+  latinDigits,
   NO_USER_FILTERS,
+  pinInput,
   pinOffered,
   pinPurpose,
   protectionOf,
@@ -173,6 +175,17 @@ describe('user form validation', () => {
     expect(isValidPhone('+968 9123 4567')).toBe(true);
     expect(isValidPhone('1234')).toBe(false);
     expect(isValidPhone('+968 abc')).toBe(false);
+    // An Arabic keyboard types Arabic-Indic digits; an Urdu one Persian digits.
+    expect(isValidPhone('+٩٦٨ ٩١٢٣ ٤٥٦٧')).toBe(true);
+    expect(isValidPhone('۹۱۲۳ ۴۵۶۷')).toBe(true);
+    expect(latinDigits('\u200e+٩٦٨ ۹۱۲۳-4567')).toBe('+968 9123-4567');
+  });
+
+  it('keeps the digits of a typed PIN whatever the keyboard', () => {
+    expect(pinInput('٤٨٢١')).toBe('4821');
+    expect(pinInput('۱۲۳۴')).toBe('1234');
+    expect(pinInput('12a3-4 5')).toBe('1234');
+    expect(pinInput('')).toBe('');
   });
 
   it('has bilingual text for every refusal of the auth module and knows where it belongs', () => {

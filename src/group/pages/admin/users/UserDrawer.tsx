@@ -113,8 +113,8 @@ export function UserDrawer({ user, open, onClose, onEdit, onResetPassword, onPin
             <h3 tabIndex={-1} data-autofocus className="text-lg font-semibold text-ink outline-none">
               {L(user)}
             </h3>
-            <p className="text-sm text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'}>
-              <bdi>{otherName}</bdi>
+            <p className="text-end text-sm text-ink-2" lang={lang === 'ar' ? 'en' : 'ar'} dir={lang === 'ar' ? 'ltr' : 'rtl'}>
+              {otherName}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Badge tone={user.active ? 'good' : 'neutral'} icon={user.active ? undefined : UserX}>

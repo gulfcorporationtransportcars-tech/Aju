@@ -264,8 +264,8 @@ export default function CompliancePage() {
           </Alert>
         ) : null}
 
-        <div className="grid gap-4 xl:grid-cols-12">
-          <div className="min-w-0 xl:col-span-8">
+        <div className="grid gap-4 min-[1700px]:grid-cols-12">
+          <div className="min-w-0 min-[1700px]:col-span-8">
             <Panel title={tr(comp.registerTitle)} subtitle={countText(alerts.length, COUNTS.documents, lang)} padding="none">
               <DataTable
                 bare
@@ -352,7 +352,7 @@ export default function CompliancePage() {
               />
             </Panel>
           </div>
-          <div className="min-w-0 xl:col-span-4">
+          <div className="min-w-0 min-[1700px]:col-span-4">
             <RenewalCalendar timeline={timeline} currentMonth={monthKey(today)} onOpen={openDoc} />
           </div>
         </div>

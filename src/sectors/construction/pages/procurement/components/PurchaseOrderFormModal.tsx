@@ -46,6 +46,7 @@ import {
   type Sku,
   type Unit,
 } from '@/sectors/construction/data';
+import { STOCK_LOOK } from '../../../shared/status';
 import { useDayCount } from '../hooks';
 import {
   atLeast,
@@ -465,7 +466,7 @@ export function PurchaseOrderFormModal({ open, onClose, order, prefill, onSaved 
                         })}
                       </span>
                       {status !== 'ok' ? (
-                        <Badge tone={status === 'out' ? 'bad' : 'warn'} size="sm">
+                        <Badge tone={STOCK_LOOK[status].tone} icon={STOCK_LOOK[status].icon} size="sm">
                           {tr(stockStatusLabels[status])}
                         </Badge>
                       ) : null}

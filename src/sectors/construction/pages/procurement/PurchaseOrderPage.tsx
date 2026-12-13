@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { daysBetween, todayISO } from '@/core/date';
-import { defineMessages, useI18n } from '@/core/i18n';
+import { defineMessages, ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
@@ -385,7 +385,7 @@ export default function PurchaseOrderPage() {
   return (
     <>
       <PageHeader
-        title={<span className="num">{order.number}</span>}
+        title={tr(m.orderTitle, { number: ltr(order.number) })}
         back={{ to: path('purchase-orders'), label: tr(m.backToOrders) }}
         meta={
           <>

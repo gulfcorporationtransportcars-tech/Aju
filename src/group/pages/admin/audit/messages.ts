@@ -102,6 +102,12 @@ export const m = defineMessages({
   /* ------------------------------- entry drawer ----------------------------- */
   entryTitle: { en: 'Audit entry no. {seq}', ar: 'قيد التدقيق رقم {seq}' },
   entryReadOnly: { en: 'Read-only record. It cannot be edited or deleted.', ar: 'سجل للقراءة فقط، لا يمكن تعديله أو حذفه.' },
+  entryNotFoundTitle: { en: 'Entry not found', ar: 'القيد غير موجود' },
+  entryNotFoundBody: { en: 'Entry no. {seq} is not in the audit trail.', ar: 'القيد رقم {seq} غير موجود في سجل التدقيق.' },
+  entryNotFoundRange: {
+    en: 'The log on screen runs from entry no. {first} to no. {last}.',
+    ar: 'السجل المعروض يبدأ بالقيد رقم {first} وينتهي بالقيد رقم {last}.',
+  },
   what: { en: 'What happened', ar: 'ما حدث' },
   who: { en: 'Who and where', ar: 'من وأين' },
   recordedAt: { en: 'Recorded at (Oman time)', ar: 'وقت التسجيل (توقيت عُمان)' },

@@ -3,18 +3,6 @@
  * Pricing, stock and money rules stay in the data layer — the helpers here only arrange what its selectors
  * and unit functions return, and say (as bilingual messages) what a form still needs before it can be saved.
  */
-import {
-  ArrowLeftRight,
-  CircleCheck,
-  Flag,
-  HardHat,
-  PackageCheck,
-  PackageX,
-  ShoppingCart,
-  TriangleAlert,
-  Undo2,
-  type LucideIcon,
-} from 'lucide-react';
 import type { Role } from '@/core/auth';
 import { arabicDays, formatNumber } from '@/core/date';
 import type { Msg } from '@/core/i18n';
@@ -53,7 +41,6 @@ import {
   type StockAdjustmentReason,
   type StockMovement,
   type StockMovementType,
-  type StockStatus,
   type StockValuation,
   type Unit,
   type VatSetting,
@@ -87,25 +74,8 @@ export const dayLabel = (date: ISODate, monthName: (key: string, style?: 'short'
 
 /* ---------------------------------- looks ---------------------------------- */
 
-export interface StatusLook {
-  tone: Tone;
-  icon: LucideIcon;
-}
-
-export const STOCK_LOOK: Record<StockStatus, StatusLook> = {
-  ok: { tone: 'good', icon: CircleCheck },
-  low: { tone: 'warn', icon: TriangleAlert },
-  out: { tone: 'bad', icon: PackageX },
-};
-
-export const MOVEMENT_LOOK: Record<StockMovementType, StatusLook> = {
-  opening: { tone: 'neutral', icon: Flag },
-  grn: { tone: 'good', icon: PackageCheck },
-  sale: { tone: 'info', icon: ShoppingCart },
-  requisition: { tone: 'accent', icon: HardHat },
-  adjustment: { tone: 'warn', icon: ArrowLeftRight },
-  return: { tone: 'neutral', icon: Undo2 },
-};
+/** Status tones and icons are shared by the whole workspace (`shared/status`). */
+export { MOVEMENT_LOOK, STOCK_LOOK, type StatusLook } from '../../shared/status';
 
 /** Movement types in the order the filter lists them. */
 export const MOVEMENT_TYPES: readonly StockMovementType[] = ['grn', 'sale', 'requisition', 'adjustment', 'return', 'opening'];

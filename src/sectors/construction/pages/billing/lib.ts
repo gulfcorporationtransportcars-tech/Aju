@@ -4,27 +4,12 @@
  * selectors (`ipcHistory`, `retentionLedger`, `projectSummary` …) and the amounts stored on each certificate;
  * nothing here re-derives a certificate.
  */
-import {
-  BadgeCheck,
-  BellRing,
-  CalendarClock,
-  CircleCheck,
-  CircleDashed,
-  CirclePause,
-  CircleX,
-  Flag,
-  HardHat,
-  Hourglass,
-  Lock,
-  PencilLine,
-  PencilRuler,
-  Send,
-  type LucideIcon,
-} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { formatNumber, todayISO } from '@/core/date';
 import { formatAmount } from '@/core/money';
 import type { Baisa, ISODate } from '@/core/types';
 import type { Tone } from '@/core/ui';
+import { IPC_LOOK, PROJECT_LOOK, RELEASE_STAGE_LOOK, VARIATION_LOOK, iconsOf, tonesOf } from '../../shared/status';
 import {
   ipcHistory,
   isCertified,
@@ -42,64 +27,26 @@ import {
 
 /* -------------------------------- statuses -------------------------------- */
 
-export const IPC_STATUS_TONE: Record<IpcStatus, Tone> = {
-  draft: 'neutral',
-  submitted: 'info',
-  certified: 'accent',
-  partially_paid: 'warn',
-  paid: 'good',
-};
+export const IPC_STATUS_TONE: Record<IpcStatus, Tone> = tonesOf(IPC_LOOK);
 
-export const IPC_STATUS_ICON: Record<IpcStatus, LucideIcon> = {
-  draft: PencilLine,
-  submitted: Send,
-  certified: BadgeCheck,
-  partially_paid: CircleDashed,
-  paid: CircleCheck,
-};
+export const IPC_STATUS_ICON: Record<IpcStatus, LucideIcon> = iconsOf(IPC_LOOK);
 
 /** Project status tones and icons — the same pairing the project registry uses. */
-export const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = {
-  planning: 'info',
-  active: 'good',
-  on_hold: 'warn',
-  completed: 'accent',
-  closed: 'neutral',
-};
+export const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = tonesOf(PROJECT_LOOK);
 
-export const PROJECT_STATUS_ICON: Record<ProjectStatus, LucideIcon> = {
-  planning: PencilRuler,
-  active: HardHat,
-  on_hold: CirclePause,
-  completed: Flag,
-  closed: Lock,
-};
+export const PROJECT_STATUS_ICON: Record<ProjectStatus, LucideIcon> = iconsOf(PROJECT_LOOK);
 
 export const VARIATION_STATUSES: readonly VariationStatus[] = ['proposed', 'approved', 'rejected'];
 
-export const VARIATION_STATUS_TONE: Record<VariationStatus, Tone> = { proposed: 'warn', approved: 'good', rejected: 'bad' };
+export const VARIATION_STATUS_TONE: Record<VariationStatus, Tone> = tonesOf(VARIATION_LOOK);
 
-export const VARIATION_STATUS_ICON: Record<VariationStatus, LucideIcon> = {
-  proposed: Hourglass,
-  approved: CircleCheck,
-  rejected: CircleX,
-};
+export const VARIATION_STATUS_ICON: Record<VariationStatus, LucideIcon> = iconsOf(VARIATION_LOOK);
 
 export type ReleaseStage = RetentionScheduleRow['status'];
 
-export const RELEASE_STAGE_TONE: Record<ReleaseStage, Tone> = {
-  released: 'good',
-  due: 'warn',
-  scheduled: 'info',
-  pending: 'neutral',
-};
+export const RELEASE_STAGE_TONE: Record<ReleaseStage, Tone> = tonesOf(RELEASE_STAGE_LOOK);
 
-export const RELEASE_STAGE_ICON: Record<ReleaseStage, LucideIcon> = {
-  released: CircleCheck,
-  due: BellRing,
-  scheduled: CalendarClock,
-  pending: Hourglass,
-};
+export const RELEASE_STAGE_ICON: Record<ReleaseStage, LucideIcon> = iconsOf(RELEASE_STAGE_LOOK);
 
 /** A certificate that can still change: draft or submitted. */
 export const isOpenIpc = (ipc: Pick<Ipc, 'status'>): boolean => ipc.status === 'draft' || ipc.status === 'submitted';

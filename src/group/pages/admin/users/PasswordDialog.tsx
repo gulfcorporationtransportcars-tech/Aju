@@ -9,6 +9,7 @@ import { CredentialsCard } from './CredentialsCard';
 import { adminErrorField, adminErrorMessage } from './lib';
 import { m } from './messages';
 import { PasswordField } from './PasswordField';
+import { useClickGuard } from './useClickGuard';
 
 const FORM_ID = 'password-reset-form';
 
@@ -19,6 +20,7 @@ export function PasswordDialog({ user, open, onClose }: { user: User; open: bool
   const [edited, setEdited] = useState(false);
   const [refused, setRefused] = useState<UserAdminError | null>(null);
   const [done, setDone] = useState(false);
+  const confirmation = useClickGuard();
 
   const tooShort = password.length < MIN_PASSWORD_LENGTH;
   const fieldError =
@@ -35,18 +37,23 @@ export function PasswordDialog({ user, open, onClose }: { user: User; open: bool
     if (tooShort) return;
     const result = resetPassword(user.id, password);
     if (!result.ok) return setRefused(result.error);
-    // The dialog itself confirms and shows the new password once; a toast would cover its button on a phone.
+    // The dialog itself confirms and shows the new password once. Its "Done" takes the place of the submit
+    // button, so it ignores clicks for a moment: a double click must not dismiss the password unread.
+    confirmation.arm();
     setDone(true);
   };
 
   if (done) {
+    const finish = () => {
+      if (confirmation.ready()) onClose();
+    };
     return (
       <Modal
         open={open}
-        onClose={onClose}
+        onClose={finish}
         title={tr(m.passwordResetDone)}
         footer={
-          <Button variant="primary" onClick={onClose} data-testid="password-done">
+          <Button variant="primary" onClick={finish} data-testid="password-done">
             {tr(common.done)}
           </Button>
         }

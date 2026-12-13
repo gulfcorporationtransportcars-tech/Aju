@@ -86,6 +86,15 @@ export const m = defineMessages({
   taxSaved: { en: 'Tax settings saved', ar: 'تم حفظ إعدادات الضريبة' },
   taxSavedDetail: { en: 'The change is recorded in the audit log.', ar: 'سُجّل التغيير في سجل التدقيق.' },
   confirmTaxTitle: { en: 'Save these tax settings?', ar: 'حفظ إعدادات الضريبة هذه؟' },
+  confirmVatOn: { en: 'VAT is switched on.', ar: 'تُفعَّل ضريبة القيمة المضافة.' },
+  confirmVatOff: { en: 'VAT is switched off: new documents show no VAT line.', ar: 'تُوقَف ضريبة القيمة المضافة، فلا يظهر بند الضريبة في المستندات الجديدة.' },
+  confirmVatRate: { en: 'The VAT rate changes from {from} to {to}.', ar: 'تتغيّر نسبة الضريبة من {from} إلى {to}.' },
+  confirmMenuInclusive: { en: 'Restaurant menu prices will include VAT.', ar: 'تصبح أسعار قائمة المطعم شاملة للضريبة.' },
+  confirmMenuExclusive: { en: 'Restaurant menu prices will exclude VAT: it is added on top.', ar: 'تصبح أسعار قائمة المطعم غير شاملة للضريبة، فتُضاف فوقها.' },
+  unusualRate: {
+    en: '{rate} is far above Oman’s standard rate of {standard}. Check the figure before saving, and type decimals with a point, for example 7.5.',
+    ar: 'النسبة {rate} أعلى بكثير من النسبة الأساسية في سلطنة عُمان ({standard}). تحقّق من الرقم قبل الحفظ، واكتب الكسور بالفاصلة العشرية مثل ‎7.5 أو ٧٫٥.',
+  },
   confirmTaxBody: {
     en: 'They apply at once to new invoices and receipts in Logistics, Materials & Construction and Restaurants & Cafés. Issued documents keep their totals.',
     ar: 'تُطبَّق فوراً على الفواتير والإيصالات الجديدة في اللوجستيات ومواد البناء والمقاولات والمطاعم والمقاهي. المستندات الصادرة تحتفظ بإجمالياتها.',
@@ -166,6 +175,22 @@ export const m = defineMessages({
   storageNote: {
     en: 'Sizes are counted in saved characters, as each store is written to the device.',
     ar: 'تُحسب الأحجام بعدد الأحرف المحفوظة كما يُكتب كل مخزن على الجهاز.',
+  },
+  backendLabel: { en: 'Kept in', ar: 'مكان الحفظ:' },
+  backendIndexedDb: { en: 'the browser’s database ({name})', ar: 'قاعدة بيانات المتصفح ({name})' },
+  backendIndexedDbNote: {
+    en: 'Language, theme, users and document numbering stay in the browser’s local storage, so every open window reads them at once.',
+    ar: 'تبقى اللغة والمظهر والمستخدمون وترقيم المستندات في التخزين المحلي للمتصفح، لتقرأها كل النوافذ المفتوحة فوراً.',
+  },
+  backendLocal: { en: 'the browser’s local storage', ar: 'التخزين المحلي للمتصفح' },
+  backendLocalNote: {
+    en: 'The browser’s database could not be opened, so everything is kept in its local storage, which holds only a few megabytes.',
+    ar: 'تعذّر فتح قاعدة بيانات المتصفح، لذلك يُحفظ كل شيء في تخزينه المحلي الذي لا يتّسع إلا لبضعة ميغابايت.',
+  },
+  backendMemory: { en: 'memory only', ar: 'الذاكرة فقط' },
+  backendMemoryNote: {
+    en: 'This browser allows no storage, so nothing is kept once the page is closed or reloaded.',
+    ar: 'هذا المتصفح لا يسمح بالتخزين، فلا يبقى شيء بعد إغلاق الصفحة أو إعادة تحميلها.',
   },
   storageCaption: { en: 'Storage used by each data store', ar: 'المساحة التي يستخدمها كل مخزن بيانات' },
   store: { en: 'Data store', ar: 'مخزن البيانات' },

@@ -25,6 +25,7 @@ import {
   MoneyInput,
   NumberInput,
   SegmentedControl,
+  Slider,
   Textarea,
   useToast,
 } from '@/core/ui';
@@ -427,20 +428,9 @@ export function CompletionDialog({ variation, project, onClose }: { variation: V
       >
         {failure ? <Alert tone="bad">{failure}</Alert> : null}
         <Field label={tr(m.colCompletion)} required hint={tr(m.completionNow, { pct: formatPct(variation.completionPct) })} error={invalid ? tr(m.completionRequired) : undefined}>
-          <div className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3">
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={Math.round(pct ?? 0)}
-              onChange={(event) => setPct(Number(event.target.value))}
-              aria-label={tr(m.completionSlider)}
-              className="h-6 w-full min-w-0 cursor-pointer accent-accent"
-            />
-            <NumberInput value={pct} onChange={setPct} min={0} max={100} decimals={1} suffix="%" invalid={invalid} name="completion" autoFocus />
-          </div>
+          <NumberInput value={pct} onChange={setPct} min={0} max={100} decimals={1} suffix="%" invalid={invalid} name="completion" autoFocus />
         </Field>
+        <Slider value={Math.round(pct ?? 0)} onChange={setPct} aria-label={tr(m.completionSlider)} valueText={(next) => formatPct(next)} />
         <div className="flex flex-wrap gap-2">
           {PRESETS.map((preset) => (
             <Button key={preset} size="sm" variant={pct === preset ? 'outline' : 'secondary'} onClick={() => setPct(preset)}>

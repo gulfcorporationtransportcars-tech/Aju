@@ -175,7 +175,7 @@ export default function PurchaseOrdersPage() {
       align: 'end',
       cell: (order) => <Money value={order.subtotal} plain />,
       sortValue: (order) => order.subtotal,
-      footer: <Money value={rows.reduce((sum, order) => sum + order.subtotal, 0)} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, order) => sum + order.subtotal, 0)} plain />,
     },
     {
       key: 'received',

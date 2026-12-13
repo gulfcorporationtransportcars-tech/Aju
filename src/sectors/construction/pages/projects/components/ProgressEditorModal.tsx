@@ -6,7 +6,7 @@ import { Fragment, useId, useMemo, useState, type FormEvent } from 'react';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { percentOf } from '@/core/money';
-import { Alert, Button, Modal, Money, NumberInput, useToast } from '@/core/ui';
+import { Alert, Button, Modal, Money, NumberInput, Slider, useToast } from '@/core/ui';
 import { certifiedIpcs, errorMessage, setBoqProgress, useConstruction, vocab, type BoqItem, type Project } from '@/sectors/construction/data';
 import { useCounted } from '../hooks';
 import { formatPct, ltr } from '../lib';
@@ -121,15 +121,12 @@ export function ProgressEditorModal({ open, onClose, project, items }: ProgressE
                       <p className="mt-0.5 text-[13px] font-medium text-warn">{tr(m.belowCertified, { pct: formatPct(certifiedPct) })}</p>
                     ) : null}
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={1}
+                  <Slider
                     value={Math.round(value ?? 0)}
-                    onChange={(event) => set(item.id, Number(event.target.value))}
+                    onChange={(next) => set(item.id, next)}
                     aria-label={tr(m.sliderFor, { code: item.code })}
-                    className="h-6 w-full min-w-0 cursor-pointer accent-accent"
+                    valueText={(next) => formatPct(next)}
+                    className="min-w-0"
                   />
                   <NumberInput
                     value={value}

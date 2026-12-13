@@ -9,6 +9,8 @@ import { formatAmount } from '@/core/money';
 import { Bi, DocSection, DocTable, DocumentSheet, type BiText, type DocTableColumn } from '@/core/print';
 import { WORKSPACES } from '@/core/sectors';
 import type { ISODate } from '@/core/types';
+import { formatSigned } from '@/group/shared/format';
+import { apportionNote, type ApportionedMonth } from './lib/compare';
 import type { PeriodSelection, DateRange } from './lib/period';
 import { periodTag, rangeLabel, statementPeriod } from './lib/period';
 import type { MonthPoint } from './lib/pnl';
@@ -22,8 +24,10 @@ export interface PnlStatementDocProps {
   selection: PeriodSelection;
   range: DateRange;
   compare: DateRange;
-  /** False when the comparison period has no postings (its columns are left out). */
+  /** False when the comparison period has no postings, or not all of them (its columns are left out). */
   hasComparison: boolean;
+  /** Months of the comparison period taken pro rata from a month-end summary (explained under the statement). */
+  apportioned?: readonly ApportionedMonth[];
   today: ISODate;
   /** Name of the person printing, in both languages. */
   preparedBy?: BiText;
@@ -63,13 +67,25 @@ function label(row: StatementRow, lang: 'en' | 'ar') {
   return <span style={{ display: 'block', [lang === 'en' ? 'paddingLeft' : 'paddingRight']: '3mm' }}>{text}</span>;
 }
 
+/** A change in percent, signed with the same minus as the amounts in the row. */
 function signedPct(value: number | null) {
   if (value === null || !Number.isFinite(value)) return '–';
-  const rounded = Math.round(value * 10) / 10;
-  return num(`${rounded > 0 ? '+' : rounded < 0 ? '−' : ''}${formatNumber(Math.abs(rounded), { decimals: 1 })}%`);
+  return num(`${formatSigned(value, 1)}%`);
 }
 
-export function PnlStatementDoc({ statement, selection, range, compare, hasComparison, today, preparedBy, months }: PnlStatementDocProps) {
+/** A change of a margin in percentage points, with its unit in both languages: "+0.3 pts / نقطة". */
+function signedPoints(value: number) {
+  return (
+    <>
+      {num(formatSigned(value, 1))} <span lang="en">{fm.points.en}</span> /{' '}
+      <span lang="ar" dir="rtl">
+        {fm.points.ar}
+      </span>
+    </>
+  );
+}
+
+export function PnlStatementDoc({ statement, selection, range, compare, hasComparison, apportioned = [], today, preparedBy, months }: PnlStatementDocProps) {
   const { layout, rows } = statement;
   const sector = layout.sector;
   const compared = Boolean(layout.previous) && hasComparison;
@@ -109,7 +125,7 @@ export function PnlStatementDoc({ statement, selection, range, compare, hasCompa
                   cell: (row) => {
                     const { amount } = rowChange(row);
                     if (row.type === 'section' || amount === null) return '';
-                    return row.type === 'margin' ? num(`${amount > 0 ? '+' : amount < 0 ? '−' : ''}${formatNumber(Math.abs(amount), { decimals: 1 })}`) : num(formatAmount(amount));
+                    return row.type === 'margin' ? signedPoints(amount) : num(formatAmount(amount));
                   },
                 },
               ] satisfies DocTableColumn<StatementRow>[])
@@ -162,7 +178,14 @@ export function PnlStatementDoc({ statement, selection, range, compare, hasCompa
         { label: fm.printedOn, value: num(formatDate(today, 'en', 'short')) },
         ...(preparedBy ? [{ label: fm.preparedBy, value: <Bi en={preparedBy.en} ar={preparedBy.ar} stacked /> }] : []),
       ]}
-      notes={BASIS}
+      notes={
+        compared && apportioned.length > 0
+          ? {
+              en: [BASIS.en, ...apportioned.map((month) => apportionNote(month).en)].join(' '),
+              ar: [BASIS.ar, ...apportioned.map((month) => apportionNote(month).ar)].join(' '),
+            }
+          : BASIS
+      }
       signatures={[
         { en: 'Prepared by: finance', ar: 'أعدّها: الشؤون المالية' },
         { en: 'Approved by: group owner', ar: 'اعتمدها: مالك المجموعة' },

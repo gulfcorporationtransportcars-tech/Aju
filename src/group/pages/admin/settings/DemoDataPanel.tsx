@@ -1,49 +1,43 @@
-/** Demo data: how much browser storage each data store uses, and the reset to a fresh demo environment. */
+/**
+ * Demo data: how much of the device each data store uses (as the device store reports it), where the device
+ * keeps them, and the reset to a fresh demo environment.
+ */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, RotateCcw } from 'lucide-react';
-import { loadAuditArchive, useAudit, useAuditArchives } from '@/core/audit';
-import { useAuth } from '@/core/auth';
-import { useI18n } from '@/core/i18n';
-import { useLedger } from '@/core/ledger';
-import { resetDemoData, STORAGE_PREFIX, useStorageProblem } from '@/core/lib/persist';
-import { useNumbering } from '@/core/numbering';
-import { useSettings } from '@/core/settings';
+import { Database, HardDrive, MemoryStick, RefreshCw, RotateCcw, type LucideIcon } from 'lucide-react';
+import { useAuditArchives } from '@/core/audit';
+import { ltr, useI18n } from '@/core/i18n';
+import { deviceBackendKind, deviceStorageSizes, getCold, listColdKeys } from '@/core/lib/deviceStore';
+import { resetDemoData, useStorageProblem } from '@/core/lib/persist';
+import type { Msg } from '@/core/types';
 import { Alert, Button, ConfirmDialog, DataTable, Panel, useToast, type Column } from '@/core/ui';
-import { useConstruction } from '@/sectors/construction/data';
-import { useLogistics } from '@/sectors/logistics/data';
-import { useRestaurant } from '@/sectors/restaurant/data';
-import { formatSize, measureStores, mergeUsage, storageUsage, storeLabel, type PersistedStore, type StoreUsage } from './lib';
+import { coldUsage, formatSize, mergeUsage, storageBackendOf, storeLabel, usageFromSizes, type StorageBackend, type StoreUsage } from './lib';
 import { m } from './messages';
 
-/** Every persisted store of the platform. A store added later still shows up while the data is in browser storage. */
-const STORES: readonly PersistedStore[] = [useAuth, useAudit, useLedger, useSettings, useNumbering, useLogistics, useConstruction, useRestaurant];
-
-/** What is in browser storage first, then what each store would save (the device may keep it in its database). */
+/** Every data store on the device, with the size the device store reports for it. */
 function readUsage(): StoreUsage[] {
-  let stored: StoreUsage[] = [];
   try {
-    stored = storageUsage(window.localStorage);
+    return usageFromSizes(deviceStorageSizes());
   } catch {
-    /* storage is disabled: the stores are measured instead */
+    /* storage cannot be read: nothing to list */
+    return [];
   }
-  return mergeUsage(stored, measureStores(STORES));
 }
 
-/** Size of each audit archive segment; a segment that cannot be read counts as empty. */
-async function readArchiveUsage(indexes: readonly number[]): Promise<StoreUsage[]> {
-  const sizes = await Promise.all(
-    indexes.map(async (index) => {
-      const key = `${STORAGE_PREFIX}archive:audit-${index}`;
-      try {
-        const entries = await loadAuditArchive(index);
-        return { key, name: key.slice(STORAGE_PREFIX.length), chars: key.length + JSON.stringify(entries).length };
-      } catch {
-        return { key, name: key.slice(STORAGE_PREFIX.length), chars: 0 };
-      }
-    }),
-  );
-  return sizes;
+/** Archive segments (cold keys: kept on the device, never held in memory), each with its saved size. */
+async function readArchiveUsage(): Promise<StoreUsage[]> {
+  try {
+    const keys = await listColdKeys();
+    return await Promise.all(keys.map(async (key) => coldUsage(key, await getCold(key).catch(() => null))));
+  } catch {
+    return [];
+  }
 }
+
+const BACKEND: Record<StorageBackend, { icon: LucideIcon; label: Msg; note: Msg }> = {
+  indexeddb: { icon: Database, label: m.backendIndexedDb, note: m.backendIndexedDbNote },
+  localStorage: { icon: HardDrive, label: m.backendLocal, note: m.backendLocalNote },
+  memory: { icon: MemoryStick, label: m.backendMemory, note: m.backendMemoryNote },
+};
 
 export function DemoDataPanel() {
   const { tr, pct, num } = useI18n();
@@ -52,25 +46,32 @@ export function DemoDataPanel() {
   const archives = useAuditArchives();
   const [stores, setStores] = useState<StoreUsage[]>(readUsage);
   const [archiveUsage, setArchiveUsage] = useState<StoreUsage[]>([]);
+  const [backend, setBackend] = useState<StorageBackend>(() => storageBackendOf(deviceBackendKind()));
   const [confirming, setConfirming] = useState(false);
   const [resetting, setResetting] = useState(false);
 
+  // A new archive segment (the audit trail moved older entries out) is read again.
+  const [archiveReads, setArchiveReads] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    void readArchiveUsage(archives.map((archive) => archive.index)).then((sizes) => {
+    void readArchiveUsage().then((sizes) => {
       if (!cancelled) setArchiveUsage(sizes);
     });
     return () => {
       cancelled = true;
     };
-  }, [archives]);
+  }, [archives, archiveReads]);
 
   const usage = useMemo(() => mergeUsage(stores, archiveUsage), [stores, archiveUsage]);
   const total = useMemo(() => usage.reduce((sum, store) => sum + store.chars, 0), [usage]);
   const refresh = useCallback(() => {
     setStores(readUsage());
+    setBackend(storageBackendOf(deviceBackendKind()));
+    setArchiveReads((count) => count + 1);
     toast.info(tr(m.usageRefreshed), { id: 'storage-usage' });
   }, [toast, tr]);
+  const where = BACKEND[backend];
+  const WhereIcon = where.icon;
 
   const columns = useMemo<Column<StoreUsage>[]>(
     () => [
@@ -125,6 +126,14 @@ export function DemoDataPanel() {
           <span className="num text-lg font-semibold">{formatSize(total)}</span>{' '}
           <span className="text-ink-2">{tr(m.storageSummary, { n: num(usage.length) })}</span>
         </p>
+        <div className="flex items-start gap-2.5 text-sm" data-testid="storage-backend" data-backend={backend}>
+          <WhereIcon className="mt-0.5 size-4 shrink-0 text-ink-2" aria-hidden="true" />
+          <p className="min-w-0">
+            <span className="text-ink-2">{tr(m.backendLabel)}</span>{' '}
+            <span className="font-medium text-ink">{tr(where.label, { name: ltr('IndexedDB') })}</span>
+            <span className="mt-0.5 block text-[13px] text-ink-2">{tr(where.note)}</span>
+          </p>
+        </div>
         <p className="text-[13px] text-ink-2">{tr(m.storageNote)}</p>
       </div>
       <div className="border-t border-line" data-testid="storage-usage">

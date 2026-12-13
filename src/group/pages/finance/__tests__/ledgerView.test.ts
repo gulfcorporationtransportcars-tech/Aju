@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { profitAndLoss } from '@/core/ledger';
 import { normalizeSearchText } from '@/core/ui';
 import {
   applyLedgerFilters,
@@ -36,6 +37,12 @@ describe('ledger filters', () => {
     const costs = applyLedgerFilters(ledger, { ...NONE, kind: 'cost' });
     expect(costs.length).toBeGreaterThan(0);
     expect(costs.every((entry) => entry.kind !== 'revenue')).toBe(true);
+    // Revenue and direct costs: what a gross-profit figure of the statement is made of.
+    const gross = applyLedgerFilters(ledger, { ...NONE, kind: 'gross', sector: 'construction' });
+    expect(gross.map((entry) => entry.kind).sort()).toEqual(['direct_cost', 'direct_cost', 'revenue']);
+    const pnl = profitAndLoss(ledger, { sector: 'construction' });
+    expect(ledgerTotals(gross).net).toBe(pnl.grossProfit);
+    expect(ledgerTotals(applyLedgerFilters(ledger, { ...NONE, sector: 'construction' })).net).toBe(pnl.netProfit);
     expect(applyLedgerFilters(ledger, { ...NONE, category: 'SALARIES' }).map((entry) => entry.sector)).toEqual(['logistics', 'construction']);
     expect(applyLedgerFilters(ledger, { ...NONE, category: 'SALARIES', sector: 'construction' })).toHaveLength(1);
     expect(applyLedgerFilters(ledger, { ...NONE, source: 'baseline' })).toHaveLength(3);
@@ -69,6 +76,7 @@ describe('ledger filters', () => {
     expect(isSectorId('construction')).toBe(true);
     expect(isSectorId('group')).toBe(false);
     expect(isKindFilter('cost')).toBe(true);
+    expect(isKindFilter('gross')).toBe(true);
     expect(isKindFilter('direct_cost')).toBe(true);
     expect(isKindFilter('profit')).toBe(false);
     expect(isLedgerSource('live')).toBe(true);

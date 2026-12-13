@@ -148,7 +148,7 @@ export default function SuppliersPage() {
       align: 'end',
       cell: (row) => (row.openOrders > 0 ? <span className="num font-medium">{row.openOrders}</span> : <span className="text-ink-3">—</span>),
       sortValue: (row) => row.openOrders,
-      footer: <span className="num">{rows.reduce((sum, row) => sum + row.openOrders, 0)}</span>,
+      footer: (visible) => <span className="num">{visible.reduce((sum, row) => sum + row.openOrders, 0)}</span>,
     },
     {
       key: 'payable',
@@ -163,7 +163,7 @@ export default function SuppliersPage() {
         </div>
       ),
       sortValue: (row) => row.payable,
-      footer: <Money value={rows.reduce((sum, row) => sum + row.payable, 0)} plain />,
+      footer: (visible) => <Money value={visible.reduce((sum, row) => sum + row.payable, 0)} plain />,
     },
     {
       key: 'last',

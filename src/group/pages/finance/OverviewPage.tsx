@@ -5,7 +5,7 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowUpRight, CalendarCheck, CalendarClock, FileText, HandCoins, Percent, Scale, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck, CalendarClock, CalendarPlus, FileText, HandCoins, Info, Percent, Scale, TrendingUp, Wallet } from 'lucide-react';
 import {
   BarChart,
   ChartCard,
@@ -14,6 +14,7 @@ import {
   ShareBar,
   chartTable,
   formatAxisOMR,
+  type AxisAwareFormat,
   type ChartColor,
   type ChartDatum,
   type ChartSeries,
@@ -23,6 +24,7 @@ import { useI18n } from '@/core/i18n';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
 import { SECTOR_IDS, WORKSPACES } from '@/core/sectors';
+import { formatAmount } from '@/core/money';
 import { useVat } from '@/core/settings';
 import { COMPANY } from '@/core/company';
 import type { SectorId } from '@/core/types';
@@ -43,10 +45,11 @@ import {
 import { Delta } from './components/Delta';
 import { PeriodControls } from './components/PeriodControls';
 import { WORKSPACE_CHART_COLOR } from '@/group/shared/chartColors';
-import { commaJoin, formatRatePct } from '@/group/shared/format';
+import { commaJoin, ratePctInText } from '@/group/shared/format';
 import { SectorChip } from '@/group/shared/SectorChip';
 import { ledgerQuery, withQuery } from './lib/links';
-import { comparisonLabel, fiscalYearShort, periodLabel } from './lib/period';
+import { apportionNote } from './lib/compare';
+import { comparisonCaption, comparisonLabel, fiscalYearShort, fiscalYearState, periodLabel } from './lib/period';
 import { distinctCategoryLabels, entriesInRange, expenseStructure, groupPnl, monthlyTrend, pctChange, type SectorPnl } from './lib/pnl';
 import { usePeriod } from './lib/usePeriod';
 import { fm } from './messages';
@@ -61,6 +64,16 @@ function TileRows({ rows }: { rows: { label: string; value: ReactNode }[] }) {
   return <KeyValue columns={1} dense className="-my-1.5" items={rows} />;
 }
 
+/**
+ * Bar-end labels in one style for the whole chart, chosen by its largest bar:
+ * compact ("23.3K") when it reaches OMR 10,000, otherwise money with exactly
+ * three decimals. The axis keeps its own compact ticks.
+ */
+function barLabelFormat(largest: number): AxisAwareFormat {
+  const compact = formatAxisOMR.forAxis(largest);
+  return Object.assign((value: number) => (Math.abs(largest) >= 10_000_000 ? compact(value) : formatAmount(value)), { forAxis: formatAxisOMR.forAxis });
+}
+
 export default function OverviewPage() {
   const { tr, lang, money, month, pct, date, num } = useI18n();
   const vat = useVat();
@@ -68,30 +81,44 @@ export default function OverviewPage() {
   const { path } = useWorkspace();
   const navigate = useNavigate();
   const period = usePeriod({ allowCustom: false });
-  const { entries, today, selection, range, compare, hasComparison, query } = period;
+  const { entries, today, selection, range, compare, comparison, comparisonStatus, ledgerStart, hasComparison, query } = period;
   const [expenseSector, setExpenseSector] = useState<SectorId | ''>('');
 
   /* ------------------------------- the period ------------------------------ */
   const slice = useMemo(() => entriesInRange(entries, range), [entries, range]);
   const current = useMemo(() => groupPnl(slice), [slice]);
-  const previous = useMemo(() => groupPnl(entriesInRange(entries, compare)), [entries, compare]);
+  // The previous year read like for like: a month it holds as one month-end summary is taken pro rata.
+  const previous = useMemo(() => groupPnl(comparison.entries), [comparison]);
   const { group } = current;
   const before = previous.group;
 
   const periodText = periodLabel(selection, range, lang);
   const compareText = comparisonLabel(selection, compare, lang);
   const versus = tr(fm.versus, { period: compareText });
-  const noComparison = tr(fm.noComparison, { period: compareText });
-  const delta = (now: number, then: number, goodWhen: 'up' | 'down' = 'up') => {
-    const change = hasComparison ? pctChange(now, then) : null;
-    return change === null ? undefined : { pct: change, goodWhen, label: versus };
-  };
-  const marginChange = hasComparison && before.revenue ? group.netMarginPct - before.netMarginPct : null;
+  const noComparison = tr(comparisonStatus === 'partial' ? fm.partialComparisonShort : fm.noComparison, { period: compareText });
+  /** The change against the comparison period under a tile, in the same sign and wording as the statement. */
+  const changeHint = (change: number | null, options: { unit?: 'pct' | 'pts'; goodWhen?: 'up' | 'down' } = {}) =>
+    change === null ? (
+      noComparison
+    ) : (
+      <span className="inline-flex flex-wrap items-center gap-x-1.5">
+        <Delta value={change} unit={options.unit} goodWhen={options.goodWhen} />
+        <span>{versus}</span>
+      </span>
+    );
+  const pctHint = (now: number, then: number, goodWhen: 'up' | 'down' = 'up') => changeHint(hasComparison ? pctChange(now, then) : null, { goodWhen });
+  // A margin on no revenue means nothing, in either period.
+  const marginChange = hasComparison && group.revenue && before.revenue ? group.netMarginPct - before.netMarginPct : null;
+  const comparisonNotes = hasComparison
+    ? [`${tr(fm.comparedWith, { period: comparisonCaption(selection, compare, lang) })}.`, ...comparison.apportioned.map((month) => apportionNote(month)[lang])]
+    : comparisonStatus === 'partial' && ledgerStart
+      ? [`${tr(fm.partialComparison, { date: date(ledgerStart, 'medium'), period: compareText })}.`]
+      : [];
 
   /* ---------------------------- fiscal-year close -------------------------- */
-  const fyEnd = fiscalYearRange(selection.fy).end;
+  const { start: fyStart, end: fyEnd } = fiscalYearRange(selection.fy);
+  const fyState = fiscalYearState(selection.fy, today);
   const daysLeft = daysBetween(today, fyEnd);
-  const fyOpen = daysLeft >= 0 && today >= fiscalYearRange(selection.fy).start;
   const daysText = lang === 'ar' ? arabicDays(daysLeft) : daysLeft === 1 ? '1 day' : `${num(daysLeft)} days`;
 
   /* ------------------------------ sector series ---------------------------- */
@@ -144,6 +171,7 @@ export default function OverviewPage() {
   const expenseLines = useMemo(() => expenseStructure(slice, expenseSector || undefined), [slice, expenseSector]);
   const expenseSeries = sectorSeries.filter((series) => (expenseSector ? series.id === expenseSector : true));
   const expenseLabels = useMemo(() => distinctCategoryLabels(expenseLines.map((line) => ({ key: line.code, code: line.code, sectors: line.sectors })), lang), [expenseLines, lang]);
+  const expenseLabelFormat = useMemo(() => barLabelFormat(expenseLines.reduce((largest, line) => Math.max(largest, line.total), 0)), [expenseLines]);
   const expenseData: ChartDatum[] = expenseLines.map((line) => ({
     key: line.code,
     label: expenseLabels.get(line.code) ?? line.code,
@@ -269,13 +297,17 @@ export default function OverviewPage() {
         title={tr(fm.overviewTitle)}
         subtitle={tr(fm.overviewSubtitle)}
         meta={
-          fyOpen ? (
+          fyState === 'open' ? (
             <>
               <Badge tone="accent" icon={CalendarClock}>
                 {tr(fm.fyCloses, { date: date(fyEnd, 'long') })}
               </Badge>
               <span>{daysLeft === 0 ? tr(fm.fyClosesToday) : tr(fm.fyDaysLeft, { days: daysText })}</span>
             </>
+          ) : fyState === 'upcoming' ? (
+            <Badge tone="info" icon={CalendarPlus}>
+              {tr(fm.fyOpens, { date: date(fyStart, 'long') })}
+            </Badge>
           ) : (
             <Badge icon={CalendarCheck}>{tr(fm.fyClosed, { date: date(fyEnd, 'long') })}</Badge>
           )
@@ -295,8 +327,7 @@ export default function OverviewPage() {
           icon={TrendingUp}
           to={withQuery(path('ledger'), ledgerQuery({ kind: 'revenue', range }))}
           value={<span data-testid="kpi-revenue"><Money value={group.revenue} /></span>}
-          delta={delta(group.revenue, before.revenue)}
-          hint={hasComparison ? undefined : noComparison}
+          hint={pctHint(group.revenue, before.revenue)}
           footer={
             <TileRows
               rows={[
@@ -311,8 +342,7 @@ export default function OverviewPage() {
           icon={Wallet}
           to={withQuery(path('ledger'), ledgerQuery({ kind: 'cost', range }))}
           value={<span data-testid="kpi-expenses"><Money value={group.expenses} /></span>}
-          delta={delta(group.expenses, before.expenses, 'down')}
-          hint={hasComparison ? undefined : noComparison}
+          hint={pctHint(group.expenses, before.expenses, 'down')}
           footer={
             <TileRows
               rows={[
@@ -322,14 +352,14 @@ export default function OverviewPage() {
             />
           }
         />
+        {/* A loss is a negative net profit, as on the statement; the tile turns to the bad tone. */}
         <StatTile
-          label={tr(group.netProfit < 0 ? fm.netLoss : fm.netProfit)}
+          label={tr(fm.netProfit)}
           icon={HandCoins}
           to={withQuery(path('pnl'), query)}
           tone={group.netProfit < 0 ? 'bad' : 'accent'}
           value={<span data-testid="kpi-net-profit"><Money value={group.netProfit} /></span>}
-          delta={delta(group.netProfit, before.netProfit)}
-          hint={hasComparison ? undefined : noComparison}
+          hint={pctHint(group.netProfit, before.netProfit)}
           footer={
             <TileRows
               rows={[
@@ -344,16 +374,7 @@ export default function OverviewPage() {
           icon={Percent}
           to={withQuery(path('pnl'), query)}
           value={<span data-testid="kpi-net-margin">{group.revenue ? pct(group.netMarginPct) : '—'}</span>}
-          hint={
-            marginChange === null ? (
-              noComparison
-            ) : (
-              <span className="inline-flex flex-wrap items-center gap-x-1.5">
-                <Delta value={marginChange} unit="pts" />
-                <span>{versus}</span>
-              </span>
-            )
-          }
+          hint={!hasComparison ? noComparison : marginChange === null ? undefined : changeHint(marginChange, { unit: 'pts' })}
           footer={
             <TileRows
               rows={[
@@ -364,6 +385,13 @@ export default function OverviewPage() {
           }
         />
       </section>
+
+      {comparisonNotes.length > 0 ? (
+        <p data-testid="comparison-basis" className="mt-2 flex items-start gap-1.5 text-[13px] text-ink-2">
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>{comparisonNotes.join(' ')}</span>
+        </p>
+      ) : null}
 
       {current.count === 0 ? (
         <Panel className="mt-4">
@@ -555,7 +583,7 @@ export default function OverviewPage() {
                   orientation="horizontal"
                   maxBars={8}
                   showValues
-                  valueFormat={formatAxisOMR}
+                  valueFormat={expenseLabelFormat}
                   tooltipFormat={money}
                   ariaLabel={tr(fm.topExpensesAria)}
                 />
@@ -586,7 +614,7 @@ export default function OverviewPage() {
                   {
                     label: tr(fm.vatRate),
                     value: vat.vatEnabled ? (
-                      <Badge tone="good">{commaJoin(lang, tr(fm.vatEnabled), formatRatePct(vat.ratePct))}</Badge>
+                      <Badge tone="good">{commaJoin(lang, tr(fm.vatEnabled), ratePctInText(vat.ratePct))}</Badge>
                     ) : (
                       <Badge tone="warn">{tr(fm.vatDisabled)}</Badge>
                     ),

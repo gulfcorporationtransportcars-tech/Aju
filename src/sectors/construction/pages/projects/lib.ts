@@ -4,21 +4,11 @@
  * nothing here re-derives money.
  */
 import {
-  Ban,
   CircleCheck,
-  CirclePause,
-  Flag,
-  HardHat,
-  Hourglass,
-  Lock,
-  PackageCheck,
-  PackageMinus,
-  PackageOpen,
-  PencilRuler,
-  CircleX,
   type LucideIcon,
 } from 'lucide-react';
 import { formatNumber } from '@/core/date';
+import { BUDGET_ALERT_LOOK, PROJECT_LOOK, REQUISITION_LOOK, iconsOf, tonesOf } from '../../shared/status';
 import type { Baisa } from '@/core/types';
 import type { Tone } from '@/core/ui';
 import type {
@@ -36,21 +26,9 @@ import type {
 
 export const PROJECT_STATUSES: readonly ProjectStatus[] = ['active', 'planning', 'on_hold', 'completed', 'closed'];
 
-export const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = {
-  planning: 'info',
-  active: 'good',
-  on_hold: 'warn',
-  completed: 'accent',
-  closed: 'neutral',
-};
+export const PROJECT_STATUS_TONE: Record<ProjectStatus, Tone> = tonesOf(PROJECT_LOOK);
 
-export const PROJECT_STATUS_ICON: Record<ProjectStatus, LucideIcon> = {
-  planning: PencilRuler,
-  active: HardHat,
-  on_hold: CirclePause,
-  completed: Flag,
-  closed: Lock,
-};
+export const PROJECT_STATUS_ICON: Record<ProjectStatus, LucideIcon> = iconsOf(PROJECT_LOOK);
 
 export const REQUISITION_STATUSES: readonly RequisitionStatus[] = [
   'submitted',
@@ -61,25 +39,12 @@ export const REQUISITION_STATUSES: readonly RequisitionStatus[] = [
   'cancelled',
 ];
 
-export const REQUISITION_STATUS_TONE: Record<RequisitionStatus, Tone> = {
-  submitted: 'warn',
-  approved: 'info',
-  partially_issued: 'accent',
-  issued: 'good',
-  rejected: 'bad',
-  cancelled: 'neutral',
-};
+export const REQUISITION_STATUS_TONE: Record<RequisitionStatus, Tone> = tonesOf(REQUISITION_LOOK);
 
-export const REQUISITION_STATUS_ICON: Record<RequisitionStatus, LucideIcon> = {
-  submitted: Hourglass,
-  approved: PackageOpen,
-  partially_issued: PackageMinus,
-  issued: PackageCheck,
-  rejected: CircleX,
-  cancelled: Ban,
-};
+export const REQUISITION_STATUS_ICON: Record<RequisitionStatus, LucideIcon> = iconsOf(REQUISITION_LOOK);
 
-export const ALERT_TONE: Record<BudgetAlertKind, Tone> = { over_budget: 'bad', ahead_of_progress: 'warn' };
+export const ALERT_TONE: Record<BudgetAlertKind, Tone> = tonesOf(BUDGET_ALERT_LOOK);
+export const ALERT_ICON: Record<BudgetAlertKind, LucideIcon> = iconsOf(BUDGET_ALERT_LOOK);
 export const WITHIN_BUDGET_ICON = CircleCheck;
 
 /** A requisition the manager or the storekeeper still has to act on. */

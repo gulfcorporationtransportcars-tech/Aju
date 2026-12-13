@@ -6,12 +6,13 @@
  */
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleCheck, FileText, Hammer, Handshake, Lock, LockOpen, Vault, Wallet, type LucideIcon } from 'lucide-react';
+import { Handshake, LockOpen, Vault, Wallet } from 'lucide-react';
 import { daysBetween, todayISO } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { sumBy } from '@/core/money';
 import {
   Badge,
   DataTable,
@@ -22,7 +23,6 @@ import {
   Panel,
   StatTile,
   type Column,
-  type Tone,
 } from '@/core/ui';
 import {
   retentionLedger,
@@ -33,18 +33,16 @@ import {
   vocab,
   type RetentionLedger,
   type RetentionOverview,
-  type SubcontractStatus,
 } from '@/sectors/construction/data';
 import { Pct, ProjectCell, ProjectFilter, ReleaseStageBadge } from './components/bits';
 import { RetentionLedgerPanel } from './components/RetentionLedgerPanel';
 import { useDayCount, usePermissions, useProjectFilter } from './hooks';
 import { csvAmount } from './lib';
+import { SUBCONTRACT_LOOK } from '../../shared/status';
 import { m } from './messages';
 
 type SubRow = RetentionOverview['subcontracts'][number];
 
-const SUB_STATUS_TONE: Record<SubcontractStatus, Tone> = { issued: 'info', in_progress: 'accent', completed: 'good', closed: 'neutral' };
-const SUB_STATUS_ICON: Record<SubcontractStatus, LucideIcon> = { issued: FileText, in_progress: Hammer, completed: CircleCheck, closed: Lock };
 
 export default function RetentionPage() {
   const { tr, L, date, money } = useI18n();
@@ -225,7 +223,7 @@ export default function RetentionPage() {
       align: 'end',
       cell: ({ held }) => <Money value={held} plain />,
       sortValue: ({ held }) => held,
-      footer: <Money value={scope.subHeld} plain />,
+      footer: (visible) => <Money value={sumBy(visible, (row) => row.held)} plain />,
     },
     {
       key: 'released',
@@ -233,7 +231,7 @@ export default function RetentionPage() {
       align: 'end',
       cell: ({ released }) => <Money value={released} plain />,
       sortValue: ({ released }) => released,
-      footer: <Money value={scope.subReleased} plain />,
+      footer: (visible) => <Money value={sumBy(visible, (row) => row.released)} plain />,
       hideBelow: 'sm',
     },
     {
@@ -242,13 +240,13 @@ export default function RetentionPage() {
       align: 'end',
       cell: ({ balance }) => <Money value={balance} plain strong />,
       sortValue: ({ balance }) => balance,
-      footer: <Money value={scope.subBalance} plain />,
+      footer: (visible) => <Money value={sumBy(visible, (row) => row.balance)} plain />,
     },
     {
       key: 'status',
       header: tr(common.status),
       cell: ({ summary }) => (
-        <Badge tone={SUB_STATUS_TONE[summary.order.status]} icon={SUB_STATUS_ICON[summary.order.status]} size="sm">
+        <Badge tone={SUBCONTRACT_LOOK[summary.order.status].tone} icon={SUBCONTRACT_LOOK[summary.order.status].icon} size="sm">
           {tr(subcontractStatusLabels[summary.order.status])}
         </Badge>
       ),

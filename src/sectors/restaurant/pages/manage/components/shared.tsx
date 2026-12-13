@@ -69,7 +69,7 @@ export function useBranchChoice(): BranchChoice {
 
 /** The branch picker of a reporting screen — rendered only when there is more than one branch to pick from. */
 export function BranchSelect({ choice }: { choice: BranchChoice }) {
-  const { tr, L } = useI18n();
+  const { tr, L, lang } = useI18n();
   if (choice.options.length < 2) return null;
   return (
     <Select
@@ -79,7 +79,7 @@ export function BranchSelect({ choice }: { choice: BranchChoice }) {
       onChange={choice.setBranch}
       options={choice.options.map((branch) => ({
         value: branch.id,
-        label: branch.id === choice.active?.id ? `${L(branch)} (${tr(m.thisDevice)})` : L(branch),
+        label: branch.id === choice.active?.id ? `${L(branch)}${lang === 'ar' ? '، ' : ', '}${tr(m.thisDevice)}` : L(branch),
       }))}
     />
   );

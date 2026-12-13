@@ -43,9 +43,10 @@ export function formatRevision(n: number, window: string, at: number): string {
 
 /**
  * The revision that takes a write back: it counts the same as the write it
- * withdraws and orders directly after it — later than the withdrawn write,
- * earlier than a write any other window made at the same count (window ids
- * are letters and digits, which all sort after `-`).
+ * withdraws and orders directly after it. Against a write another window
+ * made at the same count it orders exactly as the withdrawn write did (the
+ * window ids differ before the `-`): a write that beat the withdrawn one
+ * beats the withdrawal too, and one that lost to it still loses.
  */
 export function withdrawalOf(rev: string, at: number): string | null {
   const parsed = parseRevision(rev);
