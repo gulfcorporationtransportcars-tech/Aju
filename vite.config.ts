@@ -1,10 +1,47 @@
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 
+/**
+ * `main.tsx` imports the app only after the device database has loaded (stores read their saved state
+ * while their module is evaluated). This plugin lets the browser FETCH the app chunk and its imports
+ * while the database opens — `modulepreload` downloads and parses without running anything.
+ */
+function preloadAppChunk(): Plugin {
+  return {
+    name: 'darwas-preload-app-chunk',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        const bundle = ctx.bundle;
+        if (!bundle) return [];
+        const chunks = Object.values(bundle).filter((item) => item.type === 'chunk');
+        const app = chunks.find((chunk) => chunk.facadeModuleId?.endsWith('/src/app/App.tsx'));
+        if (!app) return [];
+        const files = new Set<string>();
+        const visit = (fileName: string) => {
+          if (files.has(fileName)) return;
+          const chunk = chunks.find((candidate) => candidate.fileName === fileName);
+          if (chunk?.isEntry) return; // already loading as the page's script
+          files.add(fileName);
+          chunk?.imports.forEach(visit);
+        };
+        visit(app.fileName);
+        return [...files].map((file) => ({
+          tag: 'link',
+          attrs: { rel: 'modulepreload', crossorigin: true, href: `/${file}` },
+          injectTo: 'head' as const,
+        }));
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), preloadAppChunk()],
   // Lets several dev servers run side by side (each with its own dependency cache).
   cacheDir: process.env.VITE_CACHE_DIR ?? 'node_modules/.vite',
   resolve: {

@@ -526,8 +526,14 @@ test.describe('VAT', () => {
     await expect(page.getByTestId('storage-usage')).not.toContainText(/\b(rev|tick|live):/);
     await expect(page.getByTestId('storage-backend')).toHaveAttribute('data-backend', 'indexeddb');
 
-    // "7,5" with a decimal comma reads as 75: the form warns, and the confirmation names both rates.
+    // A decimal comma is read as a decimal point: "7,5" is 7.5%, not 75%.
     await rate.fill('7,5');
+    await rate.blur();
+    await expect(page.getByTestId('example-invoice')).toContainText('VAT 7.5%');
+    await expect(page.getByTestId('tax-unusual-rate')).toHaveCount(0);
+
+    // A rate far above Oman's: the form warns, and the confirmation names both rates.
+    await rate.fill('75');
     await rate.blur();
     await expect(page.getByTestId('tax-unusual-rate')).toContainText('75% is far above');
     await save.click();

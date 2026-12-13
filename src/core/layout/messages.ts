@@ -55,6 +55,11 @@ export const m = defineMessages({
     en: 'New entries are kept only while this window stays open. Tell the group administrator before you close it.',
     ar: 'الإدخالات الجديدة محفوظة ما دامت هذه النافذة مفتوحة فقط. أبلغ مدير النظام قبل إغلاقها.',
   },
+  writeConflictTitle: { en: 'Your last action was not saved.', ar: 'لم يُحفظ آخر إجراء قمت به.' },
+  writeConflictText: {
+    en: 'Another window changed the same records at that moment. The screen now shows the current figures: please do it again.',
+    ar: 'غيّرت نافذة أخرى السجلات نفسها في اللحظة ذاتها. تعرض الشاشة الآن الأرقام الحالية، فأعد تنفيذ الإجراء من فضلك.',
+  },
   storageOffTitle: { en: 'This browser is not saving data.', ar: 'هذا المتصفح لا يحفظ البيانات.' },
   storageOffText: {
     en: 'It is a private window or storage is switched off, so nothing entered here will survive a reload.',

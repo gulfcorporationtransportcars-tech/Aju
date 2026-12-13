@@ -108,6 +108,13 @@ async function stockOf(page: Page, code: string): Promise<number> {
   return quantity(await page.getByTestId('stock-on-hand').innerText());
 }
 
+/** Moving-average cost per base unit, as the SKU file shows it (for the roles that see costs). */
+async function averageCostOf(page: Page, code: string): Promise<number> {
+  await open(page, `catalog/${code}`);
+  const card = page.getByTestId('stock-card');
+  return amountOf(card.locator('div').filter({ has: page.locator('dt', { hasText: /^Average cost/ }) }).last().locator('dd'));
+}
+
 /** The cell of a register row under the column with this header. */
 async function cell(table: Locator, rowText: string | RegExp, header: string | RegExp): Promise<Locator> {
   const headers = await table.locator('thead th').allInnerTexts();
@@ -390,6 +397,7 @@ test('procure to pay: compare prices, order, approve, receive in two parts, pay 
   test.setTimeout(180_000);
   await signInAs(page, PROCUREMENT);
   const stockBefore = await stockOf(page, 'TMB-WW-2X4');
+  const averageBefore = await averageCostOf(page, 'TMB-WW-2X4');
 
   // Supplier price comparison for a low-stock SKU, then an order to the best offer.
   await open(page, 'price-comparison');
@@ -398,6 +406,7 @@ test('procure to pay: compare prices, order, approve, receive in two parts, pay 
   await main(page).getByRole('link', { name: /Create a purchase order with/ }).first().click();
   await expect(page.getByTestId('po-save-submit')).toBeEnabled();
   await type(page.getByLabel('Quantity 1'), '100');
+  const unitCost = baisa(await page.getByLabel('Unit cost 1').inputValue());
   await page.getByTestId('po-save-submit').click();
   await expect(page).toHaveURL(/\/purchase-orders\/po_/);
   const poNo = await headingNumber(page, 'PO');
@@ -415,7 +424,6 @@ test('procure to pay: compare prices, order, approve, receive in two parts, pay 
 
   // The storekeeper receives 40 now, the rest later.
   await switchTo(page, STORE);
-  const avgBefore = await page.goto('/construction/catalog/TMB-WW-2X4').then(() => main(page).getByTestId('stock-card').innerText());
   await page.goto(poUrl);
   await page.getByTestId('po-receive').click();
   await type(page.getByLabel(/Quantity received now/).first(), '40');
@@ -424,8 +432,8 @@ test('procure to pay: compare prices, order, approve, receive in two parts, pay 
   await expect(page.getByTestId('grn-confirmation')).toBeVisible();
   await page.getByTestId('grn-done').click();
   expect(await stockOf(page, 'TMB-WW-2X4')).toBeCloseTo(stockBefore + 40, 4);
-  const avgAfter = await main(page).getByTestId('stock-card').innerText();
-  expect(avgAfter).not.toBe(avgBefore);
+  // Moving average: (stock × old average + received × cost) ÷ new stock, to the baisa.
+  expect(await averageCostOf(page, 'TMB-WW-2X4')).toBe(Math.round((stockBefore * averageBefore + 40 * unitCost) / (stockBefore + 40)));
 
   await page.goto(poUrl);
   await expect(main(page)).toContainText('Partially received');

@@ -4,9 +4,12 @@
  * problem clears: a cashier must not keep ringing up sales that will be lost
  * with the window.
  */
+import { useEffect } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { useI18n } from '../i18n';
-import { useStorageProblem } from '../lib/persist';
+import { translate, useI18n } from '../i18n';
+import { subscribeWriteConflicts, useStorageProblem } from '../lib/persist';
+import { useSettings } from '../settings';
+import { useToast } from '../ui';
 import { m } from './messages';
 
 export function StorageNotice() {
@@ -26,4 +29,21 @@ export function StorageNotice() {
       </p>
     </div>
   );
+}
+
+/**
+ * When two windows act on the same records at the same instant, one action is taken back whole (never
+ * kept in part) and this window is told: say so, so the person repeats it on the current figures.
+ */
+export function WriteConflictNotice() {
+  const toast = useToast();
+  useEffect(
+    () =>
+      subscribeWriteConflicts(() => {
+        const lang = useSettings.getState().lang;
+        toast.error(translate(m.writeConflictTitle, lang), { id: 'write-conflict', description: translate(m.writeConflictText, lang) });
+      }),
+    [toast],
+  );
+  return null;
 }

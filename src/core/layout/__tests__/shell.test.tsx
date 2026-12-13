@@ -260,6 +260,36 @@ describe('WorkspaceShell — chrome', () => {
     expect(screen.queryByTestId('storage-notice')).not.toBeInTheDocument();
   });
 
+  it('tells the user when another window took an action back', async () => {
+    const { vi } = await import('vitest');
+    const persist = await import('../../lib/persist');
+    let fire: ((stores: string[]) => void) | null = null;
+    const spy = vi.spyOn(persist, 'subscribeWriteConflicts').mockImplementation((listener) => {
+      fire = listener;
+      return () => {
+        fire = null;
+      };
+    });
+    try {
+      asManager();
+      const { ToastProvider } = await import('../../ui');
+      render(
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/logistics/trips']}>
+            <Routes>
+              <Route path="/logistics/*" element={<WorkspaceShell workspace="logistics" nav={nav} routes={routes} />} />
+            </Routes>
+          </MemoryRouter>
+        </ToastProvider>,
+      );
+      expect(fire).not.toBeNull();
+      act(() => fire!(['logistics', 'ledger']));
+      expect(await screen.findByText('Your last action was not saved.')).toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('groups navigation items under their section and shows a live badge', () => {
     asManager();
     renderApp('/logistics');
