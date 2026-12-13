@@ -1,5 +1,6 @@
 /** Past shifts with their sales and variance; a row opens the shift's Z-report for reading and reprinting. */
 import { History } from 'lucide-react';
+import { formatDateTime } from '@/core/date';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { formatAmount } from '@/core/money';
@@ -132,8 +133,8 @@ export function ShiftHistory({ shifts, ownOnly, canExport, onOpen }: ShiftHistor
                     const z = row.zReport;
                     return [
                       row.number,
-                      z.openedAt,
-                      z.closedAt,
+                      formatDateTime(z.openedAt, 'en', 'short'),
+                      formatDateTime(z.closedAt, 'en', 'short'),
                       staffName(z.cashierId, lang),
                       z.orders,
                       formatAmount(z.grossSales, { grouping: false }),

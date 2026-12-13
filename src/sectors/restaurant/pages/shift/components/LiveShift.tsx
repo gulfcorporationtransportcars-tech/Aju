@@ -42,8 +42,8 @@ const MOVEMENT_ORDER: readonly CashMovementKind[] = ['drop', 'pay_out', 'pay_in'
 export function LiveShift({ shift, totals, openOrders, openOrdersPath, onMovement, onPrintSlip, onClose }: LiveShiftProps) {
   const { tr, lang, num, money, dateTime, time, duration } = useI18n();
   const user = useCurrentUser();
-  // "Open for 5h 12m": a slow tick is enough.
-  const now = useNow(30_000);
+  // The duration of the shift ("5h 12m"): a tick a minute is enough.
+  const now = useNow(60_000);
   const cashier = staffName(shift.cashierId, lang);
   const movements = movementTotals(shift.movements);
   const tendersTotal = totals.tenders.cash + totals.tenders.card + totals.tenders.delivery_app;
