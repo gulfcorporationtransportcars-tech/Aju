@@ -8,6 +8,7 @@ import {
   driverLicenceValid,
   fleetFuelEfficiency,
   LEDGER,
+  lastDays,
   LOCATIONS,
   ROUTES,
   seedLogisticsData,
@@ -119,6 +120,19 @@ describe('periods', () => {
     const comparison = onTimeComparison({ ...data, trips: [...data.trips, ...earlier] }, TODAY);
     expect(comparison.previous.delivered * 2).toBeLessThan(comparison.current.delivered);
     expect(comparison).toMatchObject({ deltaPts: null, notComparable: 'thin_previous' });
+  });
+
+  it('does not compare with a period that starts before the waybill records, however many it holds', () => {
+    // Copies of the last 30 days moved back 20 days: the earlier period is well filled, but only from day 49 on.
+    const shift = (instant: string) => new Date(Date.parse(instant) - 20 * 86_400_000).toISOString();
+    const copies: Trip[] = data.trips
+      .filter((trip) => trip.status === 'delivered' && trip.deliveredAt && toOmanDate(trip.deliveredAt) > addDays(TODAY, -30))
+      .map((trip) => ({ ...trip, id: `${trip.id}_shifted`, deliveredAt: shift(trip.deliveredAt!), promisedDeliveryAt: shift(trip.promisedDeliveryAt) }));
+    const comparison = onTimeComparison({ ...data, trips: [...data.trips, ...copies] }, TODAY);
+    expect(comparison.previous.delivered).toBeGreaterThanOrEqual(MIN_COMPARABLE_DELIVERIES);
+    expect(comparison.previous.delivered * 2).toBeGreaterThanOrEqual(comparison.current.delivered);
+    expect(comparison.recordsStart! > previousPeriod(lastDays(30, TODAY)).from).toBe(true);
+    expect(comparison).toMatchObject({ deltaPts: null, notComparable: 'before_records' });
   });
 
   it('has no delta when nothing was delivered, now or before', () => {

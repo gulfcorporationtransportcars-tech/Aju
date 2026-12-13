@@ -919,3 +919,109 @@ test.describe('language and money', () => {
     await expect(dialog(page)).toContainText('1248706');
   });
 });
+
+/* -------------------------------------------------------------------------- */
+/* Reports over a longer period than the records, and invoices on paper        */
+/* -------------------------------------------------------------------------- */
+
+test.describe('records coverage and printed invoices', () => {
+  test('a fiscal-year or 90-day report says which dates it really covers, and contract revenue follows those dates', async ({ page }) => {
+    await signInAs(page, MANAGER);
+
+    /* ---- trip margins: the fiscal year is only partly on record ---- */
+    await open(page, 'profitability?tab=trips');
+    const deliveredIn = main(page).locator('select').first();
+    await deliveredIn.selectOption({ label: 'This month' });
+    await expect(page.getByTestId('records-notice')).toHaveCount(0);
+    await deliveredIn.selectOption({ label: 'This fiscal year' });
+    const notice = main(page).getByRole('status').filter({ has: page.getByTestId('records-notice') });
+    await expect(notice).toContainText(/^Waybill records start on \d{1,2} [A-Z][a-z]{2} \d{4}/);
+    await expect(notice).toContainText('not the whole period chosen');
+    await expect(notice).toContainText('monthly ledger totals');
+
+    /* ---- breakdowns: contract revenue is earned over the dates on record, not by invoice date ---- */
+    await main(page).getByTestId('tab-breakdown').click();
+    await main(page).locator('select').first().selectOption({ label: 'This fiscal year' });
+    await expect(page.getByTestId('records-notice')).toBeVisible();
+    const covered = (await page.getByTestId('records-notice').innerText()).match(/cover (.+?) to (.+?), not/)!;
+    await main(page).getByTestId('dimension-vehicle').click();
+    const basis = page.getByTestId('contract-basis');
+    await expect(basis).toContainText(`from ${covered[1]} to ${covered[2]}`);
+    await expect(basis).toContainText('whether or not the month is invoiced yet');
+
+    /* ---- the invoice register says it too ---- */
+    await open(page, 'billing');
+    await main(page).locator('select').last().selectOption({ label: 'This fiscal year' });
+    await expect(main(page).getByRole('status').filter({ hasText: 'Invoice records start on' })).toBeVisible();
+  });
+
+  test('fuel and workshop reports open on the dates on record and mark what is partial', async ({ page }) => {
+    await signInAs(page, FLEET);
+
+    await open(page, 'fuel');
+    const period = main(page).locator('select').first();
+    // Fewer than 90 days of fill-ups on record: the register opens on the last 30 days, with nothing to explain.
+    await expect(period.locator('option:checked')).toHaveText('Last 30 days');
+    await expect(page.getByTestId('records-notice')).toHaveCount(0);
+    await period.selectOption({ label: 'This fiscal year' });
+    await expect(main(page).getByRole('status').filter({ hasText: 'Fill-ups and job cards on record start on' })).toBeVisible();
+    // The first month of the chart is labelled with the day its records start.
+    await main(page).getByRole('button', { name: 'View as table' }).first().click();
+    await expect(main(page).getByRole('table').filter({ hasText: 'Fuel spend' }).locator('tbody tr').first()).toContainText(/\(from \d{1,2} [A-Z][a-z]{2}\)/);
+
+    await open(page, 'workshop');
+    await main(page).locator('select').last().selectOption({ label: 'Last 90 days' });
+    await expect(main(page).getByRole('status').filter({ hasText: 'Fill-ups and job cards on record start on' })).toBeVisible();
+    // The job-card totals count completed work only; an open job's estimate is named apart.
+    const footer = main(page).locator('table tfoot').first();
+    await expect(footer).toBeVisible();
+    if ((await main(page).getByText('Estimate', { exact: true }).count()) > 0) await expect(footer).toContainText(/Excludes OMR [\d,]+\.\d{3} of open estimates/);
+
+    // The vehicle file names the date its running costs start from.
+    await open(page, 'fleet');
+    await tableRows(main(page)).first().getByRole('link').first().click();
+    await expect(main(page).getByText(/^Running costs since \d{1,2} [A-Z][a-z]{2} \d{4}$/)).toBeVisible();
+  });
+
+  test('a tax invoice of several waybills prints on one page, and a payment prints its receipt', async ({ page }) => {
+    await signInAs(page, ACCOUNTANT);
+    // The invoice with the most waybills on the first page of the register.
+    const sources = await tableRows(main(page)).locator('td:first-child').allInnerTexts();
+    const counts = sources.map((text) => Number(text.match(/(\d+) waybills/)?.[1] ?? 0));
+    const most = Math.max(...counts);
+    expect(most).toBeGreaterThanOrEqual(4);
+    await tableRows(main(page)).nth(counts.indexOf(most)).click();
+    await expect(heading(page)).toHaveText(INVOICE);
+
+    await page.getByTestId('print-invoice').click();
+    await expect(dialog(page).locator('.doc-sheet')).toBeVisible();
+    await expect(dialog(page)).toContainText('Route and cargo');
+    await expect(dialog(page).locator('table.doc-table tbody tr')).toHaveCount(most);
+    await page.emulateMedia({ media: 'print' });
+    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+    await page.emulateMedia({ media: 'screen' });
+    const pages = pdf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) ?? [];
+    expect(pages).toHaveLength(1);
+    await dialog(page).getByRole('button', { name: 'Close' }).click();
+
+    // A payment against it prints a receipt with its own number, the amount and the balance left.
+    await page.getByTestId('record-payment').first().click();
+    const amountField = dialog(page).getByLabel(/^Amount received/);
+    await amountField.fill('10.1234');
+    await amountField.blur();
+    await expect(dialog(page)).toContainText('at most three decimals');
+    await amountField.fill('25');
+    await amountField.blur();
+    await submitDialog(page);
+    await expect(dialog(page)).toHaveCount(0);
+    const receiptNo = (await main(page).innerText()).match(/RCPT-\d{4}-\d{5}/)![0];
+    await page.getByTestId(`print-receipt-${receiptNo}`).click();
+    const receipt = dialog(page);
+    await expect(receipt).toContainText('Receipt');
+    await expect(receipt).toContainText('إيصال استلام');
+    await expect(receipt).toContainText(receiptNo);
+    await expect(receipt).toContainText('25.000');
+    await expect(receipt).toContainText('Invoice balance after this receipt');
+    await expect(receipt).toContainText('C.R. No. 1248706');
+  });
+});

@@ -23,9 +23,11 @@ import {
   onTimeDeliveryRate,
   receivablesAging,
   routePath,
+  startsBeforeRecords,
   tripDelayMinutes,
   tripEta,
   tripProgress,
+  tripRecordsStart,
   vehicleDocumentsValid,
   vehicleServiceDue,
   wasDeliveredLate,
@@ -74,7 +76,7 @@ export const MIN_COMPARABLE_DELIVERIES = 20;
  * or too few deliveries on record then (the demo history, for one, holds documents for 30 days only, so
  * the earlier period carries a handful of older waybills — a rate over those is not like for like).
  */
-export type OnTimeNotComparable = 'no_current' | 'no_previous' | 'thin_previous';
+export type OnTimeNotComparable = 'no_current' | 'no_previous' | 'thin_previous' | 'before_records';
 
 /** On-time delivery over the last 30 days against the 30 days before them. */
 export interface OnTimeComparison {
@@ -84,17 +86,22 @@ export interface OnTimeComparison {
   deltaPts: number | null;
   /** Why there is no change to show; `null` when `deltaPts` is set. */
   notComparable: OnTimeNotComparable | null;
+  /** First day of the unbroken run of delivered waybills on record (see `tripRecordsStart`). */
+  recordsStart: ISODate | null;
 }
 
 /**
  * The on-time rate of the last 30 days and its change against the previous 30. The change is given only
  * when the earlier period holds at least `MIN_COMPARABLE_DELIVERIES` deliveries and at least half as many
- * as the current one; otherwise a rate over a few deliveries would show a large, meaningless swing.
+ * as the current one (otherwise a rate over a few deliveries would show a large, meaningless swing), and
+ * lies wholly inside the continuous waybill records (otherwise it is only partly on record).
  */
 export function onTimeComparison(data: LogisticsData, today: ISODate): OnTimeComparison {
   const period = lastDays(30, today);
+  const earlier = previousPeriod(period);
   const current = onTimeDeliveryRate(data, period);
-  const previous = onTimeDeliveryRate(data, previousPeriod(period));
+  const previous = onTimeDeliveryRate(data, earlier);
+  const recordsStart = tripRecordsStart(data, today);
   const notComparable: OnTimeNotComparable | null =
     current.ratePct === null
       ? 'no_current'
@@ -102,12 +109,15 @@ export function onTimeComparison(data: LogisticsData, today: ISODate): OnTimeCom
         ? 'no_previous'
         : previous.delivered < MIN_COMPARABLE_DELIVERIES || previous.delivered * 2 < current.delivered
           ? 'thin_previous'
-          : null;
+          : startsBeforeRecords(earlier, recordsStart)
+            ? 'before_records'
+            : null;
   return {
     current,
     previous,
     deltaPts: notComparable === null && current.ratePct !== null && previous.ratePct !== null ? current.ratePct - previous.ratePct : null,
     notComparable,
+    recordsStart,
   };
 }
 

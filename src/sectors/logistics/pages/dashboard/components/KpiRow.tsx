@@ -22,7 +22,7 @@ export interface KpiRowProps {
 }
 
 export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
-  const { tr, pct, num, month } = useI18n();
+  const { tr, pct, num, month, date } = useI18n();
   const { path } = useWorkspace();
   const { canSeeFinance, canSeeCosts } = permissions;
   const monthName = month(kpis.month, 'short');
@@ -98,9 +98,13 @@ export function KpiRow({ kpis, onTime, permissions }: KpiRowProps) {
           hint={
             rate.delivered === 0 ? (
               tr(m.kpiOnTimeNone)
-            ) : onTime.notComparable === 'thin_previous' || onTime.notComparable === 'no_previous' ? (
+            ) : onTime.notComparable !== null && onTime.notComparable !== 'no_current' ? (
               <span data-testid="on-time-not-comparable">
-                {onTime.notComparable === 'thin_previous' ? tr(m.kpiOnTimeThin, { n: num(onTime.previous.delivered) }) : tr(m.kpiOnTimeNoPrevious)}
+                {onTime.notComparable === 'thin_previous'
+                  ? tr(m.kpiOnTimeThin, { n: num(onTime.previous.delivered) })
+                  : onTime.notComparable === 'before_records' && onTime.recordsStart
+                    ? tr(m.kpiOnTimeBeforeRecords, { date: date(onTime.recordsStart, 'medium') })
+                    : tr(m.kpiOnTimeNoPrevious)}
               </span>
             ) : undefined
           }

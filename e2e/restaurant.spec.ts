@@ -348,4 +348,313 @@ test.describe('journeys', () => {
     await expect(register).toContainText('31415 MS');
     await expect(register).toContainText('TLB-5550001');
   });
+
+  test('3. split and merge: two tables merged into one bill, then that bill split evenly and each share paid', async ({ page }) => {
+    test.setTimeout(90_000);
+    await signInWithPin(page, WAITER.pin ?? '2222');
+    await openPos(page);
+    await seat(page, 'T7');
+    await addItem(page, 'itm_chicken_biryani', 'biryani', { options: ['opt_mild'] });
+    await page.getByTestId('pos-send').click();
+    await seat(page, 'T8');
+    await addItem(page, 'itm_americano', 'Americano');
+    await page.getByTestId('pos-send').click();
+
+    // T7's bill moves onto T8's: one bill, T7 free.
+    await page.getByTestId('pos-merge').click();
+    await page.getByTestId('merge-table').filter({ hasText: 'T7' }).click();
+    await page.getByTestId('merge-confirm').click();
+    await expect(page.getByTestId('merge')).toBeHidden();
+    await expect(page.getByTestId('pos-line-sent')).toHaveCount(2);
+    await expect(page.getByTestId('pos-cart-header')).toContainText('T8');
+    const total = await cartTotal(page);
+    await mode(page, 'dine_in');
+    await expect(page.getByTestId('pos-table-T7').first()).toContainText('Free');
+
+    // The cashier takes over the till and splits T8's bill between two guests, one paying cash, one card.
+    await switchUser(page, CASHIER.pin ?? '1111');
+    await openPos(page);
+    await mode(page, 'dine_in');
+    await page.getByTestId('pos-table-T8').first().click();
+    await expect(page.getByTestId('pos-cart-header')).toContainText('T8');
+    await page.getByTestId('pos-split').click();
+    await page.getByTestId('split-mode-evenly').click();
+    await page.getByTestId('split-guests-2').click();
+    const shares = page.getByTestId('split-share');
+    await expect(shares).toHaveCount(2);
+    const amounts = await shares.evaluateAll((rows) => rows.map((row) => row.textContent ?? ''));
+    expect(amounts.map(baisaOf).reduce((sum, value) => sum + value, 0)).toBe(total);
+
+    await shares.nth(0).getByTestId('split-share-take').click();
+    await page.getByTestId('share-quick-0').click();
+    await page.getByTestId('split-share-record').click();
+    await shares.nth(1).getByTestId('split-share-take').click();
+    await page.getByTestId('share-method-card').click();
+    await page.getByTestId('split-share-record').click();
+    await expect(page.locator('[data-testid="split-share"][data-paid]')).toHaveCount(2);
+    await page.getByTestId('split-complete').click();
+    const done = page.getByTestId('checkout-done');
+    await expect(done).toBeVisible();
+    await expect(done.getByTestId('checkout-done-tenders')).toContainText('Cash');
+    await expect(done.getByTestId('checkout-done-tenders')).toContainText('Card');
+    await closeDone(page);
+    await mode(page, 'dine_in');
+    await expect(page.getByTestId('pos-table-T8').first()).toContainText('Free');
+  });
+
+  test('4. manager approval: a discount and a void each ask for the manager PIN, a wrong PIN is refused, the discount is on the receipt', async ({ page }) => {
+    test.setTimeout(90_000);
+    await signInWithPin(page, CASHIER.pin ?? '1111');
+    await openPos(page);
+    await seat(page, 'T7');
+    await addItem(page, 'itm_chicken_biryani', 'biryani', { options: ['opt_mild'] });
+    await addItem(page, 'itm_americano', 'Americano');
+    await page.getByTestId('pos-send').click();
+    const before = await cartTotal(page);
+
+    // 10% for a loyal guest: refused with a wrong PIN, applied with the manager's.
+    await page.getByTestId('pos-discount').click();
+    await page.getByTestId('discount-pct-10').click();
+    await page.getByTestId('reason-chip').nth(1).click();
+    await keyPin(page, '0000');
+    await expect(page.getByTestId('manager-approval')).toContainText(/not a manager PIN|wrong|incorrect/i);
+    await expect(page.getByTestId('discount')).toBeVisible();
+    await keyPin(page, '1234');
+    await expect(page.getByTestId('discount')).toBeHidden();
+    await expect(page.getByTestId('pos-cart-discount')).toBeVisible();
+    await expect(page.getByTestId('pos-cart-discount-by')).toContainText(MANAGER.name.split(' ')[0]);
+    const discounted = await cartTotal(page);
+    expect(discounted).toBeLessThan(before);
+
+    // Voiding the coffee that already went to the bar needs the PIN too.
+    await page.getByTestId('pos-line-sent').filter({ hasText: 'Americano' }).click();
+    await page.getByTestId('pos-line-void').first().click();
+    await expect(page.getByTestId('void-line')).toBeVisible();
+    await page.getByTestId('reason-chip').first().click();
+    await keyPin(page, '0000');
+    await expect(page.getByTestId('manager-approval')).toContainText(/not a manager PIN|wrong|incorrect/i);
+    await keyPin(page, '1234');
+    await expect(page.getByTestId('void-line')).toBeHidden();
+    await expect(page.getByTestId('pos-line-void-row')).toHaveCount(1);
+    const afterVoid = await cartTotal(page);
+    expect(afterVoid).toBeLessThan(discounted);
+
+    // Paid by card: the receipt shows the discount and who approved it.
+    await openCheckout(page);
+    await page.getByTestId('checkout-method-card').click();
+    const done = await completePayment(page);
+    const receipt = done.getByTestId('checkout-receipt-preview');
+    await expect(receipt).toContainText(/Discount/);
+    await expect(receipt).toContainText(MANAGER.name.split(' ')[0]);
+    await expect(receipt).toContainText((afterVoid / 1000).toFixed(3));
+  });
+
+  test('5. stock follows sales: a sale deducts its recipe, alerts are raised, wastage and a restock invoice move the stock, costing shows margins', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signInWithPin(page, MANAGER.pin ?? '1234');
+
+    /** Eggs on the shelf, as the inventory table shows them. */
+    const eggsOnHand = async (): Promise<number> => {
+      await go(page, 'inventory');
+      await page.getByRole('searchbox').first().fill('Eggs');
+      const row = page.locator('tbody tr').filter({ hasText: /^Eggs/ }).first();
+      const match = (await row.innerText()).match(/([\d,]+)\s*pcs/);
+      if (!match) throw new Error('no eggs on hand');
+      return Number(match[1].replace(/,/g, ''));
+    };
+
+    const before = await eggsOnHand();
+    // A biryani with an added egg: the egg comes off the shelf with the sale.
+    await openPos(page);
+    await mode(page, 'takeaway');
+    await addItem(page, 'itm_chicken_biryani', 'biryani', { size: 'large', options: ['opt_mild', 'opt_add_egg'] });
+    await openCheckout(page);
+    await page.getByTestId('checkout-quick-0').click();
+    await completePayment(page);
+    await closeDone(page);
+    expect(await eggsOnHand()).toBe(before - 1);
+
+    // Low stock and expiring perishables are flagged.
+    await page.getByRole('searchbox').first().fill('');
+    const tiles = page.getByTestId('inventory-tiles');
+    await expect(tiles).toContainText(/Low|low/);
+    await expect(page.locator('tbody tr').filter({ hasText: 'Oat milk' }).first()).toContainText('Low stock');
+    await expect(page.getByTestId('expiry-alerts')).toBeVisible();
+
+    // Log wastage: two eggs dropped.
+    await go(page, 'wastage');
+    await page.getByTestId('log-wastage').first().click();
+    const ingredientKind = page.getByTestId('wastage-kind-ingredient');
+    if (await ingredientKind.isVisible().catch(() => false)) await ingredientKind.click();
+    await page.getByPlaceholder('Choose an ingredient').fill('Eggs');
+    await page.getByRole('option', { name: /^Eggs/ }).first().click();
+    await page.getByLabel('Quantity wasted').fill('2');
+    await page.getByTestId('wastage-reason-dropped').click();
+    await page.getByTestId('wastage-submit').click();
+    await expect(page.getByTestId('wastage-result')).toContainText(/WST-\d{4}-\d+/);
+    await page.getByTestId('wastage-done').click();
+    expect(await eggsOnHand()).toBe(before - 3);
+
+    // A supplier restock invoice for the reorder list: stock and average cost update.
+    await go(page, 'restock');
+    await page.getByTestId('reorder-start').click();
+    await page.locator('select[name="restock-supplier"]').selectOption({ index: 1 });
+    await page.locator('input[name="restock-invoice-no"]').fill('E2E-0001');
+    await page.getByTestId('restock-submit').click();
+    const received = page.getByTestId('restock-received');
+    await expect(received).toBeVisible();
+    await expect(received).toContainText('Oat milk');
+    await page.getByTestId('restock-done').click();
+    await expect(page.locator('tbody').first()).toContainText('E2E-0001');
+    await go(page, 'inventory');
+    await page.getByRole('searchbox').first().fill('Oat milk');
+    await expect(page.locator('tbody tr').filter({ hasText: 'Oat milk' }).first()).not.toContainText('Low stock');
+
+    // Recipe costing: cost, food-cost % and margin per dish.
+    await go(page, 'recipes');
+    await page.getByRole('searchbox').first().fill('biryani');
+    const dish = page.locator('tbody tr').filter({ hasText: 'Chicken biryani' }).first();
+    await expect(dish).toContainText(AMOUNT);
+    await expect(dish).toContainText(/\d+\.\d%/);
+  });
+
+  test('6. cash drawer: a cash drop mid-shift, then a blind close and the Z-report on 80mm', async ({ page }) => {
+    test.setTimeout(90_000);
+    await signInWithPin(page, CASHIER.pin ?? '1111');
+    await go(page, 'shift');
+    await expect(page.getByTestId('live-shift')).toBeVisible();
+    // Blind: the expected cash is not on the screen while the shift is open.
+    await expect(page.getByText('Expected cash')).toHaveCount(0);
+
+    await page.getByTestId('movement-drop').click();
+    await page.locator('input[name="movement-amount"]').fill('10');
+    await page.locator('input[name="movement-reason"]').fill('Drop to the safe');
+    await page.getByTestId('movement-submit').click();
+    const slip = page.getByRole('dialog').filter({ hasText: /drop slip/i });
+    await expect(slip).toContainText('10.000');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('live-shift')).toContainText('10.000');
+
+    await page.getByTestId('close-shift').click();
+    await expect(page.getByRole('dialog')).not.toContainText('Expected cash');
+    await page.getByRole('textbox', { name: 'Pieces of 20 rials' }).fill('4');
+    await page.getByRole('checkbox', { name: /Close the shift anyway/ }).check();
+    await page.getByTestId('close-submit').click();
+    await keyPin(page, '1234');
+    const z = page.getByTestId('z-report');
+    await expect(z).toBeVisible();
+    await expect(z).toContainText('Expected cash');
+    await expect(z).toContainText('80.000');
+    await expect(z).toContainText('Cash drops');
+    await expect(z).toContainText('Card');
+    await expect(page.getByTestId('z-variance')).toContainText(/Over|Short|Balanced/);
+    await page.getByTestId('z-print').click();
+    const paper = page.locator('article[data-paper="receipt80"]').first();
+    await expect(paper).toBeVisible();
+    await expect(paper).toContainText('1248706');
+    await expect(paper).toContainText(AMOUNT);
+  });
+
+  test('7. management: analytics populated, renewals listed, a new menu item sells on the POS, a second branch can be chosen', async ({ page }) => {
+    test.setTimeout(120_000);
+    await signInWithPin(page, MANAGER.pin ?? '1234');
+    await expect(page).toHaveURL(new RegExp(`${BASE}/?$`));
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Branch dashboard');
+
+    await go(page, 'analytics');
+    for (const title of ['Daily revenue', 'Top 10 by quantity', 'Food cost trend', 'Peak-hour heatmap']) {
+      await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
+    }
+    await expect(page.getByTestId('analytics-tiles')).toContainText(AMOUNT);
+
+    await go(page, 'compliance');
+    const register = page.locator('table').first();
+    await expect(register).toContainText('L3326069');
+    await expect(register).toContainText('Tenancy contract');
+    await expect(register).toContainText('Health card');
+
+    // A new dish with a spice choice, on the till at once.
+    await go(page, 'menu');
+    await page.getByTestId('menu-add-item').first().click();
+    await page.locator('select[name="categoryId"]').selectOption({ label: 'Main Meals' });
+    await page.getByLabel('Name (English)').fill('Harees bowl');
+    await page.getByLabel('Name (Arabic)').fill('صحن هريس');
+    await page.locator('input[name="price"]').fill('1.900');
+    await page.getByTestId('item-groups').getByText('Spice level').click();
+    await page.getByTestId('item-save').click();
+    await expect(page.getByTestId('item-save')).toBeHidden();
+    await openPos(page);
+    await mode(page, 'takeaway');
+    await page.getByRole('searchbox').first().fill('Harees');
+    const tile = page.locator('[data-testid^="pos-item-"]').filter({ hasText: 'Harees bowl' });
+    await expect(tile).toContainText('1.900');
+    await tile.click();
+    await expect(page.getByTestId('pos-sheet-submit')).toBeVisible();
+    await expect(page.getByRole('dialog')).toContainText('Spice level');
+
+    // A second branch, and this device switched to it: the till shows its own floor.
+    await go(page, 'branches');
+    await page.getByTestId('branch-add').click();
+    await page.locator('input[name="id"]').fill('BR2-QURUM');
+    await page.getByLabel('Branch name (English)').fill('Qurum Branch');
+    await page.locator('input[name="licenseNo"]').fill('L4410022');
+    await page.getByTestId('branch-save').click();
+    await expect(page.locator('table').first()).toContainText('Qurum Branch');
+    await page.getByRole('button', { name: 'Actions for Qurum Branch' }).click();
+    await page.getByRole('menuitem', { name: 'Work in this branch' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Switch branch' }).click();
+    await expect(page.locator('table').first()).toContainText('This device');
+    await go(page, '');
+    await expect(page.locator('#workspace-main')).toContainText('Qurum Branch');
+  });
+});
+
+test.describe('language and money', () => {
+  test('the language switch flips the point of sale to Arabic, right to left, mid-order', async ({ page }) => {
+    await page.setViewportSize(TABLET);
+    await setLang(page, 'en');
+    await signInWithPin(page, CASHIER.pin ?? '1111');
+    await openPos(page);
+    await mode(page, 'takeaway');
+    await addItem(page, 'itm_karak', 'Karak');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await page.getByRole('button', { name: /العربية/ }).first().click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(page.getByTestId('pos-cart')).toContainText('شاي كرك');
+    await expect(page.getByTestId('pos-mode-takeaway')).toContainText('سفري');
+  });
+
+  test('money is printed with three decimals on the receipt, the Z-report and the goods receipt', async ({ page }) => {
+    test.setTimeout(90_000);
+    await setLang(page, 'en');
+    await signInWithPin(page, MANAGER.pin ?? '1234');
+    // A receipt reprint from the orders register.
+    await go(page, 'orders');
+    await page.locator('tbody tr').filter({ hasText: /RC-\d{4}-\d+/ }).first().click();
+    await page.getByTestId('order-reprint').click();
+    let paper = page.locator('article[data-paper="receipt80"]').first();
+    await expect(paper).toContainText('1367238');
+    const figures = (await paper.innerText()).match(/\d+\.\d+/g) ?? [];
+    expect(figures.length).toBeGreaterThan(3);
+    for (const figure of figures) expect(figure).toMatch(/^\d+\.\d{3}$/);
+    await page.keyboard.press('Escape');
+
+    // Yesterday's Z-report.
+    await go(page, 'shift?tab=history');
+    await page.locator('tbody tr').first().click();
+    await expect(page.getByTestId('z-report')).toContainText(AMOUNT);
+    await page.getByTestId('z-print').click();
+    paper = page.locator('article[data-paper="receipt80"]').first();
+    for (const figure of (await paper.innerText()).match(/\d+\.\d+/g) ?? []) expect(figure).toMatch(/^\d+\.\d{3}$/);
+    await page.keyboard.press('Escape');
+
+    // The A4 goods receipt of a restock invoice.
+    await go(page, 'restock');
+    await page.locator('tbody tr').filter({ hasText: /RST-\d{4}-\d+/ }).first().click();
+    await page.getByTestId('restock-print').click();
+    const sheet = page.locator('article[data-paper="a4"]');
+    await expect(sheet).toContainText('1248706');
+    await expect(sheet).toContainText(AMOUNT);
+  });
 });

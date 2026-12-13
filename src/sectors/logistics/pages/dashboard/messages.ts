@@ -40,6 +40,10 @@ export const m = defineMessages({
     en: 'Deliveries on record in the previous 30 days: {n}, too few to compare with',
     ar: 'التسليمات المسجّلة في الثلاثين يوماً السابقة: {n}، وهي أقل من أن تصحّ المقارنة بها',
   },
+  kpiOnTimeBeforeRecords: {
+    en: 'Waybill records start on {date}: the previous 30 days are only partly on record, so they are not compared',
+    ar: 'تبدأ سجلات بوالص الشحن في {date}، والثلاثون يوماً السابقة مسجّلة جزئياً فقط، لذا لا تُقارن بها',
+  },
   kpiOnTimeNoPrevious: {
     en: 'No deliveries on record in the previous 30 days to compare with',
     ar: 'لا توجد تسليمات مسجّلة في الثلاثين يوماً السابقة للمقارنة بها',
