@@ -139,11 +139,11 @@ export function SampleInvoice() {
       }
       amountInWords={totals.total}
       notes={{
-        en: 'Payment by bank transfer or cheque payable to Darwas Al Hadithah LLC. Please quote the invoice number with your payment.\nFreight is carried under the company’s standard conditions of carriage.',
+        en: 'Payment by bank transfer or cheque payable to Modern Mastiff LLC. Please quote the invoice number with your payment.\nFreight is carried under the company’s standard conditions of carriage.',
         ar: 'السداد بتحويل بنكي أو بشيك باسم درواس الحديثة ش م م، مع ذكر رقم الفاتورة عند السداد.\nتُنقل البضائع وفق شروط النقل المعتمدة لدى الشركة.',
       }}
       qr={{
-        value: `Darwas Al Hadithah LLC|TIN 1367238|${INVOICE_NUMBER}|${issued}|Total OMR ${formatAmount(totals.total)}|VAT OMR ${formatAmount(totals.vat)}`,
+        value: `Modern Mastiff LLC|TIN 1367238|${INVOICE_NUMBER}|${issued}|Total OMR ${formatAmount(totals.total)}|VAT OMR ${formatAmount(totals.vat)}`,
         caption: { en: 'Invoice verification data', ar: 'بيانات التحقق من الفاتورة' },
       }}
       signatures={[
@@ -372,7 +372,7 @@ export function SampleQuotation() {
         ar: 'الأسعار بالريال العُماني وتشمل التوصيل إلى الموقع في صور. الكميات بحسب طلبكم، ويُحتسب الحديد على الوزن الفعلي بميزان الشاحنات.\nهذا العرض صالح لمدة 14 يوماً ومرهون بتوفّر المخزون عند تأكيد الطلب.',
       }}
       signatures={[
-        { en: 'For Darwas Al Hadithah LLC', ar: 'عن درواس الحديثة ش م م' },
+        { en: 'For Modern Mastiff LLC', ar: 'عن درواس الحديثة ش م م' },
         { en: 'Customer acceptance', ar: 'موافقة العميل' },
       ]}
     >
@@ -569,7 +569,7 @@ export function SampleReceipt() {
       ]}
       change={card + cash - totals.total}
       pricesIncludeVat={vat.menuPricesIncludeVat}
-      qr={`Darwas Al Hadithah LLC|TIN 1367238|${RECEIPT_NUMBER}|Total OMR ${formatAmount(totals.total)}|VAT OMR ${formatAmount(totals.vat)}`}
+      qr={`Modern Mastiff LLC|TIN 1367238|${RECEIPT_NUMBER}|Total OMR ${formatAmount(totals.total)}|VAT OMR ${formatAmount(totals.vat)}`}
     />
   );
 }

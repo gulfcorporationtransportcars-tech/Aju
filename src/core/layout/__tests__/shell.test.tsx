@@ -220,7 +220,7 @@ describe('WorkspaceShell — home', () => {
     const navigation = screen.getByRole('navigation', { name: 'Logistics navigation' });
     expect(within(navigation).getByRole('link', { name: /Trips/ })).toHaveAttribute('aria-current', 'page');
     expect(within(navigation).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current');
-    expect(document.title).toBe('Trips | Darwas Al Hadithah');
+    expect(document.title).toBe('Trips | Modern Mastiff');
   });
 
   it('points "Back to home" at the role home', () => {
@@ -303,7 +303,7 @@ describe('WorkspaceShell — chrome', () => {
     renderApp('/logistics/trips');
     expect(screen.getAllByText('Nasser bin Ali Al Alawi').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Dispatcher').length).toBeGreaterThan(0);
-    expect(document.title).toBe('Trips | Darwas Al Hadithah');
+    expect(document.title).toBe('Trips | Modern Mastiff');
     act(() => useSettings.setState({ lang: 'ar' }));
     expect(document.title).toBe('الرحلات | درواس الحديثة');
     expect(screen.getByRole('navigation', { name: 'قائمة اللوجستيات' })).toBeInTheDocument();

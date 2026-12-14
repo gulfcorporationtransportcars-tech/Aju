@@ -2,7 +2,7 @@
   "name": "darwas-erp",
   "private": true,
   "version": "1.0.0",
-  "description": "Darwas Al Hadithah LLC — bilingual multi-sector enterprise operations & ERP platform (Logistics, Building Materials & Construction, Restaurants & Cafés)",
+  "description": "Modern Mastiff LLC — bilingual multi-sector enterprise operations & ERP platform (Logistics, Building Materials & Construction, Restaurants & Cafés)",
   "type": "module",
   "scripts": {
     "dev": "vite",

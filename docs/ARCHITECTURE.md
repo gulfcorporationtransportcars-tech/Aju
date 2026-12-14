@@ -1,7 +1,7 @@
-# Darwas Al Hadithah LLC — Platform Architecture & Engineering Conventions
+# Modern Mastiff LLC — Platform Architecture & Engineering Conventions
 
 Bilingual (Arabic RTL / English LTR) multi-sector operations & ERP platform for
-**درواس الحديثة ش م م | Darwas Al Hadithah LLC** (C.R. 1248706, TIN 1367238).
+**درواس الحديثة ش م م | Modern Mastiff LLC** (C.R. 1248706, TIN 1367238).
 
 This document is the contract for everyone (human or agent) writing code here.
 Read it fully before touching the codebase.

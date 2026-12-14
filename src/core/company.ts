@@ -5,9 +5,9 @@
  */
 export const COMPANY = {
   name_ar: 'درواس الحديثة ش م م',
-  name_en: 'Darwas Al Hadithah LLC',
+  name_en: 'Modern Mastiff LLC',
   shortName_ar: 'درواس الحديثة',
-  shortName_en: 'Darwas Al Hadithah',
+  shortName_en: 'Modern Mastiff',
   legalType_ar: 'شركة محدودة المسؤولية',
   legalType_en: 'Limited Liability Company',
   /** Commercial Registration number (السجل التجاري). */

@@ -364,7 +364,7 @@ test.describe('consolidated profit and loss', () => {
     await expect(sheet).toContainText('Consolidated Statement of Profit or Loss');
     await expect(sheet).toContainText('قائمة الأرباح والخسائر الموحّدة');
     await expect(sheet).toContainText(`31 December ${fy}`);
-    await expect(sheet).toContainText('Darwas Al Hadithah LLC');
+    await expect(sheet).toContainText('Modern Mastiff LLC');
     await expect(sheet).toContainText('درواس الحديثة ش م م');
     await expect(sheet).toContainText('1248706');
     await expect(sheet).toContainText('1367238');

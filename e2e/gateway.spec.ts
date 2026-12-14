@@ -59,7 +59,7 @@ test.describe('landing page', () => {
     const signboard = page.getByRole('heading', { level: 1 });
     await expect(signboard).toHaveCount(1);
     await expect(signboard).toContainText('درواس الحديثة ش م م');
-    await expect(signboard).toContainText('Darwas Al Hadithah LLC');
+    await expect(signboard).toContainText('Modern Mastiff LLC');
     await expect(signboard).toContainText('1248706');
 
     await expect(page.getByRole('heading', { level: 2, name: 'اختر القسم لتسجيل الدخول' })).toBeVisible();
@@ -75,7 +75,7 @@ test.describe('landing page', () => {
     await expect(cards).toHaveText(['Logistics Services', 'Building Materials & Construction', 'Restaurants & Cafés']);
     // The signboard does not change with the interface language.
     await expect(signboard).toContainText('درواس الحديثة ش م م');
-    await expect(signboard).toContainText('Darwas Al Hadithah LLC');
+    await expect(signboard).toContainText('Modern Mastiff LLC');
 
     const footer = page.getByRole('contentinfo');
     for (const fact of ['Limited Liability Company', '1248706', '1367238', 'P.O. Box 60', 'P.C. 111', 'South Al Mawaleh', 'L3326069', '+968 71209583', 'gguul78@gmail.com']) {
@@ -272,7 +272,7 @@ test.describe('password sign-in', () => {
     await openLogin(page, 'logistics');
     await page.getByRole('link', { name: 'Back to sector selection' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Darwas Al Hadithah LLC');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Modern Mastiff LLC');
 
     await page.goto('/login/no-such-department');
     await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();

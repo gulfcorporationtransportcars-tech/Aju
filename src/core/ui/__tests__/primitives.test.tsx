@@ -981,7 +981,7 @@ describe('hooks', () => {
   it('useDocumentTitle sets and restores the tab title', () => {
     document.title = 'Before';
     const { unmount } = renderHook(() => useDocumentTitle('Trips'));
-    expect(document.title).toBe('Trips | Darwas Al Hadithah');
+    expect(document.title).toBe('Trips | Modern Mastiff');
     unmount();
     expect(document.title).toBe('Before');
   });

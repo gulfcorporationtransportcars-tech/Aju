@@ -1,6 +1,6 @@
-# درواس الحديثة ش م م | Darwas Al Hadithah LLC — operations platform
+# درواس الحديثة ش م م | Modern Mastiff LLC — operations platform
 
-A bilingual (Arabic / English) multi-sector operations and ERP platform for Darwas Al Hadithah LLC, a limited
+A bilingual (Arabic / English) multi-sector operations and ERP platform for Modern Mastiff LLC, a limited
 liability company registered in Oman (C.R. 1248706, TIN 1367238, head office in Sur, South Al Sharqiyah).
 
 It covers the company's three lines of business and a group portal for the owner:
