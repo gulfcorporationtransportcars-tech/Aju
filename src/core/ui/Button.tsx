@@ -15,12 +15,14 @@ const BASE =
   'relative inline-flex items-center justify-center gap-2 rounded-md border font-medium leading-5 whitespace-nowrap select-none ' +
   'transition-[color,background-color,border-color,box-shadow,translate,scale] duration-200 ease-lux ' +
   'not-disabled:active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50';
+// Pressed: every variant settles to scale(0.99); primary also drops its hover lift and shows a
+// shallow inset shadow.
 
 const VARIANT: Record<ButtonVariant, string> = {
-  // Brushed champagne gold with an inset top highlight; it lifts a pixel on hover.
+  // Brushed champagne gold with an inset top highlight; it lifts a pixel on hover and settles back, pressed in, on press.
   primary:
     'border-transparent bg-origin-border gold-fill not-disabled:hover:-translate-y-px not-disabled:hover:[background-image:var(--gold-gradient-hover)] ' +
-    'not-disabled:hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_6px_18px_-8px_rgb(197_165_103/0.55)] not-disabled:active:translate-y-0',
+    'not-disabled:hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_6px_18px_-8px_rgb(197_165_103/0.55)] not-disabled:active:translate-y-0 not-disabled:active:shadow-[inset_0_1px_2px_rgb(0_0_0/0.18)]',
   secondary: 'border-line-strong bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.04)] not-disabled:hover:border-ink-3/50 not-disabled:hover:bg-raised not-disabled:active:bg-sunken',
   outline: 'border-accent/60 bg-transparent text-accent-ink not-disabled:hover:border-accent not-disabled:hover:bg-accent-soft not-disabled:active:bg-accent-soft',
   ghost: 'border-transparent bg-transparent text-ink-2 not-disabled:hover:bg-sunken not-disabled:hover:text-ink not-disabled:active:bg-sunken',

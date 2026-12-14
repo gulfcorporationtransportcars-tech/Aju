@@ -64,7 +64,7 @@ export function OverviewTab({ vehicle, canManage, canSeeCosts, jobs }: { vehicle
               value: (
                 <span className="inline-flex flex-wrap items-baseline gap-x-2">
                   <span className="num">{L(vehicle, 'plate')}</span>
-                  {vehicle.plate_en !== vehicle.plate_ar ? <span className="num font-normal text-ink-2">{lang === 'ar' ? vehicle.plate_en : vehicle.plate_ar}</span> : null}
+                  {vehicle.plate_en !== vehicle.plate_ar ? <span lang={lang === 'ar' ? 'en' : 'ar'} className="num font-normal text-ink-2">{lang === 'ar' ? vehicle.plate_en : vehicle.plate_ar}</span> : null}
                 </span>
               ),
             },

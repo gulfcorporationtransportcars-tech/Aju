@@ -12,6 +12,21 @@
 @import './core/charts/charts.css';
 @import './core/print/print.css';
 
+/*
+ * The figures face for Arabic screens: JetBrains Mono for digits and Latin marks only. Its spaces
+ * (a full monospace cell) and general punctuation are left to IBM Plex Sans Arabic, so a figure
+ * set beside Arabic words ("24 نوفمبر 2026", "386,420 كم") keeps natural word spacing.
+ */
+@font-face {
+  font-family: 'Figures Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2')
+    format('woff2-variations');
+  unicode-range: U+0021-007E, U+00A1-00FF, U+2212;
+}
+
 /* Dark mode is driven by the `.dark` class on <html> (see core/settings.ts). Dark is the default. */
 @custom-variant dark (&:where(.dark, .dark *));
 /* Touch screens (POS, kitchen display): kit text and controls grow to the 15px / 48px floor. See `useTouchUi`. */
@@ -108,6 +123,8 @@
   --font-heading: 'Plus Jakarta Sans Variable', 'IBM Plex Sans Arabic', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   /* Figures: JetBrains Mono has no Arabic glyphs, so Arabic inside a figure always falls back to Plex. */
   --font-figures: 'JetBrains Mono Variable', 'IBM Plex Sans Arabic', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  /* In Arabic: digits in the mono face, every Arabic letter and every space in Plex. */
+  --font-figures-ar: 'Figures Mono', 'IBM Plex Sans Arabic', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
   --font-wordmark: 'Reem Kufi Variable', 'IBM Plex Sans Arabic', ui-sans-serif, sans-serif;
 
   /* ---- Warm Alabaster (light) ---- */
@@ -318,6 +335,10 @@
   :is(h1, h2):not(:lang(ar)) {
     letter-spacing: -0.012em;
   }
+  /* An Arabic fragment inside Latin display text (the bilingual wordmark) does not inherit its tracking. */
+  :where([lang='ar']) {
+    letter-spacing: normal;
+  }
   button,
   [role='button'],
   summary {
@@ -365,6 +386,11 @@
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1, 'lnum' 1;
   letter-spacing: -0.01em;
+  /* Arabic is never set in the mono face nor letter-spaced (tracking breaks the joining). */
+  &:lang(ar) {
+    font-family: var(--font-figures-ar);
+    letter-spacing: 0;
+  }
 }
 
 /* Money and document numbers always read left-to-right, even inside RTL text. */
@@ -376,23 +402,32 @@
   font-feature-settings: 'tnum' 1, 'lnum' 1;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  &:lang(ar) {
+    font-family: var(--font-figures-ar);
+    letter-spacing: 0;
+  }
 }
 
 /*
  * Micro-label: section eyebrows, table column headers, stat-tile labels.
- * Uppercase and tracking are for Latin only — in Arabic they break the joining.
+ * Set in real small capitals (all-small-caps) rather than `text-transform`, so it
+ * reads as uppercase at about 0.72rem cap height while the text itself stays in
+ * sentence case: copying it, a screen reader and anything that reads the rendered
+ * text get "Outstanding", not "OUTSTANDING".
+ * Capitals and tracking are for Latin only — in Arabic they break the joining.
  */
 @utility micro-label {
-  font-size: 0.72rem;
+  /* small capitals sit near the x-height: 15px small caps ≈ the cap height of 0.72rem capitals */
+  font-size: 0.9375rem;
   line-height: 1rem;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-variant-caps: all-small-caps;
   &:lang(ar) {
     font-size: 0.8125rem;
     line-height: 1.25rem;
     letter-spacing: 0;
-    text-transform: none;
+    font-variant-caps: normal;
   }
 }
 
@@ -408,11 +443,24 @@
   scrollbar-color: var(--line-strong) transparent;
 }
 
-/* Frosted glass: the top bar, sticky table headers, overlay backdrops. */
+/* Frosted glass: the top bar (one layer). Table headers use `glass-cell`; overlay backdrops are tinted only. */
 @utility glass {
   background-color: var(--glass);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   backdrop-filter: blur(16px) saturate(140%);
+}
+
+/*
+ * Sticky table headers and totals rows: a near-opaque veil of the surface the table sits on, with no
+ * backdrop-filter. A blur on every header and footer cell is one compositing layer per cell, repainted
+ * on every frame the rows under it change; in a dialog with a table that starved the main thread enough
+ * to deliver a click after the typing that followed it. Rows scrolling underneath still read as frosted.
+ */
+@utility glass-cell {
+  background-color: color-mix(in srgb, var(--surface) 94%, transparent);
+  [role='dialog'] & {
+    background-color: color-mix(in srgb, var(--raised) 94%, transparent);
+  }
 }
 
 /* The primary button and other gold fills: brushed champagne with an inset top highlight. */

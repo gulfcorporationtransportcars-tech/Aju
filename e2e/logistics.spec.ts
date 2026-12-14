@@ -79,7 +79,7 @@ const tile = (page: Page, label: string | RegExp) =>
     .locator('div.rounded-lg.border')
     .filter({ has: page.getByText(label, { exact: true }) })
     .last();
-const tileValue = (page: Page, label: string | RegExp) => tile(page, label).locator('p.font-semibold').first();
+const tileValue = (page: Page, label: string | RegExp) => tile(page, label).locator('p.stat-value').first();
 
 /** The amount beside a label in a totals block (`<dt>` label, `<dd>` amount). */
 const amountRow = (scope: Locator, label: string | RegExp) => scope.locator('dl > div').filter({ has: scope.page().locator('dt', { hasText: label }) }).first().locator('dd');
@@ -793,7 +793,7 @@ test.describe('command dashboard', () => {
     await expect(onTime).not.toContainText(/favourable change|pts/);
     expect(numberIn(await tileValue(page, 'Pending waybills').innerText())).toBeGreaterThanOrEqual(active);
     const fuelTile = tile(page, /^Fuel against freight revenue/);
-    await expect(fuelTile.locator('p.font-semibold').first()).toHaveText(/^\d+(\.\d)?%$/);
+    await expect(fuelTile.locator('p.stat-value').first()).toHaveText(/^\d+(\.\d)?%$/);
     await expect(fuelTile).toContainText(/OMR [\d,]+\.\d{3}/);
 
     // The map carries every trip on the road, and the board lists them.

@@ -710,9 +710,12 @@ function useNumericDraft(opts: {
     // Only a new value re-formats the draft; `format` itself is stable in meaning.
   }, [value]);
 
+  // Every keystroke is reported, even one that seems to repeat the current value: the parent may
+  // have changed the value a moment ago (a "Clear" button) without this field having re-rendered yet,
+  // so `value` here can be stale and skipping the call would silently drop what was typed.
   const emit = (next: number | null) => {
     emitted.current = next;
-    if (next !== value) onChange(next);
+    onChange(next);
   };
 
   const type = (text: string) => {
@@ -984,9 +987,10 @@ export function DateInput({ value, onChange, min, max, disabled, invalid, id, cl
     setDraft(formatDayMonthYear(value));
     setUnreadable(false);
   }, [value]);
+  // Reported even when it seems unchanged: `value` can be stale (see the number field).
   const emit = (next: ISODate | '') => {
     emitted.current = next;
-    if (next !== value) onChange(next);
+    onChange(next);
   };
   const type = (text: string) => {
     setDraft(text);

@@ -222,13 +222,16 @@ gold, in every workspace.
 - Elevation: 1px hairlines and ultra-soft ambient shadows (`shadow-card` on panels and tiles, `shadow-raised`,
   `shadow-overlay` on overlays). No heavy drop shadows, thick outlines, neon or purple gradients. Radius by
   hierarchy: controls `rounded-md` (8px), panels `rounded-lg` (12px), overlays / POS tiles `rounded-xl`.
-  Utilities: `glass` (frosted top bar and sticky table headers), `gold-fill` (primary button).
+  Utilities: `glass` (frosted top bar: one blurred layer), `glass-cell` (sticky table headers and totals: a 94%
+  veil of the surface, no blur, since a blur per cell costs a compositing layer each), `gold-fill` (primary button).
 - Typography: `Inter Variable` for UI and body (line-height 1.55), `Plus Jakarta Sans Variable` for headings
   (`font-display`), IBM Plex Sans Arabic for Arabic in both, `JetBrains Mono Variable` for figures through
-  `num` / `tabular` and `<Money>` (Arabic falls back to Plex, never the mono face), Reem Kufi (`font-brand`)
+  `num` / `tabular` and `<Money>` (in Arabic they switch to `--font-figures-ar`: the mono face only for digits
+  and Latin marks, so Arabic letters and the spaces between words are Plex, and no tracking), Reem Kufi (`font-brand`)
   for the Arabic wordmark only. All fonts are self-hosted (`@fontsource*`). Sentence case.
 - `micro-label` (0.72rem, uppercase, tracked 0.12em) is the only sanctioned all-caps style: section eyebrows,
-  table column headers, stat-tile labels. In Arabic it turns itself off (no tracking, no uppercase); never
+  table column headers (headers never take the figures face, even over number columns), stat-tile labels (every
+  label up to 44 characters, so a row of tiles matches). Any element marked `lang="ar"` drops inherited tracking. In Arabic it turns itself off (no tracking, no uppercase); never
   write `uppercase` or `tracking-*` by hand on text that can be Arabic. No meta strings joined with middle
   dots, no arrow characters appended to button or link text.
 - Motion only answers a user action (open, close, confirm): 220ms `ease-lux`

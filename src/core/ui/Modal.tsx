@@ -341,10 +341,12 @@ function DialogShell({
   return (
     <OverlayPortal>
       <div
+        // A tinted backdrop without backdrop-filter: blurring the whole viewport behind a dialog is
+        // recomputed every frame and slowed the dialog's own updates noticeably on modest machines.
         data-overlay-backdrop=""
         aria-hidden={closing || undefined}
         className={cn(
-          'fixed inset-0 z-50 flex bg-(--overlay) backdrop-blur-[6px] transition-opacity duration-[220ms] ease-lux starting:opacity-0',
+          'fixed inset-0 z-50 flex bg-(--overlay) transition-opacity duration-[220ms] ease-lux starting:opacity-0',
           closing && 'pointer-events-none opacity-0',
           backdropClassName,
         )}

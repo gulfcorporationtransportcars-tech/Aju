@@ -119,6 +119,16 @@ Options added after the kit review (they are not repeated in the sections below)
   breadcrumb (department, then the current page from the navigation item); the sidebar ends with the system-status
   pill (`data-testid="system-status"`, `data-problem="none" | "full" | "unavailable"`, from `useStorageProblem()`).
   Kit control heights: inputs and `md` buttons 42px, `lg` 48px, `touch` 56px.
+  A `StatTile`'s figure carries the style-free class `stat-value` (read it in tests instead of a font-weight class).
+  `micro-label` is set in small capitals, so its text stays in sentence case in the DOM and in `innerText`.
+  In Arabic, `num` / `tabular` keep the mono face for digits only (Arabic words and spaces stay in Plex) and are not
+  tracked; mark a fragment in the other script with `lang` (e.g. the Arabic plate on an English screen).
+  `DataTable` column headers stay in the label face over `align: 'end'` columns; `StatTile` labels up to 44 characters
+  are micro-labels. `NumberInput` / `DateInput` report every keystroke through `onChange`, even one equal to the
+  current `value` (the parent may have just cleared it), so keep `onChange` handlers idempotent.
+  Dialog and drawer backdrops are tinted (`--overlay`) but never blurred: a full-screen `backdrop-filter` is redrawn every
+  frame and made dialogs lag on modest machines. Keep `glass` (blur) for the top bar only; `DataTable` sticky headers
+  and totals use `glass-cell` (near-opaque, no blur) and toasts are opaque.
 - End-to-end tests: `npx playwright test --trace off` (Chromium; `e2e/helpers.ts` has `signIn`,
   `signInWithPin`, `signOut`, `setLang`, `readSession`). Run a suite on a private server with
   `E2E_PORT=<free port> npx playwright test e2e/<name>.spec.ts --trace off` when others may be running theirs.

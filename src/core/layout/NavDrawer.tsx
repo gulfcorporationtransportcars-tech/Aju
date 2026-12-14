@@ -86,7 +86,7 @@ export function NavDrawer({ open, onClose, label, children }: NavDrawerProps) {
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={cn('absolute inset-0 bg-(--overlay) backdrop-blur-[6px] transition-opacity duration-[220ms] ease-lux starting:opacity-0', closing && 'opacity-0')}
+        className={cn('absolute inset-0 bg-(--overlay) transition-opacity duration-[220ms] ease-lux starting:opacity-0', closing && 'opacity-0')}
       />
       <div
         ref={panelRef}

@@ -88,7 +88,7 @@ export function Rail({ meta, items, active, user, homePath, collapsed = false, h
               {group.section ? (
                 <p
                   id={headingId}
-                  className={cn(collapsed ? 'sr-only' : 'micro-label px-3 pt-5 pb-2 text-rail-ink-2/80', index === 0 && !collapsed && 'pt-2')}
+                  className={cn(collapsed ? 'sr-only' : 'micro-label px-3 pt-5 pb-2 text-rail-ink-2 dark:text-rail-ink-2/80', index === 0 && !collapsed && 'pt-2')}
                 >
                   {tr(group.section)}
                 </p>

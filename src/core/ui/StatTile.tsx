@@ -23,7 +23,7 @@ const NUMERIC_TEXT = /^[\d\s.,:%+\-−/]+$/;
  * down and back so the number leads.
  */
 const VALUE_FIGURES =
-  'tracking-[-0.02em] [&_[data-money-unit]]:text-[0.55em] [&_[data-money-unit]]:font-medium [&_[data-money-unit]]:tracking-normal [&_[data-money-unit]]:text-ink-3';
+  'tracking-[-0.02em] [&:lang(ar)]:tracking-normal [&_[data-money-unit]]:text-[0.55em] [&_[data-money-unit]]:font-medium [&_[data-money-unit]]:tracking-normal [&_[data-money-unit]]:text-ink-3';
 
 export interface StatTileDelta {
   /** Change in percent (or in percentage points, see `unit`); the sign gives the direction. */
@@ -90,15 +90,16 @@ export function StatTile({ label, value, hint, icon, tone, delta, to, onClick, f
     >
       <div className="flex flex-1 flex-col p-3.5 @[12rem]:p-5">
         <div className="flex items-start justify-between gap-2">
-          {/* Short labels are micro-labels; a long one stays in sentence case, where uppercase would not read well. */}
-          <p className={cn('min-w-0 text-ink-3', label.length <= 26 ? 'micro-label pt-1' : 'pt-0.5 text-[13px] leading-5 font-medium')}>{labelNode}</p>
+          {/* Labels are micro-labels (small capitals wrap and read well), so every tile in a row matches; only a
+              sentence-long label stays in sentence case. */}
+          <p className={cn('min-w-0 text-ink-3', label.length <= 44 ? 'micro-label pt-1' : 'pt-0.5 text-[13px] leading-5 font-medium')}>{labelNode}</p>
           {Icon ? (
             <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', TONE_SOFT[tone ?? 'accent'])}>
               <Icon className="size-4" aria-hidden="true" />
             </span>
           ) : null}
         </div>
-        <p className={cn('mt-2 text-lg leading-tight font-medium text-ink @[14rem]:text-xl @[19rem]:text-2xl @[24rem]:text-[1.75rem]', VALUE_FIGURES)}>
+        <p className={cn('stat-value mt-2 text-lg leading-tight font-medium text-ink @[14rem]:text-xl @[19rem]:text-2xl @[24rem]:text-[1.75rem]', VALUE_FIGURES)}>
           {numeric ? <span className="num">{typeof value === 'number' ? formatNumber(value, { maxDecimals: 2 }) : value}</span> : value}
         </p>
         {delta || hint != null ? (

@@ -140,6 +140,8 @@ const HIDE_BELOW_WIDTH = {
  * the right-hand side: the inline end in English, the inline start in Arabic.
  */
 const ALIGN = { start: 'text-start', end: 'tabular ltr:text-end rtl:text-start', center: 'text-center' } as const;
+/** Column headers line up with their values but stay in the label face (no figures face on words). */
+const HEAD_ALIGN = { start: 'text-start', end: 'ltr:text-end rtl:text-start', center: 'text-center' } as const;
 
 /** Clicks on controls inside a row (buttons, links, menus) never count as a row click. */
 const ROW_CLICK_IGNORE =
@@ -261,9 +263,9 @@ export function DataTable<T>({
   // A little tighter sideways on phones so one more column fits before the table has to scroll.
   const cellPadding = dense ? 'px-2.5 py-1.5 sm:px-3' : 'px-2.5 py-2.5 sm:px-3';
   const usesContainer = columns.some((column) => column.hideBelowWidth !== undefined);
-  const columnClass = (column: Column<T>) =>
+  const columnClass = (column: Column<T>, head = false) =>
     cn(
-      ALIGN[column.align ?? 'start'],
+      (head ? HEAD_ALIGN : ALIGN)[column.align ?? 'start'],
       column.hideBelow && HIDE_BELOW[column.hideBelow],
       column.hideBelowWidth && HIDE_BELOW_WIDTH[column.hideBelowWidth],
       column.className,
@@ -321,10 +323,10 @@ export function DataTable<T>({
                     scope="col"
                     aria-sort={column.sortValue ? (active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
                     className={cn(
-                      // Frosted: rows scroll under the column headers.
-                      'glass sticky top-0 z-[1] border-b border-line px-2.5 py-2.5 whitespace-nowrap text-ink-3 sm:px-3',
+                      // A near-opaque veil (no blur, see `glass-cell`): rows scroll under the column headers.
+                      'glass-cell sticky top-0 z-[1] border-b border-line px-2.5 py-2.5 whitespace-nowrap text-ink-3 sm:px-3',
                       'micro-label',
-                      columnClass(column),
+                      columnClass(column, true),
                     )}
                   >
                     {column.sortValue ? (
@@ -401,7 +403,7 @@ export function DataTable<T>({
                   <td
                     key={column.key}
                     className={cn(
-                      'glass sticky bottom-0 z-[1] border-t border-line-strong font-semibold text-ink',
+                      'glass-cell sticky bottom-0 z-[1] border-t border-line-strong font-semibold text-ink',
                       cellPadding,
                       columnClass(column),
                     )}
