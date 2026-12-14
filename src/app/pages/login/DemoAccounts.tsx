@@ -70,13 +70,13 @@ export function DemoAccounts({ workspace, pinMode, onUse, className }: DemoAccou
   const { tr, L } = useI18n();
   const accounts = useMemo(() => demoAccountsFor(workspace), [workspace]);
   return (
-    <Panel title={tr(m.demoTitle)} subtitle={tr(pinMode ? m.demoHintPin : m.demoHintPassword)} padding="none" className={cn('@container bg-transparent', className)}>
+    <Panel title={tr(m.demoTitle)} subtitle={tr(pinMode ? m.demoHintPin : m.demoHintPassword)} padding="none" className={cn('@container bg-surface/40 shadow-none backdrop-blur-sm', className)}>
       <ul data-testid="demo-accounts" className="divide-y divide-line">
         {accounts.map((account) => {
           const name = L(account);
           const visitor = ROLES[account.role].workspace !== workspace;
           return (
-            <li key={account.employeeId} className="px-4 py-3.5">
+            <li key={account.employeeId} className="px-4 py-4 sm:px-5">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1 basis-52 @md:basis-40">
                   <p className="text-sm leading-snug font-semibold text-ink">{tr(ROLES[account.role].label)}</p>

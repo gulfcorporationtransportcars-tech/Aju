@@ -24,16 +24,17 @@ export interface SettingsState {
   setVat: (patch: { vatEnabled?: boolean; vatRatePct?: number; menuPricesIncludeVat?: boolean }) => void;
 }
 
-function initialTheme(): Theme {
-  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
-  return 'light';
-}
+/**
+ * A new device opens in the dark theme ("Dark Obsidian Executive"); the toggle in every
+ * header switches to the light one ("Warm Alabaster") and the choice is kept on the device.
+ */
+const DEFAULT_THEME: Theme = 'dark';
 
 export const useSettings = create<SettingsState>()(
   persist(
     (set, get) => ({
       lang: 'ar',
-      theme: initialTheme(),
+      theme: DEFAULT_THEME,
       vatEnabled: true,
       vatRatePct: COMPANY.defaultVatPct,
       menuPricesIncludeVat: true,

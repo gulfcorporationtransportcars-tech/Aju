@@ -8,20 +8,23 @@ import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import { cn } from './cn';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
-/** Heights: `sm` 32px, `md` 36px, `lg` 44px, `touch` 56px (POS / KDS). */
+/** Heights: `sm` 32px, `md` 42px, `lg` 48px, `touch` 56px (POS / KDS). */
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'touch';
 
 const BASE =
   'relative inline-flex items-center justify-center gap-2 rounded-md border font-medium leading-5 whitespace-nowrap select-none ' +
-  'transition-[color,background-color,border-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50';
+  'transition-[color,background-color,border-color,box-shadow,translate,scale] duration-200 ease-lux ' +
+  'not-disabled:active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50';
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: 'border-transparent bg-accent text-accent-fg not-disabled:hover:bg-accent-strong not-disabled:active:bg-accent-strong',
-  secondary: 'border-line-strong bg-surface text-ink not-disabled:hover:bg-canvas not-disabled:active:bg-sunken',
-  outline: 'border-accent bg-transparent text-accent-ink not-disabled:hover:bg-accent-soft not-disabled:active:bg-accent-soft',
+  // Brushed champagne gold with an inset top highlight; it lifts a pixel on hover.
+  primary:
+    'border-transparent bg-origin-border gold-fill not-disabled:hover:-translate-y-px not-disabled:hover:[background-image:var(--gold-gradient-hover)] ' +
+    'not-disabled:hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_6px_18px_-8px_rgb(197_165_103/0.55)] not-disabled:active:translate-y-0',
+  secondary: 'border-line-strong bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.04)] not-disabled:hover:border-ink-3/50 not-disabled:hover:bg-raised not-disabled:active:bg-sunken',
+  outline: 'border-accent/60 bg-transparent text-accent-ink not-disabled:hover:border-accent not-disabled:hover:bg-accent-soft not-disabled:active:bg-accent-soft',
   ghost: 'border-transparent bg-transparent text-ink-2 not-disabled:hover:bg-sunken not-disabled:hover:text-ink not-disabled:active:bg-sunken',
-  // Soft at rest so it never reads as the primary action (the restaurant accent is also a red);
-  // it fills in on hover / press.
+  // Soft at rest so it never reads as the primary action; it fills in on hover / press.
   danger:
     'border-bad/40 bg-bad-soft text-bad not-disabled:hover:border-bad not-disabled:hover:bg-bad not-disabled:hover:text-surface ' +
     'not-disabled:active:border-bad not-disabled:active:bg-bad not-disabled:active:text-surface',
@@ -29,15 +32,15 @@ const VARIANT: Record<ButtonVariant, string> = {
 
 const SIZE: Record<ButtonSize, string> = {
   sm: 'h-8 px-3 text-[13px]',
-  md: 'h-9 px-3.5 text-sm',
-  lg: 'h-11 px-5 text-[15px]',
+  md: 'h-[2.625rem] px-4 text-sm',
+  lg: 'h-12 px-5 text-[15px]',
   touch: 'h-14 px-6 text-base',
 };
 
 const SQUARE: Record<ButtonSize, string> = {
   sm: 'size-8',
-  md: 'size-9',
-  lg: 'size-11',
+  md: 'size-10',
+  lg: 'size-12',
   touch: 'size-14',
 };
 

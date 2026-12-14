@@ -58,7 +58,11 @@ export function Avatar({ name, size = 'md', className }: AvatarProps) {
       role="img"
       aria-label={name}
       title={name}
-      className={cn('inline-grid shrink-0 place-items-center rounded-full bg-accent-soft leading-none font-semibold text-accent-ink select-none', AVATAR_SIZE[size], className)}
+      className={cn(
+        'inline-grid shrink-0 place-items-center rounded-full bg-accent-soft leading-none font-semibold text-accent-ink ring-1 ring-accent/30 select-none',
+        AVATAR_SIZE[size],
+        className,
+      )}
     >
       <span aria-hidden="true">{initialsOf(name)}</span>
     </span>
@@ -184,10 +188,10 @@ export function LiveClock({ showDate = true, showSeconds = false, dateVariant = 
       dateTime={iso}
       title={tr(m.omanTime)}
       data-timezone={OMAN_TZ}
-      className={cn('inline-flex items-baseline gap-x-2 text-sm whitespace-nowrap text-ink-2', className)}
+      className={cn('inline-flex items-baseline gap-x-2.5 text-[13px] whitespace-nowrap text-ink-3', className)}
     >
       {showDate ? <span>{date(iso, dateVariant)}</span> : null}
-      <span className="num font-medium text-ink">{formatTime(instant, lang, { seconds: showSeconds })}</span>
+      <span className="num font-medium text-ink-2">{formatTime(instant, lang, { seconds: showSeconds })}</span>
     </time>
   );
 }
@@ -201,8 +205,8 @@ export interface BrandMarkProps {
 }
 
 /**
- * The company mark — a dhow sail over a brass hull on a deep-indigo tile. Same drawing
- * as /public/favicon.svg, coloured with the theme-stable rail tokens. Decorative.
+ * The company mark — a dhow sail over a gold hull on an obsidian tile. Same drawing
+ * as /public/favicon.svg, coloured with the mark tokens. Decorative.
  */
 export function BrandMark({ size = 32, className }: BrandMarkProps) {
   return (
@@ -230,11 +234,18 @@ export interface CompanyWordmarkProps {
 
 /** Brand mark + company name in the current language, set in the display face. */
 export function CompanyWordmark({ className, compact = false }: CompanyWordmarkProps) {
-  const { L } = useI18n();
+  const { L, lang } = useI18n();
   return (
-    <span className={cn('inline-flex min-w-0 items-center text-ink', compact ? 'gap-2' : 'gap-3', className)}>
-      <BrandMark size={compact ? 28 : 40} />
-      <span className={cn('min-w-0 truncate font-display font-medium', compact ? 'text-[17px]' : 'text-[22px]')}>
+    <span className={cn('inline-flex min-w-0 items-center text-ink', compact ? 'gap-2.5' : 'gap-3', className)}>
+      <BrandMark size={compact ? 30 : 40} />
+      {/* Arabic keeps its Kufi wordmark; the Latin name is set in the display face, quietly tracked. */}
+      <span
+        className={cn(
+          'min-w-0 truncate',
+          lang === 'ar' ? 'font-brand font-medium' : 'font-display font-semibold tracking-[-0.01em]',
+          compact ? 'text-[17px]' : 'text-[22px]',
+        )}
+      >
         {compact ? L(COMPANY, 'shortName') : L(COMPANY)}
       </span>
     </span>

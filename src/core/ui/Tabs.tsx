@@ -91,7 +91,7 @@ export function Tabs<T extends string>({
       className={cn(
         'flex max-w-full overflow-x-auto',
         HIDE_SCROLLBAR,
-        underline ? '-mb-px gap-1' : 'w-fit gap-1 rounded-lg bg-sunken p-1',
+        underline ? '-mb-px gap-1' : 'w-fit gap-1 rounded-lg border border-line bg-sunken p-1',
         !underline && className,
       )}
     >
@@ -115,17 +115,17 @@ export function Tabs<T extends string>({
             onClick={() => select(tab)}
             className={cn(
               // `relative`: hidden text inside a tab (a badge's screen-reader label) stays inside the scrolling strip.
-              'relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-colors',
+              'relative inline-flex shrink-0 items-center justify-center gap-2 font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200 ease-lux',
               'focus-visible:outline-offset-[-2px] disabled:opacity-50',
               size === 'touch' ? 'min-h-12 px-4 text-base' : underline ? 'min-h-10 px-3 text-sm' : 'min-h-8 px-3 text-sm',
               underline
                 ? cn(
                     'border-b-2',
-                    selected ? 'border-accent text-accent-ink' : 'border-transparent text-ink-2 hover:text-ink enabled:hover:border-line-strong',
+                    selected ? 'border-accent text-ink' : 'border-transparent text-ink-3 hover:text-ink enabled:hover:border-line-strong',
                   )
                 : cn(
                     'rounded-md border',
-                    selected ? 'border-line bg-surface text-accent-ink' : 'border-transparent text-ink-2 enabled:hover:text-ink',
+                    selected ? 'border-line bg-chip text-ink shadow-raised' : 'border-transparent text-ink-2 enabled:hover:text-ink',
                   ),
             )}
           >
@@ -137,7 +137,7 @@ export function Tabs<T extends string>({
                   className={cn(
                     'num min-w-5 rounded-full px-1.5 text-center text-xs leading-5',
                     selected ? 'bg-accent-soft text-accent-ink' : 'bg-sunken text-ink-2',
-                    !underline && !selected && 'bg-surface',
+                    !underline && !selected && 'bg-chip',
                   )}
                 >
                   {tab.badge}

@@ -19,13 +19,11 @@ const m = defineMessages({
 const NUMERIC_TEXT = /^[\d\s.,:%+\-−/]+$/;
 
 /**
- * Large standalone values use proportional figures (tabular digits look loose at display
- * sizes); the currency label of a nested `<Money>` steps down so the number leads.
+ * Values are set in the figures face (`num`); the currency label of a nested `<Money>` steps
+ * down and back so the number leads.
  */
 const VALUE_FIGURES =
-  "[font-variant-numeric:lining-nums_proportional-nums] [font-feature-settings:'lnum'_1,'pnum'_1] " +
-  "[&_.num]:[font-variant-numeric:lining-nums_proportional-nums] [&_.num]:[font-feature-settings:'lnum'_1,'pnum'_1] " +
-  '[&_[data-money-unit]]:text-[0.58em] [&_[data-money-unit]]:font-medium [&_[data-money-unit]]:text-ink-2';
+  'tracking-[-0.02em] [&_[data-money-unit]]:text-[0.55em] [&_[data-money-unit]]:font-medium [&_[data-money-unit]]:tracking-normal [&_[data-money-unit]]:text-ink-3';
 
 export interface StatTileDelta {
   /** Change in percent (or in percentage points, see `unit`); the sign gives the direction. */
@@ -65,7 +63,7 @@ export function StatTile({ label, value, hint, icon, tone, delta, to, onClick, f
   // surface is clickable while the accessible name stays short.
   const stretch =
     'rounded-sm text-start outline-none after:absolute after:inset-0 after:rounded-lg ' +
-    'focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent';
+    'focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-(--focus)';
   const labelNode = to ? (
     <Link to={to} className={stretch}>
       {label}
@@ -82,30 +80,34 @@ export function StatTile({ label, value, hint, icon, tone, delta, to, onClick, f
   return (
     <div
       className={cn(
-        '@container relative flex min-w-0 flex-col rounded-lg border border-line bg-surface',
-        interactive && 'transition-[color,background-color,border-color] hover:border-line-strong hover:bg-raised has-[:focus-visible]:border-line-strong',
+        '@container relative flex min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card',
+        // A hairline of gold along the top edge answers the pointer on a tile that leads somewhere.
+        interactive &&
+          'transition-[background-color,border-color,translate] duration-200 ease-lux before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-accent before:opacity-0 before:transition-opacity ' +
+            'hover:border-line-strong hover:bg-raised hover:before:opacity-100 has-[:focus-visible]:border-line-strong',
         className,
       )}
     >
-      <div className="flex flex-1 flex-col p-3 @[12rem]:p-4">
+      <div className="flex flex-1 flex-col p-3.5 @[12rem]:p-5">
         <div className="flex items-start justify-between gap-2">
-          <p className="min-w-0 text-[13px] text-ink-2">{labelNode}</p>
+          {/* Short labels are micro-labels; a long one stays in sentence case, where uppercase would not read well. */}
+          <p className={cn('min-w-0 text-ink-3', label.length <= 26 ? 'micro-label pt-1' : 'pt-0.5 text-[13px] leading-5 font-medium')}>{labelNode}</p>
           {Icon ? (
-            <span className={cn('grid size-7 shrink-0 place-items-center rounded-md', TONE_SOFT[tone ?? 'accent'])}>
+            <span className={cn('grid size-8 shrink-0 place-items-center rounded-md', TONE_SOFT[tone ?? 'accent'])}>
               <Icon className="size-4" aria-hidden="true" />
             </span>
           ) : null}
         </div>
-        <p className={cn('mt-1 text-lg leading-tight font-semibold text-ink @[11rem]:text-xl @[16rem]:text-2xl', VALUE_FIGURES)}>
+        <p className={cn('mt-2 text-lg leading-tight font-medium text-ink @[14rem]:text-xl @[19rem]:text-2xl @[24rem]:text-[1.75rem]', VALUE_FIGURES)}>
           {numeric ? <span className="num">{typeof value === 'number' ? formatNumber(value, { maxDecimals: 2 }) : value}</span> : value}
         </p>
         {delta || hint != null ? (
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink-2">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-ink-3">
             {delta ? <Delta {...delta} /> : null}
             {hint != null ? <span className="min-w-0">{hint}</span> : null}
           </div>
         ) : null}
-        {footer != null ? <div className="relative z-10 mt-3 border-t border-line pt-3 text-[13px] text-ink-2">{footer}</div> : null}
+        {footer != null ? <div className="relative z-10 mt-4 border-t border-line pt-3 text-[13px] text-ink-2">{footer}</div> : null}
       </div>
     </div>
   );
@@ -120,7 +122,12 @@ function Delta({ pct, goodWhen = 'up', label, unit = 'percent' }: StatTileDelta)
   const sign = direction === 'up' ? '+' : direction === 'down' ? '-' : '';
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
-      <span className={cn('inline-flex items-center gap-0.5 font-medium', good === null ? 'text-ink-2' : good ? 'text-good' : 'text-bad')}>
+      <span
+        className={cn(
+          'inline-flex items-center gap-0.5 rounded-full px-1.5 font-medium',
+          good === null ? 'bg-sunken text-ink-2' : good ? 'bg-good-soft text-good' : 'bg-bad-soft text-bad',
+        )}
+      >
         <Icon className="size-3.5 shrink-0" aria-hidden="true" />
         {unit === 'points' ? (
           <span>

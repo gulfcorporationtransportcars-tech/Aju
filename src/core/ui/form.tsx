@@ -148,10 +148,10 @@ export function useFieldControl(own: { id?: string; invalid?: boolean; described
 
 type ControlSize = 'md' | 'lg' | 'touch';
 
-/** Heights 36 / 44 / 56 px. */
+/** Heights 42 / 48 / 56 px. */
 const CONTROL_SIZE: Record<ControlSize, string> = {
-  md: 'h-9 text-sm',
-  lg: 'h-11 text-[15px]',
+  md: 'h-[2.625rem] text-sm',
+  lg: 'h-12 text-[15px]',
   touch: 'h-14 text-base',
 };
 
@@ -160,26 +160,26 @@ const CONTROL_PAD: Record<ControlSize, string> = { md: 'px-3', lg: 'px-3.5', tou
 /** A box that wraps an <input> (plus adornments) and shows the focus ring for it. */
 function boxClasses(opts: { size: ControlSize; invalid: boolean; disabled?: boolean }): string {
   return cn(
-    'flex w-full min-w-0 items-center gap-2 rounded-md border bg-surface text-ink transition-[color,background-color,border-color]',
-    'has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1',
+    // A recessed matte field; focus draws a soft gold ring outside its hairline.
+    'flex w-full min-w-0 items-center gap-2 rounded-md border bg-field text-ink shadow-field transition-[color,background-color,border-color,box-shadow] duration-150',
     CONTROL_SIZE[opts.size],
     CONTROL_PAD[opts.size],
     opts.invalid
-      ? 'border-bad has-[input:focus-visible]:outline-bad'
-      : 'border-line-strong has-[input:focus-visible]:border-accent has-[input:focus-visible]:outline-accent',
-    opts.disabled ? 'cursor-not-allowed bg-sunken text-ink-3' : !opts.invalid && 'hover:border-ink-3',
+      ? 'border-bad has-[input:focus-visible]:shadow-[var(--shadow-field-value),0_0_0_3px_color-mix(in_srgb,var(--bad)_22%,transparent)]'
+      : 'border-line-strong has-[input:focus-visible]:border-(--focus) has-[input:focus-visible]:shadow-[var(--shadow-field-value),0_0_0_3px_rgb(197_165_103/0.18)]',
+    opts.disabled ? 'cursor-not-allowed bg-sunken text-ink-3 shadow-none' : !opts.invalid && 'hover:border-ink-3/60',
   );
 }
 
 /** The same look for elements that are the control themselves (<textarea>, <select>). */
 function selfClasses(opts: { invalid: boolean }): string {
   return cn(
-    'w-full min-w-0 rounded-md border bg-surface text-ink transition-[color,background-color,border-color]',
-    'focus-visible:outline-2 focus-visible:-outline-offset-1',
-    'disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3',
+    'w-full min-w-0 rounded-md border bg-field text-ink shadow-field transition-[color,background-color,border-color,box-shadow] duration-150',
+    'focus-visible:outline-none',
+    'disabled:cursor-not-allowed disabled:bg-sunken disabled:text-ink-3 disabled:shadow-none',
     opts.invalid
-      ? 'border-bad focus-visible:outline-bad'
-      : 'border-line-strong not-disabled:hover:border-ink-3 focus-visible:border-accent focus-visible:outline-accent',
+      ? 'border-bad focus-visible:shadow-[var(--shadow-field-value),0_0_0_3px_color-mix(in_srgb,var(--bad)_22%,transparent)]'
+      : 'border-line-strong not-disabled:hover:border-ink-3/60 focus-visible:border-(--focus) focus-visible:shadow-[var(--shadow-field-value),0_0_0_3px_rgb(197_165_103/0.18)]',
   );
 }
 
@@ -509,7 +509,7 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
-const SEGMENT_GROUP = { sm: 'h-8 text-[13px]', md: 'h-9 text-sm', touch: 'h-14 text-base' } as const;
+const SEGMENT_GROUP = { sm: 'h-8 text-[13px]', md: 'h-[2.625rem] text-sm', touch: 'h-14 text-base' } as const;
 /**
  * Side padding of a segment (10 / 12 / 20 px) is 2px of real padding plus two spacers that
  * give way before the label does: on a narrow screen the segments close up instead of
@@ -583,7 +583,7 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
       aria-describedby={control.describedBy}
       aria-invalid={control.invalid || undefined}
       aria-required={control.required}
-      className={cn('max-w-full rounded-md border border-line bg-sunken p-0.5', block ? 'flex w-full' : 'inline-flex self-start', SEGMENT_GROUP[size], className)}
+      className={cn('max-w-full rounded-md border border-line bg-sunken p-[3px]', block ? 'flex w-full' : 'inline-flex self-start', SEGMENT_GROUP[size], className)}
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
@@ -603,12 +603,12 @@ export function SegmentedControl<T extends string>({ value, onChange, options, l
             onClick={() => select(index)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              'inline-flex h-full min-w-0 items-center justify-center rounded-[5px] border font-medium whitespace-nowrap transition-[color,background-color,border-color]',
+              'inline-flex h-full min-w-0 items-center justify-center rounded-[5px] border font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-200 ease-lux',
               'disabled:cursor-not-allowed disabled:text-ink-3 disabled:opacity-60',
               SEGMENT_SPACER,
               SEGMENT_ITEM[size],
               block && 'flex-1',
-              selected ? 'border-line-strong bg-surface text-accent-ink' : 'border-transparent text-ink-2 enabled:hover:text-ink',
+              selected ? 'border-line bg-chip text-ink shadow-raised' : 'border-transparent text-ink-2 enabled:hover:text-ink',
             )}
           >
             {Icon ? <Icon className={cn('me-1.5 shrink-0', size === 'touch' ? 'size-5' : 'size-4')} aria-hidden="true" /> : null}

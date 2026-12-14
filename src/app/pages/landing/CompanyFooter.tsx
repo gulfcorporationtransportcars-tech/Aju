@@ -22,7 +22,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-2">
       <dt className="text-ink-3">{label}</dt>
-      <dd className="text-ink">{children}</dd>
+      <dd className="text-ink-2">{children}</dd>
     </div>
   );
 }
@@ -30,12 +30,12 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 export function CompanyFooter() {
   const { tr, L } = useI18n();
   return (
-    <footer className="border-t border-line bg-surface">
-      <div className="mx-auto w-full max-w-7xl px-4 pt-7 pb-6 sm:px-6 lg:px-8">
+    <footer className="border-t border-line bg-surface/60">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-10 pb-8 sm:px-6 lg:px-8">
         <h2 className="sr-only">{tr(m.companyDetails)}</h2>
-        <div className="grid gap-x-10 gap-y-6 text-sm text-ink-2 sm:grid-cols-2 lg:grid-cols-[1fr_1.15fr_1.4fr_0.95fr]">
+        <div className="grid gap-x-10 gap-y-8 text-[13px] leading-6 text-ink-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.15fr_1.4fr_0.95fr]">
           <section>
-            <h3 className="font-semibold text-ink">{L(COMPANY)}</h3>
+            <h3 className="micro-label mb-2 text-accent-ink">{L(COMPANY)}</h3>
             <p className="mt-1">{L(COMPANY, 'legalType')}</p>
             <dl className="mt-1">
               <Fact label={tr(common.crNo)}>
@@ -49,7 +49,7 @@ export function CompanyFooter() {
 
           {BRANCHES.map((branch) => (
             <section key={branch.id}>
-              <h3 className="font-semibold text-pretty text-ink">{premisesName(L(branch))}</h3>
+              <h3 className="micro-label mb-2 text-pretty text-ink-2">{premisesName(L(branch))}</h3>
               <p className="mt-1 text-balance">{L(branch, 'address')}</p>
               {branch.license ? (
                 <dl className="mt-1">
@@ -62,7 +62,7 @@ export function CompanyFooter() {
           ))}
 
           <section>
-            <h3 className="font-semibold text-ink">{tr(m.contact)}</h3>
+            <h3 className="micro-label mb-2 text-ink-2">{tr(m.contact)}</h3>
             <dl className="mt-1">
               <Fact label={tr(common.phone)}>
                 <a href={`tel:${COMPANY.phone.replace(/\s+/g, '')}`} className="num rounded-sm underline-offset-4 hover:underline">
@@ -78,8 +78,12 @@ export function CompanyFooter() {
           </section>
         </div>
 
-        <p className="mt-7 border-t border-line pt-4 text-[13px]">
-          <Link to="/login/group" data-testid="executive-portal-link" className="rounded-sm text-ink-2 underline-offset-4 hover:text-ink hover:underline">
+        <p className="mt-10 flex border-t border-line pt-5 text-[13px]">
+          <Link
+            to="/login/group"
+            data-testid="executive-portal-link"
+            className="rounded-sm font-medium text-accent-ink underline-offset-4 transition-colors hover:text-ink hover:underline"
+          >
             {tr(m.executivePortal)}
           </Link>
         </p>

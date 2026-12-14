@@ -198,7 +198,7 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-const EXIT_MS = 180;
+const EXIT_MS = 200;
 
 /** Keeps an overlay mounted for a moment after `open` turns false so it can fade out. */
 function usePresence(open: boolean): { present: boolean; closing: boolean } {
@@ -344,7 +344,7 @@ function DialogShell({
         data-overlay-backdrop=""
         aria-hidden={closing || undefined}
         className={cn(
-          'fixed inset-0 z-50 flex bg-(--overlay) transition-opacity duration-200 ease-out starting:opacity-0',
+          'fixed inset-0 z-50 flex bg-(--overlay) backdrop-blur-[6px] transition-opacity duration-[220ms] ease-lux starting:opacity-0',
           closing && 'pointer-events-none opacity-0',
           backdropClassName,
         )}
@@ -360,19 +360,19 @@ function DialogShell({
           tabIndex={-1}
           inert={closing || undefined}
           className={cn(
-            'flex min-h-0 w-full flex-col bg-surface text-ink shadow-overlay outline-none transition duration-200 ease-out',
+            'flex min-h-0 w-full flex-col border border-line bg-raised text-ink shadow-overlay outline-none transition duration-[220ms] ease-lux',
             panelClassName,
             closing && closingClassName,
           )}
         >
-          <header className={cn('flex items-start gap-3 px-5 pt-4', hasBody ? 'border-b border-line pb-3.5' : 'pb-2')}>
+          <header className={cn('flex items-start gap-3 px-6 pt-5', hasBody ? 'border-b border-line pb-4' : 'pb-2')}>
             {icon}
             <div className="min-w-0 flex-1 pt-0.5">
-              <h2 id={titleId} className="text-base font-semibold text-ink touch-ui:text-lg">
+              <h2 id={titleId} className="text-[17px] font-semibold text-ink touch-ui:text-lg">
                 {title}
               </h2>
               {hasDescription ? (
-                <p id={descriptionId} className="mt-1 text-sm text-ink-2 touch-ui:text-[15px]">
+                <p id={descriptionId} className="mt-1 text-sm text-ink-3 touch-ui:text-[15px]">
                   {description}
                 </p>
               ) : null}
@@ -387,15 +387,15 @@ function DialogShell({
             />
           </header>
           {hasBody ? (
-            <div data-overlay-body="" className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+            <div data-overlay-body="" className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
               {children}
             </div>
           ) : null}
           {footer ? (
             <footer
               className={cn(
-                'flex flex-wrap items-center justify-end gap-2 px-5 py-3',
-                hasBody ? 'border-t border-line' : 'pt-3 pb-4',
+                'flex flex-wrap items-center justify-end gap-2 px-6 py-4',
+                hasBody ? 'border-t border-line bg-surface/60' : 'pt-3 pb-5',
               )}
             >
               {footer}
@@ -416,7 +416,7 @@ export type ModalSize = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 /** md / lg / xl become bottom sheets below the `sm` breakpoint. */
 const SHEET_BACKDROP = 'items-end justify-center sm:items-center sm:p-4';
 const SHEET_PANEL =
-  'max-h-[92dvh] rounded-t-xl pb-[env(safe-area-inset-bottom)] starting:translate-y-6 sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl sm:pb-0 sm:starting:translate-y-2';
+  'max-h-[92dvh] rounded-t-xl pb-[env(safe-area-inset-bottom)] starting:translate-y-6 sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl sm:pb-0 sm:starting:translate-y-3 sm:starting:scale-[0.985]';
 
 const MODAL_BACKDROP: Record<ModalSize, string> = {
   sm: 'items-center justify-center p-4',
@@ -427,7 +427,7 @@ const MODAL_BACKDROP: Record<ModalSize, string> = {
 };
 
 const MODAL_PANEL: Record<ModalSize, string> = {
-  sm: 'max-h-[calc(100dvh-2rem)] max-w-sm rounded-xl starting:translate-y-2',
+  sm: 'max-h-[calc(100dvh-2rem)] max-w-sm rounded-xl starting:translate-y-3 starting:scale-[0.985]',
   md: cn(SHEET_PANEL, 'sm:max-w-lg'),
   lg: cn(SHEET_PANEL, 'sm:max-w-2xl'),
   xl: cn(SHEET_PANEL, 'sm:max-w-4xl'),

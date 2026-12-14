@@ -274,12 +274,12 @@ export function DataTable<T>({
       className={cn(
         'min-w-0 overflow-hidden',
         // Bare tables end flush with the panel that frames them, so they take its inner corner radius.
-        bare ? 'rounded-b-[calc(var(--radius-lg)-1px)]' : 'rounded-lg border border-line bg-surface',
+        bare ? 'rounded-b-[calc(var(--radius-lg)-1px)]' : 'rounded-lg border border-line bg-surface shadow-card',
         className,
       )}
     >
       {search || toolbar || csv ? (
-        <div className="no-print flex flex-wrap items-center gap-2 border-b border-line px-3 py-2.5">
+        <div className="no-print flex flex-wrap items-center gap-2 border-b border-line px-3 py-3 sm:px-4">
           {search ? (
             <SearchInput
               value={query}
@@ -321,7 +321,9 @@ export function DataTable<T>({
                     scope="col"
                     aria-sort={column.sortValue ? (active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
                     className={cn(
-                      'sticky top-0 z-[1] border-b border-line bg-canvas px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-ink-2 sm:px-3',
+                      // Frosted: rows scroll under the column headers.
+                      'glass sticky top-0 z-[1] border-b border-line px-2.5 py-2.5 whitespace-nowrap text-ink-3 sm:px-3',
+                      'micro-label',
                       columnClass(column),
                     )}
                   >
@@ -330,7 +332,7 @@ export function DataTable<T>({
                         type="button"
                         onClick={() => toggleSort(column.key)}
                         className={cn(
-                          'group -mx-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 font-semibold hover:text-ink',
+                          'group -mx-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 [font:inherit] [letter-spacing:inherit] [text-transform:inherit] hover:text-ink',
                           // Keep the label, not the icon, on the edge the values line up with.
                           column.align === 'end' && 'ltr:flex-row-reverse',
                           active && 'text-ink',
@@ -379,7 +381,7 @@ export function DataTable<T>({
                   onKeyDown={onRowClick ? (event) => handleRowKeyDown(event, row) : undefined}
                   className={cn(
                     onRowClick &&
-                      'cursor-pointer hover:bg-sunken/50 focus-visible:bg-accent-soft/60 focus-visible:outline-offset-[-2px]',
+                      'cursor-pointer transition-colors duration-150 hover:bg-accent-soft/40 focus-visible:bg-accent-soft/70 focus-visible:outline-offset-[-2px]',
                     rowClassName?.(row),
                   )}
                 >
@@ -399,7 +401,7 @@ export function DataTable<T>({
                   <td
                     key={column.key}
                     className={cn(
-                      'sticky bottom-0 z-[1] border-t border-line-strong bg-canvas font-semibold text-ink',
+                      'glass sticky bottom-0 z-[1] border-t border-line-strong font-semibold text-ink',
                       cellPadding,
                       columnClass(column),
                     )}
@@ -414,7 +416,7 @@ export function DataTable<T>({
       </div>
 
       {showPagination ? (
-        <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2 text-sm text-ink-2">
+        <div className="flex items-center justify-between gap-3 border-t border-line px-3 py-2.5 text-[13px] text-ink-3 sm:px-4">
           <p aria-live="polite">
             <span className="num">{`${firstIndex + 1}–${firstIndex + visible.length}`}</span> {tr(m.of)}{' '}
             <span className="num">{total}</span>

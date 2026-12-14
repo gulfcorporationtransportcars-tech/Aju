@@ -265,7 +265,7 @@ export function DropdownMenu({ trigger, items, label, align = 'end', className }
             onKeyDown={onMenuKeyDown}
             style={{ top: position?.top ?? 0, left: position?.left ?? 0, visibility: position ? 'visible' : 'hidden' }}
             className={cn(
-              'scrollbar-thin fixed z-50 max-h-[calc(100dvh-1rem)] min-w-44 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-line bg-raised p-1 text-sm text-ink shadow-overlay outline-none',
+              'scrollbar-thin fixed z-50 max-h-[calc(100dvh-1rem)] min-w-44 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-line bg-raised p-1.5 text-sm text-ink shadow-overlay outline-none transition-[opacity,translate] duration-[220ms] ease-lux starting:-translate-y-1 starting:opacity-0',
               className,
             )}
           >

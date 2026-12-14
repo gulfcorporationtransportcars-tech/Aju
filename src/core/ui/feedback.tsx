@@ -60,11 +60,12 @@ export interface EmptyStateProps {
 export function EmptyState({ icon: Icon = Inbox, title, description, action, className }: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center px-4 py-10 text-center', className)}>
-      <span className="grid size-12 place-items-center rounded-lg bg-sunken text-ink-3">
-        <Icon className="size-6" aria-hidden="true" />
+      {/* A gold-ringed medallion: a quiet invitation rather than an error. */}
+      <span className="grid size-14 place-items-center rounded-full border border-accent/30 bg-accent-soft text-accent-ink ring-8 ring-accent-soft/40">
+        <Icon className="size-6" strokeWidth={1.5} aria-hidden="true" />
       </span>
-      <p className="mt-4 text-base font-semibold text-ink">{title}</p>
-      {description != null ? <p className="mt-1 max-w-sm text-sm text-ink-2 touch-ui:text-[15px]">{description}</p> : null}
+      <p className="mt-5 font-display text-base font-semibold text-ink">{title}</p>
+      {description != null ? <p className="mt-1.5 max-w-sm text-sm text-ink-3 touch-ui:text-[15px]">{description}</p> : null}
       {action != null ? <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
     </div>
   );
@@ -90,7 +91,7 @@ export function Spinner({ size = 'md', label, className }: SpinnerProps) {
 
 /** Placeholder block while content loads. Size it with `className` (`h-4 w-40`). */
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden="true" className={cn('block h-4 animate-pulse rounded-md bg-sunken', className)} />;
+  return <span aria-hidden="true" className={cn('block h-4 animate-pulse rounded-md bg-sunken/80', className)} />;
 }
 
 /** Centred spinner on the canvas — the Suspense fallback for lazy workspaces. */

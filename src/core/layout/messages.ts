@@ -66,6 +66,10 @@ export const m = defineMessages({
     ar: 'النافذة خاصة أو التخزين معطَّل، ولن يبقى أي إدخال بعد إعادة تحميل الصفحة.',
   },
   errorDetails: { en: 'Technical details', ar: 'التفاصيل التقنية' },
+  // System-status pill at the foot of the sidebar.
+  statusSaved: { en: 'All data saved on this device', ar: 'كل البيانات محفوظة على هذا الجهاز' },
+  statusFull: { en: 'Storage full: not saving', ar: 'التخزين ممتلئ: لا يتم الحفظ' },
+  statusOff: { en: 'Not saving on this device', ar: 'لا يتم الحفظ على هذا الجهاز' },
 });
 
 /** "Sector S13" / "Sectors S42 & S63" — empty for the group portal, which has no activity code. */

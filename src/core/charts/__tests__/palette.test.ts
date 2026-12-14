@@ -30,7 +30,7 @@ const light = { ...block(indexCss, ':root'), ...block(chartsCss, ':root') };
 const dark = { ...light, ...block(indexCss, '.dark'), ...block(chartsCss, '.dark') };
 const MODES = [
   ['light', light, '#ffffff'],
-  ['dark', dark, '#141d2f'],
+  ['dark', dark, '#12141a'],
 ] as const;
 
 function token(vars: Record<string, string>, name: string): string {
@@ -123,8 +123,8 @@ describe.each(MODES)('chart palette — %s', (mode, vars, surface) => {
   it('ships the documented categorical slots, in the fixed order', () => {
     expect(categorical).toEqual(
       mode === 'light'
-        ? ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
-        : ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'],
+        ? ['#3f6fb0', '#c2703d', '#2e9a86', '#b58a2a', '#c0628e', '#5e8f2e', '#6e5fba', '#c4524a']
+        : ['#5b8ad0', '#d4844f', '#3fae98', '#bb943a', '#d277a1', '#74a544', '#9486dc', '#d9685f'],
     );
   });
 
@@ -139,9 +139,9 @@ describe.each(MODES)('chart palette — %s', (mode, vars, surface) => {
       expect(cvdDeltaE(categorical[i - 1], categorical[i])).toBeGreaterThanOrEqual(8);
       expect(deltaE(categorical[i - 1], categorical[i])).toBeGreaterThanOrEqual(15);
     }
-    // dark steps all clear 3:1; four light slots do not, which is why every chart has a legend and a table view
+    // every step clears 3:1 on its surface in both modes (every chart still has a legend and a table view)
     const below = categorical.filter((colour) => contrast(colour, surface) < 3);
-    expect(below).toEqual(mode === 'light' ? ['#f47230', '#00b894', '#f2a600', '#ee7fac'] : []);
+    expect(below).toEqual([]);
   });
 
   it('keeps the neutral "Other" grey apart from every slot and every department accent', () => {

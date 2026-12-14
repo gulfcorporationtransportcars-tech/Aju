@@ -86,7 +86,7 @@ export function NavDrawer({ open, onClose, label, children }: NavDrawerProps) {
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={cn('absolute inset-0 bg-(--overlay) transition-opacity duration-200 ease-out starting:opacity-0', closing && 'opacity-0')}
+        className={cn('absolute inset-0 bg-(--overlay) backdrop-blur-[6px] transition-opacity duration-[220ms] ease-lux starting:opacity-0', closing && 'opacity-0')}
       />
       <div
         ref={panelRef}
@@ -97,7 +97,7 @@ export function NavDrawer({ open, onClose, label, children }: NavDrawerProps) {
         inert={closing || undefined}
         onKeyDown={keepFocusInside}
         className={cn(
-          'relative h-full w-72 max-w-[85vw] shadow-overlay outline-none transition-transform duration-200 ease-out',
+          'relative h-full w-72 max-w-[85vw] shadow-overlay outline-none transition-transform duration-[220ms] ease-lux',
           'ltr:starting:-translate-x-full rtl:starting:translate-x-full',
           closing && 'ltr:-translate-x-full rtl:translate-x-full',
         )}

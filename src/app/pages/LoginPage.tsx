@@ -149,17 +149,22 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
   ];
 
   return (
-    <div data-sector={workspace.id} className="flex min-h-dvh flex-col bg-canvas text-ink">
+    <div data-sector={workspace.id} className="relative isolate flex min-h-dvh flex-col bg-canvas text-ink">
+      {/* A low champagne glow behind the form, as on the front page. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem] bg-[radial-gradient(52rem_24rem_at_30%_-4rem,rgb(197_165_103/0.13),transparent_70%)] rtl:bg-[radial-gradient(52rem_24rem_at_70%_-4rem,rgb(197_165_103/0.13),transparent_70%)]"
+      />
       <GatewayHeader linkHome />
       {user ? <SignedInNotice /> : null}
-      <main className={cn('mx-auto w-full max-w-7xl flex-1 px-4 pt-3 pb-10 sm:px-6 lg:px-8', SHORT_SCREEN.main)}>
-        <LinkButton to="/" variant="ghost" icon={ArrowLeft} flipIcon className="-ms-2.5">
+      <main className={cn('mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-12 sm:px-6 sm:pt-6 lg:px-8', SHORT_SCREEN.main)}>
+        <LinkButton to="/" variant="ghost" size="sm" icon={ArrowLeft} flipIcon className="-ms-2.5 text-ink-3">
           {tr(shell.backToSectors)}
         </LinkButton>
 
         <div
           className={cn(
-            'mt-3 grid items-start gap-5',
+            'mt-4 grid items-start gap-6',
             SHORT_SCREEN.grid,
             DEMO_MODE ? 'lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)] xl:gap-8' : 'mx-auto max-w-md',
           )}
@@ -167,25 +172,27 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
           {/* Beside a long list of demo accounts the form stays in view (where the screen is tall enough to hold it). */}
           <section
             aria-labelledby={titleId}
-            className="overflow-hidden rounded-lg border border-line bg-surface lg:[@media(min-height:820px)]:sticky lg:[@media(min-height:820px)]:top-6"
+            className="relative overflow-hidden rounded-xl border border-line bg-surface shadow-raised lg:[@media(min-height:820px)]:sticky lg:[@media(min-height:820px)]:top-24"
           >
-            {/* The department's own sign — the shopfront chosen under the company signboard. */}
-            <header className="bg-accent px-5 py-4 text-accent-fg sm:px-6 dark:bg-accent-soft dark:text-accent-ink">
-              <div className="flex items-start gap-3.5">
-                <Icon className="mt-1 size-7 shrink-0" aria-hidden="true" />
-                <div className="min-w-0">
-                  <h1 id={titleId} className="font-display text-[1.625rem] leading-[1.3] font-medium">
-                    {tr(workspace.name)}
-                  </h1>
-                  {codes ? <p className="text-sm font-medium">{codes}</p> : null}
-                </div>
+            {/* A gold hairline crowns the card. */}
+            <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/80 to-transparent" />
+            {/* The department chosen under the company plaque: its identity chip, codes and name. */}
+            <header className="border-b border-line px-6 pt-6 pb-5 sm:px-7">
+              <div className="flex items-center justify-between gap-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-sector-soft text-sector ring-1 ring-sector/25 ring-inset">
+                  <Icon className="size-5" strokeWidth={1.6} aria-hidden="true" />
+                </span>
+                {codes ? <p className="micro-label text-ink-3">{codes}</p> : null}
               </div>
-              <p className={cn('mt-2 text-sm', SHORT_SCREEN.subtitle)}>{tr(workspace.subtitle)}</p>
+              <h1 id={titleId} className="mt-4 font-display text-[1.625rem] leading-[1.25] font-semibold text-ink">
+                {tr(workspace.name)}
+              </h1>
+              <p className={cn('mt-1.5 text-sm text-ink-3', SHORT_SCREEN.subtitle)}>{tr(workspace.subtitle)}</p>
             </header>
 
-            <div className="px-5 pt-4 pb-5 sm:px-6">
+            <div className="px-6 pt-5 pb-6 sm:px-7">
               {switching && user ? (
-                <p data-testid="login-switch-hint" className="mb-4 rounded-md bg-accent-soft px-3 py-2 text-sm text-accent-ink">
+                <p data-testid="login-switch-hint" className="mb-4 rounded-md border border-accent/30 bg-accent-soft px-3 py-2 text-sm text-ink">
                   {tr(m.switchHint)}
                 </p>
               ) : null}
@@ -280,7 +287,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
                     icon={LogIn}
                     flipIcon
                     disabled={passwordLocked}
-                    className="mt-1 h-auto min-h-11 py-2 text-center whitespace-normal"
+                    className="mt-2 h-auto min-h-12 py-2.5 text-center whitespace-normal"
                   >
                     {signInLabel}
                   </Button>

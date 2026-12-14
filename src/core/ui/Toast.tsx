@@ -132,7 +132,7 @@ function ToastCard({ toast, onDismiss }: { toast: ToastRecord; onDismiss: (id: s
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-raised py-3 ps-4 pe-2 text-ink shadow-overlay transition duration-200 ease-out starting:translate-y-2 starting:opacity-0"
+      className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-raised/95 py-3.5 ps-4 pe-2 text-ink shadow-overlay backdrop-blur-md transition duration-[220ms] ease-lux starting:opacity-0 ltr:starting:translate-x-6 rtl:starting:-translate-x-6"
     >
       <Icon className={cn('mt-0.5 size-5 shrink-0', KIND_COLOR[toast.kind])} aria-hidden="true" />
       <div className="min-w-0 flex-1 py-px">

@@ -4,31 +4,43 @@
 @import '@fontsource/ibm-plex-sans-arabic/500.css';
 @import '@fontsource/ibm-plex-sans-arabic/600.css';
 @import '@fontsource/ibm-plex-sans-arabic/700.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/jetbrains-mono';
+/* The Arabic brand wordmark and the printed letterhead only. */
 @import '@fontsource-variable/reem-kufi';
 @import './core/charts/charts.css';
 @import './core/print/print.css';
 
-/* Dark mode is driven by the `.dark` class on <html> (see core/settings.ts). */
+/* Dark mode is driven by the `.dark` class on <html> (see core/settings.ts). Dark is the default. */
 @custom-variant dark (&:where(.dark, .dark *));
 /* Touch screens (POS, kitchen display): kit text and controls grow to the 15px / 48px floor. See `useTouchUi`. */
 @custom-variant touch-ui (&:where([data-touch-ui] *));
 
 /* ==========================================================================
-   Design tokens
+   Design tokens — "Dark Obsidian Executive" (default) / "Warm Alabaster".
    --------------------------------------------------------------------------
-   Identity: "Sur indigo" ink + brass on a cool limewash canvas. Each sector
-   re-tints the single `accent` family through [data-sector] — components are
-   written once against `accent-*` and inherit the department colour.
+   One signature accent, brushed champagne gold, in every workspace. A
+   department keeps a quiet identity marker (`sector`, a muted version of its
+   colour) for its icon chip and rail indicator only — it never competes with
+   the gold. Status colours are desaturated jewel tones; each has a soft tint
+   and a text variant that reaches 4.5:1 on that tint and on every surface.
+   Every token name of the earlier system still works.
    ========================================================================== */
 @theme inline {
-  --font-sans: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, 'Segoe UI', Tahoma, sans-serif;
-  --font-display: 'Reem Kufi Variable', 'IBM Plex Sans Arabic', ui-sans-serif, sans-serif;
+  --font-sans: var(--font-ui);
+  --font-display: var(--font-heading);
+  --font-mono: var(--font-figures);
+  --font-brand: var(--font-wordmark);
 
   /* surfaces */
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-sunken: var(--sunken);
+  --color-field: var(--field);
+  --color-glass: var(--glass);
+  --color-chip: var(--chip);
   /* text */
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
@@ -41,7 +53,10 @@
   --color-brand-fg: var(--brand-fg);
   --color-brand-soft: var(--brand-soft);
   --color-brass: var(--brass);
-  /* navigation rail (always deep indigo) */
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
+  /* navigation rail */
   --color-rail: var(--rail);
   --color-rail-raised: var(--rail-raised);
   --color-rail-ink: var(--rail-ink);
@@ -50,12 +65,15 @@
   --color-mark-tile: var(--mark-tile);
   --color-mark-hull: var(--mark-hull);
   --color-mark-sail: var(--mark-sail);
-  /* sector accent — set by [data-sector] */
+  /* accent — the house gold, in every workspace */
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-fg: var(--accent-fg);
   --color-accent-soft: var(--accent-soft);
   --color-accent-ink: var(--accent-ink);
+  /* department identity marker — set by [data-sector] */
+  --color-sector: var(--sector);
+  --color-sector-soft: var(--sector-soft);
   /* status — always paired with an icon + label, never colour alone */
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
@@ -69,168 +87,212 @@
 
   --shadow-overlay: var(--shadow-overlay-value);
   --shadow-raised: var(--shadow-raised-value);
+  --shadow-card: var(--shadow-card-value);
+  --shadow-field: var(--shadow-field-value);
+  --shadow-gold: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(0 0 0 / 0.18);
+  --shadow-ring: 0 0 0 3px rgb(197 165 103 / 0.18);
+}
+
+/* Radii by hierarchy: controls 8px, panels 12px, overlays and POS tiles 16px. */
+@theme {
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  /* 220ms, decelerating — modals, drawers, toasts */
+  --ease-lux: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 :root {
+  /* Inter for Latin, IBM Plex Sans Arabic for Arabic (each script falls through to its own face). */
+  --font-ui: 'Inter Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, 'Segoe UI', Tahoma, sans-serif;
+  --font-heading: 'Plus Jakarta Sans Variable', 'IBM Plex Sans Arabic', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  /* Figures: JetBrains Mono has no Arabic glyphs, so Arabic inside a figure always falls back to Plex. */
+  --font-figures: 'JetBrains Mono Variable', 'IBM Plex Sans Arabic', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-wordmark: 'Reem Kufi Variable', 'IBM Plex Sans Arabic', ui-sans-serif, sans-serif;
+
+  /* ---- Warm Alabaster (light) ---- */
   color-scheme: light;
-  --canvas: #f1f4f6;
+  --canvas: #f7f5f0;
   --surface: #ffffff;
   --raised: #ffffff;
-  --sunken: #e7ebf0;
-  --ink: #16213a;
-  --ink-2: #46516a;
-  --ink-3: #667089;
-  --line: #dce1e8;
-  --line-strong: #bfc7d4;
+  --sunken: #efece6;
+  --field: #fcfbf9;
+  /* the chosen segment of a segmented control or pill tabs */
+  --chip: #ffffff;
+  --glass: rgb(247 245 240 / 0.8);
+  --ink: #141518;
+  --ink-2: #3d424b;
+  --ink-3: #5c626e;
+  --line: rgb(20 21 24 / 0.08);
+  --line-strong: rgb(20 21 24 / 0.17);
 
-  --brand: #1c2b4f;
-  --brand-fg: #ffffff;
-  --brand-soft: #e6eaf4;
-  --brass: #a67c2e;
+  --gold: #c5a567;
+  --gold-hover: #dfc48e;
+  --gold-soft: rgb(197 165 103 / 0.14);
+  /* gold as text on a light surface fails contrast: this darker gold reaches 5.2:1 or better */
+  --gold-ink: #7a5d24;
+  --gold-gradient: linear-gradient(180deg, #d6bb84 0%, #c5a567 55%, #b8975a 100%);
+  --gold-gradient-hover: linear-gradient(180deg, #e6cf9e 0%, #dfc48e 55%, #cdb078 100%);
 
-  --rail: #17233f;
-  --rail-raised: #223257;
-  --rail-ink: #e4e9f4;
-  --rail-ink-2: #9eabc6;
-  --rail-line: #2b3a60;
-  /* The company mark (same drawing as public/favicon.svg). */
-  --mark-tile: #1c2b4f;
-  --mark-hull: #c9a24a;
-  --mark-sail: #f4f1e8;
+  --brand: #c5a567;
+  --brand-fg: #141518;
+  --brand-soft: rgb(197 165 103 / 0.14);
+  --brass: #7a5d24;
 
-  --accent: #1c2b4f;
-  --accent-strong: #131f3b;
-  --accent-fg: #ffffff;
-  --accent-soft: #e6eaf4;
-  --accent-ink: #1c2b4f;
+  --rail: #ffffff;
+  --rail-raised: #f3f0ea;
+  --rail-ink: #141518;
+  --rail-ink-2: #5c626e;
+  --rail-line: rgb(20 21 24 / 0.08);
+  /* The company mark: an obsidian tile, gold hull, alabaster sail (same drawing as public/favicon.svg). */
+  --mark-tile: #141518;
+  --mark-hull: #c5a567;
+  --mark-sail: #f7f5f0;
 
-  --good: #17754a;
-  --good-soft: #e2f3e9;
-  --warn: #8a5a00;
-  --warn-soft: #fdf1d3;
-  --warn-fill: #e5a823;
-  --bad: #b82e27;
-  --bad-soft: #fce8e6;
-  --info: #2459ad;
-  --info-soft: #e3edfb;
+  --accent: #c5a567;
+  --accent-strong: #dfc48e;
+  --accent-fg: #141518;
+  --accent-soft: rgb(197 165 103 / 0.14);
+  --accent-ink: #7a5d24;
+  --focus: #7a5d24;
 
-  --overlay: rgb(16 24 44 / 0.45);
-  --shadow-overlay-value: 0 16px 40px -12px rgb(16 24 44 / 0.3), 0 2px 8px rgb(16 24 44 / 0.08);
-  --shadow-raised-value: 0 1px 2px rgb(16 24 44 / 0.06);
+  --sector: #7a5d24;
+  --sector-soft: rgb(197 165 103 / 0.16);
+
+  --good: #1a6b53;
+  --good-soft: #e6f1ee;
+  --warn: #8a5712;
+  --warn-soft: #f8f1e7;
+  --warn-fill: #c88a36;
+  --bad: #a63d3e;
+  --bad-soft: #f6e9e9;
+  --info: #3c6290;
+  --info-soft: #eaeff5;
+
+  --overlay: rgb(20 21 24 / 0.32);
+  --shadow-overlay-value: 0 28px 64px -28px rgb(20 21 24 / 0.32), 0 2px 8px rgb(20 21 24 / 0.06), 0 0 0 1px rgb(20 21 24 / 0.05);
+  --shadow-raised-value: 0 1px 2px rgb(20 21 24 / 0.04), 0 6px 20px -12px rgb(20 21 24 / 0.1);
+  --shadow-card-value: 0 1px 2px rgb(20 21 24 / 0.03), 0 12px 32px -24px rgb(20 21 24 / 0.14);
+  --shadow-field-value: inset 0 1px 2px rgb(20 21 24 / 0.05);
 }
 
 .dark {
+  /* ---- Dark Obsidian Executive (default) ---- */
   color-scheme: dark;
-  --canvas: #0d1422;
-  --surface: #141d2f;
-  --raised: #1a2540;
-  --sunken: #0a0f1b;
-  --ink: #e9edf5;
-  --ink-2: #b5bfd2;
-  --ink-3: #8b97ae;
-  --line: #25314c;
-  --line-strong: #364568;
+  --canvas: #0a0b0e;
+  --surface: #12141a;
+  --raised: #171a22;
+  --sunken: #1c1f27;
+  --field: #0d0f13;
+  --chip: #2a2e38;
+  --glass: rgb(18 20 26 / 0.78);
+  --ink: #f3f1ec;
+  --ink-2: #c9ccd3;
+  --ink-3: #9ca3af;
+  --line: rgb(255 255 255 / 0.07);
+  --line-strong: rgb(255 255 255 / 0.15);
 
-  --brand: #91a9ea;
-  --brand-fg: #0d1630;
-  --brand-soft: #1b2748;
-  --brass: #d3ad5c;
+  --gold: #c5a567;
+  --gold-hover: #dfc48e;
+  --gold-soft: rgb(197 165 103 / 0.14);
+  --gold-ink: #d4b77e;
 
-  --rail: #0a101c;
-  --rail-raised: #162038;
-  --rail-ink: #e4e9f4;
-  --rail-ink-2: #8f9cb8;
-  --rail-line: #1c2740;
-  /* The company mark: lifted off the dark header so the tile stays visible. */
-  --mark-tile: #2f447a;
-  --mark-hull: #d2ad58;
-  --mark-sail: #f4f1e8;
+  --brand: #c5a567;
+  --brand-fg: #0a0b0e;
+  --brand-soft: rgb(197 165 103 / 0.14);
+  --brass: #c5a567;
 
-  --accent: #91a9ea;
-  --accent-strong: #a9bdf0;
-  --accent-fg: #0d1630;
-  --accent-soft: #1b2748;
-  --accent-ink: #a9bdf0;
+  --rail: #0d0e12;
+  --rail-raised: #181b22;
+  --rail-ink: #f3f1ec;
+  --rail-ink-2: #9ca3af;
+  --rail-line: rgb(255 255 255 / 0.06);
+  /* The company mark: the tile is lifted off the obsidian so it stays visible. */
+  --mark-tile: #1f222b;
+  --mark-hull: #c5a567;
+  --mark-sail: #f3f1ec;
 
-  --good: #4fc48c;
-  --good-soft: #11301f;
-  --warn: #f0c04f;
-  --warn-soft: #3a2d0b;
-  --warn-fill: #f0c04f;
-  --bad: #f47d75;
-  --bad-soft: #401a1b;
-  --info: #80b1f6;
-  --info-soft: #14284a;
+  --accent: #c5a567;
+  --accent-strong: #dfc48e;
+  --accent-fg: #0a0b0e;
+  --accent-soft: rgb(197 165 103 / 0.14);
+  --accent-ink: #d4b77e;
+  --focus: #c5a567;
 
-  --overlay: rgb(3 6 14 / 0.66);
-  --shadow-overlay-value: 0 18px 44px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.04);
-  --shadow-raised-value: 0 1px 2px rgb(0 0 0 / 0.4);
+  --sector: #d4b77e;
+  --sector-soft: rgb(197 165 103 / 0.16);
+
+  --good: #5cb896;
+  --good-soft: #162727;
+  --warn: #dca45a;
+  --warn-soft: #2f271e;
+  --warn-fill: #d8a548;
+  --bad: #e66a72;
+  --bad-soft: #2d1d22;
+  --info: #86a9d6;
+  --info-soft: #1c2431;
+
+  --overlay: rgb(4 5 7 / 0.62);
+  --shadow-overlay-value: 0 32px 80px -24px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-raised-value: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 10px 28px -16px rgb(0 0 0 / 0.7);
+  --shadow-card-value: inset 0 1px 0 rgb(255 255 255 / 0.025), 0 16px 36px -28px rgb(0 0 0 / 0.9);
+  --shadow-field-value: inset 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
-/* Sector accents: Gulf teal (logistics), girder amber (construction), pomegranate (restaurants). */
+/*
+ * Departments. The accent is the house gold everywhere (restated so the chart
+ * palette validator can read each department's accent); `sector` is the quiet
+ * identity marker: muted teal for logistics, terracotta for construction,
+ * rosewood for the restaurants, gold for the group.
+ */
 [data-sector='logistics'] {
-  --accent: #0b6e78;
-  --accent-strong: #08565e;
-  --accent-fg: #ffffff;
-  --accent-soft: #dff1f2;
-  --accent-ink: #0a626b;
+  --accent: #c5a567;
+  --sector: #3f7a7e;
+  --sector-soft: rgb(63 122 126 / 0.12);
 }
 [data-sector='construction'] {
-  --accent: #a15f00;
-  --accent-strong: #824c00;
-  --accent-fg: #ffffff;
-  --accent-soft: #fbefd9;
-  --accent-ink: #8f5400;
+  --accent: #c5a567;
+  --sector: #94603f;
+  --sector-soft: rgb(148 96 63 / 0.12);
 }
 [data-sector='restaurant'] {
-  --accent: #a3294a;
-  --accent-strong: #84203b;
-  --accent-fg: #ffffff;
-  --accent-soft: #fae6eb;
-  --accent-ink: #992645;
+  --accent: #c5a567;
+  --sector: #92495b;
+  --sector-soft: rgb(146 73 91 / 0.12);
 }
 [data-sector='group'] {
-  --accent: #1c2b4f;
-  --accent-strong: #131f3b;
-  --accent-fg: #ffffff;
-  --accent-soft: #e6eaf4;
-  --accent-ink: #1c2b4f;
+  --accent: #c5a567;
+  --sector: #7a5d24;
+  --sector-soft: rgb(197 165 103 / 0.16);
 }
 .dark [data-sector='logistics'] {
-  --accent: #3bb6c1;
-  --accent-strong: #62c9d2;
-  --accent-fg: #04262a;
-  --accent-soft: #0e3237;
-  --accent-ink: #62c9d2;
+  --accent: #c5a567;
+  --sector: #7fb3b6;
+  --sector-soft: rgb(127 179 182 / 0.12);
 }
 .dark [data-sector='construction'] {
-  --accent: #e8a440;
-  --accent-strong: #f0b862;
-  --accent-fg: #2a1a00;
-  --accent-soft: #38290d;
-  --accent-ink: #f0b862;
+  --accent: #c5a567;
+  --sector: #cf9a78;
+  --sector-soft: rgb(207 154 120 / 0.12);
 }
 .dark [data-sector='restaurant'] {
-  --accent: #ef7391;
-  --accent-strong: #f592aa;
-  --accent-fg: #3a0a18;
-  --accent-soft: #3d1521;
-  --accent-ink: #f592aa;
+  --accent: #c5a567;
+  --sector: #d0909f;
+  --sector-soft: rgb(208 144 159 / 0.12);
 }
 .dark [data-sector='group'] {
-  --accent: #91a9ea;
-  --accent-strong: #a9bdf0;
-  --accent-fg: #0d1630;
-  --accent-soft: #1b2748;
-  --accent-ink: #a9bdf0;
+  --accent: #c5a567;
+  --sector: #d4b77e;
+  --sector-soft: rgb(197 165 103 / 0.16);
 }
 
 @layer base {
   html {
-    font-family: var(--font-sans);
+    font-family: var(--font-ui);
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   body {
     margin: 0;
@@ -248,8 +310,13 @@
   h2,
   h3,
   h4 {
+    font-family: var(--font-heading);
     line-height: 1.25;
     text-wrap: balance;
+  }
+  /* Display tracking is for Latin only: letter-spacing breaks the joining of Arabic. */
+  :is(h1, h2):not(:lang(ar)) {
+    letter-spacing: -0.012em;
   }
   button,
   [role='button'],
@@ -260,12 +327,12 @@
     cursor: not-allowed;
   }
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
     border-radius: 4px;
   }
   ::selection {
-    background: var(--accent-soft);
+    background: rgb(197 165 103 / 0.32);
     color: var(--ink);
   }
   /* Numbers, codes and Latin fragments keep their own direction inside Arabic text. */
@@ -292,18 +359,41 @@
   }
 }
 
+/* Figures (IDs, document numbers, money, timestamps, metrics): JetBrains Mono, tabular. */
 @utility tabular {
+  font-family: var(--font-figures);
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1, 'lnum' 1;
+  letter-spacing: -0.01em;
 }
 
 /* Money and document numbers always read left-to-right, even inside RTL text. */
 @utility num {
   direction: ltr;
   unicode-bidi: isolate;
+  font-family: var(--font-figures);
   font-variant-numeric: tabular-nums lining-nums;
   font-feature-settings: 'tnum' 1, 'lnum' 1;
+  letter-spacing: -0.01em;
   white-space: nowrap;
+}
+
+/*
+ * Micro-label: section eyebrows, table column headers, stat-tile labels.
+ * Uppercase and tracking are for Latin only — in Arabic they break the joining.
+ */
+@utility micro-label {
+  font-size: 0.72rem;
+  line-height: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  &:lang(ar) {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
 }
 
 /* Mirror directional icons (arrows, chevrons) in RTL. */
@@ -316,4 +406,35 @@
 @utility scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
+}
+
+/* Frosted glass: the top bar, sticky table headers, overlay backdrops. */
+@utility glass {
+  background-color: var(--glass);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* The primary button and other gold fills: brushed champagne with an inset top highlight. */
+@utility gold-fill {
+  background-image: var(--gold-gradient);
+  background-color: var(--gold);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-gold);
+}
+
+/* ==========================================================================
+   Paper stays as it was: printed documents keep their own faces (Plex for
+   text, Reem Kufi for the letterhead) and never take the screen's figures.
+   Unlayered, so it wins over the utilities above.
+   ========================================================================== */
+.print-paper {
+  font-family: 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, 'Segoe UI', Tahoma, sans-serif;
+}
+.print-paper :is(h1, h2, h3, h4, .num, .tabular, .font-sans) {
+  font-family: inherit;
+  letter-spacing: normal;
+}
+.print-paper .font-display {
+  font-family: var(--font-wordmark);
 }

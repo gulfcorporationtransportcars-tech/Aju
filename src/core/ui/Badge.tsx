@@ -67,14 +67,19 @@ export function Badge({ tone = 'neutral', icon, size = 'md', className, children
     <span
       title={title}
       className={cn(
-        'inline-flex max-w-full items-center rounded-md align-middle font-medium whitespace-nowrap',
-        size === 'sm' ? 'h-5 gap-1 px-1.5 text-xs' : 'h-6 gap-1.5 px-2 text-[13px]',
-        'touch-ui:h-7 touch-ui:px-2.5 touch-ui:text-[15px]',
+        'inline-flex max-w-full items-center rounded-full border border-current/15 align-middle font-medium whitespace-nowrap',
+        size === 'sm' ? 'h-5 gap-1 px-2 text-xs' : 'h-6 gap-1.5 px-2.5 text-[12.5px]',
+        'touch-ui:h-7 touch-ui:px-3 touch-ui:text-[15px]',
         TONE_SOFT[tone],
         className,
       )}
     >
-      {Icon ? <Icon className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5')} aria-hidden="true" /> : null}
+      {Icon ? (
+        <Icon className={cn('shrink-0', size === 'sm' ? 'size-3' : 'size-3.5')} aria-hidden="true" />
+      ) : icon === undefined ? (
+        // A pill without a status icon still leads with a dot of its tone.
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current opacity-70" />
+      ) : null}
       <span className="truncate leading-5">{children}</span>
     </span>
   );

@@ -154,7 +154,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUs
           </a>
 
           {railDocked ? (
-            <aside id={RAIL_ID} className={cn('no-print h-full shrink-0', railCollapsed ? 'w-16' : 'w-64')}>
+            <aside id={RAIL_ID} className={cn('no-print h-full shrink-0 transition-[width] duration-[220ms] ease-lux', railCollapsed ? 'w-[4.5rem]' : 'w-[16.5rem]')}>
               <Rail meta={meta} items={visibleNav} active={currentNav} user={user} homePath={context.homePath} collapsed={railCollapsed} />
             </aside>
           ) : (
@@ -172,7 +172,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUs
                     onClick={closeDrawer}
                     aria-label={tr(m.closeNav)}
                     title={tr(m.closeNav)}
-                    className="grid size-9 shrink-0 place-items-center rounded-md text-rail-ink-2 transition-colors hover:bg-rail-raised hover:text-rail-ink focus-visible:outline-rail-ink"
+                    className="grid size-9 shrink-0 place-items-center rounded-md text-rail-ink-2 transition-colors hover:bg-rail-raised hover:text-rail-ink"
                   >
                     <X className="size-5" aria-hidden="true" />
                   </button>
@@ -196,6 +196,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUs
               railId={RAIL_ID}
               drawerOpen={drawerOpen}
               slim={fullscreen}
+              page={pageTitle === department ? undefined : pageTitle}
               onToggleRail={toggleRail}
               onOpenDrawer={openDrawer}
               onSignOut={onSignOut}
@@ -210,7 +211,7 @@ function ShellFrame({ meta, nav, routes, homeByRole, user, onSignOut, onSwitchUs
               tabIndex={-1}
               className="scrollbar-thin relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none print:static print:overflow-visible"
             >
-              <div className={fullscreen ? 'h-full' : 'mx-auto w-full max-w-[100rem] px-4 py-5 sm:px-6 sm:py-6 print:max-w-none print:p-0'}>
+              <div className={fullscreen ? 'h-full' : 'mx-auto w-full max-w-[100rem] px-4 py-6 sm:px-6 sm:py-7 lg:px-8 lg:py-8 print:max-w-none print:p-0'}>
                 <ErrorBoundary resetKey={pathname}>
                   <Suspense fallback={<PageLoader />}>
                     <Routes>
