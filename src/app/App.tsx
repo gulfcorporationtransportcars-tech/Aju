@@ -16,7 +16,8 @@ const ConstructionApp = lazy(() => import('@/sectors/construction'));
 const RestaurantApp = lazy(() => import('@/sectors/restaurant'));
 const GroupApp = lazy(() => import('@/group'));
 const TrackingPage = lazy(() => import('@/sectors/logistics/public/TrackingPage'));
-const KitGalleryPage = lazy(() => import('./pages/KitGalleryPage'));
+// The component gallery is a development tool: it is left out of production builds.
+const KitGalleryPage = import.meta.env.DEV ? lazy(() => import('./pages/KitGalleryPage')) : null;
 
 function DocumentSync() {
   const lang = useSettings((s) => s.lang);
@@ -50,7 +51,7 @@ export function App() {
               <Route path="/restaurants-cafe/*" element={<RestaurantApp />} />
               <Route path="/group/*" element={<GroupApp />} />
               <Route path="/track/:code" element={<TrackingPage />} />
-              <Route path="/__kit/:section?" element={<KitGalleryPage />} />
+              {KitGalleryPage ? <Route path="/__kit/:section?" element={<KitGalleryPage />} /> : null}
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
