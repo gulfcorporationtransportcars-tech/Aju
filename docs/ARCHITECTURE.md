@@ -203,38 +203,47 @@ back into view (`useAuditArchives`, `loadAuditArchive`).
 
 ### 3.8 Design system
 
-- Colour comes only from tokens: `bg-canvas bg-surface bg-raised bg-sunken`,
-  `text-ink text-ink-2 text-ink-3`, `border-line border-line-strong`,
-  `bg-accent text-accent-fg bg-accent-soft text-accent-ink hover:bg-accent-strong`,
-  status `text-good bg-good-soft`, `text-warn bg-warn-soft`, `text-bad bg-bad-soft`,
-  `text-info bg-info-soft`, brand `bg-brand text-brand-fg text-brass`.
-  No hex colours, no Tailwind palette colours (`bg-blue-500`), in components.
-  `accent` automatically becomes the department colour inside the shell.
-- Dark mode works through the same tokens — do not write `dark:` variants for
-  colours unless a token cannot express it.
-- Status is never colour alone: always icon + label (use `Badge`).
-- Surfaces are flat with hairline borders; shadows only on overlays
-  (`shadow-overlay`). Radius by hierarchy: controls `rounded-md`, panels
-  `rounded-lg`, overlays / POS tiles `rounded-xl`.
-- Typography: IBM Plex Sans Arabic for everything; `font-display` (Reem Kufi)
-  only for brand moments. Sentence case. No all-caps labels, no tracked-out
-  eyebrow labels, no meta strings joined with middle dots, no arrow characters
-  appended to button or link text.
-- Motion only answers a user action (open, close, confirm); respect
-  `prefers-reduced-motion`.
-- Desktop workspaces (logistics, construction, group) are dense (`text-sm`
-  tables); POS and KDS are touch-first (targets ≥ 48px, `size="touch"` buttons).
-- Accessibility floor: every control has an accessible name, visible focus,
-  keyboard operability, labels tied to inputs, and 4.5:1 text contrast.
-- Printing: wrap screen-only chrome in `no-print`; use the print kit for
-  documents (A4 bilingual letterhead, 80mm thermal receipt). Paper is the one
-  sanctioned exception to the token and logical-utility rules:
-  `src/core/print/print.css` pins its own light colours inside `.print-paper`
-  and uses physical units and sides, so a document prints the same in either
-  language and theme.
-- Charts take their colours from `src/core/charts/charts.css` (a validated
-  categorical palette plus sequential and diverging ramps), never from the
-  status or accent tokens unless a series means a state.
+Quiet luxury: "Dark Obsidian Executive" is the default theme on a new device, "Warm Alabaster" the light one
+(one-click toggle in every header; the choice is kept on the device). One signature accent, brushed champagne
+gold, in every workspace.
+
+- Colour comes only from tokens (`src/index.css`, `:root` = light, `.dark` = dark): surfaces
+  `bg-canvas bg-surface bg-raised bg-sunken bg-field bg-glass bg-chip`, text `text-ink text-ink-2 text-ink-3`,
+  hairlines `border-line border-line-strong`, accent `bg-accent text-accent-fg bg-accent-soft text-accent-ink
+  hover:bg-accent-strong` (gold; `text-accent-ink` is the darker gold that reaches 4.5:1 as text on light
+  surfaces), status `text-good bg-good-soft`, `text-warn bg-warn-soft`, `text-bad bg-bad-soft`,
+  `text-info bg-info-soft`, brand `bg-brand text-brand-fg text-brass`. No hex colours and no Tailwind palette
+  colours (`bg-blue-500`) in components.
+- Departments: `[data-sector]` keeps the gold accent and sets a quiet identity marker, `text-sector
+  bg-sector-soft` (muted teal, terracotta, rosewood, gold), used only for the department's icon chip.
+- Dark mode works through the same tokens: do not write `dark:` variants for colours unless a token cannot
+  express it.
+- Status is never colour alone: always icon + label (use `Badge`, a pill with a dot or icon).
+- Elevation: 1px hairlines and ultra-soft ambient shadows (`shadow-card` on panels and tiles, `shadow-raised`,
+  `shadow-overlay` on overlays). No heavy drop shadows, thick outlines, neon or purple gradients. Radius by
+  hierarchy: controls `rounded-md` (8px), panels `rounded-lg` (12px), overlays / POS tiles `rounded-xl`.
+  Utilities: `glass` (frosted top bar and sticky table headers), `gold-fill` (primary button).
+- Typography: `Inter Variable` for UI and body (line-height 1.55), `Plus Jakarta Sans Variable` for headings
+  (`font-display`), IBM Plex Sans Arabic for Arabic in both, `JetBrains Mono Variable` for figures through
+  `num` / `tabular` and `<Money>` (Arabic falls back to Plex, never the mono face), Reem Kufi (`font-brand`)
+  for the Arabic wordmark only. All fonts are self-hosted (`@fontsource*`). Sentence case.
+- `micro-label` (0.72rem, uppercase, tracked 0.12em) is the only sanctioned all-caps style: section eyebrows,
+  table column headers, stat-tile labels. In Arabic it turns itself off (no tracking, no uppercase); never
+  write `uppercase` or `tracking-*` by hand on text that can be Arabic. No meta strings joined with middle
+  dots, no arrow characters appended to button or link text.
+- Motion only answers a user action (open, close, confirm): 220ms `ease-lux`
+  (`cubic-bezier(0.16,1,0.3,1)`); everything respects `prefers-reduced-motion`.
+- Desktop workspaces (logistics, construction, group) are dense (`text-sm` tables, 42px controls); POS and KDS
+  are touch-first (targets ≥ 48px, `size="touch"` buttons) and must stay legible at 1024×768.
+- Accessibility floor: every control has an accessible name, visible focus (gold focus ring), keyboard
+  operability, labels tied to inputs, and 4.5:1 text contrast in both themes.
+- Printing: wrap screen-only chrome in `no-print`; use the print kit for documents (A4 bilingual letterhead,
+  80mm thermal receipt). Paper is the one sanctioned exception to the token and logical-utility rules:
+  `src/core/print/print.css` pins its own light colours inside `.print-paper` and uses physical units and
+  sides, and `.print-paper` keeps its own faces, so a document prints the same in either language and theme.
+- Charts take their colours from `src/core/charts/charts.css` (a validated categorical palette for the
+  obsidian and alabaster surfaces plus sequential and diverging ramps; `palette.test.ts` re-runs the
+  validator), never from the status or accent tokens unless a series means a state.
 
 ### 3.9 Writing
 
@@ -286,8 +295,8 @@ export function useTripsBadge(): number { /* live count for the sidebar */ }
 - Modules never import from a sibling module. Link with
   `useWorkspace().path('trips/' + id)`.
 - The shell provides: authentication guard, department guard, role guard per
-  route (`AccessDenied` inside the shell), sidebar, top bar (live Oman clock,
-  language toggle, theme toggle, user menu), the super-admin "Switch sector /
+  route (`AccessDenied` inside the shell), sidebar (with the system-status pill), frosted top bar (breadcrumb
+  department › page, live Oman clock, language toggle, theme toggle, user menu), the super-admin "Switch sector /
   Group consolidated view" switcher, toast and overlay context, and
   `data-sector` accent theming. Pages render only their own content, starting
   with `<PageHeader>`.

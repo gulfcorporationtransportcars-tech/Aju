@@ -383,7 +383,7 @@ describe('Button', () => {
     );
     const link = screen.getByRole('link', { name: 'Open trips' });
     expect(link).toHaveAttribute('href', '/logistics/trips');
-    expect(link.className).toContain('bg-accent');
+    expect(link.className).toContain('gold-fill');
   });
 });
 

@@ -113,6 +113,12 @@ Options added after the kit review (they are not repeated in the sections below)
   hideSubtotal` leaves out the "Subtotal" row when it only repeats the total.
 - Printed documents: a `signatures` entry may be `{ caption, name?, image? }` (`DocSignature`) to print the
   signer's name under the line and a captured signature above it, in the document's usual closing block.
+- Look (quiet-luxury redesign): dark theme by default, gold accent everywhere, `num` / `tabular` set in JetBrains Mono.
+  `PageHeader eyebrow` puts a gold micro-label above the title; `micro-label` (`src/index.css`) is the only all-caps style
+  and switches itself off in Arabic. `Badge` without an icon leads with a dot of its tone. The shell's top bar shows the
+  breadcrumb (department, then the current page from the navigation item); the sidebar ends with the system-status
+  pill (`data-testid="system-status"`, `data-problem="none" | "full" | "unavailable"`, from `useStorageProblem()`).
+  Kit control heights: inputs and `md` buttons 42px, `lg` 48px, `touch` 56px.
 - End-to-end tests: `npx playwright test --trace off` (Chromium; `e2e/helpers.ts` has `signIn`,
   `signInWithPin`, `signOut`, `setLang`, `readSession`). Run a suite on a private server with
   `E2E_PORT=<free port> npx playwright test e2e/<name>.spec.ts --trace off` when others may be running theirs.
