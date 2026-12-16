@@ -7,9 +7,10 @@
 /**
  * `full`: the device refused a write (quota exceeded, database closed), so
  * recent changes are held in memory only. `unavailable`: storage is disabled
- * (private mode), so nothing survives a reload.
+ * (private mode), so nothing survives a reload. `offline` (server mode): the
+ * office server cannot be reached, so changes are not being saved.
  */
-export type StorageProblem = 'full' | 'unavailable';
+export type StorageProblem = 'full' | 'unavailable' | 'offline';
 
 let problem: StorageProblem | null = null;
 const listeners = new Set<() => void>();

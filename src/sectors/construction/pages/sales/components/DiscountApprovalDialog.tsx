@@ -5,7 +5,7 @@
  * the audit trail. A signed-in manager never sees this dialog — they are the approver.
  */
 import { useEffect, useState } from 'react';
-import { approvalPinLockSecondsRemaining } from '@/core/auth';
+import { approvalPinLockSecondsRemaining, checkManagerPin } from '@/core/auth';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { Alert, Button, KeyValue, Modal, PinPad } from '@/core/ui';
@@ -37,8 +37,14 @@ export function DiscountApprovalDialog({ open, onClose, check, onApprove }: Disc
 
   const approveWithPin = (pin: string) => {
     setBusy(true);
-    // The check itself is instant; yielding one frame lets the pad show that the PIN is being checked.
-    window.setTimeout(() => {
+    // On the device the check is instant (one frame lets the pad show that the PIN is being checked); on the office
+    // server the server checks the PIN first, and the action then finds the approval.
+    void checkManagerPin('construction', pin).then((check) => {
+      if (check === 'network') {
+        setBusy(false);
+        setPinError(tr(common.serverNoAnswer));
+        return;
+      }
       const code = onApprove({ managerPin: pin });
       setBusy(false);
       if (code === null) {
@@ -51,7 +57,7 @@ export function DiscountApprovalDialog({ open, onClose, check, onApprove }: Disc
         return;
       }
       setPinError(tr(errorMessage(code)));
-    }, 0);
+    });
   };
 
   return (

@@ -168,7 +168,7 @@ back into view (`useAuditArchives`, `loadAuditArchive`).
 
 - Zustand + `persist(…, persistConfig('<sector>-<name>', { version }))`. Stores hydrate synchronously: `main.tsx`
   opens the device store (`openDeviceStore()`) before the app is imported, so every store reads its saved state
-  from memory at once. `settings`, `auth` and `numbering` live in `localStorage`; every other store lives in the
+  from memory at once. `settings`, `auth` and `numbering` live in `localStorage` (in server mode `numbering` is shared on the server, see 6.2); every other store lives in the
   device database (IndexedDB `darwas`), with writes of one tick saved in one transaction. Without IndexedDB the
   same API falls back to `localStorage`. A refused write is reported through `useStorageProblem()` and shown by the
   workspace shell. Store names must not start with `archive:`.
@@ -199,7 +199,14 @@ back into view (`useAuditArchives`, `loadAuditArchive`).
   `roles`; the shell enforces them. Inside pages use `useHasRole([...])` to
   hide or disable actions, and re-check inside the store action when it matters
   (approvals, voids, discounts). The super-admin passes every check.
-- Manager overrides (POS discount / void) use `verifyManagerPin(workspace, pin)`.
+- Manager overrides (POS discount / void) use `verifyManagerPin(workspace, pin)` inside the store action. The PIN pad
+  of an approval dialog first awaits `checkManagerPin(workspace, pin)`: in device mode it settles at once (`local`) and
+  the action checks the PIN as always; in server mode the office server checks it (and counts wrong PINs), and the
+  action's synchronous `verifyManagerPin` then finds that approval (see 6.5). `network` means the server did not
+  answer: say so (`common.serverNoAnswer`) and do not run the action.
+- Sign-in and user administration screens call the asynchronous forms (`signIn`, `signInWithPin`, `adminCreateUser`,
+  `adminUpdateUser`, `adminSetUserActive`, `adminResetPassword`, `adminSetUserPin`), which work in both modes, and show
+  a pending state while they wait. The synchronous `login`, `createUser` … remain the device-mode implementation.
 
 ### 3.8 Design system
 
@@ -309,8 +316,217 @@ export function useTripsBadge(): number { /* live count for the sidebar */ }
 ## 5. Production notes
 
 The data layer is local-first (the device's browser database) so the platform runs with no
-server and is ready to wrap as a desktop app. To move to a hosted multi-device
-deployment, replace the storage backend (`core/lib/deviceBackend.ts`, behind the facade in
-`core/lib/deviceStore.ts`) and the credential check in `core/auth` with your API — store actions are the only
-writers, so they are the natural seam for server calls. Sign-in, roles and the audit trail's hash chain are
-enforced in the browser today; a live deployment must enforce them on the server (see README.md).
+server and is ready to wrap as a desktop app. For an office with several computers it runs in **server mode**
+(section 6): the same device-store facade on a server backend (`core/lib/serverBackend.ts`), with revisions,
+department access and sessions enforced by `server/server.cjs`. Store actions stay the only writers.
+
+## 6. Server mode (the office server)
+
+One office PC runs `server/server.cjs` (Node 18+, built-ins only, no npm dependencies). Every other computer opens
+`http://<server-ip>:8080` and works on the same data. Device mode (the dev server, Vitest, the Playwright suites
+other than `e2e/server.spec.ts`) is unchanged.
+
+### 6.1 Files
+
+```
+server/
+  server.cjs            entry: CLI, listen on all interfaces, LAN URLs, lock file, signals, browser
+  restore-backup.cjs    list backups and restore one (server stopped; current data copied aside first)
+  lib/app.cjs           HTTP: static files + index.html marker, security headers, routes below, live events
+  lib/store.cjs         in-memory map + fsync'd append-only journal + atomic snapshot
+  lib/auth.cjs          users (scrypt), sessions, sign-in throttling, security log
+  lib/access.cjs        role -> department, key -> department, who may write what
+  lib/backups.cjs       start / stop / daily / manual backups and their rotation
+  lib/revision.cjs      the app's revision order + the server's write guard (mayReplace)
+  release/              Start-Windows.bat, Start-Demo.bat, Restore-Backup.bat, start-mac-linux.sh, INSTALL.txt
+  __tests__/            Vitest (node environment): store, rules, http, sync
+scripts/package-release.cjs   npm run package -> release/modern-mastiff-erp/ + .zip
+  lib/demo.cjs          the demo server's accounts (= the app's DEMO_ACCOUNTS; a test keeps them equal)
+src/core/server/        mode.ts (detection, demo flag), api.ts (typed endpoints), connection.ts (live updates, status),
+                        context.ts (health, signed-in user, connection after start-up), boot.ts (start-up in server mode),
+                        ServerStatusBanner.tsx (offline / signed-out banner)
+src/core/lib/serverBackend.ts     DeviceBackend over /api/kv
+src/core/lib/signedOutBackend.ts  the store of a page without a session: memory only, silent channel
+src/core/layout/DemoBadge.tsx     DEMO label in every top bar (demo server only)
+src/app/server/FirstRunSetup.tsx  first-run screen: company details + owner account (POST /api/setup)
+src/app/server/ServerUnreachable.tsx  retry screen when the server cannot be reached at start-up
+```
+
+CLI: `node server.cjs [--port 8080] [--host 0.0.0.0] [--data DIR] [--app DIR] [--demo] [--no-open]`,
+`--create-owner [--employee-id --email --name-en --name-ar --password --pin]` (prompts for what is missing; also the
+recovery path when the owner is locked out), `--reset-password <employee id or email> [--password]`. Environment:
+`PORT`, `HOST`, `DATA_DIR`, `APP_DIR`, `NO_OPEN`. Defaults: data in `data/` next to `server.cjs` (`data-demo/` and
+port 8081 with `--demo`), app files in `app/` next to it, else `../dist` (the repo). A `server.lock` file holds the
+data folder for one process; the account commands and `restore-backup.cjs` refuse to run while it is held.
+
+### 6.2 Detection and start-up
+
+The server injects `<meta name="darwas-server" content="1">` into `index.html` (`data-demo="1"` added on the demo
+server); `isServerMode()` and `isDemoServer()` read it synchronously (no network, no timeout). `DEMO_MODE`
+(`core/auth/seed.ts`) is `isDemoServer()` in server mode, so one build serves both: a production server never seeds
+sample data, never lists demo sign-ins and hides the demo-data panel; the demo server does all three and shows
+`DemoBadge`. In server mode `main.tsx` runs `bootServerMode()`:
+
+1. `GET /api/health` (network failure -> `ServerUnreachable`, retry) and `GET /api/company`, applied with
+   `applyCompanyIdentity()` (`core/company.ts`) so every letterhead prints the details confirmed at first run.
+2. `setupRequired` -> `setup`: `FirstRunSetup` is rendered (company details prefilled and editable; owner: names,
+   employee ID, email, password with the 8+ / letter / digit rule, 4-digit PIN). `POST /api/setup` signs the owner in
+   and the page loads `/group`.
+3. `GET /api/auth/me`. 401 -> `signed-out`: the device store opens on `signedOutBackend.ts` (memory only, a channel to
+   nobody, `localStorage` only for `settings`) and the app starts as usual, so the front page and the departments'
+   own sign-in screens (password and PIN pad) work; nothing is read from or written to the server or this computer.
+   A successful sign-in there loads the page again (`signInLoadsPage()`), now with a session.
+4. Signed in: `claimBookkeeping('server:<generation>')` drops revision stamps/hand-over copies left by another copy of
+   the data; `configureDeviceStore({ openBackend: openServerBackend, openChannel: BroadcastChannel + server events,
+   localOnly: SERVER_LOCAL_ONLY_KEYS, migrateLocal: false, report: 'full' -> 'offline' })`, then `openDeviceStore()`.
+   If the store did not open on the server backend the app is NOT started (it would otherwise fall back to
+   localStorage and keep data on one computer). The banner root (`#server-status`) is mounted beside `#root`, then the
+   app is imported as usual.
+
+`serverContext()` (`core/server/context.ts`) returns `{ health, me, connection }` once started (`me` and `connection`
+are `null` on a signed-out page). Per computer (`localStorage`): `settings` (language, theme), `ui-rail`,
+`restaurant-kds-prefs`, `restaurant-pos-ui`; `auth` keeps no account there in server mode. Everything else,
+`numbering` included, is shared on the server. The VAT fields of `settings` are mirrored to the shared store `tax`
+(owner-only) by `settings.ts`.
+
+### 6.3 Storage and backups
+
+- `data/snapshot.json` (`{ format: 1, seq, entries: [[key, value|null, revRow|null, seq]] }`) + `data/journal.jsonl`
+  (one line per committed batch: `{ s: seq, t: ms, o: [{ k, v?, r? }], c?: 1 }`). A commit is written and fsync'd
+  before it is applied and answered. Compaction (start-up, and every 16 MB of journal): temp file, fsync, rename,
+  fsync folder, then a new empty journal; lines at or below the snapshot's `seq` are skipped on load. A torn last
+  line is ignored and cut off; a damaged earlier line stops the start-up (restore a backup).
+- Keys: the app's `darwas:v1:*` keys (values and revision rows `"<rev> <parent>"`), cold keys
+  `darwas:v1:archive:*`, and the server's own `sys:*` (`sys:user:<id>`, `sys:session:<sha256(token)>`,
+  `sys:log:<time>`, `sys:company`, `sys:generation`) which `/api/kv` never exposes.
+- `data/backups/*.json.gz` = gzip'd snapshot: `start-*` / `stop-*` (last 10 together), `daily-YYYY-MM-DD`
+  (first commit of each Oman day; last 30), `manual-*` (last 10). A restore writes the backup as the snapshot with a
+  new `sys:generation`; open pages see the new generation and reload.
+
+### 6.4 Write semantics (the same contract as IndexedDB, enforced on the server)
+
+`POST /api/kv/write` = one atomic commit. A write with a revision lands only if `mayReplace(stored, rev, parent)`:
+nothing stored, or the revision is later AND the writer had seen what is stored (`parent` is the stored revision or
+later — `builtOn` — or the write is `withdrawalOf` the stored one); a writer that sends no `parent` is held to the
+revision order alone. Left-out writes come back as `[key, stored row]`. On the client (`deviceStore.onFlushed`): a
+left-out write whose stored revision is later -> the action is marked contested and the key re-read (the existing
+take-back rule decides); left out although it orders later (the server refused stale work) -> `takeBackendVersion`
+takes the server's value and takes back the rest of the action, and conflict listeners fire. 403 on any key -> the
+whole batch is refused and handled the same way (never retried). Network errors -> kept pending, retried, banner.
+
+Document numbers: `numbering` is a shared, revision-guarded key. Two computers issuing in the same instant: one
+commit lands, the other action loses whole (number AND document) and the user is told to repeat it; no duplicate, no
+gap (`server/__tests__/sync.test.ts` proves it with two clients issuing in parallel).
+
+### 6.5 Accounts and security
+
+- Passwords: scrypt N=16384 r=8 p=1, 16-byte random salt, `scrypt:N:r:p:salt:hash`; PINs: scrypt N=4096 over
+  `pin:<pin>`; constant-time compare. Password rule: 8+ characters with a letter and a digit. PIN: 4 digits, unique.
+- Session: 256-bit random token in cookie `darwas_session` (HttpOnly, SameSite=Strict, Path=/, Max-Age 24h, Secure
+  when served over TLS); the server stores only its SHA-256. Idle expiry 12 h, absolute 24 h. Deactivating a user
+  or resetting their password ends their sessions. One cookie per browser: all windows of a browser share the
+  server session (per-window identity remains the app's concern).
+- Throttling: 5 wrong attempts within 15 min lock the account (`account:<identifier>`), the department's PIN pad
+  (`pin-pad:<ws>`) or approval PIN (`approval-pin:<ws>`) for 60 s; 20 failures from one IP within 15 min lock that
+  IP for 5 min. Answer 429 `{ error: 'locked', retryAfter }`. (In memory: a restart clears locks.)
+- Every `/api/*` route except `health`, `company`, `setup` and the sign-in routes needs a session (401).
+  Every non-GET needs `X-Requested-With: darwas` and, when an `Origin` header is sent, the same host (403 `csrf`).
+- First run: `POST /api/setup` is accepted only while the server has no user. The demo server (`--demo`) instead
+  creates the demo accounts on its first start (`ensureDemoAccounts`, ids `usr_<employee id>`); its sample data is
+  written by the app, dated today, the first time each department is opened (by whoever may write it).
+- A sign-in on a browser that already holds a session ends that session (its token leaves the cookie); its live
+  streams are closed quietly so the browser's other windows reconnect with the new session.
+- Writes: `canWriteKey(user, key)` — `logistics*` / `construction*` / `restaurant*` keys need that department
+  (or the owner); `ledger`, `audit`, `numbering`, `ui-*`, `archive:audit-*` are shared by every signed-in user; any
+  other key (`tax`, future group stores) is owner-only. Reads are open to every signed-in user.
+- Headers on every answer: CSP (`default-src 'self'`, inline scripts of index.html by hash, `frame-ancestors
+  'none'`, `object-src 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY`, COOP/CORP same-origin; `/api` answers `Cache-Control: no-store`. Body limits: 64 KB for
+  account routes, 64 MB for data writes. Static paths are resolved inside `app/` only.
+
+In the app (`core/auth`, server mode): the user list holds only public fields (`salt`/`passwordHash` empty,
+`pinHash: 'server'` when a PIN is set), fetched from `GET /api/users` at start-up and on every `users` event; the
+session mirrors the server's (`signIn` / `signInWithPin` start it; the first window that loads on a new session writes
+its sign-in to the audit trail once). `logout` writes the audit entry, flushes, ends the server session and reloads
+the page (signed out). `switchWorkspace` follows with `POST /api/auth/switch`. Locks come from the server's 429
+`retryAfter`, so `lockSecondsRemaining` & co. count down from it. `checkManagerPin` records a server-approved
+(department, PIN) for 30 s; `verifyManagerPin` inside the store action honours it (a store action stays synchronous).
+User administration goes through the server and then writes the same audit entries as device mode, as the signed-in
+owner. Error codes added for server mode: `LoginError` `network`; `UserAdminError` `invalid_employee_id`,
+`invalid_email`, `invalid_name`, `network`, `server_refused`.
+
+### 6.6 Endpoints
+
+All JSON. Errors: `{ error: '<code>', ...details }` with the status shown.
+
+| Method & path | Auth | Body -> answer |
+| --- | --- | --- |
+| `GET /api/health` | none | `{ app: 'modern-mastiff-erp', server: 1, ok, demo, setupRequired, generation, seq, time }` |
+| `GET /api/company` | none | `{ company: { name_en, name_ar, cr, tin } }` |
+| `GET /api/setup` | none | `{ required, company }` |
+| `POST /api/setup` | none, only while no user exists (else 409 `already_set_up`) | `{ company?: Partial<company>, owner: { employeeId, email, name_en, name_ar, password, pin?, branchId? } }` -> signed in as the owner (`SignedIn`, cookie). 400 `invalid_employee_id` / `invalid_email` / `invalid_name` / `weak_password` / `invalid_pin` / `invalid_company` |
+| `POST /api/auth/login` | none | `{ workspace?, identifier, password }` (workspace left out: the user's own) -> `SignedIn` `{ user: ServerUser, session: { workspace, method, startedAt, expiresAt } }` + cookie. 401 `invalid_credentials`, 429 `locked`, 403 `inactive` / `wrong_department` |
+| `POST /api/auth/pin` | none | `{ workspace, pin }` -> `SignedIn`. Also 403 `pin_not_enabled` |
+| `POST /api/auth/logout` | cookie | `{}` -> `{ ok }`, clears the cookie, ends the session and its live streams |
+| `GET /api/auth/me` | session | `SignedIn` (401 when not signed in) |
+| `POST /api/auth/switch` | session | `{ workspace }` -> `SignedIn` (owner moves between departments; 403 otherwise) |
+| `POST /api/auth/verify-manager-pin` | session | `{ workspace, pin }` -> `{ approver: ServerUser }`; 403 `invalid_pin`, 429 `locked` |
+| `GET /api/users` | session | `{ users: ServerUser[] }` (public fields + `hasPin`; never hashes) |
+| `POST /api/users` | owner | `NewServerUser` -> 201 `{ user }`; 409 `duplicate_employee_id` / `duplicate_email` / `duplicate_pin`, 400 as setup |
+| `PATCH /api/users/:id` | owner | `{ name_ar?, name_en?, email?, role?, branchId?, phone? }` -> `{ user }`; 409 `cannot_change_self` / `last_super_admin` / `duplicate_email` |
+| `POST /api/users/:id/active` | owner | `{ active }` -> `{ user }` (deactivation signs the user out) |
+| `POST /api/users/:id/password` | owner | `{ password }` -> `{ user }` (their other sessions end) |
+| `POST /api/users/:id/pin` | owner | `{ pin: '1234' \| null }` -> `{ user }` |
+| `GET /api/security-log?limit=` | owner | `{ entries: [{ at, type, user?, by?, workspace?, ip?, ... }] }` (sign-ins, failures, user administration, backups; last 2000 kept) |
+| `GET /api/kv` | session | `{ seq, generation, entries: [[key, value]] }` — warm values and revision rows (`darwas:v1:rev:<name>`) |
+| `GET /api/kv/seq` | session | `{ seq, generation }` |
+| `POST /api/kv/get` | session | `{ keys }` -> `{ seq, values }` (revision-row keys allowed) |
+| `POST /api/kv/write` | session + per key | `{ writes: [{ key, value, rev, parent? }], blind? }` -> `{ seq, skipped: [[key, storedRow]] }`; 403 `{ error: 'forbidden', keys }` |
+| `POST /api/kv/put` | session + per key | `{ entries: [[key, value]], delete?: [key] }` -> `{ seq }` |
+| `POST /api/kv/delete` | session + per key | `{ keys }` -> `{ seq }` |
+| `POST /api/kv/clear` | owner | `{}` -> `{ seq }` (a manual backup is made first; live streams get `reset`) |
+| `GET /api/kv/cold?key=` / `POST /api/kv/cold` / `GET /api/kv/cold-keys?prefix=` | session (+ per key to write) | `{ value }` / `{ key, value }` -> `{ seq }` / `{ keys }` |
+| `GET /api/kv/changes?since=N` | session | `{ seq, generation, complete, keys, revs, values, parents }` — every key changed after commit N |
+| `GET /api/events?client=<id>&since=N` (or `Last-Event-ID`) | session | Server-Sent Events: `hello { seq, generation }`, then (if behind) one `changed` catch-up, then live `changed { seq, writer, keys, revs, values, parents }`, `seq { seq }` (a commit without app keys), `users` (user list changed), `reset`, `signed-out`, and `ping { seq, generation }` every 15 s |
+| `GET /api/backups` | owner | `{ enabled, dataDir, backupDir, latest, lastError, backups: [{ name, kind, size, createdAt }] }` |
+| `POST /api/backups` | owner | `{}` -> 201 `{ backup }` |
+| `GET /api/backups/:name` | owner | the `.json.gz` file (attachment) |
+
+Client helpers for all of these: `src/core/server/api.ts` (`serverLogin`, `serverPinLogin`, `serverLogout`,
+`serverMe`, `serverSwitchWorkspace`, `serverVerifyManagerPin`, `serverUsers`, `serverCreateUser`, `serverUpdateUser`,
+`serverSetUserActive`, `serverResetPassword`, `serverSetUserPin`, `serverSetup`, `serverSetupStatus`,
+`serverCompany`, `serverBackups`, `serverBackupNow`, `backupDownloadUrl`); failures throw `ServerError`
+(`status`, `code`, `data`; status 0 = network).
+
+### 6.7 Live updates, catch-up, offline
+
+`connection.ts` opens `/api/events` (with `fetch`, so the same code runs in tests) after the first load, from the
+loaded `seq`. `changed` events become the device store's `changed` messages (values, revisions, parents), so stores
+rehydrate and the conflict rule applies exactly as between windows. A gap in sequence numbers, a `ping` ahead of
+this window, or an answer showing a later `seq` triggers `GET /api/kv/changes?since=`. Before every pointer/key
+action the connection checks `GET /api/kv/seq` (at most once a second). Reconnect backoff 0.5 s -> 15 s; 40 s
+without any event restarts the stream. A window hidden for 20 s lets its stream go (a browser keeps at most six
+connections to one server, and each stream holds one) and catches up from its `seq` when shown again. Out of reach for 2.5 s -> state `offline`: `ServerStatusBanner` shows "Not
+connected to the office server — changes are not being saved" and makes `#root` inert (nothing can be clicked or
+typed) until the connection is back; writes in flight stay queued and are retried. 401 anywhere -> `signed-out`
+banner with "Sign in again". A different `generation` (restored backup) or a server `seq` below this window's ->
+the page reloads.
+
+### 6.8 Testing
+
+- `npx vitest run server` — store (torn line, crash between snapshot and journal, compaction), rules (revision order
+  = app's, `mayReplace`, role map = `ROLES`, key map, backup rotation, restore), http (scrypt, cookie flags, lockout,
+  session expiry, deactivation, approval PIN, 401/403/CSRF/Origin, revision guard, SSE), sync (two device stores on
+  one in-process server: live changes, no duplicate or missing document numbers under parallel issuing, catch-up).
+- `src/core/__tests__/serverAuth.test.ts` — the app's `core/auth` in server mode against the real server in-process:
+  sign-in, PIN sign-in, lockout countdown, network failure, the user list without hashes, the approval PIN (server
+  check then the action's synchronous check, lock), user administration with its audit entries, owner only.
+- `SERVER_E2E_PORT=8111 E2E_PORT=5611 npx playwright test e2e/server.spec.ts` builds the app into a temp folder,
+  starts the real server on an empty temp data folder and checks: first-run setup (prefilled company, password rule)
+  -> the owner in the Group portal, signs out and in again on the app's own sign-in screen -> adds a logistics manager
+  in Users (no hash in `/api/users`, audit entry); API refusals (401 signed out, 409 second setup, 403 without the CSRF
+  header); two browser contexts: a client and then a waybill created on A appear on B without a reload, the waybill
+  is in `/api/kv`, the server is stopped (offline banner) and started again (banner gone, data kept), the next waybill
+  on B continues the sequence and opens on A; five wrong passwords lock the account (429 from another computer too);
+  then the same port serves `--demo` on a fresh folder: DEMO label, demo accounts listed, sample waybills, café PIN
+  sign-in, and a discount at the till approved by the manager's PIN as checked by the server (a cashier's refused).

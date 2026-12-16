@@ -1,7 +1,7 @@
 /** Set, change or clear a user's 4-digit PIN (fast sign-in for restaurant staff, approvals for managers). */
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
-import { setUserPin, type User, type UserAdminError } from '@/core/auth';
+import { adminSetUserPin, type User, type UserAdminError } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { ADORNMENT_BUTTON, Alert, Badge, Button, cn, ConfirmDialog, Field, Input, Modal, useToast } from '@/core/ui';
@@ -25,6 +25,7 @@ export function PinDialog({ user, open, onClose }: { user: User; open: boolean; 
   const [edited, setEdited] = useState(false);
   const [refused, setRefused] = useState<UserAdminError | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [pending, setPending] = useState(false);
 
   const hasPin = Boolean(user.pinHash);
   const purpose = pinPurpose(user.role);
@@ -37,19 +38,24 @@ export function PinDialog({ user, open, onClose }: { user: User; open: boolean; 
         : undefined;
   const formError = refused && adminErrorField(refused) !== 'pin' ? tr(adminErrorMessage(refused)) : null;
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setEdited(true);
-    if (invalid) return;
-    const result = setUserPin(user.id, pin);
+    if (invalid || pending) return;
+    setPending(true);
+    const result = await adminSetUserPin(user.id, pin);
+    setPending(false);
     if (!result.ok) return setRefused(result.error);
     toast.success(tr(m.pinSaved, { name: L(user) }));
     onClose();
   };
 
-  const clear = () => {
+  const clear = async () => {
+    if (pending) return;
+    setPending(true);
+    const result = await adminSetUserPin(user.id, null);
+    setPending(false);
     setConfirmingClear(false);
-    const result = setUserPin(user.id, null);
     if (!result.ok) return setRefused(result.error);
     toast.success(tr(m.pinCleared, { name: L(user) }));
     onClose();
@@ -69,23 +75,26 @@ export function PinDialog({ user, open, onClose }: { user: User; open: boolean; 
       <Modal
         open={open}
         onClose={onClose}
+        dismissible={!pending}
         title={tr(hasPin ? m.pinTitleChange : m.pinTitleSet, { name: L(user) })}
         description={tr(DESCRIPTION[purpose])}
         footer={
           <>
             {hasPin ? (
-              <Button variant="danger" className="me-auto" onClick={() => setConfirmingClear(true)} data-testid="pin-clear">
+              <Button variant="danger" className="me-auto" onClick={() => setConfirmingClear(true)} disabled={pending} data-testid="pin-clear">
                 {tr(m.clearPin)}
               </Button>
             ) : null}
-            <Button onClick={onClose}>{tr(common.cancel)}</Button>
-            <Button type="submit" form={FORM_ID} variant="primary" disabled={invalid} data-testid="pin-submit">
+            <Button onClick={onClose} disabled={pending}>
+              {tr(common.cancel)}
+            </Button>
+            <Button type="submit" form={FORM_ID} variant="primary" disabled={invalid} loading={pending} data-testid="pin-submit">
               {tr(m.savePin)}
             </Button>
           </>
         }
       >
-        <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <form id={FORM_ID} onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
           {formError ? <Alert tone="bad">{formError}</Alert> : null}
           <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
             <Badge tone={hasPin ? 'good' : 'neutral'} icon={KeyRound}>
@@ -136,7 +145,8 @@ export function PinDialog({ user, open, onClose }: { user: User; open: boolean; 
         message={clearMessage}
         confirmLabel={tr(m.clearPin)}
         onCancel={() => setConfirmingClear(false)}
-        onConfirm={clear}
+        onConfirm={() => void clear()}
+        busy={pending}
       />
     </>
   );

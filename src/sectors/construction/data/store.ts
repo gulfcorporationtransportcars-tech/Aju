@@ -23,7 +23,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { audit, seedAuditOnce, useAudit } from '@/core/audit';
-import { getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
+import { DEMO_MODE, getCurrentUser, verifyManagerPin, type User } from '@/core/auth';
 import { nowISO, todayISO } from '@/core/date';
 import { postLedger, postLedgerMany, reverseLedgerByRef, seedLedgerOnce, useLedger } from '@/core/ledger';
 import { uid } from '@/core/lib/ids';
@@ -126,6 +126,8 @@ const AUDIT_SEED_KEY = 'construction-seed';
  * rehydrated from storage is left untouched.
  */
 function seedDemoData(): void {
+  // A live deployment (a production office server) starts with no records: only the walk-in customer.
+  if (!DEMO_MODE) return;
   seedLedgerOnce(LEDGER_BASELINE_KEY, buildLedgerBaseline());
   const needsData = useConstruction.getState().seededOn === null;
   const needsLedger = !useLedger.getState().seededKeys.includes(LEDGER_CURRENT_KEY);

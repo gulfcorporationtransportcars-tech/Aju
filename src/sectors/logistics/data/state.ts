@@ -2,12 +2,13 @@
  * The logistics store: one persisted Zustand store holding every logistics
  * record.
  *
- * First run on a device: the store seeds itself with the demo data, seeds the
- * group ledger (23-month baseline + the current month derived from the seeded
- * documents) and the audit trail, and SAVES the seeded state straight away —
- * so the documents, the ledger postings that reference them and the document
- * sequences stay one consistent snapshot from then on. Later runs restore the
- * saved state and never seed again.
+ * First run on a device (demo mode): the store seeds itself with the demo data,
+ * seeds the group ledger (23-month baseline + the current month derived from
+ * the seeded documents) and the audit trail, and SAVES the seeded state straight
+ * away — so the documents, the ledger postings that reference them and the
+ * document sequences stay one consistent snapshot from then on. Later runs
+ * restore the saved state and never seed again. A live deployment (a production
+ * office server) starts with no records at all.
  *
  * The store holds data only. All writes go through the action functions in
  * `store.ts` (`createTrip`, `dispatchTrip`, `recordPod`, `createInvoiceFromTrips` …),
@@ -17,6 +18,7 @@ import { useMemo, type DependencyList } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { seedAuditOnce } from '@/core/audit';
+import { DEMO_MODE } from '@/core/auth/seed';
 import { seedLedgerOnce, useLedger } from '@/core/ledger';
 import { persistConfig, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence } from '@/core/numbering';
@@ -41,14 +43,14 @@ function savedState(): LogisticsData | null {
 }
 
 const saved = savedState();
-// Only a first run builds the demo data; a returning device starts from what it saved.
-const seed = saved ? null : buildLogisticsSeed();
+// Only a first run of the demo builds the demo data; a returning device starts from what it saved, a live one empty.
+const seed = saved || !DEMO_MODE ? null : buildLogisticsSeed();
 
 /**
  * Reactive logistics data. Select a slice (`useLogistics((s) => s.trips)`) or
  * derive values with `useLogisticsQuery`.
  */
-export const useLogistics = create<LogisticsData>()(persist((): LogisticsData => saved ?? seed!.data, PERSIST));
+export const useLogistics = create<LogisticsData>()(persist((): LogisticsData => saved ?? seed?.data ?? emptyLogisticsData(), PERSIST));
 
 // Keep the dispatcher's board, the public tracking page and other windows on this device in step.
 syncAcrossTabs(useLogistics);
@@ -56,8 +58,8 @@ syncAcrossTabs(useLogistics);
 // Seed the group ledger once per device. The current month is derived from the documents the store actually
 // holds, so the ledger and the sector's documents agree whichever of the two was created first.
 const ledgerKeys = useLedger.getState().seededKeys;
-if (!ledgerKeys.includes('logistics-baseline')) seedLedgerOnce('logistics-baseline', logisticsBaselineLedger());
-if (!ledgerKeys.includes('logistics-current')) seedLedgerOnce('logistics-current', logisticsCurrentMonthLedger(useLogistics.getState()));
+if (DEMO_MODE && !ledgerKeys.includes('logistics-baseline')) seedLedgerOnce('logistics-baseline', logisticsBaselineLedger());
+if (DEMO_MODE && !ledgerKeys.includes('logistics-current')) seedLedgerOnce('logistics-current', logisticsCurrentMonthLedger(useLogistics.getState()));
 
 if (seed) {
   seedAuditOnce('logistics-seed', seed.auditEvents);

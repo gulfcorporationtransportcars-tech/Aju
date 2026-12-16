@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "package": "node scripts/package-release.cjs",
+    "server": "node server/server.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

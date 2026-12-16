@@ -6,7 +6,9 @@
 import {
   ALL_ROLES,
   canAccessWorkspace,
+  isWeakPassword,
   MIN_PASSWORD_LENGTH,
+  PASSWORD_NEEDS_LETTER_AND_DIGIT,
   ROLES,
   type Role,
   type User,
@@ -270,10 +272,15 @@ export const ADMIN_ERRORS: Record<UserAdminError, Msg> = {
     en: 'This PIN is already in use by another user. Choose a different 4-digit PIN.',
     ar: 'رمز PIN مستخدم لدى موظف آخر. اختر رمزاً مختلفاً من 4 أرقام.',
   },
-  weak_password: {
-    en: `The password is too short. Use at least ${MIN_PASSWORD_LENGTH} characters.`,
-    ar: `كلمة المرور قصيرة. استخدم ${MIN_PASSWORD_LENGTH} أحرف على الأقل.`,
-  },
+  weak_password: PASSWORD_NEEDS_LETTER_AND_DIGIT
+    ? {
+        en: `The password is too weak. Use at least ${MIN_PASSWORD_LENGTH} characters, with at least one letter and one digit.`,
+        ar: `كلمة المرور ضعيفة. استخدم ${MIN_PASSWORD_LENGTH} أحرف على الأقل، منها حرف ورقم على الأقل.`,
+      }
+    : {
+        en: `The password is too short. Use at least ${MIN_PASSWORD_LENGTH} characters.`,
+        ar: `كلمة المرور قصيرة. استخدم ${MIN_PASSWORD_LENGTH} أحرف على الأقل.`,
+      },
   invalid_pin: {
     en: 'The PIN must be exactly 4 digits.',
     ar: 'يجب أن يتكوّن رمز PIN من 4 أرقام بالضبط.',
@@ -286,6 +293,26 @@ export const ADMIN_ERRORS: Record<UserAdminError, Msg> = {
     en: 'You cannot change the role of, or deactivate, the account you are signed in with. Ask another Super-Admin to do it.',
     ar: 'لا يمكنك تغيير دور الحساب الذي سجّلت به الدخول أو تعطيله. اطلب ذلك من مدير عام آخر.',
   },
+  invalid_employee_id: {
+    en: 'Use letters, digits and hyphens for the Employee ID, for example LG-1005.',
+    ar: 'استخدم الأحرف والأرقام والشرطة في الرقم الوظيفي، مثل LG-1005.',
+  },
+  invalid_email: {
+    en: 'Enter a valid email address, for example name@darwas.om.',
+    ar: 'أدخل بريداً إلكترونياً صحيحاً، مثل name@darwas.om.',
+  },
+  invalid_name: {
+    en: 'Enter the name in both Arabic and English (up to 120 characters each).',
+    ar: 'أدخل الاسم بالعربية والإنجليزية (حتى 120 حرفاً لكل منهما).',
+  },
+  network: {
+    en: 'The office server did not answer, so nothing was changed. Check the connection and try again.',
+    ar: 'لم يستجب خادم المكتب، فلم يتغير شيء. تحقق من الاتصال وحاول مجدداً.',
+  },
+  server_refused: {
+    en: 'The office server did not accept this change. Check the details and try again.',
+    ar: 'لم يقبل خادم المكتب هذا التغيير. تحقق من البيانات وحاول مجدداً.',
+  },
 };
 
 export function adminErrorMessage(code: UserAdminError): Msg {
@@ -296,9 +323,13 @@ export function adminErrorMessage(code: UserAdminError): Msg {
 export function adminErrorField(code: UserAdminError): UserFormField | null {
   switch (code) {
     case 'duplicate_employee_id':
+    case 'invalid_employee_id':
       return 'employeeId';
     case 'duplicate_email':
+    case 'invalid_email':
       return 'email';
+    case 'invalid_name':
+      return 'name';
     case 'duplicate_pin':
     case 'invalid_pin':
       return 'pin';
@@ -349,7 +380,7 @@ export function validateUserForm(values: UserFormValues, { mode, users, editingI
 
   if (mode === 'create') {
     if (values.password === '') errors.password = userFormMessages.required;
-    else if (values.password.length < MIN_PASSWORD_LENGTH) errors.password = ADMIN_ERRORS.weak_password;
+    else if (isWeakPassword(values.password)) errors.password = ADMIN_ERRORS.weak_password;
     if (values.pin !== '' && values.role && pinOffered(values.role) && !isValidPin(values.pin)) errors.pin = ADMIN_ERRORS.invalid_pin;
   }
   return errors;

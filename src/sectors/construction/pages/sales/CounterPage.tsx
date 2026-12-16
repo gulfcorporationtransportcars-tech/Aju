@@ -38,6 +38,7 @@ import {
   Field,
   IconButton,
   Input,
+  LinkButton,
   Money,
   MoneyInput,
   NumberInput,
@@ -96,6 +97,12 @@ const t = defineMessages({
   severalMatch: { en: 'Several items match. Tap the one you want.', ar: 'عدة أصناف مطابقة. اختر الصنف المطلوب.' },
   nothingFound: { en: 'No items here', ar: 'لا توجد أصناف هنا' },
   nothingFoundBody: { en: 'Try another category or a shorter search.', ar: 'جرّب فئة أخرى أو بحثاً أقصر.' },
+  emptyCatalog: { en: 'No items in the catalog yet', ar: 'لا توجد أصناف في الكتالوج بعد' },
+  emptyCatalogBody: {
+    en: 'Add the materials you sell, then receive stock against a purchase order, and they appear here.',
+    ar: 'أضف المواد التي تبيعها، ثم استلم المخزون مقابل أمر شراء، وستظهر هنا.',
+  },
+  openCatalog: { en: 'Open the catalog', ar: 'فتح الكتالوج' },
   outOfStock: { en: 'Out of stock', ar: 'نفد المخزون' },
   perUnit: { en: 'per {unit}', ar: 'لكل {unit}' },
   stockOf: { en: '{qty} {unit} in stock', ar: 'المخزون {qty} {unit}' },
@@ -429,7 +436,18 @@ export default function CounterPage() {
               ))}
             </div>
 
-            {tiles.length === 0 ? (
+            {data.skus.length === 0 ? (
+              // A new company file: nothing has been catalogued yet (no search or category can help).
+              <EmptyState
+                title={tr(t.emptyCatalog)}
+                description={tr(t.emptyCatalogBody)}
+                action={
+                  <LinkButton to={path('catalog')} variant="outline" data-testid="counter-open-catalog">
+                    {tr(t.openCatalog)}
+                  </LinkButton>
+                }
+              />
+            ) : tiles.length === 0 ? (
               <EmptyState title={tr(t.nothingFound)} description={tr(t.nothingFoundBody)} />
             ) : (
               <ul

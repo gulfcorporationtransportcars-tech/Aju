@@ -650,6 +650,12 @@ function TripForm({ trip }: { trip: Trip | undefined }) {
               <Field label={tr(terms.client)} required error={shown('client')} hint={client ? tr(m.clientTermsHint, { days: client.paymentTermsDays }) : tr(m.clientHint)}>
                 <Combobox options={clientOptions} value={state.clientId} onChange={pickClient} placeholder={tr(m.chooseClient)} disabled={locked} />
               </Field>
+              {data.clients.length === 0 ? (
+                // A new company file: the first shipment needs its client on record first.
+                <Alert tone="info" className="sm:col-span-2" action={<LinkButton to={path('clients')} size="sm" variant="outline" data-testid="trip-add-first-client">{tr(m.addFirstClient)}</LinkButton>}>
+                  {tr(m.noClientsYet)}
+                </Alert>
+              ) : null}
               {contracts.length > 0 || underContract ? (
                 <Field label={tr(m.billing)} hint={underContract ? tr(errorMessage('trip_under_contract')) : tr(m.billingHint)}>
                   <Select

@@ -292,15 +292,18 @@ class Auth {
   /* ---------------------------------- sign-in -------------------------------- */
 
   /**
-   * Password sign-in. Returns `{ user }` or `{ error, retryAfter? }`; error is one of invalid_credentials, locked,
-   * inactive, wrong_department, invalid_request.
+   * Password sign-in to `workspace` (left out: the user's own department). Returns `{ user, workspace }` or
+   * `{ error, retryAfter? }`; error is one of invalid_credentials, locked, inactive, wrong_department, invalid_request.
    */
   async login({ workspace, identifier, password }, ip) {
-    if (!WORKSPACES.includes(workspace) || typeof identifier !== 'string' || typeof password !== 'string') return { error: 'invalid_request' };
-    const key = `account:${identifier.trim().toLowerCase()}`;
+    if ((workspace !== undefined && !WORKSPACES.includes(workspace)) || typeof identifier !== 'string' || typeof password !== 'string') {
+      return { error: 'invalid_request' };
+    }
+    const user = this.findByIdentifier(identifier);
+    // One lock per account, whichever name it is tried with (employee ID or email); unknown names have their own.
+    const key = user ? `account:${user.id}` : `account:${identifier.trim().toLowerCase()}`;
     const locked = this.lockFor(key, ip);
     if (locked) return { error: 'locked', retryAfter: locked };
-    const user = this.findByIdentifier(identifier);
     // A missing account costs the same time as a wrong password.
     const matches = user ? await verifyPassword(password, user.passwordHash) : (await hashPassword(password), false);
     if (!user || !matches) {
@@ -309,9 +312,11 @@ class Auth {
       return after ? { error: 'locked', retryAfter: after } : { error: 'invalid_credentials' };
     }
     if (!user.active) return { error: 'inactive' };
-    if (!canAccessWorkspace(user, workspace)) return { error: 'wrong_department' };
+    // Without a department, the user's own.
+    const target = workspace ?? ROLE_WORKSPACE[user.role];
+    if (!canAccessWorkspace(user, target)) return { error: 'wrong_department' };
     this.clearFailures(key);
-    return { user };
+    return { user, workspace: target };
   }
 
   /** PIN-pad sign-in for a department that allows it. Same results as {@link login}, plus pin_not_enabled. */
@@ -333,7 +338,7 @@ class Auth {
       return after ? { error: 'locked', retryAfter: after } : { error: 'invalid_credentials' };
     }
     this.clearFailures(key);
-    return { user };
+    return { user, workspace };
   }
 
   /** Manager approval PIN: the approving manager of the department (or the owner), or `{ error }`. */

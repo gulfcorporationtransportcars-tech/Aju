@@ -10,19 +10,45 @@
  *  - Every sign-in, failure, sign-out, workspace switch and user change is
  *    written to the immutable audit trail.
  *
- * NOTE: this is a self-contained local identity provider (credentials are
- * salted + hashed but live in the browser data layer). For a hosted
- * deployment, replace the bodies of `login` / `loginWithPin` with calls to
- * your identity service — the rest of the app only uses this module's API.
+ * Two identity providers behind one API:
+ *  - device mode: a self-contained local provider (credentials are salted and
+ *    hashed but live in the browser data layer), synchronous;
+ *  - server mode (served by the office server): the server owns the accounts —
+ *    scrypt hashes that never leave it, sessions in an HttpOnly cookie, lockouts —
+ *    and this module only keeps the public fields of the users and mirrors the
+ *    session. Sign-in, the approval-PIN check and user administration are then
+ *    requests, so the screens call the asynchronous forms (`signIn`,
+ *    `signInWithPin`, `checkManagerPin`, `adminCreateUser` …), which also work in
+ *    device mode.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { audit, seedAuditOnce, setAuditContextResolver, type AuditEvent } from '../audit';
 import { daysFromToday, nowISO } from '../date';
 import { setLedgerActorResolver } from '../ledger';
+import { deviceBackendKind, flushDeviceStore } from '../lib/deviceStore';
 import { randomSalt, uid } from '../lib/ids';
 import { persistConfig, STORAGE_PREFIX, syncAcrossTabs } from '../lib/persist';
 import { hashSecret } from '../lib/sha256';
+import { SIGNED_OUT_BACKEND_KIND } from '../lib/signedOutBackend';
+import {
+  ServerError,
+  serverCreateUser,
+  serverLogin,
+  serverLogout,
+  serverPinLogin,
+  serverResetPassword,
+  serverSetUserActive,
+  serverSetUserPin,
+  serverSwitchWorkspace,
+  serverUpdateUser,
+  serverUsers,
+  serverVerifyManagerPin,
+  type ServerUser,
+  type SignedIn,
+} from '../server/api';
+import { serverContext, setServerContext } from '../server/context';
+import { isServerMode } from '../server/mode';
 import { WORKSPACES } from '../sectors';
 import { err, ok, type ISODateTime, type Result, type WorkspaceId } from '../types';
 import { ROLES, type Role } from './roles';
@@ -58,7 +84,8 @@ export interface Session {
   method: 'password' | 'pin';
 }
 
-export type LoginError = 'invalid_credentials' | 'wrong_department' | 'inactive' | 'locked' | 'pin_not_enabled';
+/** `network`: server mode only — the office server did not answer. */
+export type LoginError = 'invalid_credentials' | 'wrong_department' | 'inactive' | 'locked' | 'pin_not_enabled' | 'network';
 export type UserAdminError =
   | 'forbidden'
   | 'not_found'
@@ -68,7 +95,13 @@ export type UserAdminError =
   | 'weak_password'
   | 'invalid_pin'
   | 'last_super_admin'
-  | 'cannot_change_self';
+  | 'cannot_change_self'
+  // Server mode only: the server checks the fields too, and may be out of reach.
+  | 'invalid_employee_id'
+  | 'invalid_email'
+  | 'invalid_name'
+  | 'network'
+  | 'server_refused';
 
 export interface NewUserInput {
   employeeId: string;
@@ -91,6 +124,21 @@ const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_MS = 60_000;
 const PIN_ITERATIONS = 50;
 export const MIN_PASSWORD_LENGTH = 8;
+
+/** Served by the office server: the accounts live there (see the module comment). Fixed for the page's life. */
+const SERVER = isServerMode();
+
+/**
+ * The office server's password rule: at least {@link MIN_PASSWORD_LENGTH} characters, with a letter and a digit.
+ * Device mode asks only for the length.
+ */
+export const PASSWORD_NEEDS_LETTER_AND_DIGIT = SERVER;
+
+/** Does `password` fall short of the rule in force (see {@link PASSWORD_NEEDS_LETTER_AND_DIGIT})? */
+export function isWeakPassword(password: string, letterAndDigit: boolean = PASSWORD_NEEDS_LETTER_AND_DIGIT): boolean {
+  if (password.length < MIN_PASSWORD_LENGTH) return true;
+  return letterAndDigit && (!/\p{L}/u.test(password) || !/\d/.test(password));
+}
 
 const hashPassword = (password: string, salt: string) => hashSecret(password, salt);
 const hashPin = (pin: string, salt: string) => hashSecret(`pin:${pin}`, salt, PIN_ITERATIONS);
@@ -128,6 +176,29 @@ function seedUsers(): User[] {
       lastLoginAt: lastSeenAt(account),
     };
   });
+}
+
+/* ------------------------- accounts on the office server ------------------------ */
+
+/** Stands in for the hash of a PIN the server holds: the user list only needs to know that one is set. */
+const SERVER_PIN_MARK = 'server';
+
+/** A user as the office server shares it, in the app's shape: no salt and no hashes ever reach the browser. */
+function fromServerUser(user: ServerUser): User {
+  const { hasPin, ...rest } = user;
+  return { ...rest, salt: '', passwordHash: '', ...(hasPin ? { pinHash: SERVER_PIN_MARK } : {}) };
+}
+
+function serverSessionOf(signed: SignedIn): Session {
+  return { userId: signed.user.id, workspace: signed.session.workspace, startedAt: signed.session.startedAt, method: signed.session.method };
+}
+
+const upsertUser = (users: User[], user: User): User[] =>
+  users.some((u) => u.id === user.id) ? users.map((u) => (u.id === user.id ? user : u)) : [...users, user];
+
+/** Server mode, the page runs without a session (its sign-in screens): signing in loads the page again. */
+export function signInLoadsPage(): boolean {
+  return SERVER && deviceBackendKind() === SIGNED_OUT_BACKEND_KIND;
 }
 
 /* ------------------------- where the session lives ------------------------ */
@@ -185,30 +256,45 @@ function initialSession(): Session | null {
   );
 }
 
+/**
+ * The starting state. Device mode: the users saved on the device (the demo accounts on a first run) and this
+ * window's session. Server mode: the signed-in person (the full list follows from the server at once) and the
+ * server's session; nobody when the browser is not signed in.
+ */
+function initialState(): AuthState {
+  if (!SERVER) return { users: seedUsers(), session: initialSession() };
+  const me = serverContext()?.me;
+  return me ? { users: [fromServerUser(me.user)], session: serverSessionOf(me) } : { users: [], session: null };
+}
+
 export const useAuth = create<AuthState>()(
-  persist((): AuthState => ({ users: seedUsers(), session: initialSession() }), {
+  persist(initialState, {
     ...persistConfig<AuthState, Pick<AuthState, 'users'>>('auth', {
       version: 1,
-      partialize: (state) => ({ users: state.users }),
+      // Server mode keeps no account on the computer: the list always comes from the server.
+      partialize: (state) => ({ users: SERVER ? [] : state.users }),
     }),
     // Only the user list comes from the device; each window keeps its own session.
     merge: (persisted, current) => {
+      if (SERVER) return current;
       const saved = persisted as Partial<AuthState> | undefined;
       return { ...current, users: Array.isArray(saved?.users) && saved.users.length ? saved.users : current.users };
     },
   }),
 );
 
-// Pin the starting session to this window, then follow every change.
-writeJson(browserStorage('session'), TAB_SESSION_KEY, useAuth.getState().session);
-useAuth.subscribe((state, previous) => {
-  if (state.session !== previous.session) writeJson(browserStorage('session'), TAB_SESSION_KEY, state.session);
-});
+if (!SERVER) {
+  // Pin the starting session to this window, then follow every change.
+  writeJson(browserStorage('session'), TAB_SESSION_KEY, useAuth.getState().session);
+  useAuth.subscribe((state, previous) => {
+    if (state.session !== previous.session) writeJson(browserStorage('session'), TAB_SESSION_KEY, state.session);
+  });
 
-// User administration in one window (new employee, deactivation, password reset) reaches the others.
-syncAcrossTabs(useAuth);
+  // User administration in one window (new employee, deactivation, password reset) reaches the others.
+  syncAcrossTabs(useAuth);
+}
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && !SERVER) {
   window.addEventListener('storage', (event) => {
     if (event.key !== SIGNED_OUT_KEY || !event.newValue) return;
     try {
@@ -295,37 +381,39 @@ const SYSTEM_ACTOR = { id: 'system', name_en: 'System', name_ar: 'النظام',
  */
 export function seedAccessHistory(): void {
   if (!DEMO_MODE) return;
-  const byId = new Map(useAuth.getState().users.map((user) => [user.employeeId, user]));
+  // Built from the demo accounts themselves (not the user list): on the demo server the list arrives from the
+  // server a moment after start-up, and the history must be the same wherever it is written first.
+  const byId = new Map(DEMO_ACCOUNTS.map((account) => [account.employeeId, account]));
   const owner = byId.get('DH-0001');
   if (!owner) return;
-  const ownerActor = auditActor(owner);
+  const actorOfAccount = (account: DemoAccount) => ({ id: account.employeeId, name_en: account.name_en, name_ar: account.name_ar, role: account.role });
+  const ownerActor = actorOfAccount(owner);
   const events: AuditEvent[] = [];
   for (const account of DEMO_ACCOUNTS) {
-    const user = byId.get(account.employeeId);
-    if (!user) continue;
+    const workspace = ROLES[account.role].workspace;
     events.push({
       action: 'user_admin',
       entity: 'user',
-      entityId: user.employeeId,
+      entityId: account.employeeId,
       workspace: 'group',
-      actor: user.id === owner.id ? SYSTEM_ACTOR : ownerActor,
+      actor: account === owner ? SYSTEM_ACTOR : ownerActor,
       at: joinedAt(account),
       summary: {
-        en: `Created user ${user.name_en} (${ROLES[user.role].label.en})`,
-        ar: `إنشاء المستخدم ${user.name_ar} (${ROLES[user.role].label.ar})`,
+        en: `Created user ${account.name_en} (${ROLES[account.role].label.en})`,
+        ar: `إنشاء المستخدم ${account.name_ar} (${ROLES[account.role].label.ar})`,
       },
     });
-    const byPin = user.workspace === 'restaurant' && account.pin !== undefined && !ROLES[user.role].manager;
+    const byPin = workspace === 'restaurant' && account.pin !== undefined && !ROLES[account.role].manager;
     events.push({
       action: 'login',
       entity: 'session',
-      entityId: user.employeeId,
-      workspace: user.workspace,
-      actor: auditActor(user),
+      entityId: account.employeeId,
+      workspace,
+      actor: actorOfAccount(account),
       at: lastSeenAt(account),
       summary: {
-        en: `${user.name_en} signed in to ${WORKSPACES[user.workspace].name.en} (${byPin ? 'PIN' : 'password'})`,
-        ar: `تسجيل دخول ${user.name_ar} إلى ${WORKSPACES[user.workspace].name.ar} (${byPin ? 'رمز PIN' : 'كلمة المرور'})`,
+        en: `${account.name_en} signed in to ${WORKSPACES[workspace].name.en} (${byPin ? 'PIN' : 'password'})`,
+        ar: `تسجيل دخول ${account.name_ar} إلى ${WORKSPACES[workspace].name.ar} (${byPin ? 'رمز PIN' : 'كلمة المرور'})`,
       },
     });
   }
@@ -430,8 +518,28 @@ function clearFailures(key: string) {
   if (map.delete(key)) saveAttempts(map);
 }
 
+/**
+ * Server mode: the office server counts the wrong attempts and answers a locked sign-in or approval PIN with how long
+ * the lock still runs. Kept here (until the page reloads) so the screens can count down and refuse at once.
+ */
+const serverLocks = new Map<string, number>();
+
+function noteServerLock(key: string, retryAfterSeconds: unknown): void {
+  const seconds = typeof retryAfterSeconds === 'number' && retryAfterSeconds > 0 ? retryAfterSeconds : LOCK_MS / 1000;
+  serverLocks.set(key, Date.now() + seconds * 1000);
+}
+
+function serverLockSeconds(key: string): number {
+  const until = serverLocks.get(key);
+  if (until === undefined) return 0;
+  const left = Math.ceil((until - Date.now()) / 1000);
+  if (left <= 0) serverLocks.delete(key);
+  return Math.max(0, left);
+}
+
 /** Seconds remaining on a sign-in lock for this identifier (0 = not locked). */
 export function lockSecondsRemaining(workspace: WorkspaceId, identifier: string): number {
+  if (SERVER) return serverLockSeconds(throttleKey(workspace, identifier));
   const record = readAttempts().get(throttleKey(workspace, identifier));
   if (!record) return 0;
   return Math.max(0, Math.ceil((record.lockedUntil - Date.now()) / 1000));
@@ -445,8 +553,8 @@ export function pinLockSecondsRemaining(workspace: WorkspaceId): number {
   return lockSecondsRemaining(workspace, PIN_PAD_ID);
 }
 
-function startSession(user: User, workspace: WorkspaceId, method: Session['method']) {
-  const now = nowISO();
+/** The person signed in on this window is replaced by `user`: their side of it goes to the audit trail. */
+function auditReplacedSession(user: User): void {
   const replaced = getCurrentUser();
   const replacedSession = useAuth.getState().session;
   if (replaced && replacedSession && replaced.id !== user.id) {
@@ -462,12 +570,9 @@ function startSession(user: User, workspace: WorkspaceId, method: Session['metho
       },
     });
   }
-  const session: Session = { userId: user.id, workspace, startedAt: now, method };
-  useAuth.setState((s) => ({
-    session,
-    users: s.users.map((u) => (u.id === user.id ? { ...u, lastLoginAt: now } : u)),
-  }));
-  writeJson(browserStorage('local'), LAST_SESSION_KEY, session);
+}
+
+function auditSignIn(user: User, workspace: WorkspaceId, method: Session['method']): void {
   audit({
     action: 'login',
     entity: 'session',
@@ -479,6 +584,70 @@ function startSession(user: User, workspace: WorkspaceId, method: Session['metho
       ar: `تسجيل دخول ${user.name_ar} إلى ${WORKSPACES[workspace].name.ar} (${method === 'pin' ? 'رمز PIN' : 'كلمة المرور'})`,
     },
   });
+}
+
+function startSession(user: User, workspace: WorkspaceId, method: Session['method']) {
+  const now = nowISO();
+  auditReplacedSession(user);
+  const session: Session = { userId: user.id, workspace, startedAt: now, method };
+  useAuth.setState((s) => ({
+    session,
+    users: s.users.map((u) => (u.id === user.id ? { ...u, lastLoginAt: now } : u)),
+  }));
+  writeJson(browserStorage('local'), LAST_SESSION_KEY, session);
+  auditSignIn(user, workspace, method);
+}
+
+/**
+ * Server mode: the sign-in this browser's session started with goes to the audit trail once — written by the first
+ * window that loads on it (the sign-in itself happened before the data was loaded).
+ */
+const SERVER_SIGN_IN_KEY = `${STORAGE_PREFIX}server-sign-in`;
+
+function recordServerSignIn(signed: SignedIn, user: User): void {
+  const mark = `${signed.user.id}|${signed.session.startedAt}`;
+  const local = browserStorage('local');
+  try {
+    if (local?.getItem(SERVER_SIGN_IN_KEY) === mark) return;
+    local?.setItem(SERVER_SIGN_IN_KEY, mark);
+  } catch {
+    /* storage refused: the entry is written by this window regardless */
+  }
+  auditSignIn(user, signed.session.workspace, signed.session.method);
+}
+
+/** Server mode: take over a session the server just started (sign-in on a page that holds the shared data). */
+function adoptServerSession(signed: SignedIn): User {
+  const user = fromServerUser(signed.user);
+  if (signInLoadsPage()) return user;
+  auditReplacedSession(user);
+  useAuth.setState((s) => ({ users: upsertUser(s.users, user), session: serverSessionOf(signed) }));
+  const context = serverContext();
+  if (context) setServerContext({ ...context, me: signed });
+  recordServerSignIn(signed, user);
+  return user;
+}
+
+/** Server mode: the refusal of a sign-in as the screens know it (a lock also starts the countdown here). */
+function serverLoginError(error: unknown, lockKey: string): LoginError {
+  if (!(error instanceof ServerError) || error.status === 0 || error.status >= 500) return 'network';
+  if (error.status === 429) {
+    noteServerLock(lockKey, error.data.retryAfter);
+    return 'locked';
+  }
+  const code = error.code as LoginError;
+  return code === 'wrong_department' || code === 'inactive' || code === 'pin_not_enabled' ? code : 'invalid_credentials';
+}
+
+/** Keep the list of users in step with the server (at start-up, and whenever an owner changes an account). */
+export async function refreshServerUsers(): Promise<void> {
+  if (!SERVER || !serverContext()?.me) return;
+  try {
+    const { users } = await serverUsers();
+    useAuth.setState({ users: users.map(fromServerUser) });
+  } catch {
+    /* out of reach or signed out: the connection shows it; the list stays as it was */
+  }
 }
 
 function recordFailedLogin(workspace: WorkspaceId, identifier: string, reason: LoginError) {
@@ -547,6 +716,53 @@ export function loginWithPin(workspace: WorkspaceId, pin: string): Result<User, 
   return ok(user);
 }
 
+/**
+ * Sign in with Employee ID or email + password, in either mode: {@link login} on the device, or the office server.
+ * In server mode a page without data (see {@link signInLoadsPage}) must then be loaded again by the caller.
+ */
+export async function signIn(workspace: WorkspaceId, identifier: string, password: string): Promise<Result<User, LoginError>> {
+  if (!SERVER) return login(workspace, identifier, password);
+  const key = throttleKey(workspace, identifier);
+  if (serverLockSeconds(key) > 0) return err('locked');
+  try {
+    return ok(adoptServerSession(await serverLogin(workspace, identifier.trim(), password)));
+  } catch (error) {
+    return err(serverLoginError(error, key));
+  }
+}
+
+/** Fast PIN-pad sign-in in either mode (see {@link signIn}). */
+export async function signInWithPin(workspace: WorkspaceId, pin: string): Promise<Result<User, LoginError>> {
+  if (!SERVER) return loginWithPin(workspace, pin);
+  if (!WORKSPACES[workspace].pinLogin) return err('pin_not_enabled');
+  const key = throttleKey(workspace, PIN_PAD_ID);
+  if (serverLockSeconds(key) > 0) return err('locked');
+  try {
+    return ok(adoptServerSession(await serverPinLogin(workspace, pin)));
+  } catch (error) {
+    return err(serverLoginError(error, key));
+  }
+}
+
+/**
+ * Server mode: what this window has written reaches the server, the session ends there (every window of this
+ * browser shares it), and the page loads again without data — on the sign-in screen it was sent to.
+ */
+async function endServerSession(): Promise<void> {
+  try {
+    await flushDeviceStore();
+  } catch {
+    /* nothing more can be done for it: the session is ending */
+  }
+  serverContext()?.connection?.close();
+  try {
+    await serverLogout();
+  } catch {
+    /* out of reach: the cookie is dropped when the session runs out; the page still leaves the data */
+  }
+  if (typeof window !== 'undefined') window.location.reload();
+}
+
 export function logout(): void {
   const user = getCurrentUser();
   const session = useAuth.getState().session;
@@ -559,6 +775,10 @@ export function logout(): void {
     });
   }
   useAuth.setState({ session: null });
+  if (SERVER) {
+    if (session) void endServerSession();
+    return;
+  }
   if (session) {
     const local = browserStorage('local');
     if (asSession(readJson(local, LAST_SESSION_KEY))?.userId === session.userId) writeJson(local, LAST_SESSION_KEY, null);
@@ -575,6 +795,8 @@ export function switchWorkspace(workspace: WorkspaceId): boolean {
   if (session.workspace === workspace) return true;
   const moved: Session = { ...session, workspace };
   useAuth.setState({ session: moved });
+  // The server's session follows (it only labels where the owner works: what may be written depends on the role).
+  if (SERVER) void serverSwitchWorkspace(workspace).catch(() => {});
   const local = browserStorage('local');
   if (asSession(readJson(local, LAST_SESSION_KEY))?.userId === user.id) writeJson(local, LAST_SESSION_KEY, moved);
   audit({
@@ -609,6 +831,7 @@ export function approvalPinLockSecondsRemaining(workspace: WorkspaceId): number 
  * written to the audit trail, so an approval cannot be obtained by guessing.
  */
 export function verifyManagerPin(workspace: WorkspaceId, pin: string): User | null {
+  if (SERVER) return serverApproval(workspace, pin);
   const key = throttleKey(workspace, APPROVAL_PIN_ID);
   if (isLocked(key)) return null;
   const approver = /^\d{4,6}$/.test(pin)
@@ -644,7 +867,181 @@ export function verifyManagerPin(workspace: WorkspaceId, pin: string): User | nu
   return null;
 }
 
+/**
+ * Server mode: approval PINs are checked by the office server ({@link checkManagerPin}, before the action), and the
+ * store action — synchronous, like every action — then finds the approval here. An approval is good for that PIN in
+ * that department for a short while (an action that is repeated after a conflict needs it again).
+ */
+const APPROVAL_TTL_MS = 30_000;
+const serverApprovals = new Map<string, { approver: User; until: number }>();
+
+function serverApproval(workspace: WorkspaceId, pin: string): User | null {
+  const key = `${workspace}:${pin}`;
+  const granted = serverApprovals.get(key);
+  if (!granted) return null;
+  if (granted.until <= Date.now()) {
+    serverApprovals.delete(key);
+    return null;
+  }
+  return useAuth.getState().users.find((u) => u.id === granted.approver.id && u.active) ?? granted.approver;
+}
+
+/**
+ * How a manager's approval PIN fared: `ok` (approved), `invalid` (not a manager's PIN here), `locked` (five wrong
+ * PINs: see {@link approvalPinLockSecondsRemaining}), `network` (the office server did not answer), or `local`
+ * (device mode: the action checks the PIN itself).
+ */
+export type ManagerPinCheck = 'ok' | 'invalid' | 'locked' | 'network' | 'local';
+
+/**
+ * Check a manager's approval PIN before running an approval-gated action with it. In device mode it settles at once
+ * with `local` and the action does the check, as it always has. In server mode the office server checks it (and
+ * counts wrong PINs); an approved PIN is then accepted by {@link verifyManagerPin} inside the action.
+ */
+export async function checkManagerPin(workspace: WorkspaceId, pin: string): Promise<ManagerPinCheck> {
+  if (!SERVER) return 'local';
+  const lockKey = throttleKey(workspace, APPROVAL_PIN_ID);
+  if (serverLockSeconds(lockKey) > 0) return 'locked';
+  if (!/^\d{4,6}$/.test(pin)) return 'invalid';
+  try {
+    const { approver } = await serverVerifyManagerPin(workspace, pin);
+    serverApprovals.set(`${workspace}:${pin}`, { approver: fromServerUser(approver), until: Date.now() + APPROVAL_TTL_MS });
+    return 'ok';
+  } catch (error) {
+    if (!(error instanceof ServerError) || error.status === 0 || error.status >= 500) return 'network';
+    if (error.status !== 429) return 'invalid';
+    noteServerLock(lockKey, error.data.retryAfter);
+    audit({
+      action: 'reject',
+      entity: 'approval',
+      entityId: 'manager-pin',
+      workspace,
+      summary: {
+        en: `Approval PIN locked for one minute after ${MAX_FAILED_ATTEMPTS} wrong attempts in ${WORKSPACES[workspace].name.en}`,
+        ar: `إيقاف رمز الاعتماد لمدة دقيقة بعد ${MAX_FAILED_ATTEMPTS} محاولات خاطئة في ${WORKSPACES[workspace].name.ar}`,
+      },
+      meta: { attempts: MAX_FAILED_ATTEMPTS },
+    });
+    return 'locked';
+  }
+}
+
 /* ---------------------------- user administration ------------------------- */
+
+/** The audit entries of user administration, the same in both modes. */
+const adminAudit = {
+  created: (user: User): AuditEvent => ({
+    action: 'user_admin',
+    entity: 'user',
+    entityId: user.employeeId,
+    summary: {
+      en: `Created user ${user.name_en} (${ROLES[user.role].label.en})`,
+      ar: `إنشاء المستخدم ${user.name_ar} (${ROLES[user.role].label.ar})`,
+    },
+  }),
+  updated: (user: User): AuditEvent => ({
+    action: 'user_admin',
+    entity: 'user',
+    entityId: user.employeeId,
+    summary: { en: `Updated user ${user.name_en}`, ar: `تحديث بيانات المستخدم ${user.name_ar}` },
+    meta: { role: user.role },
+  }),
+  active: (user: User): AuditEvent => ({
+    action: 'user_admin',
+    entity: 'user',
+    entityId: user.employeeId,
+    summary: {
+      en: `${user.active ? 'Activated' : 'Deactivated'} user ${user.name_en}`,
+      ar: `${user.active ? 'تفعيل' : 'تعطيل'} المستخدم ${user.name_ar}`,
+    },
+  }),
+  password: (user: User): AuditEvent => ({
+    action: 'user_admin',
+    entity: 'user',
+    entityId: user.employeeId,
+    summary: { en: `Reset password for ${user.name_en}`, ar: `إعادة تعيين كلمة المرور للمستخدم ${user.name_ar}` },
+  }),
+  pin: (user: User, set: boolean): AuditEvent => ({
+    action: 'user_admin',
+    entity: 'user',
+    entityId: user.employeeId,
+    summary: {
+      en: `${set ? 'Set' : 'Cleared'} sign-in PIN for ${user.name_en}`,
+      ar: `${set ? 'تعيين' : 'إلغاء'} رمز الدخول السريع للمستخدم ${user.name_ar}`,
+    },
+  }),
+};
+
+const SERVER_ADMIN_ERRORS: ReadonlySet<string> = new Set<UserAdminError>([
+  'not_found',
+  'duplicate_employee_id',
+  'duplicate_email',
+  'duplicate_pin',
+  'weak_password',
+  'invalid_pin',
+  'last_super_admin',
+  'cannot_change_self',
+  'invalid_employee_id',
+  'invalid_email',
+  'invalid_name',
+]);
+
+function serverAdminError(error: unknown): UserAdminError {
+  if (!(error instanceof ServerError) || error.status === 0 || error.status >= 500) return 'network';
+  if (SERVER_ADMIN_ERRORS.has(error.code)) return error.code as UserAdminError;
+  if (error.status === 401 || error.status === 403) return 'forbidden';
+  return 'server_refused';
+}
+
+/** Server mode: one user-administration request; on success the list and the audit trail follow. */
+async function serverAdmin(request: () => Promise<{ user: ServerUser }>, entry: (user: User) => AuditEvent): Promise<Result<User, UserAdminError>> {
+  if (!requireSuperAdmin()) return err('forbidden');
+  try {
+    const user = fromServerUser((await request()).user);
+    useAuth.setState((s) => ({ users: upsertUser(s.users, user) }));
+    audit(entry(user));
+    return ok(user);
+  } catch (error) {
+    return err(serverAdminError(error));
+  }
+}
+
+/** {@link createUser} in either mode (server mode: the office server creates the account). */
+export function adminCreateUser(input: NewUserInput): Promise<Result<User, UserAdminError>> {
+  if (!SERVER) return Promise.resolve(createUser(input));
+  const { phone, pin, ...rest } = input;
+  return serverAdmin(() => serverCreateUser({ ...rest, ...(phone ? { phone } : {}), ...(pin ? { pin } : {}) }), adminAudit.created);
+}
+
+/** {@link updateUser} in either mode. */
+export function adminUpdateUser(
+  id: string,
+  patch: Partial<Pick<User, 'name_ar' | 'name_en' | 'email' | 'role' | 'branchId' | 'phone'>>,
+): Promise<Result<User, UserAdminError>> {
+  if (!SERVER) return Promise.resolve(updateUser(id, patch));
+  return serverAdmin(() => serverUpdateUser(id, patch), adminAudit.updated);
+}
+
+/** {@link setUserActive} in either mode (server mode: a deactivated user is signed out everywhere). */
+export function adminSetUserActive(id: string, active: boolean): Promise<Result<User, UserAdminError>> {
+  if (!SERVER) return Promise.resolve(setUserActive(id, active));
+  return serverAdmin(() => serverSetUserActive(id, active), adminAudit.active);
+}
+
+/** {@link resetPassword} in either mode (server mode: the user's other sessions end). */
+export function adminResetPassword(id: string, newPassword: string): Promise<Result<User, UserAdminError>> {
+  if (!SERVER) return Promise.resolve(resetPassword(id, newPassword));
+  if (isWeakPassword(newPassword)) return Promise.resolve(err('weak_password'));
+  return serverAdmin(() => serverResetPassword(id, newPassword), adminAudit.password);
+}
+
+/** {@link setUserPin} in either mode. */
+export function adminSetUserPin(id: string, pin: string | null): Promise<Result<User, UserAdminError>> {
+  if (!SERVER) return Promise.resolve(setUserPin(id, pin));
+  const clearing = pin === null || pin === '';
+  if (!clearing && !validPin(pin)) return Promise.resolve(err('invalid_pin'));
+  return serverAdmin(() => serverSetUserPin(id, clearing ? null : pin), (user) => adminAudit.pin(user, !clearing));
+}
 
 function requireSuperAdmin(): User | null {
   const user = getCurrentUser();
@@ -687,15 +1084,7 @@ export function createUser(input: NewUserInput): Result<User, UserAdminError> {
     createdAt: nowISO(),
   };
   useAuth.setState((s) => ({ users: [...s.users, user] }));
-  audit({
-    action: 'user_admin',
-    entity: 'user',
-    entityId: user.employeeId,
-    summary: {
-      en: `Created user ${user.name_en} (${ROLES[user.role].label.en})`,
-      ar: `إنشاء المستخدم ${user.name_ar} (${ROLES[user.role].label.ar})`,
-    },
-  });
+  audit(adminAudit.created(user));
   return ok(user);
 }
 
@@ -725,13 +1114,7 @@ export function updateUser(
     workspace: ROLES[role].workspace,
   };
   useAuth.setState((s) => ({ users: s.users.map((u) => (u.id === id ? updated : u)) }));
-  audit({
-    action: 'user_admin',
-    entity: 'user',
-    entityId: updated.employeeId,
-    summary: { en: `Updated user ${updated.name_en}`, ar: `تحديث بيانات المستخدم ${updated.name_ar}` },
-    meta: { role: updated.role },
-  });
+  audit(adminAudit.updated(updated));
   return ok(updated);
 }
 
@@ -748,15 +1131,7 @@ export function setUserActive(id: string, active: boolean): Result<User, UserAdm
   }
   const updated = { ...current, active };
   useAuth.setState((s) => ({ users: s.users.map((u) => (u.id === id ? updated : u)) }));
-  audit({
-    action: 'user_admin',
-    entity: 'user',
-    entityId: updated.employeeId,
-    summary: {
-      en: `${active ? 'Activated' : 'Deactivated'} user ${updated.name_en}`,
-      ar: `${active ? 'تفعيل' : 'تعطيل'} المستخدم ${updated.name_ar}`,
-    },
-  });
+  audit(adminAudit.active(updated));
   return ok(updated);
 }
 
@@ -767,12 +1142,7 @@ export function resetPassword(id: string, newPassword: string): Result<User, Use
   if (newPassword.length < MIN_PASSWORD_LENGTH) return err('weak_password');
   const updated: User = { ...current, passwordHash: hashPassword(newPassword, current.salt) };
   useAuth.setState((s) => ({ users: s.users.map((u) => (u.id === id ? updated : u)) }));
-  audit({
-    action: 'user_admin',
-    entity: 'user',
-    entityId: updated.employeeId,
-    summary: { en: `Reset password for ${updated.name_en}`, ar: `إعادة تعيين كلمة المرور للمستخدم ${updated.name_ar}` },
-  });
+  audit(adminAudit.password(updated));
   return ok(updated);
 }
 
@@ -790,15 +1160,7 @@ export function setUserPin(id: string, pin: string | null): Result<User, UserAdm
     updated.pinHash = hashPin(pin, current.salt);
   }
   useAuth.setState((s) => ({ users: s.users.map((u) => (u.id === id ? updated : u)) }));
-  audit({
-    action: 'user_admin',
-    entity: 'user',
-    entityId: updated.employeeId,
-    summary: {
-      en: `${pin ? 'Set' : 'Cleared'} sign-in PIN for ${updated.name_en}`,
-      ar: `${pin ? 'تعيين' : 'إلغاء'} رمز الدخول السريع للمستخدم ${updated.name_ar}`,
-    },
-  });
+  audit(adminAudit.pin(updated, !!pin));
   return ok(updated);
 }
 
@@ -806,4 +1168,17 @@ export function setUserPin(id: string, pin: string | null): Result<User, UserAdm
 export function findUser(idOrEmployeeId: string | null | undefined): User | undefined {
   if (!idOrEmployeeId) return undefined;
   return useAuth.getState().users.find((u) => u.id === idOrEmployeeId || u.employeeId === idOrEmployeeId);
+}
+
+/* ------------------------------ server mode start ------------------------------ */
+
+if (SERVER) {
+  const context = serverContext();
+  if (context?.me) {
+    const signedIn = context.me;
+    const me = useAuth.getState().users.find((u) => u.id === signedIn.user.id);
+    if (me) recordServerSignIn(signedIn, me);
+    void refreshServerUsers();
+    context.connection?.onUsersChanged(() => void refreshServerUsers());
+  }
 }

@@ -81,7 +81,14 @@ export const DEVICE_KEY_PREFIX = 'darwas:';
 const VERSIONED_PREFIX = 'darwas:v1:';
 /** Keys that stay in `localStorage` even when the database is open. */
 export const LOCAL_ONLY_KEYS: readonly string[] = ['settings', 'auth', 'numbering'].map((name) => `${VERSIONED_PREFIX}${name}`);
-const LOCAL_ONLY = new Set(LOCAL_ONLY_KEYS);
+/**
+ * Keys that stay on each computer when the data lives on the office server: the language and theme, the sign-in
+ * session and screen preferences of the device (navigation rail, kitchen display, till layout). Document sequences
+ * are shared data there: every computer must draw from the same sequence.
+ */
+export const SERVER_LOCAL_ONLY_KEYS: readonly string[] = ['settings', 'auth', 'ui-rail', 'restaurant-kds-prefs', 'restaurant-pos-ui'].map(
+  (name) => `${VERSIONED_PREFIX}${name}`,
+);
 const PROBE_KEY = `${VERSIONED_PREFIX}__probe`;
 const CHANNEL_NAME = 'darwas:v1:device';
 /** `localStorage`: the hand-over copy of a database key (see `handover.ts`). */
@@ -117,8 +124,34 @@ const keyOfBookkeeping = (bookkeepingKey: string, prefix: string): string => {
   return name.startsWith(DEVICE_KEY_PREFIX) ? name : `${VERSIONED_PREFIX}${name}`;
 };
 /** Keys this layer keeps for itself: never a store, never shown to testers. */
+/** `localStorage`: which data the bookkeeping keys of this browser describe (`device`, or `server:<generation>`). */
+const WORLD_KEY = `${VERSIONED_PREFIX}bookkeeping-world`;
 const isBookkeeping = (key: string): boolean =>
-  key.startsWith(REVISION_PREFIX) || key.startsWith(HANDOVER_PREFIX) || key.startsWith(TICK_PREFIX) || key === RESET_MARKER;
+  key.startsWith(REVISION_PREFIX) || key.startsWith(HANDOVER_PREFIX) || key.startsWith(TICK_PREFIX) || key === RESET_MARKER || key === WORLD_KEY;
+
+/**
+ * Revision stamps and hand-over copies describe one copy of the data: this browser's database, or one office
+ * server's data. When the page now works on another copy (the same address served device data before, or the server
+ * restored a backup), the old ones would make every new write look out of date. They are removed, once, before the
+ * device store opens. Never throws.
+ */
+export function claimBookkeeping(world: string, storage?: Storage): void {
+  try {
+    const local = storage ?? window.localStorage;
+    // Device mode leaves no marker: a browser that has never seen a server keeps exactly the keys it always had.
+    const target = world === 'device' ? null : world;
+    if (local.getItem(WORLD_KEY) === target) return;
+    const stale: string[] = [];
+    for (let i = 0; i < local.length; i++) {
+      const key = local.key(i);
+      if (key && isBookkeeping(key)) stale.push(key);
+    }
+    for (const key of stale) local.removeItem(key);
+    if (target !== null) local.setItem(WORLD_KEY, target);
+  } catch {
+    /* no localStorage: nothing stale to remove */
+  }
+}
 
 /* --------------------------------- contracts ------------------------------ */
 
@@ -188,6 +221,11 @@ export interface DeviceInspector {
 }
 
 export interface DeviceStore {
+  /**
+   * Change how the store will open — another backend and channel (the office server), other local-only keys. Only
+   * before {@link open}; afterwards it throws.
+   */
+  configure(overrides: Partial<DeviceStoreDeps>): void;
   /** Open the database and load it into memory. Never rejects, never hangs; safe to call again. */
   open(): Promise<void>;
   readonly storage: DeviceStateStorage;
@@ -255,6 +293,10 @@ export interface DeviceStoreDeps {
   windowId: () => string;
   /** Sizes of the hand-over copies (see `handover.ts`). */
   handover: HandoverLimits;
+  /** Keys kept in `localStorage` even when the database is open (see {@link LOCAL_ONLY_KEYS}). */
+  localOnly: readonly string[];
+  /** Move stores that earlier versions left in `localStorage` into the database when it opens (device mode only). */
+  migrateLocal: boolean;
 }
 
 /* -------------------------------- localStorage ---------------------------- */
@@ -293,7 +335,8 @@ function resolveLocalStorage(): Storage {
   return local;
 }
 
-function openBroadcastChannel(): DeviceChannel | null {
+/** The channel between the windows of this browser (`BroadcastChannel`), or `null` where there is none. */
+export function openBroadcastChannel(): DeviceChannel | null {
   if (typeof BroadcastChannel === 'undefined') return null;
   const channel = new BroadcastChannel(CHANNEL_NAME);
   return {
@@ -363,11 +406,16 @@ function defaultDeps(): DeviceStoreDeps {
     now: () => Date.now(),
     windowId: () => `${Date.now().toString(36)}${Math.floor(Math.random() * 36 ** 6).toString(36)}`,
     handover: HANDOVER_LIMITS,
+    localOnly: LOCAL_ONLY_KEYS,
+    migrateLocal: true,
   };
 }
 
 /* ---------------------------------- facade -------------------------------- */
 
+/** The backend refused the write for good — not a passing failure to retry (the office server's 403). */
+const isRefusal = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'NotAllowedError';
 const isQuotaError = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'QuotaExceededError';
 /** The envelope a persisted store is saved in: `{"state":…,"version":n}` (either key first). Checked without parsing megabytes. */
@@ -501,7 +549,8 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
   }
 
   const isPlatformKey = (key: string): boolean => key.startsWith(DEVICE_KEY_PREFIX) && !isBookkeeping(key);
-  const inDatabase = (key: string): boolean => backend !== null && isPlatformKey(key) && !LOCAL_ONLY.has(key) && !isCold(key);
+  let localOnlyKeys = new Set(deps.localOnly);
+  const inDatabase = (key: string): boolean => backend !== null && isPlatformKey(key) && !localOnlyKeys.has(key) && !isCold(key);
   const hasUnflushed = (key: string): boolean => pending.has(key) || inFlight.has(key);
 
   function clearProblemIfHealthy(): void {
@@ -962,6 +1011,10 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
         if (sealed || disposed) return;
         if (saved) {
           onFlushed(batch, new Map(skipped));
+        } else if (isRefusal(error)) {
+          // The backend will never take this batch (the office server refused this user these stores): the action is
+          // lost whole, and every key goes back to what the backend holds.
+          remote = remote.then(() => takeBackendVersion(batch.map((item) => [item.key, item.rev])));
         } else if (!flight?.withdrawn) {
           onFlushFailed(batch.map((item) => item.key));
           if (!isQuotaError(error)) recover();
@@ -1120,12 +1173,24 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
     const sentParents: Record<string, string | null> = {};
     const values: Record<string, string | null> = {};
     const behind: string[] = [];
+    const refused: Array<[string, string | null]> = [];
     for (const { key, value, rev, parent } of batch) {
       failed.delete(key);
       const stored = skipped.get(key);
       if (stored !== undefined) {
-        // The database already holds this revision or a later one. Later than this window's: fetch it.
-        if (isNewerRevision(parseRevisionRow(stored).rev, revs.get(key) ?? null)) behind.push(key);
+        const storedRev = stored === null ? null : parseRevisionRow(stored).rev;
+        const held = revs.get(key) ?? null;
+        if (isNewerRevision(storedRev, held)) {
+          // The database already holds a later revision than this window: fetch it. This write did not land, so
+          // unless the stored revision was built on it, its action has lost — however long ago it was made.
+          const own = ownWrites.get(key);
+          if (own && own.rev === rev) own.contested = true;
+          behind.push(key);
+        } else if (held === rev && storedRev !== held) {
+          // Left out although it orders later: the office server takes a write only from a computer that had seen
+          // what it holds (see `mayReplace` in server/lib/revision.cjs). What the server holds stands.
+          refused.push([key, rev]);
+        }
         continue;
       }
       keys.push(key);
@@ -1142,6 +1207,75 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       }
     }
     if (behind.length) remote = remote.then(() => applyRemote(behind));
+    if (refused.length) remote = remote.then(() => takeBackendVersion(refused));
+  }
+
+  /**
+   * The backend refused these writes for good (`[key, the revision sent]`): take what it holds for each key this
+   * window has not written again since, and take back the rest of the actions they belonged to — they are lost
+   * whole, and the conflict listeners are told.
+   */
+  async function takeBackendVersion(writes: ReadonlyArray<readonly [string, string | null]>): Promise<void> {
+    const target = backend;
+    if (!target || sealed) return;
+    const wanted = writes.filter(([key, rev]) => inDatabase(key) && (revs.get(key) ?? null) === rev && !hasUnflushed(key));
+    if (!wanted.length) return;
+    const keys = wanted.map(([key]) => key);
+    let read: Array<string | null>;
+    try {
+      read = await target.getMany([...keys, ...keys.map(revisionKeyOf)]);
+    } catch {
+      recover();
+      return;
+    }
+    if (sealed) return;
+    const changed: string[] = [];
+    const groups = new Set<Set<string>>();
+    wanted.forEach(([key, rev], i) => {
+      // Written again meanwhile: that write goes out on its own and meets the same guard.
+      if ((revs.get(key) ?? null) !== rev || hasUnflushed(key)) return;
+      const own = ownWrites.get(key);
+      if (own && own.rev === rev) {
+        groups.add(own.group);
+        ownWrites.delete(key);
+      }
+      const value = read[i] ?? null;
+      const row = read[keys.length + i] ?? null;
+      if (value === null) warm.delete(key);
+      else warm.set(key, value);
+      if (row === null) {
+        revs.delete(key);
+        parents.delete(key);
+      } else {
+        const parsed = parseRevisionRow(row);
+        revs.set(key, parsed.rev);
+        if (parsed.parent === undefined) parents.delete(key);
+        else parents.set(key, parsed.parent);
+      }
+      failed.delete(key);
+      changed.push(key);
+    });
+    if (!changed.length) return;
+    const reverted: string[] = [];
+    for (const group of groups) {
+      for (const key of group) {
+        if (changed.includes(key)) continue;
+        const write = ownWrites.get(key);
+        if (!write || write.group !== group || revs.get(key) !== write.rev || !inDatabase(key)) continue;
+        if (withdraw(key, write)) reverted.push(key);
+      }
+    }
+    if (reverted.length) scheduleFlush();
+    clearProblemIfHealthy();
+    const all = [...changed, ...reverted];
+    notify(all);
+    for (const listener of Array.from(conflictListeners)) {
+      try {
+        listener(all);
+      } catch {
+        /* one listener failing must not starve the others */
+      }
+    }
   }
 
   function onFlushFailed(keys: string[]): void {
@@ -1378,7 +1512,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
   async function migrateLegacy(target: DeviceBackend): Promise<void> {
     const legacy: Array<[string, string]> = [];
     for (const key of localKeys()) {
-      if (LOCAL_ONLY.has(key) || isBookkeeping(key)) continue;
+      if (localOnlyKeys.has(key) || isBookkeeping(key)) continue;
       const value = localGet(key);
       if (value !== null && (isCold(key) || isSavedStore(value))) legacy.push([key, value]);
     }
@@ -1412,8 +1546,8 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
    */
   function dataLivesInDatabase(): boolean {
     const keys = localKeys();
-    const used = keys.some((key) => LOCAL_ONLY.has(key) && key !== `${VERSIONED_PREFIX}settings`);
-    return used && !keys.some((key) => !LOCAL_ONLY.has(key) && !isCold(key) && !isBookkeeping(key) && isSavedStore(localGet(key) ?? ''));
+    const used = keys.some((key) => localOnlyKeys.has(key) && key !== `${VERSIONED_PREFIX}settings`);
+    return used && !keys.some((key) => !localOnlyKeys.has(key) && !isCold(key) && !isBookkeeping(key) && isSavedStore(localGet(key) ?? ''));
   }
 
   /** Open the database and read it — one deadline for both. A reset another session could not finish is finished first. */
@@ -1481,7 +1615,7 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
       return;
     }
     // The database is in use from here on: nothing below may send the store back to localStorage.
-    await migrateLegacy(backend);
+    if (deps.migrateLocal) await migrateLegacy(backend);
     takeOverHandovers();
     try {
       stopHide = deps.onHide(() => {
@@ -1700,6 +1834,11 @@ export function createDeviceStore(overrides: Partial<DeviceStoreDeps> = {}): Dev
   };
 
   return {
+    configure: (overrides) => {
+      if (opening) throw new Error('The device store is already open');
+      Object.assign(deps, overrides);
+      localOnlyKeys = new Set(deps.localOnly);
+    },
     open,
     storage,
     subscribe: (listener) => {
@@ -1767,6 +1906,9 @@ const device: DeviceStore =
  * `localStorage`.
  */
 export const openDeviceStore = (): Promise<void> => device.open();
+
+/** Set the store up for another backend (server mode) before {@link openDeviceStore}. */
+export const configureDeviceStore = (overrides: Partial<DeviceStoreDeps>): void => device.configure(overrides);
 
 /** The synchronous storage every persisted store reads and writes through. */
 export const deviceStorage: DeviceStateStorage = device.storage;

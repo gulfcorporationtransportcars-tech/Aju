@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { approvalPinLockSecondsRemaining, useHasRole } from '@/core/auth';
+import { approvalPinLockSecondsRemaining, checkManagerPin, useHasRole } from '@/core/auth';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { Alert, Button, KeyValue, Modal, Money, PinPad, ProgressBar } from '@/core/ui';
@@ -48,8 +48,14 @@ export function CreditOverrideDialog({ open, onClose, customer, credit, onApprov
   const approveWithPin = (pin: string) => {
     setBusy(true);
     setError(null);
-    // The check itself is instant; yielding one frame lets the pad show that the PIN is being checked.
-    window.setTimeout(() => {
+    // On the device the check is instant (one frame lets the pad show that the PIN is being checked); on the office
+    // server the server checks the PIN first, and the action then finds the approval.
+    void checkManagerPin('construction', pin).then((check) => {
+      if (check === 'network') {
+        setBusy(false);
+        setPinError(tr(common.serverNoAnswer));
+        return;
+      }
       const code = onApprove({ managerPin: pin });
       setBusy(false);
       if (code === null) {
@@ -62,7 +68,7 @@ export function CreditOverrideDialog({ open, onClose, customer, credit, onApprov
         return;
       }
       setPinError(tr(errorMessage(code)));
-    }, 0);
+    });
   };
 
   const usagePct = credit.limit > 0 ? (credit.wouldBe * 100) / credit.limit : 100;

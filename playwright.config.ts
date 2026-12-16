@@ -4,6 +4,9 @@
  *   npx playwright test --trace off
  *   E2E_PORT=4321 npx playwright test e2e/logistics.spec.ts --trace off   (a private server for this run)
  *
+ * `e2e/server.spec.ts` also builds the app and starts the office server (`server/server.cjs`) on its own port,
+ * `SERVER_E2E_PORT` (default 8111), with a temporary data folder.
+ *
  * The dev server is started on port 4317 with its own dependency cache, or
  * reused when one is already listening there. `@playwright/test` is pinned to
  * the version whose Chromium build is preinstalled; if Playwright cannot find

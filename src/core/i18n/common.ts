@@ -142,4 +142,9 @@ export const common = defineMessages({
   language: { en: 'Language', ar: 'اللغة' },
   darkMode: { en: 'Dark mode', ar: 'الوضع الداكن' },
   lightMode: { en: 'Light mode', ar: 'الوضع الفاتح' },
+  /** Server mode: a check the office server makes (an approval PIN) could not be made. */
+  serverNoAnswer: {
+    en: 'The office server did not answer, so nothing was done. Check the connection and try again.',
+    ar: 'لم يستجب خادم المكتب، فلم يُنفَّذ شيء. تحقق من الاتصال وحاول مجدداً.',
+  },
 });

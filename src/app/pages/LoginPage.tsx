@@ -2,16 +2,35 @@
  * Department sign-in (`/login/:sector`): Employee ID or email + password for
  * every department, plus the fast PIN pad where the department enables it
  * (the restaurant). In demo mode the department's demo accounts sit beside it.
+ *
+ * In server mode the office server checks the credentials (a request: the form
+ * waits for it), and a browser that had no session loads the page again on the
+ * shared data once it is signed in.
  */
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Eye, EyeOff, Grid3x3, KeyRound, LogIn } from 'lucide-react';
-import { canAccessWorkspace, DEMO_MODE, login, loginWithPin, pinLockSecondsRemaining, useCurrentUser, type DemoAccount } from '@/core/auth';
+import {
+  canAccessWorkspace,
+  DEMO_MODE,
+  login,
+  loginWithPin,
+  pinLockSecondsRemaining,
+  signIn,
+  signInLoadsPage,
+  signInWithPin,
+  useCurrentUser,
+  type DemoAccount,
+  type LoginError,
+  type User,
+} from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { m as shell, sectorCodesLabel, workspaceLabel } from '@/core/layout/messages';
 import { Redirect } from '@/core/layout/Redirect';
 import { useDocumentTitle, useMediaQuery } from '@/core/lib/hooks';
+import { isServerMode } from '@/core/server/mode';
+import type { Result } from '@/core/types';
 import { workspaceFromSlug, type WorkspaceMeta } from '@/core/sectors';
 import { ADORNMENT_BUTTON, Button, cn, Field, Input, LinkButton, PinPad, Tabs, type TabItem } from '@/core/ui';
 import { GatewayHeader } from '../components/GatewayHeader';
@@ -63,8 +82,12 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
   // "Switch user" from the account menu: the person signed in on this window stays until someone else signs in.
   const switching = new URLSearchParams(location.search).get('switch') === '1';
   const [entered, setEntered] = useState(false);
+  /** A sign-in is with the office server (server mode): the form waits for its answer. */
+  const [pending, setPending] = useState(false);
 
   const attempts = useRef(0);
+  /** Who was signed in on this window when the screen opened (a "switch user" screen waits for someone else). */
+  const switchedFrom = useRef(user?.id);
   const focusSubmitNext = useRef(false);
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -84,8 +107,9 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
 
   const clearFailure = useCallback(() => setFailure(null), []);
 
-  // Signed in (just now, or already) with access to this department: go in.
-  if (user && canAccessWorkspace(user, workspace.id) && (!switching || entered)) {
+  // Signed in (just now, or already) with access to this department: go in. On a "switch user" screen, as soon as
+  // someone other than the person it was opened for is signed in (or that person signed in again).
+  if (user && canAccessWorkspace(user, workspace.id) && (!switching || entered || user.id !== switchedFrom.current)) {
     return <Redirect to={returnPath(location.state, workspace.basePath)} />;
   }
 
@@ -94,8 +118,19 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
     setFailure({ code, via, identifier: attemptedWith, attempt: attempts.current });
   };
 
-  const submitPassword = (event: FormEvent<HTMLFormElement>) => {
+  /** Signed in. On a page without data (server mode, no session before) the page loads again where the person was going. */
+  const enter = () => {
+    if (signInLoadsPage()) {
+      window.location.assign(returnPath(location.state, workspace.basePath));
+      return;
+    }
+    setPending(false);
+    setEntered(true);
+  };
+
+  const submitPassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pending) return;
     const empty = { identifier: identifier.trim() === '', password: password === '' };
     setMissing(empty);
     if (empty.identifier || empty.password) {
@@ -104,19 +139,25 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
       (empty.identifier ? identifierRef : passwordRef).current?.focus();
       return;
     }
-    const result = login(workspace.id, identifier, password);
-    if (result.ok) setEntered(true);
-    else fail(result.error, 'password', identifier);
+    // Device mode answers at once, as it always has; the office server is asked, and the form waits for it.
+    const result = isServerMode() ? await waitFor(signIn(workspace.id, identifier, password)) : login(workspace.id, identifier, password);
+    if (result.ok) return enter();
+    setPending(false);
+    fail(result.error, 'password', identifier);
   };
 
-  const submitPin = (pin: string) => {
-    const result = loginWithPin(workspace.id, pin);
-    if (result.ok) {
-      setEntered(true);
-      return;
-    }
+  const submitPin = async (pin: string) => {
+    if (pending) return;
+    const result = isServerMode() ? await waitFor(signInWithPin(workspace.id, pin)) : loginWithPin(workspace.id, pin);
+    if (result.ok) return enter();
+    setPending(false);
     fail(result.error, 'pin', '');
     setPinResetKey((key) => key + 1);
+  };
+
+  const waitFor = (request: Promise<Result<User, LoginError>>) => {
+    setPending(true);
+    return request;
   };
 
   const changeMode = (next: Mode) => {
@@ -208,9 +249,10 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
                   </div>
                   {/* Wider than the kit default: on the counter tablet the keys are the whole point of this screen. */}
                   <PinPad
-                    onComplete={submitPin}
+                    onComplete={(pin) => void submitPin(pin)}
                     resetKey={pinResetKey}
                     disabled={pinLocked}
+                    busy={pending}
                     size={tallScreen ? 'lg' : 'md'}
                     autoFocus
                     className={cn('mt-1', tallScreen ? 'max-w-[24rem]' : 'max-w-[21rem]')}
@@ -222,7 +264,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
                   role={workspace.pinLogin ? 'tabpanel' : undefined}
                   aria-label={workspace.pinLogin ? tr(m.tabPassword) : signInLabel}
                   noValidate
-                  onSubmit={submitPassword}
+                  onSubmit={(event) => void submitPassword(event)}
                   className="flex flex-col gap-4"
                 >
                   {failureNotice}
@@ -287,6 +329,7 @@ function LoginScreen({ workspace }: { workspace: WorkspaceMeta }) {
                     icon={LogIn}
                     flipIcon
                     disabled={passwordLocked}
+                    loading={pending}
                     className="mt-2 h-auto min-h-12 py-2.5 text-center whitespace-normal"
                   >
                     {signInLabel}

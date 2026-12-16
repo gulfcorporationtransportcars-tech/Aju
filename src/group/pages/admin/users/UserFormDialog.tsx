@@ -5,7 +5,7 @@
  */
 import { useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { CircleCheck, Eye, EyeOff, UserPlus } from 'lucide-react';
-import { createUser, ROLES, updateUser, useAuth, useCurrentUser, type Role, type User, type UserAdminError } from '@/core/auth';
+import { adminCreateUser, adminUpdateUser, ROLES, useAuth, useCurrentUser, type Role, type User, type UserAdminError } from '@/core/auth';
 import { BRANCHES } from '@/core/company';
 import { ltr, useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
@@ -78,6 +78,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [pinVisible, setPinVisible] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
+  const [pending, setPending] = useState(false);
   const confirmation = useClickGuard();
 
   const roleOptions = useMemo(
@@ -129,7 +130,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
 
   const patch = useMemo(() => {
     if (!user) return null;
-    const next: Parameters<typeof updateUser>[1] = {};
+    const next: Parameters<typeof adminUpdateUser>[1] = {};
     if (values.name_ar.trim() !== user.name_ar) next.name_ar = values.name_ar.trim();
     if (values.name_en.trim() !== user.name_en) next.name_en = values.name_en.trim();
     if (values.email.trim().toLowerCase() !== user.email.toLowerCase()) next.email = values.email.trim();
@@ -142,14 +143,17 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
   const dirty = patch === null || Object.keys(patch).length > 0;
   const valid = Object.keys(errors).length === 0;
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (pending) return;
     if (!valid || !values.role) {
       setEdited(new Set<UserFormField>(['employeeId', 'email', 'name', 'role', 'branchId', 'phone', 'password', 'pin']));
       return;
     }
     if (user && patch) {
-      const result = updateUser(user.id, patch);
+      setPending(true);
+      const result = await adminUpdateUser(user.id, patch);
+      setPending(false);
       if (!result.ok) return setRefused(result.error);
       toast.success(tr(m.userUpdated), { description: L(result.value) });
       onClose();
@@ -157,7 +161,8 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
     }
     const phone = latinDigits(values.phone).trim();
     const pin = showPin ? values.pin : '';
-    const result = createUser({
+    setPending(true);
+    const result = await adminCreateUser({
       employeeId: values.employeeId.trim(),
       email: values.email.trim(),
       name_ar: values.name_ar.trim(),
@@ -168,6 +173,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
       ...(phone ? { phone } : {}),
       ...(pin ? { pin } : {}),
     });
+    setPending(false);
     if (!result.ok) return setRefused(result.error);
     // The dialog turns into the confirmation with the one-time sign-in details. Its "Done" sits where "Add user"
     // was, so the rest of a double click is ignored (it must not dismiss the details unread), and a toast
@@ -227,20 +233,23 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
     <Modal
       open={open}
       onClose={onClose}
+      dismissible={!pending}
       size="lg"
       title={user ? tr(m.editTitle, { name: L(user) }) : tr(m.addTitle)}
       description={user ? <span className="num">{user.employeeId}</span> : tr(m.addDescription)}
       footer={
         <>
           {user && !dirty ? <p className="me-auto text-[13px] text-ink-2">{tr(m.noChanges)}</p> : null}
-          <Button onClick={onClose}>{tr(common.cancel)}</Button>
-          <Button type="submit" form={FORM_ID} variant="primary" disabled={!valid || !dirty} data-testid="user-form-submit">
+          <Button onClick={onClose} disabled={pending}>
+            {tr(common.cancel)}
+          </Button>
+          <Button type="submit" form={FORM_ID} variant="primary" disabled={!valid || !dirty} loading={pending} data-testid="user-form-submit">
             {user ? tr(common.saveChanges) : tr(m.addUser)}
           </Button>
         </>
       }
     >
-      <form id={FORM_ID} onSubmit={submit} noValidate className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
+      <form id={FORM_ID} onSubmit={(event) => void submit(event)} noValidate className="grid gap-x-4 gap-y-4 sm:grid-cols-2">
         {formRefusal ? (
           <Alert tone="bad" className="sm:col-span-2">
             {formRefusal}

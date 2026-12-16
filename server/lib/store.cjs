@@ -46,15 +46,39 @@ function fsyncDir(dir) {
 /** Write `text` to `file` atomically and durably: temp file, fsync, rename, fsync the folder. */
 function writeFileDurable(file, text) {
   const temp = `${file}.tmp-${process.pid}`;
-  const fd = fs.openSync(temp, 'w');
   try {
-    fs.writeSync(fd, text);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
+    const fd = fs.openSync(temp, 'w');
+    try {
+      const data = typeof text === 'string' ? Buffer.from(text, 'utf8') : text;
+      let written = 0;
+      while (written < data.length) written += fs.writeSync(fd, data, written, data.length - written);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    renameWithRetry(temp, file);
+  } catch (error) {
+    // Disk full, or the file is held: the old file stays as it was, and no half-written copy is left taking space.
+    fs.rmSync(temp, { force: true });
+    throw error;
   }
-  fs.renameSync(temp, file);
   fsyncDir(path.dirname(file));
+}
+
+/**
+ * Rename, retried for a moment when Windows refuses because something holds the target open for an instant (an
+ * antivirus or backup program reading the file just written).
+ */
+function renameWithRetry(from, to) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      fs.renameSync(from, to);
+      return;
+    } catch (error) {
+      if (attempt >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(error.code)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
 }
 
 class StoreCorruptError extends Error {
@@ -238,11 +262,22 @@ class DataStore {
     if (!ops.length && !options.clear) return null;
     const record = { s: this.seq + 1, t: Date.now(), o: ops };
     if (options.clear) record.c = 1;
-    const line = `${JSON.stringify(record)}\n`;
-    const bytes = Buffer.byteLength(line);
-    fs.writeSync(this.fd, line);
-    fs.fsyncSync(this.fd);
-    this.journalBytes += bytes;
+    const line = Buffer.from(`${JSON.stringify(record)}\n`, 'utf8');
+    try {
+      let written = 0;
+      while (written < line.length) written += fs.writeSync(this.fd, line, written, line.length - written);
+      fs.fsyncSync(this.fd);
+    } catch (error) {
+      // The disk refused (full, or gone): nothing of this batch counts. Cut off whatever part of the line reached the
+      // file, so the next commit does not glue its line onto a broken one (that would refuse the next start-up).
+      try {
+        fs.ftruncateSync(this.fd, this.journalBytes);
+      } catch {
+        /* the next start cuts a torn last line off */
+      }
+      throw error;
+    }
+    this.journalBytes += line.length;
     this.apply(record);
     const commit = { seq: record.s, ops, clear: !!options.clear, meta: options.meta ?? null };
     for (const listener of Array.from(this.listeners)) {
@@ -252,7 +287,17 @@ class DataStore {
         console.error('A commit listener failed:', error);
       }
     }
-    if (this.journalBytes >= this.compactBytes) this.compact();
+    if (this.journalBytes >= this.compactBytes) {
+      // The batch is already safe in the journal: a compaction that fails (disk full) only postpones the next one.
+      try {
+        this.compact();
+      } catch (error) {
+        console.error(`Compacting the journal failed, it goes on growing for now: ${error.message}`);
+        if (this.fd === null) this.fd = fs.openSync(this.journalFile, 'a');
+        this.journalBytes = fs.fstatSync(this.fd).size;
+        this.compactBytes = this.journalBytes + Math.max(1024 * 1024, Math.floor(this.compactBytes / 4));
+      }
+    }
     return commit;
   }
 

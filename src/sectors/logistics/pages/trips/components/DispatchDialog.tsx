@@ -8,7 +8,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { CalendarClock, ShieldAlert, ShieldCheck } from 'lucide-react';
-import { approvalPinLockSecondsRemaining } from '@/core/auth';
+import { approvalPinLockSecondsRemaining, checkManagerPin } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { useWorkspace } from '@/core/layout';
@@ -99,7 +99,17 @@ export function DispatchDialog({
     }
   };
 
-  const approveWithPin = (pin: string) => {
+  const [checkingPin, setCheckingPin] = useState(false);
+  const approveWithPin = async (pin: string) => {
+    if (checkingPin) return;
+    // On the office server the server checks the PIN first, and the action then finds the approval.
+    setCheckingPin(true);
+    const check = await checkManagerPin('logistics', pin);
+    setCheckingPin(false);
+    if (check === 'network') {
+      setPinError(tr(common.serverNoAnswer));
+      return;
+    }
     const result = dispatchTrip(trip.id, { override: true, managerPin: pin, note: noteText });
     if (!result.ok && result.error === 'override_forbidden') {
       // Five wrong PINs lock the department's approvals for a minute: say so rather than "wrong PIN".
@@ -225,7 +235,7 @@ export function DispatchDialog({
       />
 
       <Modal open={pinOpen} onClose={() => setPinOpen(false)} size="sm" title={tr(m.pinTitle)} description={tr(m.pinBody, { waybill: trip.waybillNo })}>
-        <PinPad label={tr(m.pinLabel)} onComplete={approveWithPin} error={pinError} autoFocus className="mx-auto" />
+        <PinPad label={tr(m.pinLabel)} onComplete={(pin) => void approveWithPin(pin)} error={pinError} busy={checkingPin} autoFocus className="mx-auto" />
       </Modal>
     </>
   );

@@ -24,7 +24,8 @@ export const STORAGE_PREFIX = 'darwas:v1:';
 /**
  * `full`: the device refused a write (quota exceeded, database closed), so
  * recent changes are held in memory only. `unavailable`: storage is disabled
- * (private mode), so nothing survives a reload.
+ * (private mode), so nothing survives a reload. `offline`: the office server
+ * cannot be reached (server mode).
  */
 export type { StorageProblem };
 export { storageProblem, subscribeStorageProblem };
@@ -65,6 +66,7 @@ export function persistConfig<S, P = S>(
     storage: createJSONStorage<P>(() => deviceStorage),
   };
   if (partialize) config.partialize = partialize;
+  config.merge = initialWhenNothingStored<S>();
   config.migrate =
     migrate ??
     ((_persisted, _fromVersion) => {
@@ -72,6 +74,26 @@ export function persistConfig<S, P = S>(
       return undefined as unknown as P;
     });
   return config;
+}
+
+/**
+ * The persist `merge` of every store: what is stored, laid over the state in memory — and, when NOTHING is stored
+ * (any more), the store's initial state. Zustand's own merge keeps the state in memory then, but a store's saved state
+ * goes away for real: the action that first created it lost a conflict and was taken back (its write is withdrawn
+ * to "nothing"), or another window or computer removed it. Keeping the memory copy would bring the lost action back
+ * with the next change of the store (a document with a number another computer issued). Rehydrating sets the state
+ * without saving it, so nothing is written back.
+ *
+ * `merge` is the store's own merge for when something is stored (default: stored fields over the state in memory).
+ * The first call is the store's first hydration, whose state in memory is the store's initial state.
+ */
+export function initialWhenNothingStored<S>(merge: (persisted: unknown, current: S) => S = (persisted, current) => ({ ...current, ...(persisted as Partial<S>) })) {
+  let initial: { state: S } | null = null;
+  return (persisted: unknown, current: S): S => {
+    initial ??= { state: current };
+    if (persisted === undefined || persisted === null) return initial.state;
+    return merge(persisted, current);
+  };
 }
 
 interface PersistApi {

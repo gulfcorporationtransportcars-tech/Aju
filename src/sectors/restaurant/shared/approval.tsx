@@ -4,8 +4,9 @@
  */
 import { useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { approvalPinLockSecondsRemaining } from '@/core/auth';
+import { approvalPinLockSecondsRemaining, checkManagerPin } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
+import { common } from '@/core/i18n/common';
 import { Alert, cn, PinPad } from '@/core/ui';
 import { errorMessage, rc, type RestaurantError } from '@/sectors/restaurant/data';
 import { approval } from './messages';
@@ -52,8 +53,15 @@ export function ManagerApproval({ onSubmit, ready, waiting, className }: Manager
 
   const complete = (pin: string) => {
     setBusy(true);
-    // The check is instant; one frame lets the pad show that the PIN is being checked.
-    window.setTimeout(() => {
+    // On the device the check is instant (one frame lets the pad show that the PIN is being checked); on the office
+    // server the server checks the PIN first, and the action then finds the approval.
+    void checkManagerPin('restaurant', pin).then((check) => {
+      if (check === 'network') {
+        setBusy(false);
+        setError(tr(common.serverNoAnswer));
+        setResetKey((key) => key + 1);
+        return;
+      }
       const code = onSubmit(pin);
       setBusy(false);
       if (code === null) {
@@ -69,7 +77,7 @@ export function ManagerApproval({ onSubmit, ready, waiting, className }: Manager
       }
       setError(null);
       setResetKey((key) => key + 1);
-    }, 0);
+    });
   };
 
   const locked = lock.seconds > 0;

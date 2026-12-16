@@ -33,10 +33,63 @@ npm run build        # typecheck + production build into dist/
 npm run preview      # serve dist/ locally
 ```
 
-The platform needs no server: it is a single-page application that keeps its data on the device (see "Where the
-data lives" below), so `dist/` can be served by any static web server.
+Served by any static web server, `dist/` runs on its own: it keeps its data in that browser (see "Where the data
+lives" below). For an office with several computers, run it on the office server instead.
+
+## Running it for real: the office server
+
+One computer in the office runs the server; every other computer, laptop or tablet on the office network opens it
+in a browser and works on the same data. The server needs Node.js 18 or later and nothing else (no database, no npm
+packages).
+
+```bash
+npm run package      # builds release/modern-mastiff-erp/ and release/modern-mastiff-erp.zip
+```
+
+Copy the zip to the server computer, unzip it, and double-click `Start-Windows.bat` (or run `./start-mac-linux.sh`).
+The window shows the address for the other computers (`http://<server-ip>:8080`); Windows asks once to allow
+Node.js on the network. `INSTALL.txt` in the zip walks an office through it: firewall, first start, where the data
+and backups are, restoring a backup (`Restore-Backup.bat`), moving the server to another computer.
+
+**First start (production).** The data folder is empty, so the first page anyone opens is the first-run setup:
+confirm the company details (prefilled with Modern Mastiff LLC / درواس الحديثة ش م م, C.R. 1248706, TIN 1367238,
+editable; they are then printed on every document) and create the owner account (name in both languages, employee
+ID, email, a password of at least 8 characters with a letter and a digit, a 4-digit approval PIN). The owner lands in
+the Group Executive Portal and adds everyone else under Users. A production server has no sample data and shows no
+demo sign-ins: every department starts empty (logistics: no clients, vehicles or trips; construction: only the
+walk-in customer; group ledger and audit trail empty), except the café, which comes configured for Muscat Branch 1
+(floor plan, menu, recipes and ingredients, with no stock, orders or sales).
+
+**Signing in.** Each department's own sign-in page (password, and the café's PIN pad) checks the account on the
+server; approval PINs (discounts, voids, credit and dispatch overrides) are checked by the server too, and user
+administration in the Group portal changes the accounts on the server, with an audit entry naming who did it.
+
+**Demo.** `Start-Demo.bat` (or `node server.cjs --demo`) runs the demo separately: port 8081, its own `data-demo/`
+folder, the demo accounts below, today's sample data in every department (filled in as each department is first
+opened) and a DEMO label in every top bar. It never touches the real data.
+
+From the repository, after `npm run build`: `npm run server -- --port 8111 --data /tmp/mm-data` (add `--demo` for the
+demo; see `node server/server.cjs --help`). An owner account can always be added on the server computer with
+`node server.cjs --create-owner` (the recovery path), and a password reset with
+`node server.cjs --reset-password <employee ID>`.
+
+What the server does (details in section 6 of `docs/ARCHITECTURE.md`):
+
+- **Shared data, live.** Every change is saved on the server and pushed to the other computers within a moment.
+  Two computers acting on the same records in the same instant: one action is kept, the other is undone whole and
+  that person is told to repeat it. Document numbers are never issued twice and leave no gaps.
+- **Durable storage without a database engine.** Every saved change is written to disk (and flushed) before the
+  computer is told it is saved; a power cut loses nothing that was confirmed.
+- **Backups**: at every start and stop, every day, and on demand from Group Executive Portal > Settings (where the
+  owner can also download one); `Restore-Backup.bat` puts one back.
+- **Accounts on the server**: passwords and PINs hashed with scrypt, sessions in HttpOnly cookies that expire,
+  lockout after five wrong attempts, and each department may only change its own records.
+- **Offline**: if the server cannot be reached, every screen says so and stops accepting input until it is back.
 
 ## Demo accounts
+
+These accounts exist in the in-browser demo (`npm run dev`, `npm run preview`) and on the demo server
+(`Start-Demo.bat`); a production office server has none (its owner creates the real accounts).
 
 Staff can sign in only to their own department; the group owner can sign in anywhere and switch department from
 the top bar without signing out ("Switch sector"). The café sign-in page also has a PIN pad. Approval PINs (for
@@ -79,7 +132,9 @@ Held in `src/core/company.ts` and printed on every letterhead, invoice and recei
 
 ## Where the data lives
 
-This is a local-first application. Every department's records, the group ledger and the audit trail are kept in the
+On the office server, everything (accounts included) is kept in the server's data folder and shared by every
+computer; see above and `INSTALL.txt`. Served on its own (`npm run dev`, any static web server), the platform is a
+local-first application. Every department's records, the group ledger and the audit trail are kept in the
 browser's database (IndexedDB) on the device. Small settings, the user list and document numbering are kept in the
 browser's local storage, and each browser window has its own signed-in session. Several windows on one device share
 the same data (a till and a kitchen display, for example), and a change made in one appears in the others without
@@ -128,29 +183,34 @@ npx playwright test --trace off                    # end-to-end tests in Chromiu
 E2E_PORT=4321 npx playwright test e2e/group.spec.ts --trace off   # one suite on a private port
 ```
 
-State at handover: the typecheck is clean, 2,111 unit tests pass, and all 127 end-to-end tests pass in Chromium
-(gateway, each department, the group portal and device storage). Each workspace was built module by module, integrated,
+`e2e/server.spec.ts` builds the app, starts the real office server on `SERVER_E2E_PORT` with a temporary data folder
+and runs the first-run setup, sign-in, user administration, two computers working live, a restart, the lockout and
+the demo server. Each workspace was built module by module, integrated,
 then audited independently for specification compliance and quality, fixed, and re-verified by a separate agent.
 
 ## Before using it for real business
 
-The application is complete as a single-device system, but several things belong to a server in a real deployment:
+Run it on the office server (above). Its limits, and what remains outside it:
 
-- **Sign-in is checked in the browser.** Passwords are stored hashed, but the user list lives on the device, so
-  anyone with access to the device's browser storage could change it. A live deployment needs server-side
-  authentication (or a company identity provider) and server-side checks of every role permission.
-- **Data stays on one device.** There is no backup and no sharing between devices. A real deployment needs a
-  backend database with backups; the store actions in each department's `data/` folder are the natural place to
-  call it (see section 5 of `docs/ARCHITECTURE.md`).
-- **Two windows on one device** share data, but if two people act on the same records at the very same
-  instant (within the fraction of a second one action takes), one of the two actions is undone whole and that
-  person is told to repeat it. Nothing is ever saved in part. A server would settle such collisions instead.
-- **Saving as a window closes.** A change made in the very moment a page is closed is written to the device
-  database in that same instant. In measurements it always landed when a window was closed, and landed 59 times in 60
-  when the page navigated away in the same instant with the browser's storage completely full: a browser can still
-  drop that last write. A server-side store removes this edge.
-- **The audit trail is tamper-evident, not tamper-proof.** Its hash chain shows any edit, but an attacker with
-  device access could rewrite the whole chain. Anchor it on a server for real assurance.
+- **One signed-in person per browser.** The server's session is a cookie, shared by every window of a browser:
+  signing in as someone else in one window signs that browser in as them (the other windows carry on as before on
+  screen, but the server records their changes as the new person's). Give each person their own computer, or their
+  own browser profile, for clean audit trails.
+- **Approval PINs are checked by the server before the action**; the approval is then honoured on that computer for
+  30 seconds for that PIN in that department (an action repeated after a conflict does not ask again).
+- **One server, one office network.** The server is meant for the office LAN over plain HTTP. To reach it from
+  outside the office, put it behind a VPN or an HTTPS reverse proxy; do not expose port 8080 to the internet.
+- **Reading is not restricted by department.** Every signed-in person's browser receives all the company's records
+  (changes are restricted by department); the screens show each person only their department.
+- **Sign-in locks are kept in memory**: restarting the server lifts them.
+- **Backups are on the same disk** until someone copies them elsewhere; copy the backups folder regularly.
+- **Two computers (or windows) acting on the same records at the very same instant**: one of the two actions is
+  undone whole and that person is told to repeat it. Nothing is ever saved in part.
+- **Saving as a window closes.** A change made in the very moment a page is closed is sent in that same instant
+  (with the server: as a request that outlives the page when it is under 64 KB). A browser can still drop that last
+  write; the action before it is always saved.
+- **The audit trail is tamper-evident, not tamper-proof.** Its hash chain shows any edit; with the office server
+  it lives on the server, but the server computer's administrator could still rewrite it.
 - **Tax documents.** Have the invoice and receipt layouts and the VAT treatment confirmed by your tax adviser against
   the current requirements of Oman's Tax Authority, including any e-invoicing obligations, before issuing them to
   customers.

@@ -121,7 +121,7 @@ export function DemoDataPanel() {
       }
     >
       <div className="flex flex-col gap-3 p-4">
-        {problem ? <Alert tone={problem === 'full' ? 'bad' : 'warn'}>{tr(problem === 'full' ? m.storageFull : m.storageUnavailable)}</Alert> : null}
+        {problem ? <Alert tone={problem === 'unavailable' ? 'warn' : 'bad'}>{tr(problem === 'unavailable' ? m.storageUnavailable : m.storageFull)}</Alert> : null}
         <p className="text-sm text-ink" data-testid="storage-total">
           <span className="num text-lg font-semibold">{formatSize(total)}</span>{' '}
           <span className="text-ink-2">{tr(m.storageSummary, { n: num(usage.length) })}</span>

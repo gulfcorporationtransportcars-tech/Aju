@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { COMPANY } from './company';
 import { persistConfig, syncAcrossTabs } from './lib/persist';
+import { isServerMode } from './server/mode';
 import type { Lang, Theme } from './types';
 
 export interface SettingsState {
@@ -56,6 +57,42 @@ export const useSettings = create<SettingsState>()(
 
 // Language, theme and VAT settings follow the device: a change in one window reaches the others.
 syncAcrossTabs(useSettings);
+
+/* ------------------------- shared tax settings (server) ------------------------ */
+
+type TaxSettings = Pick<SettingsState, 'vatEnabled' | 'vatRatePct' | 'menuPricesIncludeVat'>;
+
+const taxOf = (s: TaxSettings): TaxSettings => ({ vatEnabled: s.vatEnabled, vatRatePct: s.vatRatePct, menuPricesIncludeVat: s.menuPricesIncludeVat });
+const sameTax = (a: TaxSettings, b: TaxSettings) =>
+  a.vatEnabled === b.vatEnabled && a.vatRatePct === b.vatRatePct && a.menuPricesIncludeVat === b.menuPricesIncludeVat;
+
+/**
+ * With the office server, language and theme stay with each computer but the VAT configuration is company data:
+ * every till and office must invoice with the same rate. It is kept in the shared store `tax` (the owner sets it in
+ * the Group portal) and mirrored into `useSettings`, so every reader of the VAT settings stays as it is.
+ */
+function shareTaxSettings(): void {
+  const useSharedTax = create<TaxSettings>()(
+    persist(() => taxOf(useSettings.getState()), persistConfig<TaxSettings>('tax', { version: 1 })),
+  );
+  syncAcrossTabs(useSharedTax);
+  let syncing = false;
+  const copy = (from: TaxSettings, to: { getState: () => TaxSettings; setState: (next: TaxSettings) => void }) => {
+    if (syncing || sameTax(from, to.getState())) return;
+    syncing = true;
+    try {
+      to.setState(taxOf(from));
+    } finally {
+      syncing = false;
+    }
+  };
+  // What the server holds wins at start; from then on a change on either side reaches the other.
+  copy(useSharedTax.getState(), useSettings);
+  useSharedTax.subscribe((next) => copy(next, useSettings));
+  useSettings.subscribe((next) => copy(next, useSharedTax));
+}
+
+if (isServerMode()) shareTaxSettings();
 
 /** Reflect language + theme on the document element (lang, dir, dark class). */
 export function applyDocumentSettings(lang: Lang, theme: Theme): void {

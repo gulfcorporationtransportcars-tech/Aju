@@ -318,6 +318,11 @@ export const m = defineMessages({
   chooseClient: { en: 'Choose a client', ar: 'اختر العميل' },
   chooseClientError: { en: 'Choose the client.', ar: 'اختر العميل.' },
   clientHint: { en: 'Choosing the client fills in the shipper details.', ar: 'اختيار العميل يملأ بيانات الشاحن تلقائياً.' },
+  noClientsYet: {
+    en: 'No clients are on record yet. Add the client first; the shipment form keeps what you have typed here.',
+    ar: 'لا يوجد عملاء مسجّلون بعد. أضف العميل أولاً؛ يحتفظ نموذج الشحنة بما أدخلته هنا.',
+  },
+  addFirstClient: { en: 'Add a client', ar: 'إضافة عميل' },
   clientTermsHint: { en: 'Payment terms: {days} days', ar: 'شروط السداد: {days} يوماً' },
   billing: { en: 'Billing', ar: 'طريقة الفوترة' },
   billingHint: {

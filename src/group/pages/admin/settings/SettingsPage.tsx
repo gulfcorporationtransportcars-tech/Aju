@@ -8,12 +8,14 @@ import { useLocation } from 'react-router-dom';
 import { DEMO_MODE } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { useDocumentTitle } from '@/core/lib/hooks';
+import { isServerMode } from '@/core/server/mode';
 import { PageHeader } from '@/core/ui';
 import { scrollToInPage } from '@/group/shared/scroll';
 import { CompanyProfilePanel } from './CompanyProfilePanel';
 import { DemoDataPanel } from './DemoDataPanel';
 import { m } from './messages';
 import { AppearancePanel, CurrencyPanel, FiscalYearPanel } from './ReferencePanels';
+import { ServerPanel } from './ServerPanel';
 import { TaxPanel } from './TaxPanel';
 
 /** What a reader does to move the page themselves; following a panel stops there. */
@@ -52,6 +54,7 @@ export default function SettingsPage() {
       <PageHeader title={tr(m.title)} subtitle={tr(m.subtitle)} />
       <div className="flex flex-col gap-5">
         <CompanyProfilePanel />
+        {isServerMode() ? <ServerPanel /> : null}
         <TaxPanel />
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <CurrencyPanel />

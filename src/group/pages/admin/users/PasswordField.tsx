@@ -1,6 +1,6 @@
 /** Password entry with show / hide and a "Generate" button; shared by the add-user form and the reset dialog. */
 import { Eye, EyeOff, Sparkles } from 'lucide-react';
-import { MIN_PASSWORD_LENGTH } from '@/core/auth';
+import { MIN_PASSWORD_LENGTH, PASSWORD_NEEDS_LETTER_AND_DIGIT } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { ADORNMENT_BUTTON, Button, cn, Field, Input } from '@/core/ui';
 import { generatePassword } from './lib';
@@ -22,7 +22,7 @@ export function PasswordField({ label, value, onChange, visible, onVisibleChange
   const ToggleIcon = visible ? EyeOff : Eye;
   const toggleLabel = tr(visible ? m.hidePassword : m.showPassword);
   return (
-    <Field label={label} required hint={tr(m.passwordHint, { n: MIN_PASSWORD_LENGTH })} error={error} className={className}>
+    <Field label={label} required hint={tr(PASSWORD_NEEDS_LETTER_AND_DIGIT ? m.passwordHintStrong : m.passwordHint, { n: MIN_PASSWORD_LENGTH })} error={error} className={className}>
       <div className="flex min-w-0 gap-2">
         <Input
           type={visible ? 'text' : 'password'}

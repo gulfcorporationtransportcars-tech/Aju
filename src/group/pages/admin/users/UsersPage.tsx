@@ -20,7 +20,7 @@ import {
   UsersRound,
   UserX,
 } from 'lucide-react';
-import { ROLES, setUserActive, useAuth, useCurrentUser, type Role, type User } from '@/core/auth';
+import { adminSetUserActive, ROLES, useAuth, useCurrentUser, type Role, type User } from '@/core/auth';
 import { getBranch } from '@/core/company';
 import { formatDate } from '@/core/date';
 import { useI18n } from '@/core/i18n';
@@ -117,9 +117,12 @@ export default function UsersPage() {
   const openFile = useCallback((user: User) => setParam({ user: user.employeeId }), [setParam]);
   const closeFile = () => setParam({ user: '' });
 
-  const toggleActive = () => {
-    if (!dialogUser) return;
-    const result = setUserActive(dialogUser.id, !dialogUser.active);
+  const [toggling, setToggling] = useState(false);
+  const toggleActive = async () => {
+    if (!dialogUser || toggling) return;
+    setToggling(true);
+    const result = await adminSetUserActive(dialogUser.id, !dialogUser.active);
+    setToggling(false);
     closeDialog();
     if (!result.ok) {
       toast.error(tr(adminErrorMessage(result.error)));
@@ -495,7 +498,8 @@ export default function UsersPage() {
           }
           confirmLabel={tr(dialogUser.active ? m.deactivate : m.activate)}
           onCancel={closeDialog}
-          onConfirm={toggleActive}
+          onConfirm={() => void toggleActive()}
+          busy={toggling}
         />
       ) : null}
     </>

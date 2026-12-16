@@ -42,6 +42,32 @@ export const COMPANY = {
   timezone: 'Asia/Muscat',
 } as const;
 
+/** The company details the owner confirms on an office server's first-run screen (server mode). */
+export interface CompanyIdentity {
+  name_en: string;
+  name_ar: string;
+  cr: string;
+  tin: string;
+}
+
+const LEGAL_SUFFIX_EN = /[\s,]+(L\.?L\.?C\.?|S\.?A\.?O\.?[CG]\.?|S\.?P\.?C\.?)$/i;
+const LEGAL_SUFFIX_AR = /\s+(ش\s*\.?\s*م\s*\.?\s*م\.?|ش\s*\.?\s*م\s*\.?\s*ع\s*\.?\s*[مع]\.?)$/;
+
+/**
+ * Server mode: use the company details kept on the office server (confirmed, and possibly corrected, by the owner
+ * at first run) for every letterhead, invoice and screen. Called once at start-up, before the app is loaded.
+ * Device mode never calls it.
+ */
+export function applyCompanyIdentity(details: Partial<CompanyIdentity>): void {
+  const target = COMPANY as unknown as Record<string, unknown>;
+  for (const field of ['name_en', 'name_ar', 'cr', 'tin'] as const) {
+    const value = details[field];
+    if (typeof value === 'string' && value.trim()) target[field] = value.trim();
+  }
+  target.shortName_en = COMPANY.name_en.replace(LEGAL_SUFFIX_EN, '').trim() || COMPANY.name_en;
+  target.shortName_ar = COMPANY.name_ar.replace(LEGAL_SUFFIX_AR, '').trim() || COMPANY.name_ar;
+}
+
 export interface Branch {
   id: string;
   /** Name of the premises as printed on documents. */

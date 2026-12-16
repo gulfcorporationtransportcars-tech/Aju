@@ -70,6 +70,14 @@ export const m = defineMessages({
   statusSaved: { en: 'All data saved on this device', ar: 'كل البيانات محفوظة على هذا الجهاز' },
   statusFull: { en: 'Storage full: not saving', ar: 'التخزين ممتلئ: لا يتم الحفظ' },
   statusOff: { en: 'Not saving on this device', ar: 'لا يتم الحفظ على هذا الجهاز' },
+  // Server mode.
+  statusServer: { en: 'All data saved on the office server', ar: 'كل البيانات محفوظة على خادم المكتب' },
+  statusOffline: { en: 'Server not connected: not saving', ar: 'الخادم غير متصل: لا يتم الحفظ' },
+  storageOfflineTitle: { en: 'Not connected to the office server.', ar: 'لا يوجد اتصال بخادم المكتب.' },
+  storageOfflineText: {
+    en: 'Changes are not being saved. The screen reconnects by itself; check that the server computer is on.',
+    ar: 'لا يتم حفظ التغييرات. ستُعيد الشاشة الاتصال تلقائياً؛ تأكد من تشغيل جهاز الخادم.',
+  },
 });
 
 /** "Sector S13" / "Sectors S42 & S63" — empty for the group portal, which has no activity code. */

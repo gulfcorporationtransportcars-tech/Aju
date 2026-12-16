@@ -53,6 +53,10 @@ export const LOGIN_ERRORS: Record<Exclude<LoginError, 'locked'>, Msg> = {
     en: 'PIN sign-in is not available for this department. Sign in with your Employee ID and password.',
     ar: 'الدخول بالرمز السريع غير متاح في هذا القسم. سجّل الدخول برقم الموظف وكلمة المرور.',
   },
+  network: {
+    en: 'The office server did not answer. Check that this computer is on the office network, then try again.',
+    ar: 'لم يستجب خادم المكتب. تأكد من اتصال هذا الجهاز بشبكة المكتب، ثم حاول مجدداً.',
+  },
 };
 
 /** The PIN pad has no identifier to get wrong, so its "invalid" message speaks about the PIN. */

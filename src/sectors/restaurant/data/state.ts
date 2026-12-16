@@ -22,7 +22,7 @@ import { seedAuditOnce } from '@/core/audit';
 import { registerBranchLookup, type Branch } from '@/core/company';
 import { DEMO_MODE } from '@/core/auth/seed';
 import { seedLedgerOnce, useLedger } from '@/core/ledger';
-import { persistConfig, refreshFromOtherWindows as refreshStoresFromOtherWindows, syncAcrossTabs } from '@/core/lib/persist';
+import { initialWhenNothingStored, persistConfig, refreshFromOtherWindows as refreshStoresFromOtherWindows, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence, useNumbering } from '@/core/numbering';
 import { buildSeedHistory } from './history';
 import { baseRestaurantData, BRANCH1_ID, buildRestaurantSeed, emptyRestaurantData, restaurantBaselineLedger } from './seed';
@@ -48,7 +48,7 @@ function hydrate(persisted: unknown, current: RestaurantData): RestaurantData {
 export const useRestaurant = create<RestaurantData>()(
   persist((): RestaurantData => emptyRestaurantData(), {
     ...persistConfig<RestaurantData, PersistedRestaurantData>('restaurant', { version: 1, partialize: persistedRestaurantState }),
-    merge: hydrate,
+    merge: initialWhenNothingStored(hydrate),
   }),
 );
 

@@ -6,6 +6,7 @@
 import { Link } from 'react-router-dom';
 import { COMPANY } from '@/core/company';
 import { defineMessages, useI18n } from '@/core/i18n';
+import { DemoBadge } from '@/core/layout/DemoBadge';
 import { useMediaQuery } from '@/core/lib/hooks';
 import { CompanyWordmark, LanguageToggle, LiveClock, ThemeToggle } from '@/core/ui';
 
@@ -32,6 +33,7 @@ export function GatewayHeader({ linkHome = false }: GatewayHeaderProps) {
           ) : (
             <CompanyWordmark compact />
           )}
+          <DemoBadge className="ms-3" />
         </div>
         {wide ? <LiveClock className="me-3" /> : null}
         <div className="flex shrink-0 items-center gap-1">

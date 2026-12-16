@@ -15,6 +15,7 @@ import { ROLES, type User } from '../auth';
 import { COMPANY } from '../company';
 import { useI18n } from '../i18n';
 import { useStorageProblem } from '../lib/persist';
+import { isServerMode } from '../server/mode';
 import type { WorkspaceMeta } from '../sectors';
 import { Avatar, BrandMark, cn, CompanyWordmark } from '../ui';
 import { groupNav } from './access';
@@ -191,8 +192,18 @@ function RailBadge({ badge, active, collapsed }: { badge: NonNullable<WorkspaceN
 function SystemStatus({ collapsed }: { collapsed: boolean }) {
   const { tr } = useI18n();
   const problem = useStorageProblem();
-  const label = tr(problem === 'full' ? m.statusFull : problem === 'unavailable' ? m.statusOff : m.statusSaved);
-  const dot = problem === 'full' ? 'bg-bad' : problem === 'unavailable' ? 'bg-warn' : 'bg-good';
+  const label = tr(
+    problem === 'full'
+      ? m.statusFull
+      : problem === 'offline'
+        ? m.statusOffline
+        : problem === 'unavailable'
+          ? m.statusOff
+          : isServerMode()
+            ? m.statusServer
+            : m.statusSaved,
+  );
+  const dot = problem === 'full' || problem === 'offline' ? 'bg-bad' : problem === 'unavailable' ? 'bg-warn' : 'bg-good';
   return (
     <div data-testid="system-status" data-problem={problem ?? 'none'} className={cn('shrink-0 border-t border-rail-line pt-3', collapsed ? 'flex justify-center px-2 pb-3' : 'px-4 pb-3')}>
       <p

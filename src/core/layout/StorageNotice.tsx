@@ -24,8 +24,8 @@ export function StorageNotice() {
     >
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden="true" />
       <p>
-        <span className="font-semibold">{tr(problem === 'full' ? m.storageFullTitle : m.storageOffTitle)}</span>{' '}
-        {tr(problem === 'full' ? m.storageFullText : m.storageOffText)}
+        <span className="font-semibold">{tr(problem === 'full' ? m.storageFullTitle : problem === 'offline' ? m.storageOfflineTitle : m.storageOffTitle)}</span>{' '}
+        {tr(problem === 'full' ? m.storageFullText : problem === 'offline' ? m.storageOfflineText : m.storageOffText)}
       </p>
     </div>
   );

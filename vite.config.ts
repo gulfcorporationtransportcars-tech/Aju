@@ -56,7 +56,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts'],
     css: false,
     // The long random-sequence tests (fuzz, adversarial walks) take a few seconds on their own; on a busy
     // machine the 5-second default cuts them off. A real hang still fails, just later.

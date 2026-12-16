@@ -1,10 +1,11 @@
 /** Top-bar account menu: who is signed in, switch user, sign out and (demo mode) reset the demo data. */
 import { useState } from 'react';
 import { ChevronDown, LogOut, RotateCcw, UsersRound } from 'lucide-react';
-import { DEMO_MODE, ROLES, type User } from '../auth';
+import { DEMO_MODE, isSuperAdmin, ROLES, type User } from '../auth';
 import { useI18n } from '../i18n';
 import { common } from '../i18n/common';
 import { resetDemoData } from '../lib/persist';
+import { isServerMode } from '../server/mode';
 import { Avatar, buttonClasses, cn, ConfirmDialog, DropdownMenu, type MenuItem } from '../ui';
 import { m } from './messages';
 
@@ -45,7 +46,7 @@ export function UserMenu({ user, onSignOut, onSwitchUser, showIdentity = true }:
     },
     { separator: true },
     { id: 'switch-user', label: tr(m.switchUser), icon: UsersRound, hidden: !onSwitchUser, testId: 'user-menu-switch-user', onSelect: () => onSwitchUser?.() },
-    { id: 'reset-demo', label: tr(m.resetDemo), icon: RotateCcw, hidden: !DEMO_MODE, testId: 'user-menu-reset-demo', onSelect: () => setConfirmingReset(true) },
+    { id: 'reset-demo', label: tr(m.resetDemo), icon: RotateCcw, hidden: !DEMO_MODE || (isServerMode() && !isSuperAdmin(user)), testId: 'user-menu-reset-demo', onSelect: () => setConfirmingReset(true) },
     { id: 'sign-out', label: tr(common.signOut), icon: LogOut, flipIcon: true, testId: 'user-menu-sign-out', onSelect: onSignOut },
   ];
 

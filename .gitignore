@@ -8,3 +8,7 @@ playwright-report
 coverage
 *.tsbuildinfo
 release
+
+# Office server data (server mode): never commit
+server/data
+server/data-demo

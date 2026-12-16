@@ -1,13 +1,18 @@
 /**
  * Pre-seeded demo accounts. These credentials are shown on each department's
- * login screen while `DEMO_MODE` is on. For a live deployment set
- * `VITE_DEMO_MODE=false`, remove this seed and provision real users from the
- * Group Executive Portal.
+ * login screen while `DEMO_MODE` is on.
+ *
+ * Where the demo is on:
+ *  - device mode (the dev server, tests, a single browser): unless the build sets `VITE_DEMO_MODE=false`;
+ *  - server mode: only on the demo server (`node server.cjs --demo`, Start-Demo.bat), which creates these accounts
+ *    itself (`server/lib/demo.cjs`). A production office server starts empty: no sample data, no demo sign-ins;
+ *    the owner sets up the company and the accounts on the first-run screen.
  */
 import { HQ_BRANCH_ID, MUSCAT_BRANCH_ID } from '../company';
+import { isDemoServer, isServerMode } from '../server/mode';
 import type { Role } from './roles';
 
-export const DEMO_MODE: boolean = import.meta.env?.VITE_DEMO_MODE !== 'false';
+export const DEMO_MODE: boolean = isServerMode() ? isDemoServer() : import.meta.env?.VITE_DEMO_MODE !== 'false';
 
 export interface DemoAccount {
   employeeId: string;

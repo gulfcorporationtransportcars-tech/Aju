@@ -103,6 +103,7 @@ export const m = defineMessages({
   phoneOptional: { en: 'Phone (optional)', ar: 'الهاتف (اختياري)' },
   initialPassword: { en: 'Initial password', ar: 'كلمة المرور الأولية' },
   passwordHint: { en: 'At least {n} characters.', ar: '{n} أحرف على الأقل.' },
+  passwordHintStrong: { en: 'At least {n} characters, with a letter and a digit.', ar: '{n} أحرف على الأقل، منها حرف ورقم.' },
   generate: { en: 'Generate', ar: 'توليد' },
   showPassword: { en: 'Show password', ar: 'إظهار كلمة المرور' },
   hidePassword: { en: 'Hide password', ar: 'إخفاء كلمة المرور' },

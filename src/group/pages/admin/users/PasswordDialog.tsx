@@ -1,7 +1,7 @@
 /** Reset a user's password; the new password is shown once so it can be handed over. */
 import { useState, type FormEvent, type MouseEvent } from 'react';
 import { CircleCheck } from 'lucide-react';
-import { MIN_PASSWORD_LENGTH, resetPassword, type User, type UserAdminError } from '@/core/auth';
+import { adminResetPassword, isWeakPassword, type User, type UserAdminError } from '@/core/auth';
 import { useI18n } from '@/core/i18n';
 import { common } from '@/core/i18n/common';
 import { Alert, Button, Modal } from '@/core/ui';
@@ -20,9 +20,10 @@ export function PasswordDialog({ user, open, onClose }: { user: User; open: bool
   const [edited, setEdited] = useState(false);
   const [refused, setRefused] = useState<UserAdminError | null>(null);
   const [done, setDone] = useState(false);
+  const [pending, setPending] = useState(false);
   const confirmation = useClickGuard();
 
-  const tooShort = password.length < MIN_PASSWORD_LENGTH;
+  const tooShort = isWeakPassword(password);
   const fieldError =
     refused && adminErrorField(refused) === 'password'
       ? tr(adminErrorMessage(refused))
@@ -31,11 +32,13 @@ export function PasswordDialog({ user, open, onClose }: { user: User; open: bool
         : undefined;
   const formError = refused && adminErrorField(refused) !== 'password' ? tr(adminErrorMessage(refused)) : null;
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     setEdited(true);
-    if (tooShort) return;
-    const result = resetPassword(user.id, password);
+    if (tooShort || pending) return;
+    setPending(true);
+    const result = await adminResetPassword(user.id, password);
+    setPending(false);
     if (!result.ok) return setRefused(result.error);
     // The dialog itself confirms and shows the new password once. Its "Done" takes the place of the submit
     // button, so the rest of a double click is ignored: it must not dismiss the password unread.
@@ -72,18 +75,21 @@ export function PasswordDialog({ user, open, onClose }: { user: User; open: bool
     <Modal
       open={open}
       onClose={onClose}
+      dismissible={!pending}
       title={tr(m.resetTitle, { name: L(user) })}
       description={tr(m.resetDescription)}
       footer={
         <>
-          <Button onClick={onClose}>{tr(common.cancel)}</Button>
-          <Button type="submit" form={FORM_ID} variant="primary" disabled={tooShort} data-testid="password-submit">
+          <Button onClick={onClose} disabled={pending}>
+            {tr(common.cancel)}
+          </Button>
+          <Button type="submit" form={FORM_ID} variant="primary" disabled={tooShort} loading={pending} data-testid="password-submit">
             {tr(m.resetPassword)}
           </Button>
         </>
       }
     >
-      <form id={FORM_ID} onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form id={FORM_ID} onSubmit={(event) => void submit(event)} noValidate className="flex flex-col gap-4">
         {formError ? <Alert tone="bad">{formError}</Alert> : null}
         <PasswordField
           label={tr(m.newPassword)}

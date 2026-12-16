@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import { useMediaQuery } from '../lib/hooks';
 import type { WorkspaceMeta } from '../sectors';
 import { cn, IconButton, LanguageToggle, LiveClock, ThemeToggle } from '../ui';
+import { DemoBadge } from './DemoBadge';
 import { m, workspaceLabel } from './messages';
 import { SectorSwitcher } from './SectorSwitcher';
 import { UserMenu } from './UserMenu';
@@ -76,6 +77,7 @@ export function TopBar({ meta, user, railDocked, railCollapsed, railId, drawerOp
             <p className="truncate text-[14px] font-semibold text-ink max-md:hidden">{page}</p>
           </>
         ) : null}
+        <DemoBadge />
       </div>
 
       {superAdmin ? <SectorSwitcher current={meta.id} userName={L(user)} /> : null}
