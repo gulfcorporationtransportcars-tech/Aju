@@ -356,8 +356,12 @@ CLI: `node server.cjs [--port 8080] [--host 0.0.0.0] [--data DIR] [--app DIR] [-
 `--create-owner [--employee-id --email --name-en --name-ar --password --pin]` (prompts for what is missing; also the
 recovery path when the owner is locked out), `--reset-password <employee id or email> [--password]`. Environment:
 `PORT`, `HOST`, `DATA_DIR`, `APP_DIR`, `NO_OPEN`. Defaults: data in `data/` next to `server.cjs` (`data-demo/` and
-port 8081 with `--demo`), app files in `app/` next to it, else `../dist` (the repo). A `server.lock` file holds the
-data folder for one process; the account commands and `restore-backup.cjs` refuse to run while it is held.
+port 8081 with `--demo`), app files in `app/` next to it, else `../dist` (the repo). A `server.lock` file
+(`{ pid, port, host, instance, startedAt }`) holds the data folder for one process; the account commands and
+`restore-backup.cjs` refuse to run while it is held. A lock counts while its process number runs and either it is
+less than a minute old (a server still starting) or the server on its port answers `/api/health` with the same
+random `instance`: a lock left by a power cut, whose process number now belongs to another program after the
+restart, is taken over instead of refusing to start (`serverHolding` in `server.cjs`).
 
 ### 6.2 Detection and start-up
 
@@ -400,25 +404,44 @@ are `null` on a signed-out page). Per computer (`localStorage`): `settings` (lan
   `darwas:v1:archive:*`, and the server's own `sys:*` (`sys:user:<id>`, `sys:session:<sha256(token)>`,
   `sys:log:<time>`, `sys:company`, `sys:generation`) which `/api/kv` never exposes.
 - `data/backups/*.json.gz` = gzip'd snapshot: `start-*` / `stop-*` (last 10 together), `daily-YYYY-MM-DD`
-  (first commit of each Oman day; last 30), `manual-*` (last 10). A restore writes the backup as the snapshot with a
-  new `sys:generation`; open pages see the new generation and reload.
+  (first commit of each Oman day; last 30), `manual-*` (last 10). A restore copies the current snapshot and journal
+  to `before-restore-<time>/`, removes the journal, then writes the backup as the snapshot with a new
+  `sys:generation` and without the backup's sessions (everyone signs in again); open pages see the new generation
+  and reload.
+- A disk that refuses a journal write (full) fails that commit only: the part of its line that reached the file is
+  cut off again, so the next commit and the next start are clean. A compaction that fails is logged and retried
+  later; the commits it would have folded are already in the journal.
 
 ### 6.4 Write semantics (the same contract as IndexedDB, enforced on the server)
 
 `POST /api/kv/write` = one atomic commit. A write with a revision lands only if `mayReplace(stored, rev, parent)`:
 nothing stored, or the revision is later AND the writer had seen what is stored (`parent` is the stored revision or
 later — `builtOn` — or the write is `withdrawalOf` the stored one); a writer that sends no `parent` is held to the
-revision order alone. Left-out writes come back as `[key, stored row]`. On the client (`deviceStore.onFlushed`): a
+revision order alone. Left-out writes come back as `[key, stored row]`. A write left out because it is already
+there (same revision: a request sent again) or because the same browser session has since written a later revision
+of that key (its requests overtook each other) does not stop the rest of the batch. Any other left-out write is a
+conflict — another computer wrote the key meanwhile — and then NOTHING of the batch lands: every write is reported
+with what is stored, and its revisions are remembered (in memory, the last 64 per key) so that a write built on one
+of them (the computer's next action, made before it heard the answer) is a conflict too. Without this, the rest of a
+lost action would sit on the server until its computer took it back, for the others to build on — a document kept
+while the sequence that numbered it was refused, its number then issued again. On the client (`deviceStore.onFlushed`): a
 left-out write whose stored revision is later -> the action is marked contested and the key re-read (the existing
 take-back rule decides); left out although it orders later (the server refused stale work) -> `takeBackendVersion`
 takes the server's value and takes back the rest of the action, and conflict listeners fire. 403 on any key -> the
 whole batch is refused and handled the same way (never retried). Network errors -> kept pending, retried, banner.
 
+A store whose saved state goes back to nothing (the take-back of the action that first created it) rehydrates to
+its initial state (`initialWhenNothingStored`, the `merge` of `persistConfig`), not to what the window still had in
+memory: zustand's own merge would keep the lost action and save it again with the next change.
+
 Document numbers: `numbering` is a shared, revision-guarded key. Two computers issuing in the same instant: one
 commit lands, the other action loses whole (number AND document) and the user is told to repeat it; no duplicate, no
-gap (`server/__tests__/sync.test.ts` proves it with two clients issuing in parallel).
+gap (`server/__tests__/sync.test.ts` proves it with two clients issuing in parallel, and with three computers of
+different departments issuing 0-10 ms apart without waiting for each other).
 
 ### 6.5 Accounts and security
+
+- **Host check (DNS rebinding).** Every `/api/*` request must carry a `Host` that is an IP address, `localhost`, the server computer's own name (bare or with `.local`/`.lan`/`.home`) or a name listed in `ALLOWED_HOSTS` (comma separated); anything else is 403 `host_not_allowed`. A page of another site that points its own name at this server can therefore neither claim the owner account on a server not yet set up nor read data.
 
 - Passwords: scrypt N=16384 r=8 p=1, 16-byte random salt, `scrypt:N:r:p:salt:hash`; PINs: scrypt N=4096 over
   `pin:<pin>`; constant-time compare. Password rule: 8+ characters with a letter and a digit. PIN: 4 digits, unique.
@@ -426,7 +449,8 @@ gap (`server/__tests__/sync.test.ts` proves it with two clients issuing in paral
   when served over TLS); the server stores only its SHA-256. Idle expiry 12 h, absolute 24 h. Deactivating a user
   or resetting their password ends their sessions. One cookie per browser: all windows of a browser share the
   server session (per-window identity remains the app's concern).
-- Throttling: 5 wrong attempts within 15 min lock the account (`account:<identifier>`), the department's PIN pad
+- Throttling: 5 wrong attempts within 15 min lock the account (`account:<user id>`, whether it is tried by employee
+  ID or by email; `account:<identifier>` for a name that is no account), the department's PIN pad
   (`pin-pad:<ws>`) or approval PIN (`approval-pin:<ws>`) for 60 s; 20 failures from one IP within 15 min lock that
   IP for 5 min. Answer 429 `{ error: 'locked', retryAfter }`. (In memory: a restart clears locks.)
 - Every `/api/*` route except `health`, `company`, `setup` and the sign-in routes needs a session (401).

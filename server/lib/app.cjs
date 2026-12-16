@@ -7,6 +7,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 const { DataStore } = require('./store.cjs');
 const { Backups } = require('./backups.cjs');
@@ -125,8 +126,28 @@ const DEMO_SERVER_META = `<meta name="darwas-server" content="${SERVER_VERSION}"
  *   now?: () => number,
  *   backups?: boolean,
  *   log?: (message: string) => void,
+ *   instance?: string,
  * }} options
  */
+/**
+ * Names under which the API answers: an IP address, `localhost`, this computer's own name (with or without a
+ * `.local`/`.lan`/`.home` suffix) and any listed in `ALLOWED_HOSTS` (comma separated). Any other name means a page of
+ * another site has pointed its own name at this server (DNS rebinding), so the request is refused.
+ */
+function makeHostCheck(extra) {
+  const own = os.hostname().toLowerCase();
+  const names = new Set(['localhost', own, `${own}.local`, `${own}.lan`, `${own}.home`]);
+  for (const name of String(extra ?? '').split(',')) if (name.trim()) names.add(name.trim().toLowerCase());
+  return (header) => {
+    if (typeof header !== 'string' || !header) return false;
+    let name = header.toLowerCase();
+    if (name.startsWith('[')) return /^\[[0-9a-f:.]+\](:\d+)?$/.test(name);
+    name = name.replace(/:\d+$/, '');
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(name)) return true;
+    return names.has(name);
+  };
+}
+
 function createApp(options) {
   const now = options.now ?? (() => Date.now());
   const log = options.log ?? ((message) => console.log(message));
@@ -139,6 +160,9 @@ function createApp(options) {
   const generation = () => store.get(GENERATION_KEY).value;
   const appDir = options.appDir ?? null;
   const demo = !!options.demo;
+  const hostAllowed = makeHostCheck(options.allowedHosts ?? process.env.ALLOWED_HOSTS);
+  /** This run of the server (`server.lock` holds it too): tells a live server from a stale lock (see server.cjs). */
+  const instance = typeof options.instance === 'string' ? options.instance : null;
   /** Live-update streams: `{ res, token, userId, clientId }`. */
   const streams = new Set();
   let closing = false;
@@ -203,7 +227,7 @@ function createApp(options) {
   const heartbeat = setInterval(() => {
     for (const stream of Array.from(streams)) {
       // A session that ran out, or whose user was deactivated, stops receiving data.
-      if (!auth.resolve(stream.token)) {
+      if (!auth.resolve(stream.token, { touch: false })) {
         send(stream, 'signed-out', '{}');
         stream.res.end();
         streams.delete(stream);
@@ -414,6 +438,7 @@ function createApp(options) {
       if (!(typeof write.rev === 'string' || write.rev === null)) throw new HttpError(400, 'invalid_rev', { key: write.key });
       if (!(write.parent === undefined || write.parent === null || typeof write.parent === 'string')) throw new HttpError(400, 'invalid_parent', { key: write.key });
       if (typeof write.rev === 'string' && (write.rev.length > 80 || write.rev.includes(' '))) throw new HttpError(400, 'invalid_rev', { key: write.key });
+      if (typeof write.parent === 'string' && (write.parent.length > 80 || write.parent.includes(' '))) throw new HttpError(400, 'invalid_parent', { key: write.key });
     }
     assertKeys(writes.map((write) => write.key));
   }
@@ -484,7 +509,7 @@ function createApp(options) {
   const route = (method, pattern, handler, opts = {}) => routes.push({ method, pattern, handler, ...opts });
 
   route('GET', '/api/health', (req, res) => {
-    json(res, 200, { app: APP_NAME, server: SERVER_VERSION, ok: true, demo, setupRequired: !auth.hasUsers(), generation: generation(), seq: store.seq, time: new Date(now()).toISOString() });
+    json(res, 200, { app: APP_NAME, server: SERVER_VERSION, ok: true, demo, setupRequired: !auth.hasUsers(), generation: generation(), seq: store.seq, time: new Date(now()).toISOString(), ...(instance ? { instance } : {}) });
   });
 
   route('GET', '/api/company', (req, res) => json(res, 200, { company: company() }));
@@ -900,6 +925,8 @@ function createApp(options) {
       return;
     }
     if (closing) throw new HttpError(503, 'shutting_down');
+    // DNS rebinding: a page of another site can point its own name at this server; the browser then sends that name.
+    if (!hostAllowed(req.headers.host)) throw new HttpError(403, 'host_not_allowed');
     let matched = null;
     let params = [];
     let pathMatched = false;

@@ -13,6 +13,7 @@
  * (data/ next to this file; data-demo/ with --demo), APP_DIR / --app (app/ next to this file, else ../dist),
  * --no-open (do not open the browser).
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -67,7 +68,7 @@ function isAlive(pid) {
   }
 }
 
-/** The process using a data folder, or `null`. */
+/** The process the lock file of a data folder names, if that process number is running at all; or `null`. */
 function lockHolder(dataDir) {
   try {
     const lock = JSON.parse(fs.readFileSync(path.join(dataDir, LOCK_FILE), 'utf8'));
@@ -77,14 +78,41 @@ function lockHolder(dataDir) {
   }
 }
 
-function takeLock(dataDir, port) {
+/** How long a server may take from writing its lock to answering on its port. */
+const LOCK_STARTUP_MS = 60_000;
+
+/**
+ * The server using a data folder, or `null`. The process number in the lock file alone is not proof: after a power
+ * cut or a crash the lock stays behind, and once the computer has restarted the same number can belong to any other
+ * program (Windows reuses them quickly). A lock older than a start-up counts only when the server it names still
+ * answers on its port as that same run (`instance`).
+ */
+async function serverHolding(dataDir) {
   const holder = lockHolder(dataDir);
+  if (!holder || typeof holder.instance !== 'string') return holder;
+  const started = Date.parse(holder.startedAt);
+  if (!Number.isFinite(started) || Date.now() - started < LOCK_STARTUP_MS) return holder;
+  const host = !holder.host || holder.host === '0.0.0.0' || holder.host === '::' ? '127.0.0.1' : holder.host;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    const response = await fetch(`http://${host.includes(':') ? `[${host}]` : host}:${holder.port}/api/health`, { signal: controller.signal });
+    clearTimeout(timer);
+    const health = await response.json();
+    return health && health.instance === holder.instance ? holder : null;
+  } catch {
+    return null;
+  }
+}
+
+async function takeLock(dataDir, port, host, instance) {
+  const holder = await serverHolding(dataDir);
   if (holder) {
     console.error(`Another server (process ${holder.pid}) is already using ${dataDir}. Stop it first.`);
     process.exit(1);
   }
   fs.mkdirSync(dataDir, { recursive: true });
-  fs.writeFileSync(path.join(dataDir, LOCK_FILE), JSON.stringify({ pid: process.pid, port, startedAt: new Date().toISOString() }));
+  fs.writeFileSync(path.join(dataDir, LOCK_FILE), JSON.stringify({ pid: process.pid, port, host, instance, startedAt: new Date().toISOString() }));
 }
 
 function releaseLock(dataDir) {
@@ -121,8 +149,8 @@ async function value(args, name, question, options) {
 }
 
 /** Open the data folder directly (the server must be stopped) for an account task. */
-function openOffline(config) {
-  if (lockHolder(config.dataDir)) {
+async function openOffline(config) {
+  if (await serverHolding(config.dataDir)) {
     console.error(`The server is running on ${config.dataDir}. Stop it first (close its window), then run this again.`);
     process.exit(1);
   }
@@ -131,7 +159,7 @@ function openOffline(config) {
 }
 
 async function createOwner(args, config) {
-  const { store, auth } = openOffline(config);
+  const { store, auth } = await openOffline(config);
   try {
     console.log(`Create an owner (super-admin) account in ${config.dataDir}`);
     const input = {
@@ -160,7 +188,7 @@ async function createOwner(args, config) {
 }
 
 async function resetPassword(args, config) {
-  const { store, auth } = openOffline(config);
+  const { store, auth } = await openOffline(config);
   try {
     const user = auth.findByIdentifier(args.values['reset-password']);
     if (!user) {
@@ -198,10 +226,11 @@ function lanAddresses() {
 }
 
 async function serve(config) {
-  takeLock(config.dataDir, config.port);
+  const instance = crypto.randomBytes(12).toString('hex');
+  await takeLock(config.dataDir, config.port, config.host, instance);
   let app;
   try {
-    app = createApp({ dataDir: config.dataDir, appDir: config.appDir, demo: config.demo });
+    app = createApp({ dataDir: config.dataDir, appDir: config.appDir, demo: config.demo, instance });
   } catch (error) {
     releaseLock(config.dataDir);
     console.error(`The server could not open its data: ${error.message}`);
@@ -279,4 +308,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseArgs, settings, lockHolder };
+module.exports = { parseArgs, settings, lockHolder, serverHolding };

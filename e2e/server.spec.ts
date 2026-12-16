@@ -166,8 +166,12 @@ test('first run: the owner sets the server up, signs in again, and adds a user',
   const kv = await (await page.request.get('/api/kv')).json();
   expect(JSON.stringify(kv.entries)).not.toContain('WB-');
 
-  // Sign out, and in again on the app's own sign-in screen (the server checks the password).
+  // Sign out, and in again on the app's own sign-in screen (the server checks the password). With the server, signing
+  // out loads the page again without data once the session has ended there: going elsewhere before that load would
+  // be cut short by it.
+  const reloaded = page.waitForEvent('load');
   await signOut(page);
+  await reloaded;
   await openLogin(page, 'group');
   await expect(page.getByTestId('demo-accounts')).toHaveCount(0);
   await submitCredentials(page, OWNER.employeeId, 'not-the-password1');

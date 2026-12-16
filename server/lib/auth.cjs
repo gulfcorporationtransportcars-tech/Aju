@@ -209,10 +209,11 @@ class Auth {
   }
 
   /**
-   * The session and user of a token, or `null` (unknown, expired, or its user was deactivated). Counts as a request:
-   * the idle timer starts again.
+   * The session and user of a token, or `null` (unknown, expired, or its user was deactivated). Counts as a request
+   * (the idle timer starts again) unless `touch` is false: the server checking an open live stream is not the person
+   * doing anything, and must not keep a forgotten session alive past its idle time.
    */
-  resolve(token) {
+  resolve(token, { touch = true } = {}) {
     if (typeof token !== 'string' || token.length < 20 || token.length > 100) return null;
     const id = tokenHash(token);
     const session = this.parseSession(`${SESSION_PREFIX}${id}`);
@@ -221,13 +222,17 @@ class Auth {
     // After a restart the idle clock starts from the restart.
     const last = this.lastSeen.get(id) ?? Math.max(session.createdAt, at - 1);
     if (at - session.createdAt > ABSOLUTE_MS || at - last > IDLE_MS) {
+      // Ended for good: with only the idle clock forgotten, the next request would count as the first one after a
+      // restart and bring the session back.
       this.lastSeen.delete(id);
+      this.store.commit([{ k: `${SESSION_PREFIX}${id}`, v: null, r: null }], { meta: { kind: 'session' } });
       return null;
     }
     const user = this.readUser(session.userId);
     if (!user || !user.active) return null;
-    this.lastSeen.set(id, at);
-    return { session, user, expiresAt: Math.min(session.createdAt + ABSOLUTE_MS, at + IDLE_MS) };
+    if (touch) this.lastSeen.set(id, at);
+    else if (!this.lastSeen.has(id)) this.lastSeen.set(id, last);
+    return { session, user, expiresAt: Math.min(session.createdAt + ABSOLUTE_MS, (touch ? at : last) + IDLE_MS) };
   }
 
   endSessionOps(token) {

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ROLES } from '../../src/core/auth/roles';
 import { DEMO_ACCOUNTS } from '../../src/core/auth/seed';
@@ -128,15 +130,19 @@ describe('backups', () => {
     const dir = tempDir();
     const store = new DataStore(dir).open();
     const backups = new Backups(store);
-    store.commit([{ k: 'darwas:v1:a', v: 'before' }]);
+    store.commit([{ k: 'darwas:v1:a', v: 'before' }, { k: 'sys:session:abc', v: '{"userId":"u1"}' }]);
     const backup = backups.create('manual');
     store.commit([{ k: 'darwas:v1:a', v: 'after' }]);
     store.close();
     const { restore } = load('../restore-backup.cjs');
     const kept = restore(dir, backup.name);
+    // Nothing of the replaced journal is left to be played on top of the backup.
+    expect(existsSync(path.join(dir, 'journal.jsonl'))).toBe(false);
     const again = new DataStore(dir).open();
     expect(again.get('darwas:v1:a')?.value).toBe('before');
     expect(again.get('sys:generation')?.value).toMatch(/^[0-9a-f]{16}$/);
+    // Sign-ins of the time of the backup do not come back.
+    expect(again.get('sys:session:abc')).toBeNull();
     again.close();
     expect(kept).toContain('before-restore-');
   });

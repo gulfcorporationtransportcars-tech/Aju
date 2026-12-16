@@ -202,6 +202,9 @@ Run it on the office server (above). Its limits, and what remains outside it:
   outside the office, put it behind a VPN or an HTTPS reverse proxy; do not expose port 8080 to the internet.
 - **Reading is not restricted by department.** Every signed-in person's browser receives all the company's records
   (changes are restricted by department); the screens show each person only their department.
+- **The shared records are shared for writing too.** Every department posts to the group ledger, the audit trail and
+  the document sequences, so the server lets every signed-in person change those stores; it checks that a change was
+  made on the current figures, not what it contains. The audit trail's hash chain shows an edit made outside the app.
 - **Sign-in locks are kept in memory**: restarting the server lifts them.
 - **Backups are on the same disk** until someone copies them elsewhere; copy the backups folder regularly.
 - **Two computers (or windows) acting on the same records at the very same instant**: one of the two actions is

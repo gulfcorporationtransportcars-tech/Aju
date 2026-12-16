@@ -17,7 +17,7 @@ const readline = require('readline');
 const zlib = require('zlib');
 const { listBackups } = require('./lib/backups.cjs');
 const { writeFileDurable, SNAPSHOT, JOURNAL, FORMAT } = require('./lib/store.cjs');
-const { parseArgs, lockHolder } = require('./server.cjs');
+const { parseArgs, serverHolding } = require('./server.cjs');
 
 function ask(question) {
   return new Promise((resolve) => {
@@ -47,13 +47,15 @@ function restore(dataDir, name) {
     const source = path.join(dataDir, part);
     if (fs.existsSync(source)) fs.copyFileSync(source, path.join(keep, part));
   }
-  // A new generation: computers that still hold the replaced data reload when they reconnect.
+  // A new generation: computers that still hold the replaced data reload when they reconnect. Sign-ins of the time
+  // of the backup are not brought back (someone signed out since, or had the password changed): everyone signs in.
   const generation = require('crypto').randomBytes(8).toString('hex');
-  parsed.entries = parsed.entries.filter((entry) => entry[0] !== 'sys:generation');
+  parsed.entries = parsed.entries.filter((entry) => entry[0] !== 'sys:generation' && !String(entry[0]).startsWith('sys:session:'));
   parsed.entries.push(['sys:generation', generation, null, parsed.seq]);
-  writeFileDurable(path.join(dataDir, SNAPSHOT), JSON.stringify(parsed));
-  // The journal belongs to the data that was replaced (it is in the copy above).
+  // The journal belongs to the data that is replaced (it is in the copy above). It goes first: were it still there
+  // beside the restored snapshot, its later lines would be played on top of the backup at the next start.
   fs.rmSync(path.join(dataDir, JOURNAL), { force: true });
+  writeFileDurable(path.join(dataDir, SNAPSHOT), JSON.stringify(parsed));
   return keep;
 }
 
@@ -61,7 +63,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   const demo = args.flags.has('demo');
   const dataDir = path.resolve(args.values.data ?? process.env.DATA_DIR ?? path.join(__dirname, demo ? 'data-demo' : 'data'));
-  const holder = lockHolder(dataDir);
+  const holder = await serverHolding(dataDir);
   if (holder) {
     console.error(`The server is running (process ${holder.pid}). Close its window first, then run this again.`);
     process.exit(1);

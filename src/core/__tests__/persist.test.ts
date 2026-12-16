@@ -79,6 +79,29 @@ describe('persist — a browser without the device database (jsdom has no Indexe
     expect(window.__darwasDeviceStore?.get('fallback-trips')).toBe('{"state":{"trips":[]},"version":1}');
   });
 
+  it('a store whose saved state is gone goes back to its initial state, without writing it', async () => {
+    await openDeviceStore();
+    const key = `${STORAGE_PREFIX}fallback-invoices`;
+    const useInvoices = create<{ invoices: string[]; branch: string }>()(
+      persist(() => ({ invoices: [] as string[], branch: 'HQ' }), persistConfig('fallback-invoices')),
+    );
+    const stop = syncAcrossTabs(useInvoices);
+    // The first invoice creates the store; then that action is taken back (the store is saved as nothing again).
+    useInvoices.setState({ invoices: ['SINV-1'] });
+    expect(localStorage.getItem(key)).not.toBeNull();
+    localStorage.removeItem(key);
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+    // Not what the window still had in memory: that would be saved again with the next change.
+    expect(useInvoices.getState().invoices).toEqual([]);
+    expect(useInvoices.getState().branch).toBe('HQ');
+    expect(localStorage.getItem(key)).toBeNull();
+    // Stored state is laid over the state in memory as before.
+    localStorage.setItem(key, '{"state":{"invoices":["SINV-2"]},"version":1}');
+    window.dispatchEvent(new StorageEvent('storage', { key }));
+    expect(useInvoices.getState()).toMatchObject({ invoices: ['SINV-2'], branch: 'HQ' });
+    stop();
+  });
+
   it('refreshFromOtherWindows takes what another window saved before the storage event arrives', async () => {
     const key = `${STORAGE_PREFIX}fallback-orders`;
     const useOrders = create<{ orders: string[] }>()(persist(() => ({ orders: [] as string[] }), persistConfig('fallback-orders')));

@@ -106,10 +106,11 @@ describe('the data store: journal and snapshot', () => {
     store.commit([{ k: 'darwas:v1:a', v: 'one' }]);
     // The disk fills up in the middle of the next line: part of it reaches the file, then the write fails.
     const real = fs.writeSync;
-    const spy = vi.spyOn(fs, 'writeSync').mockImplementationOnce(((fd: number, buffer: Buffer, offset: number) => {
-      real(fd, buffer, offset, 10);
+    const fill = (fd: number, buffer: NodeJS.ArrayBufferView, offset?: number | null): number => {
+      real(fd, buffer, offset ?? 0, 10);
       throw Object.assign(new Error('ENOSPC: no space left on device'), { code: 'ENOSPC' });
-    }) as typeof fs.writeSync);
+    };
+    const spy = vi.spyOn(fs, 'writeSync').mockImplementationOnce(fill as unknown as typeof fs.writeSync);
     expect(() => store.commit([{ k: 'darwas:v1:a', v: 'two' }])).toThrow(/ENOSPC/);
     spy.mockRestore();
     expect(store.get('darwas:v1:a')?.value).toBe('one');

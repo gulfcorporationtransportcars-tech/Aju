@@ -136,6 +136,19 @@ describe('accounts and sessions', () => {
     await idle.call('/api/auth/login', { body: { identifier: 'DH-0001', password: 'Owner2026x' } });
     r.clock.now += IDLE_MS + 1000;
     expect((await idle.call('/api/auth/me')).status).toBe(401);
+    // Ended for good: the next request does not bring it back.
+    expect((await idle.call('/api/auth/me')).status).toBe(401);
+    expect((await idle.call('/api/kv')).status).toBe(401);
+
+    // A page left open: the server checking its live stream is not the person working, so it still ends.
+    const open = client(r.base);
+    await open.call('/api/auth/login', { body: { identifier: 'DH-0001', password: 'Owner2026x' } });
+    const token = open.cookie().slice(open.cookie().indexOf('=') + 1);
+    r.clock.now += IDLE_MS - 60_000;
+    expect(r.app.auth.resolve(token, { touch: false })).not.toBeNull();
+    r.clock.now += 120_000;
+    expect(r.app.auth.resolve(token, { touch: false })).toBeNull();
+    expect((await open.call('/api/auth/me')).status).toBe(401);
   });
 
   it('signs a deactivated user out at once, and keeps the last owner', async () => {
@@ -329,6 +342,27 @@ describe('the demo server and the first run', () => {
     expect(users.find((u) => u.employeeId === 'LG-1001')?.id).toBe('usr_lg-1001');
   });
 
+  it('refuses API calls made under another site\'s name (DNS rebinding), and answers under an address or this computer\'s name', async () => {
+    const { base } = await start();
+    const port = Number(new URL(base).port);
+    const { request } = await import('node:http');
+    const { hostname } = await import('node:os');
+    const statusWith = (host: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request({ host: '127.0.0.1', port, path: '/api/setup', method: 'GET', headers: { Host: host } }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        req.on('error', reject);
+        req.end();
+      });
+    expect(await statusWith('evil.example.com')).toBe(403);
+    expect(await statusWith(`evil.example.com:${port}`)).toBe(403);
+    for (const ok of [`127.0.0.1:${port}`, `192.168.1.20:${port}`, `localhost:${port}`, `${hostname()}:${port}`, `[::1]:${port}`]) {
+      expect(await statusWith(ok)).not.toBe(403);
+    }
+  });
+
   it('runs the first-run setup once, with the company details as confirmed', async () => {
     const { app, base } = await start();
     const browser = client(base);
@@ -357,5 +391,30 @@ describe('the demo server and the first run', () => {
     // The owner's token is no longer a session.
     const stale = await fetch(`${base}/api/auth/me`, { headers: { Cookie: first } });
     expect(stale.status).toBe(401);
+  });
+});
+
+describe('one server per data folder', () => {
+  it('honours a lock whose server answers as that run, and takes over one left behind by a crash', async () => {
+    const { writeFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const { serverHolding } = load('../server.cjs');
+    const dataDir = tempDir();
+    const lockFile = path.join(dataDir, 'server.lock');
+    const app = createApp({ dataDir, appDir: null, log: () => {}, backups: false, instance: 'run-1' });
+    const address = await app.listen(0, '127.0.0.1');
+    running = { app, base: `http://127.0.0.1:${address.port}`, clock: { now: Date.now() } };
+    // A process number that is running (this test's parent), as after a restart of the computer.
+    const lock = { pid: process.ppid, port: address.port, host: '0.0.0.0', instance: 'run-1', startedAt: new Date(Date.now() - 3_600_000).toISOString() };
+    writeFileSync(lockFile, JSON.stringify(lock));
+    expect(await serverHolding(dataDir)).toMatchObject({ instance: 'run-1' });
+    // The number now belongs to another program: nothing of this server answers as that run.
+    writeFileSync(lockFile, JSON.stringify({ ...lock, instance: 'run-0' }));
+    expect(await serverHolding(dataDir)).toBeNull();
+    writeFileSync(lockFile, JSON.stringify({ ...lock, port: 1, instance: 'run-0' }));
+    expect(await serverHolding(dataDir)).toBeNull();
+    // A server still starting (its lock is fresh) is not second-guessed.
+    writeFileSync(lockFile, JSON.stringify({ ...lock, port: 1, startedAt: new Date().toISOString() }));
+    expect(await serverHolding(dataDir)).toMatchObject({ pid: process.ppid });
   });
 });
