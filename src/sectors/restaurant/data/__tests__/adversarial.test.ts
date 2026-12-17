@@ -27,6 +27,7 @@ import {
   archiveOldOrders,
   averageTicket,
   baseRestaurantData,
+  liveRestaurantData,
   bestSellers,
   buildRestaurantSeed,
   bumpTicket,
@@ -1620,8 +1621,27 @@ describe('across midnight and month end', () => {
 /* -------------------------------------------------------------------------- */
 
 describe('before anything has happened', () => {
+  it('starts a live café with its branch, tables and delivery channels but an empty menu', () => {
+    const live = liveRestaurantData();
+    expect(live.branches).toHaveLength(1);
+    expect(live.branches[0]!.tables.length).toBeGreaterThan(0);
+    expect(live.deliveryChannels.length).toBeGreaterThan(0);
+    for (const list of [live.categories, live.items, live.modifierGroups, live.recipes, live.ingredients, live.stock, live.orders, live.shifts]) expect(list).toEqual([]);
+  });
+
+  it('lets a live café build its first menu item and sell it before any recipe exists', () => {
+    useRestaurant.setState(liveRestaurantData(), true);
+    const category = must(addCategory({ name_ar: 'مشروبات ساخنة', name_en: 'Hot drinks', station: 'barista', revenueClass: 'beverage' }));
+    const tea = must(addMenuItem({ categoryId: category.id, name_ar: 'كرك', name_en: 'Karak', price: 300, prepMinutes: 3 }));
+    shiftOpen();
+    const order = takeaway([{ itemId: tea.id, qty: 2 }]);
+    const paid = must(payOrder(order.id, [{ method: 'cash', amount: 600 }]));
+    expect(paid).toMatchObject({ status: 'paid', cogs: 0 });
+    expect(orderTotals(paid)).toMatchObject({ total: 600, vat: 29 });
+  });
+
   it('answers every selector on an empty store and on the bare pre-configured branch', () => {
-    for (const state of [emptyRestaurantData(), baseRestaurantData()]) {
+    for (const state of [emptyRestaurantData(), liveRestaurantData(), baseRestaurantData()]) {
       useRestaurant.setState(state, true);
       const d = data();
       const period = lastDays(30);

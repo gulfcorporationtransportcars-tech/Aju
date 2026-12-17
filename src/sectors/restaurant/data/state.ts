@@ -25,7 +25,7 @@ import { seedLedgerOnce, useLedger } from '@/core/ledger';
 import { initialWhenNothingStored, persistConfig, refreshFromOtherWindows as refreshStoresFromOtherWindows, syncAcrossTabs } from '@/core/lib/persist';
 import { ensureDocSequence, useNumbering } from '@/core/numbering';
 import { buildSeedHistory } from './history';
-import { baseRestaurantData, BRANCH1_ID, buildRestaurantSeed, emptyRestaurantData, restaurantBaselineLedger } from './seed';
+import { BRANCH1_ID, buildRestaurantSeed, emptyRestaurantData, liveRestaurantData, restaurantBaselineLedger } from './seed';
 import type { BranchConfig, PersistedRestaurantData, RestaurantData } from './types';
 
 /** What goes to storage: everything but the regenerated demo history. */
@@ -168,8 +168,8 @@ function assertDocSequences(data: RestaurantData): void {
 /**
  * First load on this device: nothing was restored from storage, so set the
  * store up — with the demo environment (and its ledger postings, audit entries
- * and document sequences) in demo mode, or with the bare pre-configured
- * Branch 1 for a live deployment.
+ * and document sequences) in demo mode, or with Branch 1 (floor plan and
+ * delivery channels) and an empty menu for a live deployment.
  *
  * A device the café has already run on is never seeded again: an empty store there means its data could not
  * be read on this load (see {@link restaurantDataUnavailable}).
@@ -185,7 +185,7 @@ function initialise(): void {
     return;
   }
   if (!DEMO_MODE) {
-    useRestaurant.setState(baseRestaurantData(), true);
+    useRestaurant.setState(liveRestaurantData(), true);
     return;
   }
   const seed = buildRestaurantSeed();

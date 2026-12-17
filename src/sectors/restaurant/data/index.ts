@@ -64,6 +64,7 @@ export {
   SEED_VAT,
   MONTHLY,
   baseRestaurantData,
+  liveRestaurantData,
   emptyRestaurantData,
   buildRestaurantSeed,
   restaurantBaselineLedger,

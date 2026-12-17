@@ -57,8 +57,8 @@ editable; they are then printed on every document) and create the owner account 
 ID, email, a password of at least 8 characters with a letter and a digit, a 4-digit approval PIN). The owner lands in
 the Group Executive Portal and adds everyone else under Users. A production server has no sample data and shows no
 demo sign-ins: every department starts empty (logistics: no clients, vehicles or trips; construction: only the
-walk-in customer; group ledger and audit trail empty), except the café, which comes configured for Muscat Branch 1
-(floor plan, menu, recipes and ingredients, with no stock, orders or sales).
+walk-in customer; group ledger and audit trail empty). The café has its branch, floor plan and delivery channels and an
+empty menu: categories and items are added under Menu, ingredients and recipes under Inventory and Recipes.
 
 **Signing in.** Each department's own sign-in page (password, and the café's PIN pad) checks the account on the
 server; approval PINs (discounts, voids, credit and dispatch overrides) are checked by the server too, and user

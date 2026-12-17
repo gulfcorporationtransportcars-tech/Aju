@@ -698,7 +698,7 @@ describe('the demo environment loaded in another year', () => {
 describe('with demo mode switched off', () => {
   afterAll(() => vi.unstubAllEnvs());
 
-  it('starts from the pre-configured Branch 1 with no transactions, no ledger postings and no audit history', async () => {
+  it('starts from Branch 1 with its tables and an empty menu: no transactions, no ledger postings and no audit history', async () => {
     vi.useRealTimers();
     window.localStorage.clear();
     vi.stubEnv('VITE_DEMO_MODE', 'false');
@@ -707,10 +707,8 @@ describe('with demo mode switched off', () => {
     expect(d.seededOn).toBeNull();
     expect(d.seedHistory).toEqual([]);
     expect(d.branches.map((b) => [b.id, b.licenseNo, b.activityCode, b.tables.length])).toEqual([['BR1-MAWALEH', 'L3326069', '561007', 16]]);
-    expect(d.items.length).toBeGreaterThanOrEqual(60);
-    expect(d.recipes.length).toBeGreaterThanOrEqual(d.items.length);
-    expect(d.ingredients.length).toBeGreaterThanOrEqual(45);
-    expect(d.stock.every((s) => s.stockQty === 0 && s.batches.length === 0 && s.costMilli > 0)).toBe(true);
+    expect(d.deliveryChannels.length).toBeGreaterThan(0);
+    expect([d.categories, d.items, d.modifierGroups, d.recipes, d.ingredients, d.stock].every((list) => list.length === 0)).toBe(true);
     expect([d.orders, d.shifts, d.wastage, d.restocks, d.compliance, d.archive].every((list) => list.length === 0)).toBe(true);
     expect(app.ledger.useLedger.getState().entries.filter((e) => e.sector === 'restaurant')).toEqual([]);
     expect(app.audit.useAudit.getState().entries.filter((e) => e.workspace === 'restaurant')).toEqual([]);

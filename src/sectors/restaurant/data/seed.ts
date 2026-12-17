@@ -209,6 +209,19 @@ export function baseRestaurantData(): RestaurantData {
   };
 }
 
+/**
+ * What a live deployment starts from: Branch 1 with its floor plan and the delivery channels, and an empty menu —
+ * no categories, items, add-ons, recipes or ingredients. The café builds its own menu (Menu) and ingredient
+ * catalogue with recipes (Inventory) before its first sale.
+ */
+export function liveRestaurantData(): RestaurantData {
+  return {
+    ...emptyRestaurantData(),
+    branches: [branch1()],
+    deliveryChannels: DELIVERY_CHANNEL_SEED.map((c) => ({ ...c })),
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Staff                                                                     */
 /* -------------------------------------------------------------------------- */
